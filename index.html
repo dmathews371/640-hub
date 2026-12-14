@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>640 Operations</title>
+<meta name="claude:search" content="An operations hub for a trucking market. Managers sign in, mark daily attendance with filter buttons by group, keep the people roster, log driver issues, look up one driver, and see points and weekly pay. Dark header with red and gold accents, card lists that work on a phone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--red:#C8102E;--red2:#A50D26;--gold:#FFB81C;--ink:#2B2B2B;--bg:#F3F2EF;--card:#fff;--line:#E3E0DA;--mute:#6B6B6B;--yel:#FFF3D6;--pink:#FBE3E6;--grn:#E3F1E6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,Arial,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.drop{display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;text-align:center;padding:26px 18px;margin-bottom:14px;border:2px dashed #CFC9BF;border-radius:12px;background:#fff;cursor:pointer;transition:border-color .15s,background .15s}
+.drop b{font-size:16px}.drop span{color:var(--mute);font-size:13px}.drop:hover,.drop.over{border-color:var(--red);background:#FFF8F8}
+h2.slot{font-size:16px;margin:22px 0 8px;display:flex;gap:10px;align-items:baseline}h2.slot span{color:var(--mute);font-weight:500;font-size:13px}
+.t.rt tr.rbad td:first-child{box-shadow:inset 4px 0 0 var(--red)}.t.rt tr.rwarn td:first-child{box-shadow:inset 4px 0 0 var(--gold)}.t.rt td .tag{margin:1px 0}
+.lnk{cursor:pointer;color:var(--ink);text-decoration:underline;text-decoration-color:#CFC9BF;text-underline-offset:3px}.lnk:hover{color:var(--red)}
+.spad{padding:18px 20px;margin-bottom:16px}.sh{font-size:17px;margin:0 0 4px}
+.stab{margin-bottom:10px}.stab td{vertical-align:middle}.stab .in{width:120px}.stab .s-pos,.stab .o-name{width:220px}.stab .o-note{width:100%;min-width:160px}
+.cur{color:var(--mute);margin-right:4px}.pday{color:var(--mute);font-size:13px;white-space:nowrap}
+.xbtn{border:1px solid var(--line);background:#fff;border-radius:8px;width:32px;height:32px;font-size:18px;line-height:1;color:var(--mute);cursor:pointer}.xbtn:hover{color:var(--red);border-color:var(--red)}
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:14px;margin-top:8px}.sgrid label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute);font-weight:600}.sgrid label>span{display:flex;align-items:center}.sgrid .in{width:100%}.sgrid .wide{grid-column:1/-1}
+@media (max-width:860px){.sgrid{grid-template-columns:1fr}.stab .s-pos,.stab .o-name{width:150px}.stab .in{width:90px}}
+</style>
+</head>
+<body>
+<style>
+@media (max-width:860px){nav.tabs{order:3;width:100%;margin-left:0}nav.tabs button{padding:12px 10px 10px}.who{margin-left:auto}}
+header{background:var(--ink);color:#fff;border-bottom:4px solid var(--gold);position:sticky;top:0;z-index:20}
+.hrow{display:flex;align-items:center;gap:16px;padding:0 20px;min-height:60px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font:700 18px 'Space Grotesk',sans-serif}
+.logo b{width:30px;height:30px;background:var(--red);border-radius:6px;display:grid;place-items:center;font-size:13px}
+nav.tabs{display:flex;gap:2px;overflow-x:auto;margin-left:auto}
+nav.tabs button{flex:none;background:none;border:0;color:#D8D8D8;padding:20px 12px 17px;font-size:14px;white-space:nowrap;border-bottom:3px solid transparent}
+nav.tabs button.on{color:#fff;font-weight:600;border-bottom-color:var(--red)}
+.who{flex:none;font-size:13px;color:#D8D8D8;display:flex;gap:10px;align-items:center}
+.who button{background:var(--red);border:0;color:#fff;border-radius:6px;padding:7px 12px;font-weight:600}
+.upd{position:sticky;top:0;z-index:60;background:var(--red);color:#fff;padding:10px 20px;font-weight:600;display:flex;gap:12px;align-items:center;justify-content:center}.upd .btn{background:#fff;color:var(--red);min-height:34px}
+.banner{background:var(--gold);color:var(--ink);padding:8px 20px;font-size:13px;font-weight:600}
+.banner.err{background:var(--red);color:#fff}
+main{max-width:1280px;margin:0 auto;padding:20px}
+@media (min-width:861px){
+body{padding-left:228px}
+header{position:fixed;left:0;top:0;bottom:0;width:228px;border-bottom:0;border-right:4px solid var(--gold);overflow-y:auto}
+.hrow{flex-direction:column;align-items:stretch;gap:0;padding:0;min-height:100%;flex-wrap:nowrap}
+.logo{padding:22px 20px;border-bottom:1px solid #444}
+nav.tabs{flex-direction:column;margin:12px 0 0;overflow:visible;gap:2px}
+nav.tabs button{text-align:left;padding:13px 20px;font-size:15px;border-bottom:0;border-left:4px solid transparent}
+nav.tabs button:hover{background:#383838;color:#fff}
+nav.tabs button.on{border-left-color:var(--red);background:#3A3A3A}
+.who{margin-top:auto;padding:18px 20px;border-top:1px solid #444;flex-direction:column;align-items:flex-start;gap:8px;word-break:break-all}
+#banner{position:sticky;top:0;z-index:15}
+}
+h1{font:700 26px/1.15 'Space Grotesk',sans-serif;margin:0}
+.sub{color:var(--mute);font-size:14px;margin:4px 0 16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.chip{border:1px solid #D5D1CA;background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px}
+.chip.on{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.chip .n{opacity:.75;margin-left:4px}
+.spacer{flex:1}
+.in{border:1px solid #D5D1CA;background:#fff;border-radius:8px;padding:8px 10px;min-height:40px;font-size:15px}
+.btn{border:0;border-radius:8px;padding:9px 14px;font-weight:600;min-height:40px}
+.btn.red{background:var(--red);color:#fff}.btn.dark{background:var(--ink);color:#fff}.btn.ghost{background:#fff;border:1px solid #D5D1CA}
+.card{background:var(--card);border-radius:12px;border:1px solid var(--line)}
+.list{display:flex;flex-direction:column;gap:8px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;z-index:50}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;background:#EEE;color:#444}
+.pill.FDC{background:#FDE7EA;color:var(--red2)}.pill.DFS{background:#E8EEF8;color:#2A4A7F}.pill.ProHub{background:#FFF1D1;color:#7A5600}
+.lv{display:inline-block;border-radius:6px;padding:3px 9px;font-size:12px;font-weight:700}
+.lv.OK{background:var(--grn);color:#1E6B33}.lv.Watch,.lv.Coaching{background:var(--gold);color:var(--ink)}.lv.Verbal,.lv.Written,.lv.Final{background:var(--red);color:#fff}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+.t th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line);background:#FAF9F7;position:sticky;top:64px}
+.t td{padding:10px 12px;border-bottom:1px solid #EFECE7;vertical-align:middle}
+.t tr.click{cursor:pointer}.t tr.click:hover td{background:#FAF9F7}
+.scroll{overflow-x:auto}
+</style>
+
+<header>
+<div class="hrow">
+<div class="logo"><b>640</b>Operations</div>
+<nav class="tabs" id="tabs"></nav>
+<div class="who" id="who"></div>
+</div>
+</header>
+<div id="banner"></div>
+
+<style>
+/* ===== shared look ===== */
+.phead{background:#fff;border:1px solid var(--line);border-left:6px solid var(--red);border-radius:12px;padding:16px 20px;margin-bottom:14px}
+.phead .sub{margin:4px 0 0}
+.bar{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.card{border:1px solid #DDD8D0}
+.card.scroll{border-radius:12px;overflow:auto}
+.t th{position:static;background:var(--ink);color:#fff;font-weight:600;font-size:12px;border-bottom:3px solid var(--gold);padding:11px 12px;white-space:nowrap}
+.t td{border-bottom:1px solid #ECE8E1}
+.t tbody tr:nth-child(even) td{background:#FBFAF8}
+.t tbody tr:hover td{background:#FFF6DF}
+.t.pay{min-width:1100px}.t.pay td,.t.pay th{white-space:nowrap}
+.t.pay td:nth-child(n+4),.t.pay th:nth-child(n+4){text-align:right}
+.t tr.flag td{background:var(--pink)!important}
+.t tfoot td{background:#F3F1EC;font-weight:700;border-top:2px solid var(--ink)}
+.blk .t th{background:#F3F1EC;color:var(--ink);border-bottom:2px solid var(--gold)}
+.stat{border:1px solid var(--line);border-top:4px solid var(--gold)}
+.stat.warn{border-top-color:var(--gold)}.stat.bad{border-top-color:var(--red)}
+.stat.lvl-Final,.stat.lvl-Written,.stat.lvl-Verbal{border-top-color:var(--red)}.stat.lvl-OK{border-top-color:#1E6B33}
+.btn.sm{min-height:32px;padding:5px 10px;font-size:13px}
+.arow{border-left:6px solid #B9B4AC}
+.arow.g-FDC{border-left-color:var(--red)}.arow.g-DFS{border-left-color:#2A4A7F}.arow.g-ProHub{border-left-color:var(--gold)}
+.pips{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:-4px 0 14px}
+.drawer h2{padding-bottom:8px;border-bottom:3px solid var(--gold)}
+/* attendance rows */
+.arow{display:grid;grid-template-columns:74px 118px minmax(150px,1fr) 300px 84px 176px minmax(130px,1fr) 24px;gap:10px;align-items:center;padding:10px 14px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.arow.blank{background:var(--yel)}.arow.late{background:var(--pink)}.arow.dup{background:#F5C2C9;border-color:var(--red)}
+.arow .nm{font-weight:600}.arow .meta{font-size:12px;color:var(--mute);display:flex;gap:6px;align-items:center;margin-top:2px}
+.arow select{width:100%}
+.arow .ck{display:flex;gap:12px;font-size:13px;white-space:nowrap}
+.arow .ck label{display:flex;gap:5px;align-items:center}
+.arow .ck input{width:18px;height:18px}
+.st{font-size:12px;color:var(--mute);text-align:center}
+.st.ok{color:#1E6B33}.st.bad{color:var(--red)}
+.ahead{display:grid;grid-template-columns:74px 118px minmax(150px,1fr) 300px 84px 176px minmax(130px,1fr) 24px;gap:10px;padding:11px 14px 11px 20px;font-size:12px;color:#fff;font-weight:600;background:var(--ink);border-bottom:3px solid var(--gold);border-radius:12px 12px 0 0;margin-bottom:8px}
+@media (max-width:1440px){
+.ahead{display:none}
+.arow>.c0s,.arow>.c0p{display:none}
+.arow{grid-template-columns:1fr 1fr;grid-template-areas:"n n" "c c" "m k" "o o"}
+.arow>.c1{grid-area:n}.arow>.c3{grid-area:c}.arow>.c4{grid-area:m}.arow>.c5{grid-area:k}.arow>.c6{grid-area:o}.arow>.c7{display:none}
+}
+.arow .meta .pill{margin-right:2px}
+.c0s{font-weight:700;font-size:15px;white-space:nowrap}.c0p{font-size:13px;color:var(--mute);line-height:1.25}
+@media (min-width:1441px){.arow .meta .mx{display:none}}
+.codes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.q{border:1px solid #D5D1CA;background:#fff;border-radius:8px;padding:0 11px;min-height:40px;font-size:14px;font-weight:600;white-space:nowrap}
+.q:hover{border-color:var(--ink)}
+.q.on,.more.on{border-color:transparent}
+.q.ok,.more.ok,.tag.ok{background:#DCEFE0;color:#1E6B33}.q.warn,.more.warn,.tag.warn{background:var(--gold);color:var(--ink)}.q.bad,.more.bad,.tag.bad{background:var(--red);color:#fff}.q.off,.more.off,.tag.off{background:#E6E4E0;color:#444}
+.arow .codes select.more{width:auto;flex:none;min-width:104px;padding-right:6px}
+.by{font-size:11px;color:var(--mute);margin-top:3px}
+.pips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 14px}
+.pips .pl{font-size:12px;color:var(--mute);font-weight:600;margin-right:2px}
+.pip{display:flex;align-items:center;gap:7px;border:1px solid #D5D1CA;background:#fff;border-radius:999px;padding:0 12px 0 8px;min-height:36px;font-size:13px;color:var(--mute)}
+.pip i{width:14px;height:14px;border-radius:50%;border:2px solid #B9B4AC;flex:none}
+.pip.on{color:var(--ink);border-color:var(--ink);font-weight:600}
+.pip.on i{background:var(--gold);border-color:var(--ink)}
+.pip .n{font-weight:400;color:var(--mute);font-size:12px}
+.pipall{background:none;border:0;color:var(--red);font-size:13px;font-weight:600;min-height:36px}
+.bulk{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:#fff;border:1px dashed #CFC9BF;border-radius:10px;padding:8px 8px 8px 14px;margin-bottom:10px;font-size:14px}
+.dayrule{background:var(--ink);color:#fff;border-left:5px solid var(--gold);border-radius:8px;padding:10px 14px;font-size:14px;margin-bottom:14px}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stat .k{font-size:12px;color:var(--mute)}.stat .v{font:700 24px 'Space Grotesk',sans-serif}
+.stat.warn{border-color:var(--gold);background:var(--yel)}.stat.bad{border-color:var(--red);background:var(--pink)}
+</style>
+<main id="app"><div class="empty">Loading…</div></main>
+
+<style>
+/* drawer */
+.dim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40;display:flex;justify-content:flex-end}
+.drawer{background:#fff;width:min(560px,100%);height:100%;overflow:auto;padding:20px 22px 30px}
+.drawer h2{font:700 22px 'Space Grotesk',sans-serif;margin:0 0 4px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin-top:16px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute);font-weight:600}
+.form .full{grid-column:1/-1}
+.form .cb{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+.form .cb input{width:20px;height:20px}
+.actions{display:flex;gap:10px;margin-top:20px;justify-content:flex-end}
+.err{color:var(--red);font-size:13px;margin-top:10px}
+/* lookup */
+.lk{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.lk .stat .v{font-size:17px}
+.pts{display:flex;align-items:center;gap:16px;padding:16px 18px;border-left:6px solid var(--red)}
+.pts .big{font:700 40px 'Space Grotesk',sans-serif}
+.meter{height:10px;background:#EEE;border-radius:5px;flex:1;position:relative;overflow:hidden}
+.meter i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#1E6B33,var(--gold) 40%,var(--red))}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media (max-width:860px){.two{grid-template-columns:1fr}.form{grid-template-columns:1fr}}
+h3{font-size:15px;margin:0 0 8px}
+.lkbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.lkbar .lbl{font-size:13px;font-weight:600;color:var(--mute)}
+.hero{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between;padding:20px 22px;border-left:6px solid var(--red)}
+.hl{display:flex;gap:16px;align-items:center}
+.av{width:56px;height:56px;border-radius:50%;background:var(--ink);color:var(--gold);display:grid;place-items:center;font:700 20px 'Space Grotesk',sans-serif;flex:none}
+.hero h1{font-size:28px}
+.hm{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:6px;font-size:14px;color:#444}
+.hp{text-align:right}.hp .k{font-size:12px;color:var(--mute)}.hp .big{font:700 40px/1 'Space Grotesk',sans-serif;margin:2px 0 6px}
+.todo{background:var(--yel);border:1px solid var(--gold);border-radius:10px;padding:10px 14px;margin:12px 0 0;font-size:14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin:14px 0}
+.blk{padding:16px 18px;margin-bottom:14px}.grid3 .blk{margin-bottom:0}
+.blk h3{font:700 13px Inter,sans-serif;color:var(--red2);letter-spacing:.02em;margin:0 0 10px;padding-bottom:8px;border-bottom:2px solid var(--gold)}
+.blk h3.mt{margin-top:16px}
+dl{margin:0}.fr{display:grid;grid-template-columns:130px 1fr;gap:10px;padding:7px 0;border-bottom:1px solid #F0EDE8;font-size:14px}.fr:last-child{border-bottom:0}
+dt{color:var(--mute)}dd{margin:0;font-weight:600;word-break:break-word}
+dd a{color:var(--ink);text-decoration-color:var(--gold);text-underline-offset:3px}
+.no{color:#A9A39A;font-weight:400}
+.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;background:#EEE;color:#444;margin-left:4px}
+.tag:first-child{margin-left:0}
+.note{margin:0 0 6px;font-size:14px}.note.warn{color:#7A5600}
+.cnts{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
+.cnt{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.cnt b{display:block;font:700 24px 'Space Grotesk',sans-serif}.cnt span{font-size:12px;color:var(--mute)}
+.cnt.has{border-color:var(--gold);background:#FFFBF0}
+.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-bottom:12px}
+td.nt{font-size:13px;color:#444}
+.blk .t th{position:static}
+@media (max-width:860px){.hp{text-align:left}.fr{grid-template-columns:110px 1fr}}
+</style>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+{
+/* ===== Settings ===== */
+const CLIENT_ID = '159314333465-43hulvifjkdt3qadehqi9842qpisnaia.apps.googleusercontent.com';   // Google sign-in ID goes here during setup
+const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
+const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
+const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
+const PREVIEW = !CLIENT_ID;
+const VERSION = 'v2026-12-14-17';
+
+const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
+const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
+
+let token = null, me = '', S = {people:[], att:[], issues:[], lists:null}, view = {tab:'att', show:'All', sort:'start', date:todayStr(), q:'', pstat:'current', istat:'Open', who:'', week:lastSat(),off:new Set(),pos:'',rg:'FDC',rpos:'',pg:'',ppos:'',left:false};
+const LAUNCH='12/13/2026'; // auto rows start on this day; older days stay as transferred
+
+/* ===== Helpers ===== */
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function pd(s){if(s instanceof Date)return s; const m=String(s||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m?new Date(+m[3],m[1]-1,+m[2]):null}
+function fd(d){return d?(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear():''}
+function todayStr(){return fd(new Date())}
+function lastSat(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+1)%7));return fd(d)}
+function isoOf(s){const d=pd(s);return d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):''}
+function fromIso(v){const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?(+m[2])+'/'+(+m[3])+'/'+m[1]:''}
+function mins(t){const m=String(t||'').match(/(\d+):(\d+)\s*(AM|PM)/i);if(!m)return 9999;let h=+m[1]%12;if(m[3].toUpperCase()==='PM')h+=12;return h*60+ +m[2]}
+function isNight(p){const m=mins(p&&p.start);return m<180||(m>=1080&&m<9999)}
+function shiftLabel(t){return t}
+function offByRule(p,d){const w=d.getDay();return isNight(p)?w===6:w===0}
+function offByPerson(p,d){const wd=d.toLocaleDateString('en-US',{weekday:'short'}).toLowerCase();return String(p.daysOff||'').toLowerCase().includes(wd)}
+function b(v){return v===true||String(v).toUpperCase()==='TRUE'}
+function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
+function banner(msg,err){document.getElementById('banner').innerHTML=msg?'<div class="banner'+(err?' err':'')+'">'+esc(msg)+'</div>':''}
+function person(name){return S.people.find(p=>p.name===name)}
+
+/* ===== Google ===== */
+let tokenClient,tokenAt=0,tokenWait=null;
+// get a fresh token quietly (after sleep or expiry), then retry
+function freshToken(){if(tokenWait)return tokenWait;tokenWait=new Promise(ok=>{window.__tokOk=ok;let h='';try{h=localStorage.getItem('hubWho')||''}catch(e){}tokenClient.requestAccessToken(h?{prompt:'',login_hint:h}:{prompt:''})});setTimeout(()=>{if(window.__tokOk){window.__tokOk();window.__tokOk=null}tokenWait=null},20000);return tokenWait}
+async function gfetch(url,opt={}){const go=()=>fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+token}});let r=await go();if(r.status===401&&tokenClient){await freshToken();r=await go()}return r}
+let lastVc=0;
+function checkVersion(){
+if(PREVIEW||location.protocol==='file:'||Date.now()-lastVc<10*60*1000)return;lastVc=Date.now();
+fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
+if(!t.includes("'"+VERSION+"'")&&!document.getElementById('upd')){
+document.body.insertAdjacentHTML('afterbegin','<div id="upd" class="upd">A newer version of the hub is ready. <button class="btn" onclick="location.reload()">Reload now</button></div>')}}).catch(()=>{});
+}
+setInterval(()=>{if(!document.hidden)checkVersion()},60*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();if(token&&tokenClient&&Date.now()-tokenAt>45*60*1000)freshToken()}});
+setInterval(()=>{if(token&&tokenClient&&!document.hidden&&Date.now()-tokenAt>45*60*1000)freshToken()},5*60*1000);
+function initAuth(){
+if(PREVIEW){me='preview';loadPreview();return}
+const wait=()=>{ if(!window.google||!google.accounts){return setTimeout(wait,100)}
+tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:async r=>{
+if(r.error){banner('Sign-in failed: '+r.error,true);return}
+token=r.access_token;tokenAt=Date.now();
+if(window.__tokOk){const k=window.__tokOk;window.__tokOk=null;tokenWait=null;k();return}
+try{const u=await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+token}})).json();me=u.email||'';try{if(me)localStorage.setItem('hubWho',me)}catch(e){}}catch(e){}
+renderWho(); loadAll();
+}});
+renderWho();
+}; wait();
+}
+function signIn(){let h='';try{h=localStorage.getItem('hubWho')||''}catch(e){}tokenClient&&tokenClient.requestAccessToken(h?{prompt:'',login_hint:h}:{prompt:'select_account'})}
+async function api(path,opt={}){
+const r=await gfetch(API+path,{...opt,headers:{'Content-Type':'application/json'}});
+if(!r.ok){const t=await r.text();throw new Error(r.status+' '+t.slice(0,200))}
+return r.json();
+}
+async function batchGet(ranges){
+const q=ranges.map(r=>'ranges='+encodeURIComponent(r)).join('&');
+return (await api('/values:batchGet?'+q+'&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING')).valueRanges.map(v=>v.values||[]);
+}
+async function write(data){
+if(PREVIEW)return;
+await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data})});
+}
+
+/* ===== Load ===== */
+async function loadAll(){
+banner('Loading…');
+try{
+const [p,a,i,l,x,pr,ov,rt,inc]=await batchGet(['People!A2:AD','Attendance!A3:J',"'Driver Issues'!A2:I",'Lists!A1:V30','Settings!A2:B20','Settings!D2:F60','Settings!H2:K300','Routes!A1','Incoming!A2:M500']);
+S.inc=(inc||[]).map((r,ix)=>({row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||'')})).filter(x=>x.name);
+takeSharedRoutes(rt);
+S.cfg={};(x||[]).forEach(r=>{if(r[0])S.cfg[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()});
+S.rates={};(pr||[]).forEach(r=>{if(r[0])S.rates[String(r[0]).trim().toLowerCase()]={label:String(r[0]).trim(),base:num(r[1]),comp:num(r[2])}});
+S.overrides={};(ov||[]).forEach(r=>{if(r[0])S.overrides[String(r[0]).trim().toLowerCase()]={name:String(r[0]).trim(),base:num(r[1]),comp:num(r[2]),note:r[3]||''}});
+S.people=p.filter(r=>r[1]).map((r,ix)=>rowToPerson(r,ix+2));
+S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);
+S.issues=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||'')})).filter(x=>x.name);
+S.lists=parseLists(l);S.lists.raw=l;
+if(view.tab==='settings'&&!isAdmin())view.tab='att';
+banner('');
+await ensureToday();
+render();
+}catch(e){banner('Could not load the sheet: '+e.message,true)}
+}
+function rowToPerson(r,row){
+const g=k=>r[k]??'';
+return {row,id:g(0),name:g(1),status:g(2),group:g(3),position:g(4),start:String(g(5)),via:g(6),empId:String(g(7)),login:g(8),hire:String(g(9)),term:String(g(10)),reason:g(11),rehire:b(g(12)),cdl:String(g(13)),dot:String(g(14)),daysOff:g(15),phone:g(16),email:g(17),ec:g(18),ecPhone:g(19),uniform:g(20),fuel:String(g(21)),samsara:b(g(22)),rp:b(g(23)),notes:g(25),review:g(26),key:g(27),work:g(28),keep:String(g(29))};
+}
+function parseLists(l){
+const col=c=>l.slice(1).map(r=>r[c]).filter(v=>v!==undefined&&v!=='');
+const codes={};l.slice(1).forEach(r=>{if(r[6])codes[r[6]]={worked:r[7]==='Yes',comp:r[8]==='Yes',train:r[9]==='Yes',pts:+r[10]||0}});
+const set={};l.slice(1).forEach(r=>{if(r[16])set[r[16]]=r[17]});
+const levels=l.slice(1).filter(r=>r[19]!==undefined&&r[19]!=='').map(r=>({from:+r[19],level:r[20],todo:r[21]}));
+return {status:col(0),group:col(1),position:col(2),start:col(3),via:col(4),reason:col(5),itype:col(11),action:col(12),oc:col(13),managers:col(14),codes,
+flat:+set['Daily flat pay']||1000/6,comp:+set['Daily compliance pay']||500/6,train:+set['Daily training pay']||150,flatCap:+set['Flat pay weekly cap']||1000,compCap:+set['Compliance pay weekly cap']||500,lookback:+set['Points look back (days)']||365,due:+set['Attendance due by (hour, 24h)']||10,levels};
+}
+
+/* Daily rows: every Active person gets a row for each day from the launch date (last 7 days at most).
+Day shift is off on Sunday; shuttles / night shift are off on Saturday (their row is the night that starts on that date). */
+function dayList(){const out=[],t=pd(todayStr()),l=pd(LAUNCH);for(let i=6;i>=0;i--){const d=new Date(t);d.setDate(d.getDate()-i);if(d>=l)out.push(d)}return out}
+function rowFor(p,d){const off=offByRule(p,d)||offByPerson(p,d),leave=p.status==='On leave';
+const code=off?'Scheduled Off':(leave?'FMLA':'');return {code,note:leave&&!off?'On leave':'',by:code?'Schedule':''}}
+async function ensureToday(){
+const days=dayList(); if(!days.length)return;
+// Rows already there but still blank on someone's day off: mark them off too
+const dset=new Set(days.map(fd)), fix=S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&(offByRule(person(a.name),pd(a.date))||offByPerson(person(a.name),pd(a.date))));
+if(fix.length){fix.forEach(a=>{a.code='Scheduled Off';a.by='Schedule'});
+if(!PREVIEW)await write(fix.map(a=>({range:`Attendance!E${a.row}:J${a.row}`,values:[['Scheduled Off','',a.exc,a.doc,a.note,'Schedule']]})));}
+const act=S.people.filter(p=>p.status==='Active'||p.status==='On leave');
+const missing=have=>{const add=[];days.forEach(d=>{const ds=fd(d);act.forEach(p=>{if(!have.has(ds+'|'+p.name))add.push([d,p])})});return add};
+if(PREVIEW){let r=Math.max(2,...S.att.map(a=>a.row));missing(new Set(S.att.map(a=>a.date+'|'+a.name))).forEach(([d,p])=>{const x=rowFor(p,d);S.att.push({row:++r,date:fd(d),name:p.name,code:x.code,min:'',exc:false,doc:false,note:x.note,by:x.by})});return}
+if(!missing(new Set(S.att.map(a=>a.date+'|'+a.name))).length)return;
+const [fresh]=await batchGet(['Attendance!A3:B']); // re-read right before adding, in case someone else just did it
+const add=missing(new Set(fresh.map(r=>String(r[0])+'|'+r[1]))); if(!add.length)return loadAll();
+let r=Math.max(fresh.length+2,...S.att.map(a=>a.row));
+const data=[];
+add.forEach(([d,p])=>{r++;const x=rowFor(p,d),ds=fd(d);
+data.push({range:`Attendance!A${r}:B${r}`,values:[[ds,p.name]]},{range:`Attendance!E${r}:J${r}`,values:[[x.code,'',false,false,x.note,x.by]]});
+S.att.push({row:r,date:ds,name:p.name,code:x.code,min:'',exc:false,doc:false,note:x.note,by:x.by})});
+await write(data); toast(add.length+' rows added');
+}
+
+/* ===== Calculations ===== */
+function pointsFor(name,asOf=new Date()){
+const L=S.lists, from=new Date(asOf); from.setDate(from.getDate()-L.lookback);
+return S.att.filter(a=>a.name===name&&!a.exc).reduce((s,a)=>{const d=pd(a.date);return d&&d>=from&&d<=asOf?s+((L.codes[a.code]||{}).pts||0):s},0);
+}
+function levelFor(p){let r=S.lists.levels[0]||{level:'OK',todo:''};S.lists.levels.forEach(l=>{if(p>=l.from)r=l});return r}
+function payFor(name,weekEnd){
+const L=S.lists,end=pd(weekEnd),start=new Date(end);start.setDate(start.getDate()-6);
+const rows=S.att.filter(a=>{const d=pd(a.date);return a.name===name&&d&&d>=start&&d<=end});
+const c=k=>rows.filter(a=>(L.codes[a.code]||{})[k]).length;
+const worked=c('worked'),train=c('train'),compDays=c('comp');
+const lost=S.issues.filter(i=>{const d=pd(i.date);return i.name===name&&i.type==='Compliance'&&d&&d>=start&&d<=end}).length;
+const p=person(name)||{},estes=p.via==='Estes';
+const rt=rateFor(p);
+const flat=estes?Math.min(rt.base,worked*rt.base/6):0, comp=estes?Math.min(rt.comp,Math.max(0,compDays-lost)*rt.comp/6):0, tr=estes?train*L.train:0;
+return {name,group:p.group,position:p.position||'',via:p.via,worked,train,compDays,lost,flat,comp,tr,total:flat+comp+tr,blank:rows.filter(a=>!a.code).length};
+}
+const num=v=>+String(v??'').replace(/[$,\s]/g,'')||0;
+function rateFor(p){const o=(S.overrides||{})[String(p.name||'').trim().toLowerCase()];if(o)return o;const R=S.rates||{},k=String(p.position||'').trim().toLowerCase(),L=S.lists;return R[k]||R['default']||{base:L.flatCap,comp:L.compCap}}
+const money=v=>'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+/* ===== Render ===== */
+function renderTabs(){
+document.getElementById('tabs').innerHTML=TABS.filter(([k])=>k!=='settings'||isAdmin()).map(([k,l])=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${l}</button>`).join('');
+}
+function renderWho(){
+const w=document.getElementById('who');
+if(PREVIEW){w.innerHTML='<span>Preview mode</span>';return}
+w.innerHTML=token?`<span>${esc(me)}</span><button class="btn ghost" style="color:var(--ink)" data-act="reload">Refresh</button>`:`<button data-act="signin">Sign in with Google</button>`;
+if(!token)document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">Sign in with your Google account to open attendance and the roster.</p><button class="btn red" data-act="signin">Sign in with Google</button></div>';
+}
+function render(){
+renderTabs();
+if(view.tab==='settings'&&!isAdmin())view.tab='att';
+const f={settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
+document.getElementById('app').innerHTML=f().replace(/^\s*<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>/,'<div class="phead"><h1>$1</h1><p class="sub">$2</p></div>');
+}
+
+const QUICK=['Routed','Late','Call Out','No Call / No Show'];
+const CODECLS={'Other':'off',Routed:'ok',Available:'ok',Training:'ok',Late:'warn','Call Out':'bad','No Call / No Show':'bad',Sick:'bad','Scheduled Off':'off',Vacation:'off',Appointment:'off',FMLA:'off',Terminated:'bad'};
+/* position sub-filters per group, in the order managers think about them */
+const POSORDER={FDC:['Driver','Relay Driver','Shuttle Driver','Floater','Trainee','Travel Driver','ADL - Driver','ADL - Helper','FDC Clerk'],ProHub:['ProHub Flat','ProHub Box','ProHub Helper','PRR','BOPIS'],DFS:['Driver','Floater','Trainee']};
+const POSLABEL={'ProHub Flat':'ProHub - Flat','ProHub Box':'ProHub - Box','ADL - Driver':'ADL Driver','ADL - Helper':'ADL Helper','PRR Flat':'PRR'};
+function posKey(p){const x=String(p&&p.position||'');return x==='PRR Flat'?'PRR':x}
+function attRows(){
+const d=view.date, day=S.att.filter(a=>a.date===d).map(a=>({...a,p:person(a.name)||{}}));
+const inGroup=day.filter(a=>view.show==='All'||a.p.group===view.show);
+let rows=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&(!view.pos||posKey(a.p)===view.pos));
+const leftCount=rows.filter(a=>!a.code).length;
+if(view.left)rows=rows.filter(a=>!a.code);
+if(view.q)rows=rows.filter(a=>a.name.toLowerCase().includes(view.q.toLowerCase()));
+rows.sort((x,y)=>view.sort==='start'?(mins(x.p.start)-mins(y.p.start))||x.name.localeCompare(y.name):x.name.localeCompare(y.name));
+return {day,inGroup,rows,leftCount};
+}
+function posRow(inGroup){const g=view.show;if(!POSORDER[g])return '';
+const c={};inGroup.forEach(a=>{const k=posKey(a.p)||'No position';c[k]=(c[k]||0)+1});
+const list=[...POSORDER[g].filter(k=>c[k]||g==='ProHub'||k.startsWith('ADL')),...Object.keys(c).filter(k=>!POSORDER[g].includes(k)).sort()];
+if(list.length<2&&!view.pos)return '';
+return `<div class="pips" role="group" aria-label="Positions"><span class="pl">Positions</span>
+${list.map(k=>`<button class="pip ${!view.pos||view.pos===k?'on':''}" data-pos="${esc(k)}" aria-pressed="${view.pos===k}"><i></i>${esc(POSLABEL[k]||k)}<span class="n">${c[k]||0}</span></button>`).join('')}
+${view.pos?`<button class="pipall" data-pos="*">All positions</button>`:''}</div>`}
+function rAtt(){
+const L=S.lists, d=view.date, {day,inGroup,rows,leftCount}=attRows(), dt=pd(d);
+const cnt=k=>k==='All'?day.length:day.filter(a=>a.p.group===k).length;
+const names={};day.forEach(a=>names[a.name]=(names[a.name]||0)+1);
+const isToday=d===todayStr(), pastDue=dt<pd(todayStr())||(isToday&&new Date().getHours()>=L.due);
+const blank=day.filter(a=>!a.code).length, dups=Object.values(names).filter(n=>n>1).length;
+const times={};inGroup.forEach(a=>{const k=String(a.p.start||'');times[k]=times[k]||{n:0,todo:0,night:isNight(a.p)};times[k].n++;if(!a.code)times[k].todo++});
+const tk=Object.keys(times).sort((x,y)=>mins(x)-mins(y));
+const leftHere=rows.filter(a=>!a.code).length;
+const opts=['',...CODES].map(c=>`<option value="${c}">${c||'Pick a code'}</option>`).join('');
+const w=dt.getDay(), note=w===0?'Sunday: only shuttles work tonight. Everyone else is marked Scheduled Off on their own.':w===6?'Saturday: no shuttles tonight. Shuttles are marked Scheduled Off on their own.':'';
+return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}. Tap a code for each person. Changes save as you go.</p>
+${note?`<div class="dayrule">${note}</div>`:''}
+<div class="summary">
+<div class="stat"><div class="k">On the list</div><div class="v">${day.length}</div></div>
+<div class="stat ${blank?(pastDue?'bad':'warn'):''}"><div class="k">Still to do</div><div class="v">${blank}</div></div>
+<div class="stat"><div class="k">Routed or available</div><div class="v">${day.filter(a=>a.code==='Routed'||a.code==='Available').length}</div></div>
+<div class="stat"><div class="k">Out (call out, sick, NCNS)</div><div class="v">${day.filter(a=>['Call Out','Sick','No Call / No Show'].includes(a.code)).length}</div></div>
+<div class="stat ${dups?'bad':''}"><div class="k">Entered twice</div><div class="v">${dups}</div></div>
+</div>
+<div class="bar">
+${['All','FDC','DFS','ProHub'].map(k=>`<button class="chip ${view.show===k?'on':''}" data-show="${k}">${k}<span class="n">${cnt(k)}</span></button>`).join('')}
+<button class="chip ${view.left?'on':''}" data-act="toggleLeft" aria-pressed="${view.left}" title="Hide everyone who already has a code">Only ones left<span class="n">${leftCount}</span></button>
+<span class="spacer"></span>
+<button class="chip ${view.sort==='start'?'on':''}" data-sort="start">Start time, A–Z</button>
+<button class="chip ${view.sort==='name'?'on':''}" data-sort="name">A–Z</button>
+<input class="in" type="date" id="attDate" value="${isoOf(d)}" aria-label="Date">
+<input class="in" type="search" id="attQ" placeholder="Find a name" value="${esc(view.q)}" style="width:160px">
+<button class="btn dark" data-act="addAtt">Add a person</button>
+<button class="btn red" data-act="copyEmail" title="Copies the people who are out or late in this view, ready to paste into Outlook">Copy for email</button>
+</div>
+${posRow(inGroup)}
+${tk.length>1?`<div class="pips" role="group" aria-label="Start times">
+<span class="pl">Start times</span>
+${tk.map(k=>`<button class="pip ${view.off.has(k)?'':'on'}" data-pip="${esc(k)}" aria-pressed="${!view.off.has(k)}"><i></i>${times[k].night?'Shuttle ':''}${esc(k||'No time')}<span class="n">${times[k].todo?times[k].todo+' left':'done'}</span></button>`).join('')}
+${view.off.size?`<button class="pipall" data-pip="*">Show all times</button>`:''}
+</div>`:''}
+${leftHere?`<div class="bulk"><span>${leftHere} in this view still need a code.</span><button class="btn ghost" data-act="bulkRouted">Mark these ${leftHere} Routed</button></div>`:''}
+${rows.length?'<div class="ahead"><span>Start</span><span>Position</span><span>Name</span><span>Code</span><span>Min late</span><span>Excused / Dr note</span><span>Note</span><span></span></div>':''}
+<div class="list">${rows.length?rows.map(a=>{
+const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
+return `<div class="arow ${cls} g-${esc(a.p.group||'x')}" data-row="${a.row}">
+<div class="c0s">${esc(isNight(a.p)?'Shuttle':a.p.start||'—')}</div><div class="c0p">${esc(POSLABEL[posKey(a.p)]||posKey(a.p)||'—')}</div>
+<div class="c1"><div class="nm">${esc(a.name)}</div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?' · <b style="color:var(--red)">entered twice</b>':''}</div></div>
+<div class="c3 codes">${QUICK.map(c=>`<button class="q ${a.code===c?'on '+CODECLS[c]:''}" data-q="${c}">${c==='No Call / No Show'?'NCNS':c}</button>`).join('')}
+<select class="in more ${a.code&&!QUICK.includes(a.code)?'on '+(CODECLS[a.code]||''):''}" data-f="code" aria-label="Code for ${esc(a.name)}">${(QUICK.includes(a.code)?opts:opts.replace(`value="${a.code}"`,`value="${a.code}" selected`)).replace('>Pick a code<','>More…<')}</select></div>
+<div class="c4"><input class="in" data-f="min" inputmode="numeric" placeholder="min late" value="${esc(a.min)}" ${a.code==='Late'?'':'disabled'} style="width:84px" aria-label="Minutes late"></div>
+<div class="c5 ck"><label><input type="checkbox" data-f="exc" ${a.exc?'checked':''}>Excused</label><label><input type="checkbox" data-f="doc" ${a.doc?'checked':''}>Dr note</label></div>
+<div class="c6"><input class="in" data-f="note" placeholder="Note" value="${esc(a.note)}" style="width:100%" aria-label="Note"><div class="by">${a.by?'By '+esc(a.by):''}</div></div>
+<div class="c7 st" data-st></div>
+</div>`}).join(''):'<div class="empty">Nobody here for this view.</div>'}</div>`;
+}
+
+const INC_READY=['Start date set','Started'],INC_PROC=['Applied','Background','Safety approved','Paperwork sent'];
+function incOnPeople(x){return byName(x.name)}
+const incBack=x=>String(x.dec||'').startsWith('Back in process');
+function incOpen(){return (S.inc||[]).filter(x=>!x.dec||incBack(x))}
+function mdyIso(s){const m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`:String(s||'').slice(0,10)}
+function incReady(){return incOpen().filter(x=>INC_READY.includes(x.status)&&!incOnPeople(x))}
+function incChip(){const n=incReady().length;return `<button class="chip ${view.pstat==='incoming'?'on':''}" data-pstat="incoming" style="${n?'border-color:var(--red)':''}">Incoming hires<span class="n">${n}</span></button>`}
+function rIncoming(){
+const f=view.inc||'ready',open=incOpen();
+const sets={ready:open.filter(x=>INC_READY.includes(x.status)),proc:open.filter(x=>INC_PROC.includes(x.status)),removed:open.filter(x=>x.status==='Removed'),done:(S.inc||[]).filter(x=>x.dec&&!incBack(x))};
+const list=sets[f].slice().sort((a,b)=>b.last.localeCompare(a.last)||a.name.localeCompare(b.name));
+const tag=s=>`<span class="tag ${s==='Started'?'ok':s==='Removed'?'bad':s==='Start date set'?'warn':''}">${esc(s)}</span>`;
+const act=x=>{const p=incOnPeople(x);
+if(f==='done')return `<span class="sub" style="margin:0">${esc(x.dec)}${x.by?' by '+esc(x.by):''}${x.when?' · '+esc(x.when):''}</span>`;
+if(x.status==='Removed')return p&&p.status!=='Terminated'?`<span class="tag bad">Still ${esc(p.status)} on People</span> <button class="btn ghost sm" data-person="${p.row}">Open</button> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Removed - checked">Done</button>`:`<button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Removed - checked">Clear</button>`;
+if(p)return `<span class="tag off">On People · ${esc(p.status)}</span> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Already on People">Clear</button>`;
+return `<button class="btn red sm" data-incadd="${x.row}">Add to People</button> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Not coming">Not coming</button>`};
+return `<h1>People</h1><p class="sub">New hires found in the recruiting emails (Debra, Allison, People Source). Add them when they're set to start. Nothing is added until a manager clicks.</p>
+<div class="bar">${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['all','Everyone']].map(([k,l])=>`<button class="chip" data-pstat="${k}">${l}</button>`).join('')}${incChip()}</div>
+<div class="pips" role="group" aria-label="Hiring stage"><span class="pl">Stage</span>${[['ready','Ready to add'],['proc','Still in process'],['removed','Removed'],['done','Handled']].map(([k,l])=>`<button class="pip ${f===k?'on':''}" data-incf="${k}"><i></i>${l}<span class="n">${sets[k].length}</span></button>`).join('')}</div>
+<div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Position</th><th>Group</th><th>Hired through</th><th>Location</th><th>Stage</th><th>Start date</th><th>Last email</th><th></th></tr></thead><tbody>
+${list.map(x=>`<tr><td><b>${esc(x.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(x.epos)}</div></td><td>${esc(POSLABEL[x.pos]||x.pos)}</td><td><span class="pill ${esc(x.group)}">${esc(x.group)}</span></td><td>${esc(x.via)}</td><td>${esc(x.loc)}</td><td>${tag(x.status)}${incBack(x)?' <span class="tag warn" title="'+esc(x.dec)+'">Back in process</span>':''}</td><td>${esc(x.start)}</td><td>${esc(x.last)}</td><td style="white-space:nowrap">${act(x)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Nobody here.</td></tr>'}
+</tbody></table></div>
+<p class="sub">Dave or Erik updates this list from Settings → Check hiring emails. The stage is read from the latest replies, so check it before adding.</p>`}
+async function incDecide(row,dec){const x=(S.inc||[]).find(y=>y.row===row);if(!x)return;const by=(me||'').split('@')[0];x.dec=dec;x.by=by;x.when=todayStr();
+try{if(!PREVIEW)await write([{range:`Incoming!K${row}:M${row}`,values:[[dec,by,x.when]]}])}catch(e){toast('Not saved: '+e.message)}render()}
+let incAdding=0;
+function rPeople(){
+const stats={current:p=>['Active','Offered','On leave'].includes(p.status),Terminated:p=>p.status==='Terminated',review:p=>!!p.review,all:()=>true};
+if(view.pstat==='incoming')return rIncoming();
+let ps=S.people.filter(stats[view.pstat]);
+if(view.q)ps=ps.filter(p=>p.name.toLowerCase().includes(view.q.toLowerCase()));
+const gf=grpFilter(ps);ps=gf.list;const gChips=gf.html,posChips='';
+ps.sort((a,b)=>a.name.localeCompare(b.name));
+const n=k=>S.people.filter(stats[k]).length;
+const setup=p=>[p.empId,p.login,p.samsara,p.rp,p.uniform].filter(Boolean).length;
+return `<h1>People</h1><p class="sub">One row per person, forever. Leaving only changes the status. A rehire goes back to Active on the same row.</p>
+<div class="bar">
+${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['all','Everyone']].map(([k,l])=>`<button class="chip ${view.pstat===k?'on':''}" data-pstat="${k}">${l}<span class="n">${n(k)}</span></button>`).join('')}${incChip()}
+<span class="spacer"></span>
+<input class="in" type="search" id="pQ" placeholder="Find a name" value="${esc(view.q)}" style="width:180px">
+${isAdmin()?'<button class="btn ghost" data-act="syncOpen" title="Compare People with this week\'s resource sheet">Sync with resource sheet</button>':''}
+<button class="btn red" data-act="newPerson">Add a person</button>
+</div>
+${gChips}${posChips}
+<div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Status</th><th>Group</th><th>Position</th><th>Start</th><th>Hired through</th><th>Hire date</th><th>CDL</th><th>DOT</th><th>Setup</th><th>Needs review</th></tr></thead><tbody>
+${ps.map(p=>{const s=setup(p),soon=x=>{const d=pd(x);return d&&(d-new Date())/864e5<30};
+return `<tr class="click" data-person="${p.row}"><td><b>${esc(p.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(p.id)}</div></td><td>${esc(p.status)}</td><td><span class="pill ${esc(p.group)}">${esc(p.group)}</span></td><td>${esc(p.position)}</td><td>${esc(p.start)}</td><td>${esc(p.via)}</td><td>${esc(p.hire)}</td>
+<td style="${soon(p.cdl)?'color:var(--red);font-weight:600':''}">${esc(p.cdl)}</td><td style="${soon(p.dot)?'color:var(--red);font-weight:600':''}">${esc(p.dot)}</td>
+<td><span class="pill" style="${s<5?'background:var(--yel)':''}">${s} of 5</span></td><td style="font-size:12px;color:#7A5600">${p.review?`${esc(p.review)} <button class="btn ghost sm" data-clearrev="${p.row}" title="Mark reviewed">Clear</button>`:''}</td></tr>`}).join('')}
+</tbody></table></div>`;
+}
+
+function personForm(p){
+const L=S.lists, sel=(f,list,v)=>`<select class="in" data-pf="${f}">${['',...list].map(o=>`<option ${String(o)===String(v)?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+const txt=(f,v,t='text')=>`<input class="in" data-pf="${f}" type="${t}" value="${esc(t==='date'?isoOf(v):v)}">`;
+const cb=(f,v,l)=>`<label class="cb"><input type="checkbox" data-pf="${f}" ${v?'checked':''}>${l}</label>`;
+return `<div class="dim" data-act="closeDim"><div class="drawer" data-stop>
+<h2>${p.row?esc(p.name):'Add a person'}</h2><div class="sub" style="margin:0">${esc(p.id||'New ID is given when you save')}</div>
+<div class="form">
+<label class="full">Name${txt('name',p.name||'')}</label>
+<label>Status${sel('status',L.status,p.status||'Offered')}</label>
+<label>Group${sel('group',L.group,p.group)}</label>
+<label>Position${sel('position',L.position,p.position)}</label>
+<label>Start time${sel('start',L.start,p.start)}</label>
+<label>Hired through${sel('via',L.via,p.via)}</label>
+<label>Hire date${txt('hire',p.hire||'','date')}</label>
+<label>Employee ID #${txt('empId',p.empId||'')}</label>
+<label>Driver login${txt('login',p.login||'')}</label>
+<label>CDL expires${txt('cdl',p.cdl||'','date')}</label>
+<label>DOT card expires${txt('dot',p.dot||'','date')}</label>
+<label>Days off (e.g. Sun)${txt('daysOff',p.daysOff||'')}</label>
+<label>Personal phone${txt('phone',p.phone||'')}</label>
+<label>Work phone${txt('work',p.work||'')}</label>
+<label class="full">Email${txt('email',p.email||'','email')}</label>
+<label>Emergency contact${txt('ec',p.ec||'')}</label>
+<label>Emergency phone${txt('ecPhone',p.ecPhone||'')}</label>
+<label>Uniform size${txt('uniform',p.uniform||'')}</label>
+<label>Fuel card (last 4)${txt('fuel',p.fuel||'')}</label>
+${cb('samsara',p.samsara,'Samsara set up')}${cb('rp',p.rp,'RP login set up')}
+<label>Term date${txt('term',p.term||'','date')}</label>
+<label>Term reason${sel('reason',L.reason,p.reason)}</label>
+${cb('rehire',p.rehire,'OK to rehire')}
+<label class="full">Notes<input class="in" data-pf="notes" value="${esc(p.notes||'')}"></label>
+<label class="full">Needs review <span style="font-weight:400;color:var(--mute)">(clear it when it's handled)</span><span style="display:flex;gap:8px"><input class="in" data-pf="review" value="${esc(p.review||'')}" style="flex:1"><button type="button" class="btn ghost" onclick="this.previousElementSibling.value=''">Clear</button></span></label>
+</div>
+<div class="err" id="pErr"></div>
+<div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="savePerson" data-prow="${p.row||''}">Save</button></div>
+</div></div>`;
+}
+
+function rLookup(){
+const names=S.people.slice().sort((a,b)=>a.name.localeCompare(b.name));
+if(!view.who)view.who=(names[0]||{}).name||'';
+const p=person(view.who)||{}, pts=pointsFor(view.who), lv=levelFor(pts);
+const from=new Date();from.setDate(from.getDate()-S.lists.lookback);
+const mine=S.att.filter(a=>a.name===view.who);
+const ex=mine.filter(a=>a.code&&!['Routed','Available','Scheduled Off','Training'].includes(a.code)&&pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date));
+const iss=S.issues.filter(i=>i.name===view.who).sort((a,b)=>pd(b.date)-pd(a.date));
+const days=pd(p.hire)?Math.round(((pd(p.term)||new Date())-pd(p.hire))/864e5):'';
+const c=k=>ex.filter(a=>a.code===k).length;
+const last=mine.filter(a=>a.code==='Routed'||a.code==='Available').sort((a,b)=>pd(b.date)-pd(a.date))[0];
+const exp=v=>{const d=pd(v);if(!d)return `<span class="no">Not on file</span>`;const n=Math.round((d-new Date())/864e5);
+return `${esc(v)} <span class="tag ${n<0?'bad':n<60?'warn':'ok'}">${n<0?'Expired':n<60?n+' days left':'Good'}</span>`};
+const val=v=>v?esc(v):'<span class="no">Not on file</span>';
+const tel=v=>v?`<a href="tel:${esc(String(v).replace(/[^\d+]/g,''))}">${esc(v)}</a>`:'<span class="no">Not on file</span>';
+const yn=v=>v?'<span class="tag ok">Yes</span>':'<span class="tag warn">No</span>';
+const row=(k,v)=>`<div class="fr"><dt>${k}</dt><dd>${v}</dd></div>`;
+const stCls={Active:'ok',Offered:'warn','On leave':'warn',Terminated:'bad','Never started':'bad'}[p.status]||'';
+return `<div class="lkbar"><label for="whoSel" class="lbl">Driver</label>
+<select class="in" id="whoSel" style="min-width:300px">${!view.who?'<option value="">Pick a driver</option>':''}${[['Active',x=>x.status!=='Terminated'],['Terminated',x=>x.status==='Terminated']].map(([g,f])=>{const l=names.filter(f);return l.length?`<optgroup label="${g} (${l.length})">${l.map(x=>`<option ${x.name===view.who?'selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`:''}).join('')}</select>
+<span class="spacer"></span>${p.row?`<button class="btn ghost" data-act="copyDriver">Copy for email</button><button class="btn dark" data-person="${p.row}">Edit this person</button>`:''}</div>
+${!p.name?'<div class="empty">Pick a driver.</div>':`
+<section class="hero card">
+<div class="hl"><div class="av">${esc((p.name||'?').split(' ').map(w=>w[0]).slice(0,2).join(''))}</div>
+<div><h1>${esc(p.name)}</h1>
+<div class="hm"><span class="tag ${stCls}">${esc(p.status||'')}</span><span class="pill ${esc(p.group)}">${esc(p.group||'')}</span><span>${esc(p.position||'')}</span><span>${isNight(p)?'Shuttle · ':''}${esc(p.start||'')}</span><span>${esc(p.via||'')}</span></div></div></div>
+<div class="hp"><div class="k">Points, last ${S.lists.lookback} days</div><div class="big">${pts.toFixed(1)}</div><span class="lv ${esc(lv.level)}">${esc(lv.level)}</span></div>
+</section>
+${lv.todo&&pts>=1.5?`<div class="todo"><b>Next step:</b> ${esc(lv.todo)}</div>`:''}
+<div class="grid3">
+<section class="card blk"><h3>Contact</h3><dl>
+${row('Personal phone',tel(p.phone))}${row('Work phone',tel(p.work))}${row('Email',p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`:'<span class="no">Not on file</span>')}
+</dl><h3 class="mt">Emergency contact</h3><dl>${row('Name',val(p.ec))}${row('Phone',tel(p.ecPhone))}</dl></section>
+<section class="card blk"><h3>Job</h3><dl>
+${row('Employee ID #',val(p.empId))}${row('Driver login',val(p.login))}${row('Hire date',val(p.hire))}${row('Time with us',days!==''?days+' days':'<span class="no">—</span>')}
+${row('Days off',val(p.daysOff))}${row('Last day worked',last?esc(last.date):'<span class="no">None on file</span>')}
+${p.status==='Terminated'?row('Term date',val(p.term))+row('Term reason',val(p.reason))+row('OK to rehire',p.rehire?'Yes':'No'):''}
+</dl></section>
+<section class="card blk"><h3>License and setup</h3><dl>
+${row('CDL expires',exp(p.cdl))}${row('DOT card expires',exp(p.dot))}${row('Samsara set up',yn(p.samsara))}${row('RP login set up',yn(p.rp))}
+${row('Fuel card',p.fuel?'•••• '+esc(p.fuel):'<span class="no">Not on file</span>')}${row('Uniform size',val(p.uniform))}
+</dl></section>
+</div>
+${p.notes||p.review?`<section class="card blk"><h3>Notes</h3>${p.notes?`<p class="note">${esc(p.notes)}</p>`:''}${p.review?`<p class="note warn">Needs review: ${esc(p.review)}</p>`:''}</section>`:''}
+<section class="card blk"><h3>Attendance, last ${S.lists.lookback} days</h3>
+<div class="cnts">${[['Late',c('Late')],['Call out',c('Call Out')],['No call / no show',c('No Call / No Show')],['Sick',c('Sick')],['Other days out',ex.length-c('Late')-c('Call Out')-c('No Call / No Show')-c('Sick')]].map(([k,v])=>`<div class="cnt ${v?'has':''}"><b>${v}</b><span>${k}</span></div>`).join('')}</div>
+<div class="meter" style="margin:14px 0 4px"><i style="width:${Math.min(100,pts/6*100)}%"></i></div>
+<div class="scale"><span>0 OK</span><span>1.5 Watch</span><span>3 Coaching</span><span>4 Verbal</span><span>5 Written</span><span>6 Final</span></div>
+<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Code</th><th>Excused</th><th>Points</th><th>Note</th></tr></thead><tbody>
+${ex.map(a=>`<tr><td>${esc(a.date)}</td><td><span class="tag ${CODECLS[a.code]||''}">${esc(a.code)}</span></td><td>${a.exc?'Yes':''}</td><td>${a.exc?0:((S.lists.codes[a.code]||{}).pts||0)}</td><td class="nt">${esc(a.note)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Nothing out of the ordinary this year</td></tr>'}</tbody></table></div></section>
+<section class="card blk"><h3>Driver issues and compliance</h3>
+<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Type</th><th>What happened</th><th>Action</th><th>Status</th></tr></thead><tbody>
+${iss.map(i=>`<tr><td>${esc(i.date)}</td><td>${esc(i.type)}</td><td class="nt">${esc(i.what)}</td><td>${esc(i.action)}</td><td>${i.open==='Open'?'<span class="tag warn">Open</span>':'<span class="tag">Closed</span>'}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No issues logged</td></tr>'}</tbody></table></div></section>`}`;
+}
+
+function rIssues(){
+let is=S.issues.filter(i=>view.istat==='All'||i.open===view.istat||(view.istat==='Compliance'&&i.type==='Compliance'));
+if(view.q)is=is.filter(i=>i.name.toLowerCase().includes(view.q.toLowerCase()));
+is.sort((a,b)=>pd(b.date)-pd(a.date));
+return `<h1>Driver Issues</h1><p class="sub">Driver issues and compliance in one log. A compliance entry takes that day's compliance pay. Claims stay in Idelic.</p>
+<div class="bar">${['Open','Closed','Compliance','All'].map(k=>`<button class="chip ${view.istat===k?'on':''}" data-istat="${k}">${k}</button>`).join('')}
+<span class="spacer"></span><input class="in" type="search" id="iQ" placeholder="Find a name" value="${esc(view.q)}" style="width:180px"><button class="btn red" data-act="newIssue">Log an issue</button></div>
+<div class="card scroll"><table class="t"><thead><tr><th>Date</th><th>Name</th><th>Type</th><th>What happened</th><th>Action</th><th>Manager</th><th>Status</th><th></th></tr></thead><tbody>
+${is.map(i=>`<tr><td>${esc(i.date)}</td><td><b>${esc(i.name)}</b></td><td><span class="tag ${i.type==='Compliance'?'bad':''}">${esc(i.type)}</span></td><td class="nt" style="max-width:420px">${esc(i.what)}</td><td>${esc(i.action)}</td><td>${esc(i.mgr)}</td>
+<td>${i.open==='Open'?`<span class="tag warn">Open</span> <button class="btn ghost sm" data-close="${i.row}">Close it</button>`:'<span class="tag">Closed</span>'}</td><td><button class="btn ghost sm" data-issue="${i.row}">Edit</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nothing here.</td></tr>'}</tbody></table></div>`;
+}
+function issueForm(it){
+it=it||{};
+const L=S.lists, names=S.people.filter(p=>p.status!=='Terminated'||p.name===it.name).map(p=>p.name).sort();
+const sel=(f,list,v)=>`<select class="in" data-if="${f}">${['',...list].map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+return `<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>${it.row?'Edit issue':'Log an issue'}</h2>
+<div class="form"><label>Date<input class="in" type="date" data-if="date" value="${isoOf(it.date||todayStr())}"></label>
+<label>Name${sel('name',names,it.name||'')}</label><label>Type${sel('type',L.itype,it.type||'Driver issue')}</label><label>Action taken${sel('action',L.action,it.action||'')}</label>
+<label class="full">What happened<input class="in" data-if="what" value="${esc(it.what||'')}"></label><label>Manager${sel('mgr',L.managers,it.mgr||'')}</label><label>Status${sel('open',L.oc,it.open||'Open')}</label></div>
+<div class="err" id="iErr"></div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="saveIssue" data-irow="${it.row||''}">Save</button></div></div></div>`;
+}
+
+function rPoints(){
+const act=S.people.filter(p=>p.status==='Active'||p.status==='On leave').map(p=>{const pts=pointsFor(p.name),lv=levelFor(pts);
+const last=S.att.filter(a=>a.name===p.name&&!a.exc&&(S.lists.codes[a.code]||{}).pts>0).map(a=>pd(a.date)).sort((a,b)=>b-a)[0];
+return {p,pts,lv,last}}).sort((a,b)=>b.pts-a.pts||a.p.name.localeCompare(b.p.name));
+const show=view.pts==='all'?act:act.filter(x=>x.pts>=3);
+return `<h1>Points</h1><p class="sub">Last ${S.lists.lookback} days. Only unexcused Late (0.5), Call Out (1) and No Call / No Show (1) count.</p>
+<div class="summary">${S.lists.levels.slice().reverse().map(l=>{const n=act.filter(x=>levelFor(x.pts).level===l.level).length;return `<div class="stat lvl-${esc(l.level)}"><div class="k">${esc(l.level)}${l.from?' ('+l.from+'+)':''}</div><div class="v">${n}</div></div>`}).join('')}</div>
+<div class="bar"><button class="chip ${view.pts!=='all'?'on':''}" data-pts="need">Needs action (Coaching or higher)<span class="n">${act.filter(x=>x.pts>=3).length}</span></button><button class="chip ${view.pts==='all'?'on':''}" data-pts="all">Everyone<span class="n">${act.length}</span></button></div>
+<div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Group</th><th>Points</th><th>Level</th><th>What to do</th><th>Last occurrence</th></tr></thead><tbody>
+${show.map(x=>`<tr class="click" data-look="${esc(x.p.name)}"><td><b>${esc(x.p.name)}</b></td><td><span class="pill ${esc(x.p.group)}">${esc(x.p.group)}</span></td><td><b>${x.pts.toFixed(1)}</b></td><td><span class="lv ${esc(x.lv.level)}">${esc(x.lv.level)}</span></td><td>${esc(x.lv.todo)}</td><td>${x.last?fd(x.last):''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+function grpFilter(base){
+let list=base;if(view.pg)list=list.filter(p=>p.group===view.pg);const pgList=list;
+if(view.ppos)list=list.filter(p=>(posKey(p)||'No position')===view.ppos);
+let html=`<div class="pips" role="group" aria-label="Group"><span class="pl">Group</span>${['FDC','ProHub','DFS'].map(g=>`<button class="pip ${!view.pg||view.pg===g?'on':''}" data-pg="${g}" aria-pressed="${view.pg===g}"><i></i>${g}<span class="n">${base.filter(p=>p.group===g).length}</span></button>`).join('')}${view.pg?'<button class="pipall" data-pg="*">All groups</button>':''}</div>`;
+if(view.pg&&POSORDER[view.pg]){const c={};pgList.forEach(p=>{const k=posKey(p)||'No position';c[k]=(c[k]||0)+1});
+const keys=[...POSORDER[view.pg].filter(k=>c[k]),...Object.keys(c).filter(k=>!POSORDER[view.pg].includes(k)).sort()];
+if(keys.length>1||view.ppos)html+=`<div class="pips" role="group" aria-label="Positions"><span class="pl">Positions</span>${keys.map(k=>`<button class="pip ${!view.ppos||view.ppos===k?'on':''}" data-ppos="${esc(k)}" aria-pressed="${view.ppos===k}"><i></i>${esc(POSLABEL[k]||k)}<span class="n">${c[k]||0}</span></button>`).join('')}${view.ppos?'<button class="pipall" data-ppos="*">All positions</button>':''}</div>`}
+return {list,html}}
+function rPay(){
+const end=pd(view.week), start=new Date(end);start.setDate(start.getDate()-6);
+const names=[...new Set(S.att.filter(a=>{const d=pd(a.date);return d&&d>=start&&d<=end}).map(a=>a.name))].sort();
+const allRows=names.map(n=>payFor(n,view.week));const gf=grpFilter(allRows),rows=gf.list;
+const est=rows.filter(r=>r.via==='Estes'),tot=est.reduce((s,r)=>s+r.total,0),blank=rows.reduce((s,r)=>s+r.blank,0);
+return `<h1>Weekly Pay</h1><p class="sub">Worked out from Attendance and Driver Issues. Nobody types pay in.</p>
+<div class="bar"><label style="font-size:13px;color:var(--mute)">Week ending (Saturday) <input class="in" type="date" id="payWeek" value="${isoOf(view.week)}"></label><span class="spacer"></span>
+${blank?`<span style="font-size:13px;color:var(--red2);font-weight:600">Fix the ${blank} blank codes before you send this.</span>`:''}<button class="btn red" data-act="exportPay">Export for payroll (Excel)</button></div>
+${gf.html}
+<div class="summary"><div class="stat"><div class="k">Estes pay total</div><div class="v">${money(tot)}</div></div><div class="stat"><div class="k">People paid by Estes</div><div class="v">${est.length}</div></div>
+<div class="stat"><div class="k">People Source counted</div><div class="v">${rows.filter(r=>r.via==='People Source').length}</div></div><div class="stat ${blank?'bad':''}"><div class="k">Blank codes to fix first</div><div class="v">${blank}</div></div></div>
+<div class="card scroll"><table class="t pay"><thead><tr><th>Name</th><th>Position</th><th>Group</th><th>Hired through</th><th>Days worked</th><th>Training days</th><th>Compliance lost</th><th>Flat</th><th>Compliance</th><th>Training</th><th>Total</th><th>Blank codes</th></tr></thead><tbody>
+${rows.map(r=>`<tr class="${r.blank?'flag':''}"><td><b>${esc(r.name)}</b></td><td>${esc(r.position)}</td><td><span class="pill ${esc(r.group)}">${esc(r.group)}</span></td><td>${esc(r.via)}</td><td>${r.worked}</td><td>${r.train}</td><td>${r.lost}</td>
+${r.via==='Estes'?`<td>${money(r.flat)}</td><td>${money(r.comp)}</td><td>${money(r.tr)}</td><td><b>${money(r.total)}</b></td>`:`<td colspan="4" style="color:var(--mute)">${r.via==='People Source'?'Counted here, paid by People Source':'Not on Estes pay'}</td>`}<td>${r.blank?`<span class="tag bad">${r.blank}</span>`:''}</td></tr>`).join('')}</tbody>
+<tfoot><tr><td>Total</td><td></td><td></td><td></td><td>${rows.reduce((x,r)=>x+r.worked,0)}</td><td>${rows.reduce((x,r)=>x+r.train,0)}</td><td>${rows.reduce((x,r)=>x+r.lost,0)}</td><td>${money(est.reduce((x,r)=>x+r.flat,0))}</td><td>${money(est.reduce((x,r)=>x+r.comp,0))}</td><td>${money(est.reduce((x,r)=>x+r.tr,0))}</td><td>${money(tot)}</td><td>${blank||''}</td></tr></tfoot></table></div>`;
+}
+
+/* ===== Copy for attendance email ===== */
+async function copyEmail(){
+const {rows}=attRows(), sched=rows.filter(a=>a.code!=='Scheduled Off');
+const here=sched.filter(a=>['Routed','Available','Late','Training'].includes(a.code)).length;
+const out=sched.filter(a=>!['Routed','Available','Training'].includes(a.code))
+.sort((x,y)=>(mins(x.p.start)-mins(y.p.start))||x.name.localeCompare(y.name));
+const grp=(view.show==='All'?'':view.show+' ')+(view.pos?(POSLABEL[view.pos]||view.pos)+' ':'');
+const now=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const head=`${grp}${here} of ${sched.length} @ ${now}`;
+const col={Late:'#FFB81C','Call Out':'#C8102E','No Call / No Show':'#C8102E',Sick:'#F6C9CF'};
+const td='padding:6px 10px;border:1px solid #D5D1CA;font:13px Calibri,Arial,sans-serif;';
+const th=td+'background:#FFB81C;color:#2B2B2B;font-weight:bold;border-bottom:2px solid #2B2B2B;text-align:left;';
+const body=out.map((a,i)=>{const c=a.code||'No code yet',bg=col[a.code]||(a.code?'#E6E4E0':'#FBE3E6'),fg=(a.code==='Call Out'||a.code==='No Call / No Show')?'#fff':'#2B2B2B';
+const note=[a.code==='Late'&&a.min?a.min+' min late':'',a.note].filter(Boolean).join(' - ');
+return `<tr style="background:${i%2?'#F7F5F1':'#fff'}"><td style="${td}">${esc(d2(a))}</td><td style="${td}">${esc(POSLABEL[posKey(a.p)]||posKey(a.p))}</td><td style="${td}"><b>${esc(a.name)}</b></td><td style="${td}background:${bg};color:${fg};font-weight:bold;">${esc(c)}</td><td style="${td}">${a.exc?'Yes':a.code?'No':''}${a.doc?' (Dr note)':''}</td><td style="${td}">${esc(note)}</td></tr>`}).join('');
+function d2(a){return `${a.p.group||''} @ ${isNight(a.p)?'Shuttle ':''}${a.p.start||''}`}
+const html=`<div style="font:14px Calibri,Arial,sans-serif;color:#2B2B2B"><p style="font-size:16px;margin:0 0 8px"><b>${esc(head)}</b></p>${out.length?`<table style="border-collapse:collapse"><tr><th style="${th}">Start</th><th style="${th}">Position</th><th style="${th}">Name</th><th style="${th}">Code</th><th style="${th}">Excused</th><th style="${th}">Note</th></tr>${body}</table>`:'<p>Everyone is in.</p>'}</div>`;
+const text=head+'\n'+out.map(a=>`${d2(a)}\t${POSLABEL[posKey(a.p)]||posKey(a.p)}\t${a.name}\t${a.code||'No code yet'}\t${a.exc?'Excused':''}\t${a.note||''}`).join('\n');
+try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})])}
+catch(e){const box=document.createElement('div');box.contentEditable='true';box.style.cssText='position:fixed;left:-9999px';box.innerHTML=html;document.body.appendChild(box);const r=document.createRange();r.selectNodeContents(box);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);document.execCommand('copy');sel.removeAllRanges();box.remove()}
+toast(`Copied: ${head} · ${out.length} out or late. Paste into your email.`);
+}
+
+/* ===== Export (styled Excel) ===== */
+function loadExcelJS(){return window.ExcelJS?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('Could not load the Excel tool'));document.head.appendChild(sc)})}
+async function exportPay(){
+toast('Building the Excel file…');
+try{await loadExcelJS()}catch(e){toast(e.message);return}
+const end=pd(view.week),start=new Date(end);start.setDate(start.getDate()-6);
+const names=[...new Set(S.att.filter(a=>{const d=pd(a.date);return d&&d>=start&&d<=end}).map(a=>a.name))]
+.sort((x,y)=>{const a=person(x)||{},b=person(y)||{};return (a.group||'').localeCompare(b.group||'')||x.localeCompare(y)});
+const days=[];for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);days.push(fd(d))}
+const rows=names.map(n=>({n,r:payFor(n,view.week),p:person(n)||{},by:days.map(d=>(S.att.find(a=>a.name===n&&a.date===d)||{}).code||'')}));
+const est=rows.filter(x=>x.r.via==='Estes'), blank=rows.reduce((s,x)=>s+x.r.blank,0);
+const C={red:'FFC8102E',gold:'FFFFB81C',ink:'FF2B2B2B',band:'FFF7F5F1',line:'FFE3E0DA',pink:'FFFBE3E6',grn:'FFDCEFE0',gry:'FFE6E4E0'};
+const fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}});
+const thin={style:'thin',color:{argb:C.line}};
+const wb=new ExcelJS.Workbook();wb.creator='640 Operations hub';
+const ws=wb.addWorksheet('Weekly Pay',{views:[{state:'frozen',xSplit:1,ySplit:6,showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
+const head=['Name','Emp ID','Position','Group','Hired through',...days.map(d=>pd(d).toLocaleDateString('en-US',{weekday:'short'})+'\n'+d.replace(/\/\d{4}$/,'')),'Days\nworked','Training\ndays','Compliance\nlost','Flat pay','Compliance\npay','Training\npay','Total pay','Blank\ncodes'];
+const N=head.length;
+[24,10,15,9,15,10,10,10,10,10,10,10,9,9,11,12,12,11,13,8].forEach((w,i)=>ws.getColumn(i+1).width=w);
+ws.mergeCells(1,1,1,N);const t=ws.getCell(1,1);t.value='640 Dallas  |  Weekly Pay';t.font={size:18,bold:true,color:{argb:'FFFFFFFF'}};t.fill=fill(C.ink);t.alignment={vertical:'middle',indent:1};ws.getRow(1).height=34;
+ws.mergeCells(2,1,2,N);const t2=ws.getCell(2,1);t2.value='Week of '+fd(start)+' to '+view.week+'   •   Exported '+new Date().toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})+(me&&me!=='preview'?'   •   by '+me:'');t2.font={size:10,color:{argb:'FF2B2B2B'}};t2.fill=fill(C.gold);t2.alignment={indent:1,vertical:'middle'};ws.getRow(2).height=20;
+const sum=[['Estes pay total',est.reduce((s,x)=>s+x.r.total,0),'"$"#,##0.00'],['Paid by Estes',est.length,'0'],['People Source',rows.filter(x=>x.r.via==='People Source').length,'0'],['Blank codes',blank,'0']];
+sum.forEach(([k,v,f],i)=>{const c1=1+i*3;ws.mergeCells(4,c1,4,c1+2);ws.mergeCells(5,c1,5,c1+2);
+const bad=i===3&&blank;
+const a=ws.getCell(4,c1);a.value=k;a.font={size:9,color:{argb:'FF6B6B6B'}};a.border={top:{style:'thick',color:{argb:bad?C.red:C.gold}}};a.alignment={indent:1};
+const b=ws.getCell(5,c1);b.value=v;b.numFmt=f;b.font={size:16,bold:true,color:{argb:bad?C.red:C.ink}};b.alignment={horizontal:'left',indent:1}});
+ws.getRow(4).height=16;ws.getRow(5).height=24;
+const hr=ws.getRow(6);hr.values=head;hr.height=34;
+hr.eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'},size:10};c.fill=fill(C.ink);c.alignment={vertical:'middle',horizontal:'center',wrapText:true};c.border={bottom:{style:'medium',color:{argb:C.gold}}}});
+hr.getCell(1).alignment={vertical:'middle',horizontal:'left',indent:1};
+const codeFill={Routed:C.grn,Available:C.grn,Training:C.grn,Late:C.gold,'Call Out':C.red,'No Call / No Show':C.red,Sick:C.pink,'Scheduled Off':C.gry,Vacation:C.gry,Appointment:C.gry,FMLA:C.gry};
+const short={'No Call / No Show':'NCNS','Scheduled Off':'Off'};
+let r=7,grp='',band=0;
+rows.forEach(x=>{
+if(x.r.group!==grp){grp=x.r.group;ws.mergeCells(r,1,r,N);const g=ws.getCell(r,1);g.value=grp||'No group';g.font={bold:true,color:{argb:C.red},size:11};g.border={bottom:{style:'thin',color:{argb:C.red}}};g.alignment={indent:1,vertical:'bottom'};ws.getRow(r).height=24;r++;band=0}
+const es=x.r.via==='Estes';
+const row=ws.getRow(r);row.values=[x.n,x.p.empId||'',x.p.position||'',x.r.group||'',x.r.via||'',...x.by.map(c=>short[c]||c),x.r.worked,x.r.train,x.r.lost,es?x.r.flat:null,es?x.r.comp:null,es?x.r.tr:null,es?x.r.total:null,x.r.blank||null];
+row.height=20;
+for(let ci=1;ci<=N;ci++){const c=row.getCell(ci);c.border={bottom:thin};c.alignment={vertical:'middle',horizontal:ci<=5?'left':'center'};if(band%2)c.fill=fill(C.band)}
+row.getCell(1).font={bold:true};row.getCell(1).alignment={vertical:'middle',indent:1};
+x.by.forEach((c,k)=>{const cell=row.getCell(6+k);if(codeFill[c]){cell.fill=fill(codeFill[c]);if(c==='Call Out'||c==='No Call / No Show')cell.font={bold:true,color:{argb:'FFFFFFFF'}}}else if(!c)cell.fill=fill(C.pink)});
+for(let k=16;k<=19;k++){const c=row.getCell(k);c.numFmt='"$"#,##0.00';c.alignment={vertical:'middle',horizontal:'right'}}
+row.getCell(19).font={bold:true};
+if(!es){ws.mergeCells(r,16,r,19);const c=row.getCell(16);c.value=x.r.via==='People Source'?'Paid by People Source':'Not on Estes pay';c.font={italic:true,color:{argb:'FF6B6B6B'}};c.alignment={horizontal:'center',vertical:'middle'}}
+if(x.r.blank)row.getCell(20).font={bold:true,color:{argb:C.red}};
+r++;band++});
+const tr=ws.getRow(r);tr.values=['Total','','','','','','','','','','','',rows.reduce((s,x)=>s+x.r.worked,0),rows.reduce((s,x)=>s+x.r.train,0),rows.reduce((s,x)=>s+x.r.lost,0),est.reduce((s,x)=>s+x.r.flat,0),est.reduce((s,x)=>s+x.r.comp,0),est.reduce((s,x)=>s+x.r.tr,0),est.reduce((s,x)=>s+x.r.total,0),blank||null];
+tr.height=24;for(let ci=1;ci<=N;ci++){const c=tr.getCell(ci);c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill=fill(C.ink);c.border={top:{style:'medium',color:{argb:C.gold}}};c.alignment={vertical:'middle',horizontal:ci>=16&&ci<=19?'right':(ci===1?'left':'center'),indent:ci===1?1:0};if(ci>=16&&ci<=19)c.numFmt='"$"#,##0.00'}
+tr.getCell(19).font={bold:true,color:{argb:C.gold},size:12};
+r+=2;ws.getCell(r,1).value='Code colors';ws.getCell(r,1).font={bold:true,size:9};ws.getCell(r,1).alignment={indent:1};
+[['Worked',C.grn],['Late',C.gold],['Call out / NCNS',C.red],['Sick',C.pink],['Off / vacation',C.gry],['Blank: needs a code',C.pink]].forEach(([k,c],i)=>{const c1=2+i*3;ws.mergeCells(r,c1,r,c1+1);const cell=ws.getCell(r,c1);cell.value=k;cell.fill=fill(c);cell.font={size:9,bold:c===C.red,color:{argb:c===C.red?'FFFFFFFF':'FF2B2B2B'}};cell.alignment={horizontal:'center'}});
+const buf=await wb.xlsx.writeBuffer();
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+a.download='640 Weekly Pay WE '+view.week.replace(/\//g,'-')+'.xlsx';document.body.appendChild(a);a.click();a.remove();toast('Exported');
+}
+
+/* ===== Saving ===== */
+const pending={};
+function saveAtt(rowNum){
+const a=S.att.find(x=>x.row===rowNum); if(!a)return;
+clearTimeout(pending[rowNum]);
+const el=document.querySelector(`.arow[data-row="${rowNum}"] [data-st]`); if(el){el.textContent='…';el.className='c7 st'}
+pending[rowNum]=setTimeout(async()=>{
+try{a.by=me.split('@')[0]; await write([{range:`Attendance!E${rowNum}:J${rowNum}`,values:[[a.code,a.code==='Late'?a.min:'',a.exc,a.doc,a.note,a.by]]}]);
+if(el){el.textContent='✓';el.className='c7 st ok'}}catch(e){if(el){el.textContent='!';el.className='c7 st bad'};toast('Not saved: '+e.message)}
+},500);
+}
+/* Marking someone Terminated in attendance also closes them out on People, so they drop off future days */
+async function termFromAtt(a,quiet){const p=person(a.name);if(!p)return;
+const first=p.status!=='Terminated';p.status='Terminated';if(!p.term||first)p.term=a.date;if(a.note)p.reason=a.note;
+const by=(me||'').split('@')[0],stamp=`Terminated in Attendance ${a.date}${by?' by '+by:''}${a.note?': '+a.note:''}`;
+if(first)p.notes=p.notes?p.notes+' | '+stamp:stamp;
+try{if(!PREVIEW)await write([{range:`People!C${p.row}`,values:[['Terminated']]},{range:`People!K${p.row}:L${p.row}`,values:[[p.term,p.reason||'']]},{range:`People!Z${p.row}`,values:[[p.notes||'']]}]);
+if(!quiet)toast(first?`${p.name} is now Terminated on People (last day ${p.term})${a.note?'':'. Type the reason in the note and it goes to People too.'}`:`Reason saved to People for ${p.name}`)}catch(e){toast('People not updated: '+e.message)}}
+async function addNewPerson(){
+const v=id=>document.getElementById(id).value.trim(), err=document.getElementById('nwErr');
+const name=v('nwName').replace(/\s+/g,' '), group=v('nwGroup'), position=v('nwPos'), start=v('nwStart'), via=v('nwVia');
+if(name.split(' ').length<2)return err.textContent='Enter a first and last name.';
+if(S.people.some(x=>x.name.toLowerCase()===name.toLowerCase()))return err.textContent='That name is already on People. Pick them from the list above.';
+const id='P-'+String(Math.max(0,...S.people.map(x=>+String(x.id).replace(/\D/g,'')||0))+1).padStart(4,'0'), hire=todayStr();
+let row; if(!PREVIEW){const [col]=await batchGet(['People!B2:B']);row=col.length+2}else row=Math.max(1,...S.people.map(x=>x.row))+1;
+try{ if(!PREVIEW)await write([{range:`People!A${row}:J${row}`,values:[[id,name,'Active',group,position,start,via,'','',hire]]},{range:`People!AA${row}:AB${row}`,values:[['New hire added from Attendance - finish their info',crypto.randomUUID()]]}]) }
+catch(e){return err.textContent='Not saved: '+e.message}
+S.people.push({row,id,name,status:'Active',group,position,start,via,hire,review:'New hire added from Attendance - finish their info'});
+closeDim(); await addAttRow(name);
+}
+async function addAttRow(name){
+const d=view.date;
+let r;
+if(PREVIEW)r=Math.max(2,...S.att.map(a=>a.row))+1;
+else{const [col]=await batchGet(['Attendance!B3:B']); r=Math.max(col.length+2,...S.att.map(a=>a.row))+1;
+await write([{range:`Attendance!A${r}:B${r}`,values:[[d,name]]},{range:`Attendance!J${r}`,values:[[me.split('@')[0]]]}]);}
+S.att.push({row:r,date:d,name,code:'',min:'',exc:false,doc:false,note:'',by:me});
+toast(name+' added'); render();
+}
+async function savePerson(rowNum){
+const g=f=>{const e=document.querySelector(`[data-pf="${f}"]`);return e.type==='checkbox'?e.checked:e.type==='date'?fromIso(e.value):e.value.trim()};
+const p={name:g('name'),status:g('status'),group:g('group'),position:g('position'),start:g('start'),via:g('via'),hire:g('hire'),empId:g('empId'),login:g('login'),cdl:g('cdl'),dot:g('dot'),daysOff:g('daysOff'),phone:g('phone'),work:g('work'),email:g('email'),ec:g('ec'),ecPhone:g('ecPhone'),uniform:g('uniform'),fuel:g('fuel'),samsara:g('samsara'),rp:g('rp'),term:g('term'),reason:g('reason'),rehire:g('rehire'),notes:g('notes'),review:g('review')};
+const err=document.getElementById('pErr');
+if(!p.name||!p.status||!p.group)return err.textContent='Name, status and group are required.';
+if(p.status==='Terminated'&&(!p.term||!p.reason))return err.textContent='A termination needs a term date and a term reason.';
+if(p.fuel&&!/^\d{4}$/.test(p.fuel))return err.textContent='Fuel card: last 4 digits only.';
+if(!rowNum&&S.people.some(x=>x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='That name is already on People. Open their row instead (a rehire keeps the same row).';
+let row=rowNum, existing=S.people.find(x=>x.row===rowNum);
+let id=existing?existing.id:'P-'+String(Math.max(0,...S.people.map(x=>+String(x.id).replace(/\D/g,'')||0))+1).padStart(4,'0');
+if(!row){ if(!PREVIEW){const [col]=await batchGet(['People!B2:B']);row=col.length+2}else row=Math.max(1,...S.people.map(x=>x.row))+1 }
+const left=[id,p.name,p.status,p.group,p.position,p.start,p.via,p.empId?"'"+p.empId:'',p.login,p.hire,p.term,p.reason,p.rehire,p.cdl,p.dot,p.daysOff,p.phone];
+const data=[{range:`People!A${row}:X${row}`,values:[[...left,p.email,p.ec,p.ecPhone,p.uniform,p.fuel?"'"+p.fuel:'',p.samsara,p.rp]]},{range:`People!Z${row}:AA${row}`,values:[[p.notes,p.review]]},{range:`People!AC${row}`,values:[[p.work]]}];
+if(!existing)data.push({range:`People!AB${row}`,values:[[crypto.randomUUID()]]});
+try{await write(data)}catch(e){return err.textContent='Not saved: '+e.message}
+const np={...(existing||{}),...p,row,id}; if(existing)Object.assign(existing,np);else S.people.push(np);
+if(!existing&&incAdding){const ir=incAdding;incAdding=0;await incDecide(ir,'Added to People as '+p.status)}
+closeDim(); toast('Saved'); render();
+}
+async function saveIssue(editRow){
+const g=f=>{const e=document.querySelector(`[data-if="${f}"]`);return e.type==='date'?fromIso(e.value):e.value.trim()};
+const i={date:g('date'),name:g('name'),type:g('type'),what:g('what'),action:g('action'),mgr:g('mgr'),open:g('open')};
+if(!i.date||!i.name||!i.type||!i.what)return document.getElementById('iErr').textContent='Date, name, type and what happened are required.';
+const old=editRow?S.issues.find(x=>x.row===editRow):null;
+let row=editRow; if(!row){ if(!PREVIEW){const [col]=await batchGet(["'Driver Issues'!B2:B"]);row=col.length+2}else row=Math.max(1,...S.issues.map(x=>x.row))+1 }
+const closed=i.open==='Closed'?((old&&old.closed)||i.date):'';
+try{await write([{range:`'Driver Issues'!A${row}:B${row}`,values:[[i.date,i.name]]},{range:`'Driver Issues'!D${row}:I${row}`,values:[[i.type,i.what,i.action,i.mgr,i.open,closed]]}])}catch(e){return document.getElementById('iErr').textContent='Not saved: '+e.message}
+if(old)Object.assign(old,i,{closed}); else S.issues.push({...i,row,closed}); closeDim(); toast(old?'Saved':'Logged'); render();
+}
+async function closeIssue(row){
+const i=S.issues.find(x=>x.row===row); const d=todayStr();
+try{await write([{range:`'Driver Issues'!H${row}:I${row}`,values:[['Closed',d]]}]);i.open='Closed';i.closed=d;toast('Closed');render()}catch(e){toast('Not saved: '+e.message)}
+}
+function closeDim(){document.querySelectorAll('.dim').forEach(x=>x.remove())}
+function openDim(html){document.body.insertAdjacentHTML('beforeend',html)}
+
+/* ===== Events ===== */
+
+/* ===== Copy one driver's info for an email ===== */
+async function copyHtml(html,text){
+try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})])}
+catch(e){const box=document.createElement('div');box.contentEditable='true';box.style.cssText='position:fixed;left:-9999px';box.innerHTML=html;document.body.appendChild(box);const r=document.createRange();r.selectNodeContents(box);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);document.execCommand('copy');sel.removeAllRanges();box.remove()}
+}
+async function copyDriver(){
+const p=person(view.who);if(!p)return;
+const pts=pointsFor(p.name),lv=levelFor(pts),from=new Date();from.setDate(from.getDate()-S.lists.lookback);
+const ex=S.att.filter(a=>a.name===p.name&&a.code&&!['Routed','Available','Scheduled Off','Training'].includes(a.code)&&pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date));
+const iss=S.issues.filter(i=>i.name===p.name&&String(i.open).toLowerCase()!=='closed').sort((a,b)=>pd(b.date)-pd(a.date));
+const days=pd(p.hire)?Math.round(((pd(p.term)||new Date())-pd(p.hire))/864e5)+' days':'';
+const td='padding:5px 10px;border:1px solid #D9D5CE;font:14px Calibri,Arial,sans-serif;vertical-align:top;';
+const sec=t=>`<tr><td colspan="2" style="${td}background:#FFB81C;color:#2B2B2B;font-weight:bold;border-bottom:2px solid #2B2B2B;">${esc(t)}</td></tr>`;
+const row=(k,v)=>v===''||v==null?'':`<tr><td style="${td}color:#6B6B6B;width:170px;">${esc(k)}</td><td style="${td}">${esc(v)}</td></tr>`;
+const lines=[];const R=(k,v)=>{if(v!==''&&v!=null)lines.push(k+': '+v);return row(k,v)};
+const T=t=>{lines.push('','== '+t+' ==');return sec(t)};
+let h=T('Driver')+R('Name',p.name)+R('Status',p.status+(p.status==='Terminated'&&p.term?' ('+p.term+')':''))+R('Group',p.group)+R('Position',p.position)+R('Start time',isNight(p)?'Shuttle '+p.start:p.start)+R('Hired through',p.via)+R('Employee ID #',p.empId)+R('Driver login',p.login)+R('Hire date',p.hire)+R('Time with us',days);
+h+=T('Contact');{const c=R('Personal phone',p.phone)+R('Work phone',p.work)+R('Email',p.email)+R('Emergency contact',[p.ec,p.ecPhone].filter(Boolean).join(' - '));h+=c||R('Contact info','Not on file')}
+h+=T('License')+R('CDL expires',p.cdl||'Not on file')+R('DOT card expires',p.dot||'Not on file');
+h+=T(`Attendance, last ${S.lists.lookback} days`)+R('Points',pts.toFixed(1)+' ('+lv.level+')')+R('Next step',pts>=1.5?lv.todo:'');
+ex.slice(0,10).forEach(a=>{h+=R(a.date,[a.code,a.code==='Late'&&a.min?a.min+' min':'',a.exc?'excused':'',a.note].filter(Boolean).join(', '))});
+if(!ex.length)h+=R('Out or late','None');
+if(iss.length){h+=T('Open driver issues');iss.slice(0,10).forEach(i=>{h+=R(i.date,[i.type,i.what,i.action].filter(Boolean).join(' - '))})}
+const html=`<div style="font:14px Calibri,Arial,sans-serif;color:#2B2B2B"><table style="border-collapse:collapse;min-width:460px">${h}</table></div>`;
+await copyHtml(html,lines.join('\n').trim());
+toast(`Copied ${p.name}'s info. Paste into your email.`);
+}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act="copyDriver"]');if(a)copyDriver()});
+
+/* ===== Settings (Dave and Erik only) ===== */
+const ADMIN_FALLBACK=[];
+function admins(){const v=(S.cfg&&S.cfg['admin emails'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return l.length?l:ADMIN_FALLBACK}
+function isAdmin(){return PREVIEW||admins().includes(String(me||'').toLowerCase())}
+/* ===== Hiring email check (reads EmailLog from OneDrive folder) ===== */
+const HSTAGES=[['Removed',/\bREMOVED\b|Terminated in THD|removed from the account|found employment elsewhere/i],['Started',/started today/i],['Start date set',/Start date (entered|added|updated)|confirmed the start date|Start Date:/i],['Paperwork sent',/Docusign/i],['Safety approved',/Safety is approved/i],['Background',/Background (Eligible|in progress|request|has returned)/i]];
+const hn=s=>String(s??'').replace(/_x000D_/g,' ').replace(/\s+/g,' ').trim();
+function hTitle(s){return s===s.toUpperCase()?s.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()):s}
+function hiresFromRows(rows){
+rows.sort((a,b)=>a.t.localeCompare(b.t));
+const th={},cur={};
+for(const r of rows){const s=r.s;if(!s.includes('640'))continue;
+const m2=s.match(/Contractor People Source\)\s*-\s*([^-]+?)\s*(-|$)/),m=s.match(/640[^()]*?\bUL\s+(.*?)\s*\(([^)]+)\)\s*(.*)$/);
+let name,pos,tail,via;
+if(m2){name=m2[1];pos='CDL FDC Flatbed';tail='FDC';via='People Source'}
+else if(m&&!/Contractor/.test(m[2])){name=m[2];pos=m[1];tail=m[3];via='Estes'}else continue;
+name=hTitle(hn(name));const subj=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').toLowerCase();
+const c=r.p.match(/Candidate:\s*([A-Za-z'.-]+(?:\s+[A-Za-z'.-]+){1,3}?)\s+(Phone|Email|Manager)\b/i);
+if(c&&hTitle(hn(c[1])).toLowerCase()!==name.toLowerCase())cur[subj]=hTitle(hn(c[1]));
+if(cur[subj])name=cur[subj];
+const t=th[name.toLowerCase()]||(th[name.toLowerCase()]={name,pos:hn(pos),tail:hn(tail),via,msgs:[]});t.msgs.push(r)}
+return Object.entries(th).map(([k,t])=>{const txt=t.msgs.map(x=>x.p).join(' ');let st='Applied';for(const[nm,re]of HSTAGES)if(re.test(txt)){st=nm;break}
+const P=t.pos.toUpperCase(),grp=P.includes('PRO HUB')?'ProHub':/\bDFS\b/i.test(t.tail)?'DFS':'FDC';
+const hp=P.includes('PRO HUB HELPER')?'ProHub Helper':P.includes('ADL DRIVER')?'ADL - Driver':P.includes('ADL HELPER')?'ADL - Helper':(P.includes('RELAY')&&grp==='FDC')?'Relay Driver':'Driver';
+let sd='';for(const x of t.msgs){const m=x.p.match(/Start Date:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i)||x.p.match(/start date for \w+ (\d{1,2}\/\d{1,2}\/\d{4})/i);if(m)sd=m[1]}
+return {key:k,name:t.name,epos:t.pos,group:grp,pos:hp,via:t.via,loc:t.tail.replace(/^(FDC|DFS)\s*/i,'').replace(/^[ ()]+|[ ()]+$/g,''),status:st,start:sd,last:t.msgs[t.msgs.length-1].t.slice(0,10)}})}
+async function hRows(file){await loadExcelJS();const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());const ws=wb.worksheets[0],out=[];
+ws.eachRow((row,i)=>{if(i<2)return;const v=j=>{const c=row.getCell(j).value;return c&&typeof c==='object'&&!(c instanceof Date)?(c.text||c.result||(c.richText||[]).map(x=>x.text).join('')||''):c};
+const tv=v(1),t=tv instanceof Date?tv.toISOString():hn(tv);out.push({t,s:hn(v(3)),p:hn(v(4))})});return out}
+const hIdb=()=>new Promise((ok,no)=>{const r=indexedDB.open('hub640',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function hGet(k){try{const d=await hIdb();return await new Promise(ok=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}}
+async function hSet(k,v){try{const d=await hIdb();d.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch(e){}}
+function hMonths(){const d=new Date(),f=x=>`EmailLog_${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}.xlsx`;return [f(new Date(d.getFullYear(),d.getMonth()-1,1)),f(d)]}
+function hPickFiles(){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx';i.multiple=true;i.onchange=()=>ok([...i.files]);i.click()})}
+let hBusy=false;
+async function hireScan(pickNew){if(hBusy)return;hBusy=true;const st=document.getElementById('hireMsg');const say=m=>{if(st)st.textContent=m};
+try{let files=[];
+if(window.showDirectoryPicker){let dir=pickNew?null:await hGet('emaillogDir');
+if(dir&&(await dir.queryPermission({mode:'read'}))!=='granted'&&(await dir.requestPermission({mode:'read'}))!=='granted')dir=null;
+if(!dir){say('Pick your EmailLog folder in OneDrive…');dir=await window.showDirectoryPicker({id:'emaillog',mode:'read'});await hSet('emaillogDir',dir)}
+for(const n of hMonths()){try{files.push(await (await dir.getFileHandle(n)).getFile())}catch(e){}}
+if(!files.length)throw new Error(`No ${hMonths()[1]} in that folder. Click "Change folder" and pick EmailLog.`)}
+else{say('Pick this month\'s EmailLog file…');files=await hPickFiles();if(!files.length){say('');return}}
+say('Reading '+files.map(f=>f.name).join(' and ')+'…');let rows=[];for(const f of files)rows=rows.concat(await hRows(f));
+const found=hiresFromRows(rows);const inc=S.inc||(S.inc=[]);let next=inc.reduce((m,x)=>Math.max(m,x.row),1)+1,added=0,changed=0,back=0;const data=[];
+for(const h of found){const x=inc.find(y=>y.key===h.key||y.name.toLowerCase()===h.key);const vals=[h.key,h.name,h.epos,h.group,h.pos,h.via,h.loc,h.status,h.start,h.last];
+if(x){if(x.status!==h.status||x.start!==h.start||x.last!==h.last){Object.assign(x,{status:h.status,start:h.start,last:h.last});data.push({range:`Incoming!A${x.row}:J${x.row}`,values:[vals]});changed++}
+const wi=mdyIso(x.when);
+if((x.dec==='Not coming'||(x.dec==='Removed - checked'&&h.status!=='Removed'))&&wi&&h.last>wi){const d=`Back in process (was ${x.dec} ${x.when})`;Object.assign(x,{dec:d,by:'',when:''});data.push({range:`Incoming!K${x.row}:M${x.row}`,values:[[d,'','']]});back++}}
+else{inc.push({row:next,...h,dec:'',by:'',when:''});data.push({range:`Incoming!A${next}:J${next}`,values:[vals]});next++;added++}}
+if(data.length)await write(data);
+const t=new Date().toLocaleString();await hSet('hireLast',t);
+say(`Done ${t}: ${added} new, ${changed} updated${back?`, ${back} back in process`:''}, ${incReady().length} ready to add.`);toast(`Hiring emails checked: ${added} new, ${changed} updated${back?`, ${back} back`:''}`)}
+catch(e){say(e.name==='AbortError'?'Cancelled.':'Not done: '+e.message)}finally{hBusy=false}}
+function hireCard(){return `<div class="card spad"><h2 class="sh">Hiring emails</h2><p class="sub" style="margin:0 0 10px">Reads this month's and last month's EmailLog from your OneDrive and updates People → Incoming hires. Pick the EmailLog folder the first time on each computer; after that it's one click.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn red" data-act="hireScan">Check hiring emails</button>${window.showDirectoryPicker?'<button class="btn ghost" data-act="hireFolder">Change folder</button>':''}<span id="hireMsg" class="sub" style="margin:0"></span></div></div>`}
+function rSettings(){
+if(!isAdmin())return '<h1>Settings</h1><p class="sub">Only Dave and Erik can open settings.</p>';
+const L=S.lists,pos=['Default',...L.position.filter(p=>p!=='Default')];
+const rates=Object.entries(S.rates||{}).map(([k,v])=>({pos:v.label||k,base:v.base,comp:v.comp}));
+const ov=Object.values(S.overrides||{});
+const active=S.people.filter(p=>p.status==='Active').map(p=>p.name).sort();
+const sel=(opts,v,cls)=>`<select class="in ${cls}">${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+const rateRow=r=>`<tr class="srow"><td>${sel(r.pos?pos:['',...pos],r.pos,'s-pos')}</td><td><span class="cur">$</span><input class="in s-base" inputmode="decimal" value="${esc(r.base)}"></td><td><span class="cur">$</span><input class="in s-comp" inputmode="decimal" value="${esc(r.comp)}"></td><td class="pday">${money((+r.base||0)/6)} / ${money((+r.comp||0)/6)}</td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
+const ovRow=o=>`<tr class="orow"><td>${sel(['',...active],o.name,'o-name')}</td><td><span class="cur">$</span><input class="in o-base" inputmode="decimal" value="${esc(o.base)}"></td><td><span class="cur">$</span><input class="in o-comp" inputmode="decimal" value="${esc(o.comp)}"></td><td><input class="in o-note" value="${esc(o.note||'')}" placeholder="Why"></td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
+const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??'';
+return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Changes apply to Weekly Pay and the export as soon as you save.</p>
+${hireCard()}
+<div class="card spad"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
+<table class="t stab" id="rateTab"><thead><tr><th>Position</th><th>Weekly base</th><th>Weekly compliance</th><th>Per day</th><th></th></tr></thead><tbody>${rates.map(rateRow).join('')}</tbody></table>
+<button class="btn ghost sm" data-act="addRate">Add a position</button></div>
+<div class="card spad"><h2 class="sh">Driver pay override</h2><p class="sub" style="margin:0 0 10px">A different rate for one person. It replaces their position rate until you remove it.</p>
+<table class="t stab" id="ovTab"><thead><tr><th>Name</th><th>Weekly base</th><th>Weekly compliance</th><th>Note</th><th></th></tr></thead><tbody>${ov.map(ovRow).join('')||''}</tbody></table>
+<button class="btn ghost sm" data-act="addOv">Add a driver</button></div>
+<div class="card spad"><h2 class="sh">Other settings</h2>
+<div class="sgrid">
+<label>Training pay per day<span><span class="cur">$</span><input class="in" id="setTrain" inputmode="decimal" value="${esc(num(set('Daily training pay'))||150)}"></span></label>
+<label>Attendance due by (hour, 24h)<span><input class="in" id="setDue" inputmode="numeric" value="${esc(set('Attendance due by (hour, 24h)')||10)}"></span></label>
+<label>Points look back (days)<span><input class="in" id="setLook" inputmode="numeric" value="${esc(set('Points look back (days)')||365)}"></span></label>
+<label class="wide">Resource sheets folder<span><input class="in" id="setFolder" value="${esc((S.cfg&&S.cfg['resource folder'])||'')}" placeholder="Google Drive folder link"></span></label>
+</div></div>
+<div class="bar" style="justify-content:flex-end"><button class="btn red" data-act="saveSettings">Save settings</button></div>
+<template id="tplRate">${rateRow({pos:'',base:'',comp:''})}</template><template id="tplOv">${ovRow({name:'',base:'',comp:'',note:''})}</template>`;
+}
+async function saveSettings(){
+const rates=[...document.querySelectorAll('#rateTab .srow')].map(r=>[r.querySelector('.s-pos').value,num(r.querySelector('.s-base').value),num(r.querySelector('.s-comp').value)]).filter(r=>r[0]);
+const ov=[...document.querySelectorAll('#ovTab .orow')].map(r=>[r.querySelector('.o-name').value,num(r.querySelector('.o-base').value),num(r.querySelector('.o-comp').value),r.querySelector('.o-note').value.trim()]).filter(r=>r[0]);
+const dup=rates.map(r=>r[0]).find((p,i,a)=>a.indexOf(p)!==i)||ov.map(r=>r[0]).find((p,i,a)=>a.indexOf(p)!==i);
+if(dup){toast(dup+' is listed twice. Remove one.');return}
+if(!rates.some(r=>r[0]==='Default')){toast('Keep a Default row so everyone has a rate.');return}
+const pad=(rows,n,w)=>rows.concat(Array.from({length:n-rows.length},()=>Array(w).fill('')));
+const raw=S.lists.raw||[],rowOf=k=>{const i=raw.findIndex(r=>r[16]===k);return i<0?null:i+1};
+const data=[{range:'Settings!D2:F60',values:pad(rates,59,3)},{range:'Settings!H2:K300',values:pad(ov,299,4)},{range:'Settings!B3',values:[[document.getElementById('setFolder').value.trim()]]}];
+[['Daily training pay','setTrain'],['Attendance due by (hour, 24h)','setDue'],['Points look back (days)','setLook']].forEach(([k,id])=>{const r=rowOf(k);if(r)data.push({range:`Lists!R${r}`,values:[[document.getElementById(id).value.trim()]]})});
+try{await write(data);toast('Settings saved');R.res=null;R.resState='';await loadAll()}catch(e){toast('Not saved: '+e.message)}
+}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act;
+if(k==='addRate'||k==='addOv'){const t=document.getElementById(k==='addRate'?'tplRate':'tplOv');document.querySelector(k==='addRate'?'#rateTab tbody':'#ovTab tbody').insertAdjacentHTML('beforeend',t.innerHTML)}
+else if(k==='srowDel')a.closest('tr').remove();
+else if(k==='toggleLeft'){view.left=!view.left;render()}
+else if(k==='hireScan')hireScan(false);
+else if(k==='hireFolder')hireScan(true);
+else if(k==='saveSettings')saveSettings();
+else if(k==='driveGrant')grantDrive();
+else if(k==='gmailGrant')grantGmail();
+else if(k==='gmailPull')pullGmail(true);});
+
+/* ===== Resource sheet from the Market Resources folder ===== */
+const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.metadata.readonly';
+function folderId(){return (String((S.cfg&&S.cfg['resource folder'])||'').match(/folders\/([\w-]+)/)||[])[1]||''}
+function grantDrive(){if(!tokenClient)return;let h='';try{h=localStorage.getItem('hubWho')||''}catch(e){}
+tokenWait=new Promise(ok=>{window.__tokOk=ok});tokenClient.requestAccessToken({scope:SCOPES+' '+DRIVE_SCOPE,prompt:'',login_hint:h});
+tokenWait.then(()=>{R.res=null;R.resState='';return loadRes()}).then(render)}
+function weekOf(name){const m=String(name).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s*-\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return null;return {from:new Date(+m[3],m[1]-1,+m[2]),to:new Date(+m[6],m[4]-1,+m[5])}}
+async function pickResourceFile(){
+const fid=folderId();if(!fid)throw new Error('No resource folder set. Dave or Erik can add it in Settings.');
+const q=encodeURIComponent(`'${fid}' in parents and trashed=false and mimeType='application/vnd.google-apps.spreadsheet'`);
+const r=await gfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true`);
+if(r.status===403||r.status===401){const t=await r.text();if(/insufficient|scope|PERMISSION/i.test(t)){R.resState='needDrive';return null}if(/has not been used|disabled/i.test(t))throw new Error('Drive access isn\'t switched on for the hub yet.');throw new Error('Can\'t open the resource folder.')}
+const files=((await r.json()).files||[]).map(f=>({...f,w:weekOf(f.name)})).filter(f=>f.w);
+const d=pd(R.date)||new Date();d.setHours(12);
+const hit=files.find(f=>d>=f.w.from&&d<=new Date(f.w.to.getTime()+86399000))||files.filter(f=>f.w.from<=d).sort((a,b)=>b.w.from-a.w.from)[0];
+if(!hit)throw new Error('No resource sheet in the folder covers '+(R.date||'that day')+'.');
+return hit.id}
+
+
+/* ===== Sync People with the resource sheet (Dave and Erik only) ===== */
+let SY={items:[],busy:false,msg:''};
+function resWeek(){
+const by={};
+Object.entries((R.res&&R.res.map)||{}).forEach(([d,list])=>list.forEach(x=>{const k=x.name.toLowerCase();const o=by[k]=by[k]||{name:x.name,tabs:{},times:{},term:'',work:0};
+o.tabs[x.tab]=(o.tabs[x.tab]||0)+1;const t=normTime(x.val);if(t){o.times[t]=(o.times[t]||0)+1;o.work++}
+if(/\bterm/i.test(x.val)&&(!o.term||pd(d)<pd(o.term)))o.term=d}));
+return Object.values(by).map(o=>{const top=m=>Object.entries(m).sort((a,b)=>b[1]-a[1])[0];const tb=top(o.tabs),tm=top(o.times);
+return {...o,group:tb?tabGroup(tb[0]):'',start:tm?tm[0]:''}})}
+const resName=n=>{const m=String(n).match(/^\s*([^,]+),\s*(.+)$/);return m?(m[2]+' '+m[1]).replace(/\s+/g,' ').trim():String(n).trim()};
+function keptHas(p,key){return String(p.keep||'').split(';').map(s=>s.trim()).includes(key)}
+function syncBuild(){
+const items=[],seen=new Set(),wk=resWeek();
+wk.forEach(r=>{
+const c=S.people.filter(p=>nameMatch(p.name,r.name)),p=c.find(x=>x.status==='Active')||c[0];
+if(!p){if(r.work)items.push({kind:'add',name:resName(r.name),what:'On the resource sheet, not on People',ppl:'Not on People',res:`${r.group}${r.start?', '+r.start:''}`,r});return}
+seen.add(p.row);
+const add=(f,what,ppl,res,key)=>{if(!keptHas(p,key))items.push({kind:'chg',f,p,name:p.name,what,ppl,res,key,r})};
+if(r.work&&r.group&&p.group!==r.group)add('group','Group',p.group||'blank',r.group,'group='+r.group);
+if(r.start&&mins(r.start)!==mins(p.start))add('start','Start time',p.start||'blank',r.start,'start='+r.start);
+if(r.term&&!r.work&&p.status==='Active')add('term','Status','Active','Term ('+r.term+')','status=Term');
+else if(r.work&&['Terminated','Never started','Offered'].includes(p.status))add('active','Status',p.status,'Working '+(r.start||''),'status=Working');
+});
+const gs=new Set(wk.map(r=>r.group));S.people.filter(p=>p.status==='Active'&&gs.has(p.group)&&!seen.has(p.row)&&!keptHas(p,'listed=no')).forEach(p=>items.push({kind:'miss',p,name:p.name,what:'Not on the resource sheet',ppl:`Active, ${p.group}`,res:'Not listed',key:'listed=no'}));
+const ord={chg:0,add:1,miss:2};items.sort((a,b)=>ord[a.kind]-ord[b.kind]||a.name.localeCompare(b.name));
+return items}
+async function syncOpen(){
+if(!isAdmin())return;
+if(!R.res){openDim(syncShell('<div class="empty" style="padding:24px">Loading the resource sheet…</div>'));await loadRes();closeDim()}
+SY.items=R.res?syncBuild():[];SY.msg='';openDim(syncShell(syncBody()))}
+function syncShell(inner){return `<div class="dim" data-act="closeDim"><div class="drawer" data-stop style="width:min(860px,100%)" id="syncBox">${inner}</div></div>`}
+function syncBody(){
+if(!R.res)return `<h2>Sync with resource sheet</h2>${R.resState==='needDrive'?`<p class="sub">The hub needs permission to see the file names in the Market Resources folder. One time only.</p><button class="btn red" data-act="syncGrant">Allow folder access</button>`:`<p class="sub">${esc(R.resMsg||'No resource sheet found.')}</p>`}<div class="actions"><button class="btn ghost" data-act="closeDim">Close</button></div>`;
+const its=SY.items,nChg=its.filter(x=>x.kind==='chg'&&!x.done).length;
+const row=(x,i)=>`<tr class="${x.kind==='chg'&&x.f!=='start'?'rbad':x.kind==='miss'?'':'rwarn'}"><td><b>${esc(x.name)}</b></td><td>${esc(x.what)}</td><td>${esc(x.ppl)}</td><td><b>${esc(x.res)}</b></td>
+<td style="white-space:nowrap">${x.kind==='chg'?`<button class="btn red sm" data-act="syUse" data-i="${i}">Use resource sheet</button> <button class="btn ghost sm" data-act="syKeep" data-i="${i}">Keep People</button>`:x.kind==='add'?`<button class="btn red sm" data-act="syAdd" data-i="${i}">Add to People</button> <button class="btn ghost sm" data-act="sySkip" data-i="${i}">Skip</button>`:`<button class="btn ghost sm" data-act="syKeep" data-i="${i}">OK, leave it</button>`}</td></tr>`;
+return `<h2>Sync with resource sheet</h2><p class="sub">Comparing People with <b>${esc(R.res.title)}</b>, using what each person has for most of the week. Pick what's right for each line. Keep People stops a line coming back until the resource sheet changes.</p>
+<div class="bar">${nChg?`<button class="btn red" data-act="syAll">Use resource sheet for all ${nChg} changes</button>`:''}<span class="spacer"></span><span class="sub" style="margin:0" id="syMsg">${esc(SY.msg)}</span></div>
+${its.some(x=>!x.done)?`<div class="card scroll"><table class="t rt"><thead><tr><th>Name</th><th>What's different</th><th>People has</th><th>Resource sheet has</th><th></th></tr></thead><tbody>${its.map((x,i)=>x.done?'':row(x,i)).join('')}</tbody></table></div>`:'<div class="card empty" style="padding:24px">People matches the resource sheet. Nothing to change.</div>'}
+<div class="actions"><button class="btn ghost" data-act="closeDim">Done</button></div>`}
+function syRedraw(){const b=document.getElementById('syncBox');if(b)b.innerHTML=syncBody()}
+const syBy=()=>(me||'').split('@')[0]||'hub';
+function syNote(p,txt){return (p.notes?p.notes+'\n':'')+`${todayStr()} ${syBy()}: ${txt} (resource sheet sync)`}
+async function syUse(i,quiet){
+const x=SY.items[i];if(!x||x.done)return;const p=x.p,row=p.row,data=[];let txt='';
+if(x.f==='group'){txt=`Group ${p.group||'blank'} to ${x.r.group}`;p.group=x.r.group;data.push({range:`People!D${row}`,values:[[p.group]]})}
+else if(x.f==='start'){txt=`Start ${p.start||'blank'} to ${x.r.start}`;p.start=x.r.start;data.push({range:`People!F${row}`,values:[[p.start]]})}
+else if(x.f==='term'){txt=`Status Active to Terminated, last day ${x.r.term}`;p.status='Terminated';p.term=x.r.term;p.reason=p.reason||'Other';data.push({range:`People!C${row}`,values:[['Terminated']]},{range:`People!K${row}:L${row}`,values:[[p.term,p.reason]]})}
+else if(x.f==='active'){txt=`Status ${p.status} to Active`;p.status='Active';data.push({range:`People!C${row}`,values:[['Active']]})}
+p.notes=syNote(p,txt);data.push({range:`People!Z${row}`,values:[[p.notes]]});
+if(x.f==='term'){p.review='Terminated from resource sheet - add the real term reason';data.push({range:`People!AA${row}`,values:[[p.review]]})}
+try{if(!PREVIEW)await write(data);x.done=true;SY.msg=`${p.name}: ${txt}`}catch(e){SY.msg='Not saved: '+e.message}
+if(!quiet){syRedraw();render()}}
+async function syKeep(i){
+const x=SY.items[i];if(!x||x.done)return;const p=x.p,ks=String(p.keep||'').split(';').map(s=>s.trim()).filter(s=>s&&s.split('=')[0]!==x.key.split('=')[0]);ks.push(x.key);p.keep=ks.join('; ');
+try{if(!PREVIEW)await write([{range:`People!AD${p.row}`,values:[[p.keep]]}]);x.done=true;SY.msg=`Kept People for ${p.name}`}catch(e){SY.msg='Not saved: '+e.message}syRedraw()}
+async function syAll(){const n=SY.items.filter(x=>x.kind==='chg'&&!x.done).length;SY.msg=`Saving ${n} changes…`;syRedraw();
+for(let i=0;i<SY.items.length;i++)if(SY.items[i].kind==='chg'&&!SY.items[i].done)await syUse(i,true);
+SY.msg=`${n} changes saved to People.`;syRedraw();render()}
+function syAdd(i){const x=SY.items[i];if(!x)return;closeDim();
+openDim(personForm({name:x.name,status:'Active',group:x.r.group,start:x.r.start,review:'Added from resource sheet sync - finish their info'}))}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act,i=+a.dataset.i;
+if(k==='syncOpen')syncOpen();
+else if(k==='syncGrant'){closeDim();grantDrive();const w=setInterval(()=>{if(R.res||R.resState==='err'){clearInterval(w);syncOpen()}},500);setTimeout(()=>clearInterval(w),60000)}
+else if(k==='syUse')syUse(i);
+else if(k==='syKeep')syKeep(i);
+else if(k==='sySkip'){SY.items[i].done=true;syRedraw()}
+else if(k==='syAll')syAll();
+else if(k==='syAdd')syAdd(i)});
+
+/* ===== Routing check ===== */
+const R={routes:[],date:'',files:[],busy:'',res:null,resState:'',resMsg:''};
+try{const s=JSON.parse(localStorage.getItem('hubRoutes')||'null');if(s&&s.routes){R.routes=s.routes;R.date=s.date;R.files=s.files||[]}}catch(e){}
+function saveRoutesLocal(){try{localStorage.setItem('hubRoutes',JSON.stringify({routes:R.routes,date:R.date,files:R.files}))}catch(e){}}
+/* routes are shared through the hidden Routes tab, so everyone sees what was loaded */
+function dnum(d){const x=pd(d);return x?x.getTime():0}
+function takeSharedRoutes(rt){try{const j=JSON.parse((rt&&rt[0]&&rt[0][0])||'null');if(!j||!j.routes||!j.routes.length)return;
+if(dnum(j.date)>dnum(R.date)||(j.date===R.date&&(j.at||0)>(R.at||0))){R.routes=j.routes;R.date=j.date;R.files=j.files||[];R.at=j.at||0;R.by=j.by||'';R.res=null;R.resState='';saveRoutesLocal()}}catch(e){}}
+async function shareRoutes(){if(PREVIEW||!R.routes.length)return;R.at=Date.now();let by='';try{by=localStorage.getItem('hubWho')||''}catch(e){}R.by=by;
+try{await write([{range:'Routes!A1',values:[[JSON.stringify({date:R.date,files:R.files,routes:R.routes,at:R.at,by})]]}]);saveRoutesLocal()}catch(e){toast('Routes loaded here, but not saved for the team: '+e.message)}}
+
+/* ===== Dispatch emails from Gmail (Power Automate sends them there) ===== */
+const GMAIL_SCOPE='https://www.googleapis.com/auth/gmail.readonly',GM='https://gmail.googleapis.com/gmail/v1/users/me';
+function gmailOn(){try{return localStorage.getItem('hubGmail')==='1'}catch(e){return false}}
+function grantGmail(){if(!tokenClient)return;let h='';try{h=localStorage.getItem('hubWho')||''}catch(e){}
+tokenWait=new Promise(ok=>{window.__tokOk=ok});tokenClient.requestAccessToken({scope:SCOPES+' '+DRIVE_SCOPE+' '+GMAIL_SCOPE,prompt:'',login_hint:h});
+tokenWait.then(()=>{try{localStorage.setItem('hubGmail','1')}catch(e){}return pullGmail(true)})}
+function b64u(s){const b=atob(String(s).replace(/-/g,'+').replace(/_/g,'/'));const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+let gmPulling=false,gmLast=0;
+async function pullGmail(loud){if(PREVIEW||gmPulling)return;gmPulling=true;R.busy='Checking Gmail for dispatch emails…';render();
+try{const q=encodeURIComponent('subject:"640 ROUTES" newer_than:3d');
+let r=await gfetch(`${GM}/messages?q=${q}&maxResults=20`);
+if(r.status===403||r.status===401){const t=await r.text();if(/has not been used|disabled/i.test(t))throw new Error('Gmail access isn\'t switched on for the hub yet.');try{localStorage.removeItem('hubGmail')}catch(e){}R.gmState='need';return}
+const ids=((await r.json()).messages||[]).map(m=>m.id);if(!ids.length){if(loud)toast('No dispatch emails in Gmail from the last 3 days.');return}
+const msgs=[];for(const id of ids){const m=await (await gfetch(`${GM}/messages/${id}?format=full`)).json();
+const subj=((m.payload.headers||[]).find(h=>/^subject$/i.test(h.name))||{}).value||'';const dm=subj.match(/(\d{1,2})[\/_](\d{1,2})[\/_](\d{4})/);
+const kind=/lane/i.test(subj)?'lane':/csv/i.test(subj)?'csv':/routes/i.test(subj)?'shots':'other';
+msgs.push({m,subj,kind,day:dm?new Date(+dm[3],dm[1]-1,+dm[2]).getTime():0,ts:+m.internalDate})}
+const day=Math.max(...msgs.map(x=>x.day));const pick={};
+msgs.filter(x=>x.day===day).forEach(x=>{if(!pick[x.kind]||x.ts>pick[x.kind].ts)pick[x.kind]=x});
+const files=[];
+for(const x of Object.values(pick)){const parts=[];(function walk(p){if(!p)return;if(p.filename&&p.body&&p.body.attachmentId)parts.push(p);(p.parts||[]).forEach(walk)})(x.m.payload);
+for(const p of parts){if(!/\.(eml|csv|png|jpe?g)$/i.test(p.filename))continue;
+const a=await (await gfetch(`${GM}/messages/${x.m.id}/attachments/${p.body.attachmentId}`)).json();
+files.push(new File([b64u(a.data)],p.filename,{type:p.mimeType||''}))}}
+if(!files.length){if(loud)toast('Found the emails, but nothing attached to read.');return}
+const before=R.date+'|'+R.files.join();R.busy='Reading dispatch emails…';render();
+await readRouteFiles(files);await shareRoutes();R.res=null;R.resState='';await loadRes();
+if(loud||before!==R.date+'|'+R.files.join())toast('Routes for '+R.date+' pulled from Gmail');
+}catch(e){toast('Gmail: '+e.message)}finally{gmPulling=false;gmLast=Date.now();R.busy='';render()}}
+
+/* names */
+const NSUF=new Set(['jr','sr','ii','iii','iv']);
+function ntoks(s){s=String(s||'');if(s.includes(',')){const i=s.indexOf(',');s=s.slice(i+1)+' '+s.slice(0,i)}return s.toLowerCase().replace(/[^a-z\s]/g,'').split(/\s+/).filter(t=>t&&!NSUF.has(t))}
+function lev(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)):j}return d[a.length][b.length]}
+function close(a,b){if(a===b)return true;const m=Math.min(a.length,b.length);if(m>=3&&(a.startsWith(b)||b.startsWith(a)))return true;if(m<4)return false;return lev(a,b)<=(m>=7&&a.slice(0,4)===b.slice(0,4)?3:m>=7?2:1)}
+function nameMatch(a,b){const A=ntoks(a),B=ntoks(b);const [s,l]=A.length<=B.length?[A,B]:[B,A];return s.length>=2&&s.every(t=>l.some(u=>close(t,u)))}
+function normKey(k){return String(k||'').toUpperCase().replace(/\s+/g,'').replace(/(TURN)?\d$/,'').replace(/TURN$/,'')}
+function byKey(key){const k=normKey(key);if(k.length<6)return null;
+return S.people.find(p=>String(p.login||'').split(/[\s\/]+/).map(normKey).some(l=>l.length>=6&&(l===k||(Math.min(l.length,k.length)>=8&&(l.startsWith(k)||k.startsWith(l))))))||null}
+function byName(n){const c=S.people.filter(p=>nameMatch(p.name,n));return c.find(p=>p.status==='Active')||c[0]||null}
+function byLine(line){const lt=ntoks(line.replace(/,/g,' '));let best=null,bs=0;
+S.people.forEach(p=>{const pt=ntoks(p.name);if(pt.length<2)return;const last=pt[pt.length-1],first=pt[0];if(!lt.some(u=>close(last,u)))return;
+const full=pt.every(t=>lt.some(u=>close(t,u))),part=lt.some(u=>u.length>=2&&u.slice(0,2)===first.slice(0,2)&&u!==last);if(!full&&!part)return;
+const sc=(full?100:0)+pt.join('').length+(p.status==='Active'?1:0);if(sc>bs){bs=sc;best=p}});return best}
+const t12=(h,m)=>`${h%12||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`;
+function normTime(s){const m=String(s||'').match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP])?/i);if(!m)return '';if(!m[3])return t12(+m[1],+m[2]);let h=+m[1]%12;if(m[3].toUpperCase()==='P')h+=12;return t12(h,+m[2])}
+
+/* files */
+function b64bytes(s){const bin=atob(s.replace(/[^A-Za-z0-9+/=]/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+function qpBytes(s){s=s.replace(/=\r?\n/g,'');const out=[];for(let i=0;i<s.length;i++){if(s[i]==='='&&/^[0-9A-F]{2}$/i.test(s.substr(i+1,2))){out.push(parseInt(s.substr(i+1,2),16));i+=2}else out.push(s.charCodeAt(i)&255)}return new Uint8Array(out)}
+function mimeParts(raw,out){
+const cut=raw.search(/\r?\n\r?\n/);const head=(cut<0?raw:raw.slice(0,cut)).replace(/\r?\n[ \t]+/g,' ');let body=cut<0?'':raw.slice(cut).replace(/^\r?\n\r?\n/,'');
+const hv=n=>{const m=head.match(new RegExp('^'+n+':\\s*(.*)$','im'));return m?m[1]:''};
+const ct=hv('Content-Type').toLowerCase(),bm=hv('Content-Type').match(/boundary="?([^";]+)"?/i);
+if(ct.startsWith('multipart')&&bm){body.split('--'+bm[1]).slice(1).forEach(p=>{if(!p.startsWith('--'))mimeParts(p.replace(/^\r?\n/,''),out)});return out}
+const fn=(hv('Content-Disposition').match(/filename\*?="?([^";]+)"?/i)||hv('Content-Type').match(/name="?([^";]+)"?/i)||[])[1]||'';
+const enc=hv('Content-Transfer-Encoding').toLowerCase();
+const bytes=enc==='base64'?b64bytes(body):enc==='quoted-printable'?qpBytes(body):Uint8Array.from(body,c=>c.charCodeAt(0)&255);
+out.push({type:ct.split(';')[0].trim(),name:fn,bytes});return out}
+function emlSubject(raw){const m=raw.match(/^Subject:\s*(.*)$/im);return m?m[1].trim():''}
+function csvRows(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);f='';if(r.some(x=>x!==''))rows.push(r);r=[]}else f+=c}
+r.push(f);if(r.some(x=>x!==''))rows.push(r);return rows}
+
+async function readRouteFiles(list){
+const csvs=[],imgs=[],names=[];
+for(const f of list){const n=f.name.toLowerCase();
+if(n.endsWith('.eml')){const raw=new TextDecoder('latin1').decode(await f.arrayBuffer());names.push(emlSubject(raw)||f.name);
+mimeParts(raw,[]).forEach(p=>{if(/\.csv$/i.test(p.name))csvs.push(new TextDecoder().decode(p.bytes));else if(p.type.startsWith('image/')&&p.bytes.length>40000)imgs.push(new Blob([p.bytes],{type:p.type}))})}
+else if(n.endsWith('.csv')){csvs.push(await f.text());names.push(f.name)}
+else if(/\.(png|jpe?g)$/.test(n)){imgs.push(f);names.push(f.name)}
+else if(n.endsWith('.msg'))toast('Outlook .msg files can\'t be read. Save the email as .eml, or drop its attachments.')}
+let routes=[],man=null;
+csvs.forEach(t=>{const rows=csvRows(t),h=rows[0]||[];
+if(h.includes('Driver Key')&&h.includes('TruckKey')){const di=h.indexOf('DriverFirstName');
+rows.slice(1).forEach(c=>{if(c.length===h.length+1&&di>=0)c=c.slice(0,di).concat([c[di].trim()+', '+c[di+1].trim()],c.slice(di+2));const d={};h.forEach((k,i)=>d[k]=c[i]||'');
+const sd=d.StartDate||'',dm=sd.match(/(\d{4})-(\d{2})-(\d{2})/);
+routes.push({id:d['Route ID'],name:d.DriverFirstName,truck:d.TruckKey,key:d['Driver Key'],start:normTime(sd.slice(11,16).replace(/^(\d\d):(\d\d)$/,(x,a,b)=>t12(+a,+b))),date:dm?`${+dm[2]}/${+dm[3]}/${dm[1]}`:'',stops:null,relay:'',src:'CSV'})})}
+else if(h.includes('Route ID')&&h.includes('Stop Number')&&h.includes('MS #')){man=man||{};const ix=k=>h.indexOf(k);
+rows.slice(1).forEach(c=>{const id=c[ix('Route ID')],ms=c[ix('MS #')],ok=c[ix('Order Key')];if(!id)return;const m=man[id]=man[id]||{orders:new Set(),relay:''};
+if(ms==='RELAY'){if(!m.relay)m.relay=normTime(c[ix('Earliest Time Window')])}else if(ok)m.orders.add(ok)})}});
+if(imgs.length&&!routes.length&&!(R.routes.some(r=>r.src==='CSV')))routes=await ocrRoutes(imgs);
+if(!routes.length){toast('No routes found in those files.');return}
+if(man)routes.forEach(r=>{const m=man[r.id];if(m){if(r.stops==null)r.stops=m.orders.size;if(!r.relay)r.relay=m.relay}});
+// one entry per route id; CSV beats screenshots
+const seen={};routes.forEach(r=>{if(r.src!=='CSV'){seen[r.id+'|'+r.name]=r;return}const o=seen[r.id];if(!o||(o.src!=='CSV'&&r.src==='CSV'))seen[r.id]={...(o||{}),...r,stops:r.stops??(o&&o.stops),relay:r.relay||(o&&o.relay)||''};else if(o){if(o.stops==null)o.stops=r.stops;if(!o.relay)o.relay=r.relay}});
+const fresh=Object.values(seen),cnt={};fresh.forEach(r=>{if(r.date)cnt[r.date]=(cnt[r.date]||0)+1});const date=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||'';fresh.forEach(r=>r.date=date);
+if(R.date&&date===R.date){const keep=R.routes.filter(r=>!seen[r.id]&&!(r.src!=='CSV'&&fresh.some(f=>f.src==='CSV')));R.routes=keep.concat(fresh);R.files=[...new Set(R.files.concat(names))]}
+else{R.routes=fresh;R.files=names}
+R.date=date;saveRoutesLocal();
+}
+
+/* screenshots (RP route detail pictures) */
+function loadOCR(){return window.Tesseract?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>no(new Error('Could not load the picture reader'));document.head.appendChild(s)})}
+function ocrDate(m,d){const n=new Date();let y=n.getFullYear();if(m===1&&n.getMonth()===11)y++;return `${m}/${d}/${y}`}
+async function ocrRoutes(imgs){
+await loadOCR();const w=await Tesseract.createWorker('eng');await w.setParameters({tessedit_pageseg_mode:'6'});const out=[];
+for(let i=0;i<imgs.length;i++){R.busy=`Reading screenshot ${i+1} of ${imgs.length}…`;render();
+const bmp=await createImageBitmap(imgs[i]),c=document.createElement('canvas'),k=2.5;c.width=bmp.width*k;c.height=bmp.height*k;
+const x=c.getContext('2d');x.filter='grayscale(1)';x.imageSmoothingQuality='high';x.drawImage(bmp,0,0,c.width,c.height);
+const {data}=await w.recognize(c);let cur=null;
+data.text.split('\n').forEach(line=>{const id=(line.match(/\b(27\d{6})\b/)||[])[1];
+if(id&&/\d{1,2}\/\d{1,2}\/\d{4}/.test(line)){const p=byLine(line),times=[...line.matchAll(/(\d{1,2}):(\d{2})\s*([AP])/gi)],dm=line.match(/(\d{1,2})\/(\d{1,2})\/(20\d\d)/),tm=(line.match(/FLAT[ _]?\d+[ _]?ESTES[ _]?([A-Z0-9_]+(?:[ _][A-Z0-9]+)?)/i)||[])[1]||'';
+const lt=times[times.length-1],nm=(line.match(/([A-Z][A-Za-z'\-]+(?: [A-Z][A-Za-z'\-]+)?, [A-Z][A-Za-z'\-]+)/)||[])[1]||'';
+cur={id,name:p?p.name:nm,pid:p?p.row:0,truck:/RELAY/i.test(line)?'RELAY':'',key:'',start:lt?normTime(lt[0]):'',date:dm?ocrDate(+dm[1],+dm[2]):'',stops:0,relay:'',src:'Screenshot'};out.push(cur)}
+else if(cur&&/Outside Delivery|Delivery/i.test(line)&&!/FDC 5824/.test(line))cur.stops++;
+else if(cur&&/\bRELAY\b/.test(line)&&!cur.relay){const ts=[...line.matchAll(/(\d{1,2}):(\d{2})\s*([AP])/gi)];if(ts.length>=3){const l=ts[ts.length-3];const mm=mins(normTime(l[0]))-15;cur.relay=t12(Math.floor(mm/60),mm%60)}}})}
+await w.terminate();R.busy='';
+// a screenshot can cut a route block; keep the highest stop count per route
+const m={};out.forEach(r=>{const k=r.id+'|'+r.name;if(!m[k]||r.stops>m[k].stops)m[k]=r});return Object.values(m)}
+
+/* resource sheet (weekly file, link kept in Lists!X2) */
+
+async function loadRes(){
+R.resState='loading';let id;
+try{id=await pickResourceFile()}catch(e){R.res=null;R.resState='err';R.resMsg=e.message;return}
+if(!id){R.res=null;return}const map={};let dates=[],title='';
+try{const meta=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=properties.title,sheets.properties.title`).then(r=>{if(!r.ok)throw new Error(r.status===403||r.status===404?'Your Google account can\'t open that resource sheet. Ask its owner to share it with you.':r.status===401?'Sign-in expired. Click Sign in, then try again.':'Resource sheet error '+r.status);return r.json()});
+title=meta.properties.title;const tabs=meta.sheets.map(s=>s.properties.title).filter(t=>/^640 /.test(t));
+const q=tabs.map(t=>'ranges='+encodeURIComponent(`'${t}'!A1:N200`)).join('&');
+const vr=(await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?${q}`).then(r=>r.json())).valueRanges||[];
+vr.forEach((v,ti)=>{const rows=v.values||[];const hi=rows.findIndex(r=>String(r[0]).trim()==='Driver Name');if(hi<0)return;const ds=rows[hi].slice(4,10);dates=ds;
+rows.slice(hi+1).forEach(r=>{if(!String(r[0]||'').includes(','))return;ds.forEach((d,j)=>{const k=fd(pd(d));if(!k)return;(map[k]=map[k]||[]).push({name:String(r[0]).trim(),tab:tabs[ti],val:String(r[4+j]||'').trim(),note:r[12]||''})})})});
+R.res={title,map,dates};R.resState='ok';R.resMsg=''}
+catch(e){R.res=null;R.resState='err';R.resMsg=e.message}
+}
+function resFor(p,name,date){const day=R.res&&R.res.map[date];if(!day)return null;return day.find(x=>p?nameMatch(x.name,p.name):nameMatch(x.name,name))||'none'}
+
+/* checks */
+const isRelay=r=>/RELAY/i.test(r.truck);
+const isShut=p=>p&&(/Shuttle/i.test(p.position||'')||isNight(p));
+function routeCheck(){
+const d=pd(R.date),byP={};
+R.routes.forEach(r=>{const p=(r.pid&&S.people.find(x=>x.row===r.pid))||byKey(r.key)||byName(r.name)||null;const k=p?'p'+p.row:'n'+r.name;(byP[k]=byP[k]||{p,name:p?p.name:r.name,routes:[]}).routes.push(r)});
+const drivers=Object.values(byP).map(x=>{x.routes.sort((a,b)=>a.truck.localeCompare(b.truck));const r0=x.routes[0],p=x.p,flags=[];
+x.relay=x.routes.some(isRelay);x.start=r0.start;x.when=x.relay?(x.routes.map(r=>r.relay).filter(Boolean).join(' / ')||(x.routes.length>1?'Turn 1 / Turn 2':'Relay')):r0.start;
+if(!p)flags.push(['bad','Not on People']);
+else{
+if(p.status!=='Active')flags.push(['bad',`${p.status} on People${p.term?' ('+p.term+')':''}`]);
+if(/Trainee/i.test(p.position))flags.push(['warn','Trainee routed']);
+if(!x.relay&&p.start&&mins(p.start)!==mins(r0.start))flags.push(['warn',`People says ${p.start}`]);
+const a=S.att.find(y=>y.date===R.date&&y.name===p.name),cd=a&&a.code&&S.lists.codes[a.code];
+if(a&&a.code&&cd&&!cd.worked&&a.code!=='Routed')flags.push(['bad',`Attendance: ${a.code}`]);
+else if(d&&(offByRule(p,d)||offByPerson(p,d))&&!(a&&a.code))flags.push(['warn','Normally off that day']);
+x.att=a&&a.code||''}
+if(R.res){const rs=resFor(p,x.name,R.date);
+if(rs==='none')flags.push(['warn','Not on resource sheet']);
+else if(rs){x.res=rs.val;const rt=normTime(rs.val);
+if(!rt)flags.push([/Term|Call|Off|SDO|Sick|Injur/i.test(rs.val)?'bad':'warn',`Resource sheet: ${rs.val||'blank'}`]);
+else if(!x.relay&&mins(rt)!==mins(r0.start))flags.push(['warn',`Resource sheet says ${rt}`])}}
+x.routes.forEach(r=>{if(r.stops===0&&r.src==='CSV')flags.push(['warn',`${shortRoute(r.truck)} has no stops`])});
+x.flags=flags;return x});
+// groups that showed up in the routes
+const groups=new Set(R.routes.map(r=>/FDC|RELAY/i.test(r.truck)?'FDC':(drivers.find(x=>x.routes.includes(r))||{}).p?.group).filter(Boolean)),routed=new Set(drivers.map(x=>x.p&&x.p.row));
+const notRouted=S.people.filter(p=>p.status==='Active'&&groups.has(p.group)&&!routed.has(p.row)&&!isShut(p)&&!/ADL|Clerk|ProHub/i.test(p.position)).map(p=>{
+const a=S.att.find(y=>y.date===R.date&&y.name===p.name),rs=R.res?resFor(p,p.name,R.date):null,rv=rs&&rs!=='none'?rs.val:'';
+const expected=rs&&rs!=='none'?!!normTime(rv):false;
+return {p,att:a&&a.code||'',res:rs==='none'?'Not listed':rv,expected}}).sort((a,b)=>b.expected-a.expected||mins(a.p.start)-mins(b.p.start)||a.p.name.localeCompare(b.p.name));
+return {drivers,notRouted,groups}}
+function shortRoute(t){return String(t||'').replace(/^FLAT_\d+_ESTES_/,'').replace(/^RELAY_/,'Relay ').replace(/^DALFDC/,'FDC ')}
+
+const tabGroup=t=>/PRO/i.test(t)?'ProHub':/DFS/i.test(t)?'DFS':'FDC';
+function rDate(){return R.date||todayStr()}
+function routeChips(){const act=S.people.filter(p=>p.status==='Active'),c=g=>act.filter(p=>p.group===g).length;
+return `<div class="bar">${['FDC','ProHub','DFS'].map(g=>`<button class="chip ${view.rg===g?'on':''}" data-rg="${g}">${g}<span class="n">${c(g)}</span></button>`).join('')}
+<span class="sub" style="margin:0 0 0 6px">${view.rg==='FDC'?'Tonight\'s routes checked against People, attendance and the resource sheet.':'What the resource sheet has for '+esc(view.rg)+' on '+esc(rDate())+', checked against People and attendance.'}</span></div>`}
+function rPosRow(list){const g=view.rg;if(!POSORDER[g])return '';const c={};list.forEach(p=>{if(!p)return;const k=posKey(p)||'No position';c[k]=(c[k]||0)+1});
+const keys=[...POSORDER[g].filter(k=>c[k]||g==='ProHub'||k.startsWith('ADL')),...Object.keys(c).filter(k=>!POSORDER[g].includes(k)).sort()];
+if(keys.length<2&&!view.rpos)return '';
+return `<div class="pips" role="group" aria-label="Positions"><span class="pl">Positions</span>
+${keys.map(k=>`<button class="pip ${!view.rpos||view.rpos===k?'on':''}" data-rpos="${esc(k)}" aria-pressed="${view.rpos===k}"><i></i>${esc(POSLABEL[k]||k)}<span class="n">${c[k]||0}</span></button>`).join('')}
+${view.rpos?`<button class="pipall" data-rpos="*">All positions</button>`:''}</div>`}
+const posOk=p=>!view.rpos||(p&&posKey(p)===view.rpos);
+function resView(g){
+const date=rDate(),day=(R.res&&R.res.map[date]||[]).filter(x=>tabGroup(x.tab)===g);
+if(!R.res)return `<div class="card empty" style="padding:30px">${R.resState==='loading'?'Loading the resource sheet…':R.resState==='needDrive'?'Allow folder access above so the hub can find this week\'s resource sheet.':R.resState==='err'?esc(R.resMsg):'No resource sheet loaded.'}</div>`;
+const people=S.people.filter(p=>p.status==='Active'&&p.group===g),used=new Set(),rows=[];
+people.forEach(p=>{const rs=day.find(x=>nameMatch(x.name,p.name));if(rs)used.add(rs);
+const a=S.att.find(y=>y.date===date&&y.name===p.name),val=rs?rs.val:'',rt=normTime(val),flags=[];
+if(!rs)flags.push(['warn','Not on resource sheet']);
+else if(/Term/i.test(val))flags.push(['bad','Terminated on resource sheet, Active on People']);
+else if(rt&&p.start&&mins(rt)!==mins(p.start))flags.push(['warn',`People says ${p.start}`]);
+if(a&&rs&&!rt&&['Routed','Available','Training'].includes(a.code))flags.push(['warn',`${a.code} in Attendance, ${val||'blank'} on resource sheet`]);
+if(a&&a.code&&rt&&['Call Out','No Call / No Show','Sick','Vacation','Terminated'].includes(a.code))flags.push(['bad',`Attendance: ${a.code}`]);
+rows.push({p,name:p.name,res:rs?(val||'blank'):'Not listed',note:rs?rs.note:'',rt,att:a&&a.code||'',flags})});
+day.filter(x=>!used.has(x)).forEach(x=>{const p=byName(x.name),fl=[];
+if(!p)fl.push(['bad','Not on People']);else if(p.status!=='Active')fl.push([normTime(x.val)?'bad':'warn',`${p.status} on People`]);else fl.push(['warn',`${p.group} on People`]);
+rows.push({p,name:x.name,res:x.val||'blank',note:x.note,rt:normTime(x.val),att:'',flags:fl})});
+const shown=rows.filter(x=>posOk(x.p));
+const working=shown.filter(x=>x.rt),off=shown.filter(x=>!x.rt);
+const nBad=shown.filter(x=>x.flags.some(f=>f[0]==='bad')).length,nWarn=shown.filter(x=>x.flags.length&&!x.flags.some(f=>f[0]==='bad')).length;
+const tr=x=>`<tr class="${x.flags.some(f=>f[0]==='bad')?'rbad':x.flags.length?'rwarn':''}"><td><b>${x.p?`<span class="lnk" data-look="${esc(x.p.name)}">${esc(x.name)}</span>`:esc(x.name)}</b></td>
+<td>${esc(x.p?(POSLABEL[posKey(x.p)]||posKey(x.p)):'')}</td><td>${esc(x.p?x.p.start:'')}</td><td><b>${esc(x.res)}</b>${x.note?`<div class="sub" style="margin:0">${esc(x.note)}</div>`:''}</td>
+<td>${x.att?`<span class="tag ${CODECLS[x.att]||''}">${esc(x.att)}</span>`:'<span class="sub" style="margin:0">—</span>'}</td>
+<td>${x.flags.map(f=>`<span class="tag ${f[0]}">${esc(f[1])}</span>`).join(' ')||'<span class="tag ok">OK</span>'}</td></tr>`;
+const table=(list,title)=>`<h2 class="slot">${esc(title)} <span>${list.length}</span></h2><div class="card scroll"><table class="t rt"><thead><tr><th>Name</th><th>Position</th><th>People start</th><th>Resource sheet</th><th>Attendance</th><th>Check</th></tr></thead><tbody>
+${list.sort((a,b)=>(b.flags.length>0)-(a.flags.length>0)||(a.rt?mins(a.rt):9999)-(b.rt?mins(b.rt):9999)||a.name.localeCompare(b.name)).map(tr).join('')||'<tr><td colspan="6" class="empty">Nobody.</td></tr>'}</tbody></table></div>`;
+return rPosRow(rows.map(x=>x.p))+`<div class="summary">
+<div class="stat"><div class="k">Resource sheet for</div><div class="v" style="font-size:20px">${esc((pd(date)||new Date()).toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))}</div></div>
+<div class="stat"><div class="k">Working</div><div class="v">${working.length}</div></div>
+<div class="stat"><div class="k">Off or out</div><div class="v">${off.length}</div></div>
+<div class="stat" style="border-top-color:var(--red)"><div class="k">Problems</div><div class="v">${nBad}</div></div>
+<div class="stat"><div class="k">To look at</div><div class="v">${nWarn}</div></div></div>
+${table(working,'Working (start time on the resource sheet)')}${table(off,'Off, out or not listed')}`}
+
+function rRoutes(){
+const head=`<h1>Routing</h1><p class="sub">Drop tonight's dispatch emails (the FDC CSV, Lane Assignments, or the route screenshots). It checks who's routed against People, attendance and the resource sheet.</p>`;
+const drop=`<label class="drop" id="rDrop"><input type="file" id="rFile" multiple accept=".eml,.csv,.png,.jpg,.jpeg" hidden>
+<b>${R.busy?esc(R.busy):'Drop emails here, or click to choose'}</b><span>.eml files saved from Outlook, the CSV attachments, or screenshots. Add more files for the same day and they're combined.</span></label>`;
+const link=`<div class="bar"><span class="sub" style="margin:0">Resource sheet:</span>${R.res?`<b>${esc(R.res.title)}</b><span class="sub" style="margin:0">picked from the Market Resources folder for ${esc(rDate())}</span>`:R.resState==='needDrive'?`<span class="sub" style="margin:0">The hub needs permission to see the file names in the Market Resources folder. One time only.</span><span class="spacer"></span><button class="btn red" data-act="driveGrant">Allow folder access</button>`:R.resState==='err'?`<span class="tag bad">${esc(R.resMsg)}</span>`:R.routes.length?'<span class="sub" style="margin:0">looking in the folder…</span>':'<span class="sub" style="margin:0">picked automatically once routes are loaded</span>'}</div>`;
+const gm=`<div class="bar"><span class="sub" style="margin:0">Dispatch emails:</span>${gmailOn()?`<span class="sub" style="margin:0">pulled from Gmail automatically${gmLast?' · checked '+new Date(gmLast).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}</span><span class="spacer"></span><button class="btn ghost sm" data-act="gmailPull">Check now</button>`:`<span class="sub" style="margin:0">${R.gmState==='need'?'Gmail permission is needed again.':'Have the hub pull them from Gmail instead of dropping files. Only needed on the account that gets the emails.'}</span><span class="spacer"></span><button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>`}${R.by?`<span class="sub" style="margin:0 0 0 10px">· loaded by ${esc(R.by)}</span>`:''}</div>`;
+if(gmailOn()&&!PREVIEW&&!gmPulling&&Date.now()-gmLast>15*60000){gmLast=Date.now();setTimeout(()=>pullGmail(false),0)}
+if(!PREVIEW&&!R.res&&!R.resState){loadRes().then(render)}
+const chips=routeChips();
+if(view.rg!=='FDC')return head+chips+link+resView(view.rg)+gm+drop;
+if(!R.routes.length)return head+chips+link+'<div class="card empty" style="padding:18px;margin-bottom:12px">No routes loaded yet for tonight. Below is what the resource sheet has for FDC today.</div>'+resView('FDC')+gm+drop;
+const ck=routeCheck(),groups=ck.groups,allDrivers=ck.drivers,drivers=allDrivers.filter(x=>posOk(x.p)),notRouted=ck.notRouted.filter(x=>posOk(x.p)),dt=pd(R.date);
+const slot=x=>x.relay?'Relays':x.start||'No time',order=['4:00 AM','4:30 AM','5:00 AM','5:30 AM','6:00 AM'];
+const slots={};drivers.forEach(x=>(slots[slot(x)]=slots[slot(x)]||[]).push(x));
+const keys=Object.keys(slots).sort((a,b)=>(a==='Relays')-(b==='Relays')||mins(a)-mins(b));
+const nBad=drivers.filter(x=>x.flags.some(f=>f[0]==='bad')).length,nWarn=drivers.filter(x=>x.flags.length&&!x.flags.some(f=>f[0]==='bad')).length,nExp=notRouted.filter(x=>x.expected).length;
+const row=x=>`<tr class="${x.flags.some(f=>f[0]==='bad')?'rbad':x.flags.length?'rwarn':''}"><td><b>${x.p?`<span class="lnk" data-look="${esc(x.p.name)}">${esc(x.name)}</span>`:esc(x.name)}</b><div class="sub" style="margin:0">${esc(x.p?[x.p.group,x.p.position].join(' · '):'')}</div></td>
+<td>${x.routes.map(r=>`<div>${esc(r.src==='CSV'?shortRoute(r.truck)||r.id:(isRelay(r)?'Relay':'Route'))}${r.src==='CSV'&&r.stops!=null?` <span class="sub" style="margin:0">· ${r.stops} stop${r.stops===1?'':'s'}</span>`:''}</div>`).join('')}</td>
+<td>${esc(x.when)}</td><td>${x.att?`<span class="tag ${CODECLS[x.att]||''}">${esc(x.att)}</span>`:'<span class="sub" style="margin:0">—</span>'}</td>
+<td>${R.res?esc(x.res||'—'):'<span class="sub" style="margin:0">—</span>'}</td>
+<td>${x.flags.map(f=>`<span class="tag ${f[0]}">${esc(f[1])}</span>`).join(' ')||'<span class="tag ok">OK</span>'}</td></tr>`;
+return head+chips+gm+drop+link+rPosRow(allDrivers.map(x=>x.p).concat(ck.notRouted.map(x=>x.p)))+`
+<div class="summary">
+<div class="stat"><div class="k">Routes for</div><div class="v" style="font-size:20px">${esc(dt?dt.toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}):R.date)}</div></div>
+<div class="stat"><div class="k">Drivers / routes</div><div class="v">${drivers.length} / ${R.routes.length}</div></div>
+${keys.map(k=>`<div class="stat"><div class="k">${esc(k)}</div><div class="v">${slots[k].length}</div></div>`).join('')}
+<div class="stat" style="border-top-color:var(--red)"><div class="k">Problems</div><div class="v">${nBad}</div></div>
+<div class="stat"><div class="k">To look at</div><div class="v">${nWarn}</div></div></div>
+<p class="sub">From: ${esc(R.files.join(' · '))} <button class="btn ghost sm" data-act="clearRoutes">Clear</button></p>
+${keys.map(k=>`<h2 class="slot">${esc(k==='Relays'?'Relays (relay stop time)':k)} <span>${slots[k].length} driver${slots[k].length===1?'':'s'}</span></h2>
+<div class="card scroll"><table class="t rt"><thead><tr><th>Driver</th><th>Route</th><th>Time</th><th>Attendance</th><th>Resource sheet</th><th>Check</th></tr></thead><tbody>
+${slots[k].sort((a,b)=>(b.flags.length>0)-(a.flags.length>0)||a.name.localeCompare(b.name)).map(row).join('')}</tbody></table></div>`).join('')}
+<h2 class="slot">Not routed <span>${notRouted.length}${R.res?` · ${nExp} expected on the resource sheet`:''}</span></h2>
+<p class="sub">Active ${esc([...groups].join(' / '))} people with no route. Shuttles, ADL and ProHub are left out.</p>
+<div class="card scroll"><table class="t rt"><thead><tr><th>Name</th><th>Position</th><th>People start</th><th>Attendance</th><th>Resource sheet</th><th>Check</th></tr></thead><tbody>
+${notRouted.map(x=>`<tr class="${x.expected?'rbad':''}"><td><b><span class="lnk" data-look="${esc(x.p.name)}">${esc(x.p.name)}</span></b></td><td>${esc(x.p.position)}</td><td>${esc(x.p.start)}</td>
+<td>${x.att?`<span class="tag ${CODECLS[x.att]||''}">${esc(x.att)}</span>`:'—'}</td><td>${esc(x.res||'—')}</td>
+<td>${x.expected?'<span class="tag bad">On the resource sheet but not routed</span>':x.att?'<span class="tag off">Accounted for</span>':'<span class="tag off">Not routed</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Everyone is routed.</td></tr>'}</tbody></table></div>`;
+}
+async function takeRouteFiles(files){if(!files||!files.length)return;R.busy='Reading files…';render();
+try{await readRouteFiles([...files]);if(!PREVIEW){await shareRoutes();R.res=null;R.resState='';await loadRes()}}catch(e){toast('Could not read: '+e.message)}R.busy='';render()}
+document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('#rDrop')){e.preventDefault();e.target.closest('#rDrop').classList.add('over')}});
+document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.closest('#rDrop');if(d)d.classList.remove('over')});
+document.addEventListener('drop',e=>{if(e.target.closest&&e.target.closest('#rDrop')){e.preventDefault();takeRouteFiles(e.dataTransfer.files)}});
+document.addEventListener('change',e=>{if(e.target.id==='rFile')takeRouteFiles(e.target.files)});
+
+document.addEventListener('click',e=>{
+const t=e.target.closest('[data-pg],[data-ppos],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue]');
+if(!t)return;
+if(t.dataset.act==='closeDim'&&e.target.closest('[data-stop]')&&!e.target.closest('button'))return;
+if(t.dataset.incf){view.inc=t.dataset.incf;render();return}
+if(t.dataset.incdone){incDecide(+t.dataset.incdone,t.dataset.incdec);return}
+if(t.dataset.incadd){const x=S.inc.find(y=>y.row===+t.dataset.incadd);incAdding=x.row;const sd=pd(x.start),started=x.status==='Started'||(sd&&sd<=new Date());openDim(personForm({name:x.name,status:started?'Active':'Offered',group:x.group,position:x.pos,via:x.via,hire:x.start,review:'Added from hiring email - finish their info'}));return}
+if(t.dataset.pg){const g=t.dataset.pg;view.pg=(g==='*'||view.pg===g)?'':g;view.ppos='';render();return}
+if(t.dataset.ppos!==undefined){const k=t.dataset.ppos;view.ppos=(k==='*'||view.ppos===k)?'':k;render();return}
+if(t.dataset.rg){view.rg=t.dataset.rg;view.rpos='';render();return}
+if(t.dataset.rpos!==undefined){const k=t.dataset.rpos;view.rpos=(k==='*'||view.rpos===k)?'':k;render();return}
+if(t.dataset.pos!==undefined){const k=t.dataset.pos;view.pos=(k==='*'||view.pos===k)?'':k;render();return}
+if(t.dataset.pip!==undefined){const k=t.dataset.pip;if(k==='*')view.off.clear();else view.off.has(k)?view.off.delete(k):view.off.add(k);render()}
+else if(t.dataset.q){const row=t.closest('.arow'),a=S.att.find(x=>x.row===+row.dataset.row);a.code=a.code===t.dataset.q?'':t.dataset.q;if(a.code!=='Late')a.min='';saveAtt(a.row);render()}
+else if(t.dataset.tab){view.tab=t.dataset.tab;view.q='';render();window.scrollTo(0,0)}
+else if(t.dataset.show){view.show=t.dataset.show;view.off.clear();view.pos='';render()}
+else if(t.dataset.sort){view.sort=t.dataset.sort;render()}
+else if(t.dataset.pstat){view.pstat=t.dataset.pstat;render()}
+else if(t.dataset.istat){view.istat=t.dataset.istat;render()}
+else if(t.dataset.pts){view.pts=t.dataset.pts;render()}
+else if(t.dataset.person){openDim(personForm(S.people.find(p=>p.row===+t.dataset.person)))}
+else if(t.dataset.close){closeIssue(+t.dataset.close)}
+else if(t.dataset.issue){openDim(issueForm(S.issues.find(x=>x.row===+t.dataset.issue)))}
+else if(t.dataset.clearrev){const p=S.people.find(x=>x.row===+t.dataset.clearrev);p.review='';write([{range:`People!AA${p.row}`,values:[['']]}]).then(()=>toast('Marked reviewed: '+p.name)).catch(er=>toast('Not saved: '+er.message));render()}
+else if(t.dataset.look){view.who=t.dataset.look;view.tab='lookup';render();window.scrollTo(0,0)}
+else {const a=t.dataset.act;
+if(a==='signin')signIn(); else if(a==='reload')loadAll(); else if(a==='closeDim')closeDim();
+else if(a==='newPerson'){incAdding=0;openDim(personForm({}))} else if(a==='savePerson')savePerson(+t.dataset.prow||0);
+else if(a==='newIssue')openDim(issueForm()); else if(a==='saveIssue')saveIssue(+t.dataset.irow||0);
+else if(a==='addAtt'){const on=new Set(S.att.filter(x=>x.date===view.date).map(x=>x.name));
+const opts=S.people.filter(p=>p.status!=='Never started').map(p=>p.name).sort().map(n=>`<option ${on.has(n)?'disabled':''}>${esc(n)}</option>`).join('');
+openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>Add a person to ${esc(view.date)}</h2><p class="sub">For someone missed, or a back-dated entry. People already on this day are greyed out.</p>
+<select class="in" id="addWho" style="width:100%">${opts}</select><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="doAddAtt">Add</button></div>
+<h3 style="margin:22px 0 4px;padding-top:16px;border-top:1px solid #E3E0DA">Not on the list yet?</h3><p class="sub">For a new driver starting today. This adds them to People as Active and puts them on today's attendance. Fill in the rest of their info on People later.</p>
+<div class="form"><label class="full">Full name<input class="in" id="nwName" placeholder="First Last"></label>
+<label>Group<select class="in" id="nwGroup">${S.lists.group.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label>
+<label>Position<select class="in" id="nwPos">${S.lists.position.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label>
+<label>Start time<select class="in" id="nwStart">${S.lists.start.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label>
+<label>Hired through<select class="in" id="nwVia">${S.lists.via.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label></div>
+<div class="err" id="nwErr"></div><div class="actions"><button class="btn red" data-act="doAddNew">Add new person</button></div></div></div>`)}
+else if(a==='exportPay')exportPay();
+else if(a==='clearRoutes'){R.routes=[];R.files=[];R.date='';R.by='';saveRoutesLocal();render()}
+else if(a==='copyEmail')copyEmail();
+else if(a==='bulkRouted'){const left=attRows().rows.filter(x=>!x.code);
+openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>Mark ${left.length} Routed?</h2><p class="sub">Everyone still blank in this view gets Routed for ${esc(view.date)}. Fix anyone who was late or out first.</p><div style="font-size:14px;line-height:1.8">${left.map(x=>esc(x.name)).join('<br>')}</div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="doBulk">Mark ${left.length} Routed</button></div></div></div>`)}
+else if(a==='doBulk'){const left=attRows().rows.filter(x=>!x.code),by=me.split('@')[0];closeDim();
+left.forEach(x=>{const r=S.att.find(y=>y.row===x.row);r.code='Routed';r.by=by});
+write(left.map(x=>({range:`Attendance!E${x.row}:J${x.row}`,values:[['Routed','',x.exc,x.doc,x.note,by]]}))).then(()=>toast(left.length+' marked Routed')).catch(e=>toast('Not saved: '+e.message));render()}
+else if(a==='doAddNew')addNewPerson();
+else if(a==='doAddAtt'){const n=document.getElementById('addWho').value;closeDim();addAttRow(n)}
+}
+});
+document.addEventListener('change',e=>{
+const t=e.target, row=t.closest('.arow');
+if(row&&t.dataset.f){const a=S.att.find(x=>x.row===+row.dataset.row);
+if(t.dataset.f==='exc'||t.dataset.f==='doc')a[t.dataset.f]=t.checked; else a[t.dataset.f]=t.value;
+if(t.dataset.f==='code'){if(a.code!=='Late')a.min='';saveAtt(a.row);if(a.code==='Terminated')termFromAtt(a);render();return}
+saveAtt(a.row); return}
+if(t.id==='attDate'){view.date=fromIso(t.value)||todayStr();render()}
+if(t.id==='whoSel'&&person(t.value)){view.who=t.value;render()}
+if(t.id==='payWeek'){view.week=fromIso(t.value)||lastSat();render()}
+});
+document.addEventListener('input',e=>{
+const t=e.target;
+if(t.closest('.arow')&&t.dataset.f==='note'){const a=S.att.find(x=>x.row===+t.closest('.arow').dataset.row);a.note=t.value;saveAtt(a.row);if(a.code==='Terminated'){clearTimeout(window.__termT);window.__termT=setTimeout(()=>termFromAtt(a),1200)}}
+if(['attQ','pQ','iQ'].includes(t.id)){view.q=t.value;const pos=t.selectionStart;render();const n=document.getElementById(t.id);n.focus();n.setSelectionRange(pos,pos)}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDim()});
+
+/* ===== Preview data ===== */
+function loadPreview(){
+banner('Preview with sample data. Nothing here is saved to your sheet.');
+const P=[['P-0001','Sample Driver A','Active','FDC','Relay Driver','1:00 AM','Estes','100001','','8/11/2025','','',false,'9/8/2033','8/7/2027'],
+['P-0002','Sample Helper B','Active','ProHub','ProHub Helper','5:30 AM','Estes','','','11/16/2026','','',false,'10/4/2033',''],
+['P-0003','Sample Driver C','Active','DFS','Floater','6:00 AM','Estes','100002','','1/8/2024','','',false,'9/4/2031','12/16/2027'],
+['P-0004','Sample Trainee D','Active','FDC','Trainee','4:30 AM','People Source','','','12/2/2026','','',false,'',''],
+['P-0005','Sample Driver E','Active','FDC','Driver','4:30 AM','Estes','','','1/29/2024','','',false,'',''],
+['P-0006','Sample Driver F','Active','DFS','Driver','6:00 AM','Estes','100003','','8/8/2022','','',false,'4/3/2031','7/8/2027'],
+['P-0007','Sample Driver G','Active','ProHub','ProHub Box','5:30 AM','Estes','','','9/28/2026','','',false,'',''],
+['P-0008','Sample Driver H','Terminated','FDC','Relay Driver','6:00 AM','Estes','','','11/16/2026','12/10/2026','Fired: conduct',false,'','']];
+S.people=P.map((r,i)=>rowToPerson(r.concat(Array(13).fill('')),i+2));
+const t=todayStr(), y=new Date();y.setDate(y.getDate()-1);const ys=fd(y);
+S.att=[[t,'Sample Driver A','Routed'],[t,'Sample Driver C','Late',25],[t,'Sample Driver E','Call Out'],[t,'Sample Driver G','Routed'],[ys,'Sample Driver E','No Call / No Show'],[ys,'Sample Driver A','Late',15],['11/2/2026','Sample Driver E','Call Out']]
+.map((r,i)=>({row:i+3,date:r[0],name:r[1],code:r[2],min:r[3]||'',exc:false,doc:false,note:'',by:'sample'}));
+S.issues=[{row:2,date:'12/3/2026',name:'Sample Driver E',type:'Compliance',what:'Did not notify management of early release',action:'Coaching',mgr:'Manager One',open:'Closed',closed:'12/3/2026'},{row:3,date:'12/2/2026',name:'Sample Driver A',type:'Driver issue',what:'Seatbelt warning',action:'Verbal',mgr:'Manager Two',open:'Open',closed:''}];
+const codes={Routed:[1,1,0,0],Available:[1,1,0,0],Training:[0,0,1,0],Late:[1,1,0,.5],'Call Out':[0,0,0,1],'No Call / No Show':[0,0,0,1],Sick:[0,0,0,0],Vacation:[0,0,0,0],Appointment:[0,0,0,0],'Scheduled Off':[0,0,0,0],FMLA:[0,0,0,0]};
+S.lists={status:['Offered','Active','On leave','Terminated','Never started'],group:['FDC','DFS','ProHub'],position:['Driver','Relay Driver','Floater','Trainee','ProHub Box','ProHub Flat','ProHub Helper'],start:['1:00 AM','4:30 AM','5:00 AM','5:30 AM','6:00 AM','6:30 AM'],via:['Estes','People Source','Other contractor'],reason:['Quit or resigned','Fired: conduct','Fired: attendance','Never started','Other'],itype:['Driver issue','Compliance'],action:['Coaching','Verbal','Written','Final','Termination','None'],oc:['Open','Closed'],managers:['Manager Four','Manager Two','Manager One',"Manager Three",'Jazmine'],
+codes:Object.fromEntries(Object.entries(codes).map(([k,v])=>[k,{worked:!!v[0],comp:!!v[1],train:!!v[2],pts:v[3]}])),flat:1000/6,comp:500/6,train:150,flatCap:1000,compCap:500,lookback:365,due:10,
+levels:[{from:0,level:'OK',todo:'Manager awareness'},{from:1.5,level:'Watch',todo:'Document to file'},{from:3,level:'Coaching',todo:'Coaching, 1-day comp'},{from:4,level:'Verbal',todo:'Verbal warning, 2-day comp'},{from:5,level:'Written',todo:'Written warning, 3-day comp'},{from:6,level:'Final',todo:'Termination review'}]};
+ensureToday(); renderWho(); render();
+}
+
+renderTabs(); initAuth();
+}
+</script>
+</body>
+</html>
