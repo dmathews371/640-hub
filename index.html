@@ -218,7 +218,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-14-18';
+const VERSION = 'v2026-12-14-19';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -281,16 +281,50 @@ async function batchGet(ranges){
 const q=ranges.map(r=>'ranges='+encodeURIComponent(r)).join('&');
 return (await api('/values:batchGet?'+q+'&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING')).valueRanges.map(v=>v.values||[]);
 }
-async function write(data){
+const LOGSKIP=/^'?(Routes|Change Log|Incoming)'?!/;
+async function write(data,opt={}){
 if(PREVIEW)return;
+const rs=opt.log===false?[]:data.filter(d=>!LOGSKIP.test(d.range));
+let before=null;
+if(rs.length){try{const sh=[...new Set(rs.map(d=>parseRange(d.range).sheet))];
+const got=await batchGet([...rs.map(d=>d.range),...sh.map(x=>`'${x}'!${HEADROW[x]||1}:${HEADROW[x]||1}`)]);
+before={vals:got.slice(0,rs.length),heads:Object.fromEntries(sh.map((x,i)=>[x,(got[rs.length+i]||[])[0]||[]]))}}catch(e){before=null}}
 await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data})});
+if(before)logChanges(rs,before).catch(()=>{});
 }
+/* ===== Change history ===== */
+const HEADROW={Attendance:2};
+function colNum(c){return c.split('').reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0)}
+function parseRange(r){const m=String(r).match(/^(.*)!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/);return {sheet:m[1].replace(/^'|'$/g,''),c:colNum(m[2]),r:+m[3]}}
+function normV(v){let x=v===true?'TRUE':v===false?'FALSE':String(v??'');x=x.replace(/^'/,'').trim();if(/^(true|false)$/i.test(x))x=x.toUpperCase();return x}
+function recordOf(sheet,row,cells){
+if(sheet==='People'){const p=S.people.find(x=>x.row===row);return p?p.name:(cells[2]||'')}
+if(sheet==='Attendance'){const a=S.att.find(x=>x.row===row);return a?`${a.name} (${a.date})`:[cells[2],cells[1]?'('+cells[1]+')':''].join(' ').trim()}
+if(sheet==='Driver Issues'){const i=S.issues.find(x=>x.row===row);return i?`${i.name} (${i.date})`:[cells[2],cells[1]?'('+cells[1]+')':''].join(' ').trim()}
+return sheet+' row '+row}
+async function logChanges(rs,before){
+const when=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}),who=me||'';
+const out=[];
+rs.forEach((d,i)=>{const {sheet,c,r}=parseRange(d.range),old=before.vals[i]||[],head=before.heads[sheet]||[];
+d.values.forEach((row,ri)=>{const cells={};row.forEach((v,ci)=>cells[c+ci]=normV(v));
+const rec=recordOf(sheet,r+ri,cells)||(sheet==='Settings'||sheet==='Lists'?(normV((old[ri]||[])[0])||cells[c]||''):'');
+row.forEach((v,ci)=>{const nv=normV(v),ov=normV((old[ri]||[])[ci]);if(nv===ov||(['','FALSE'].includes(nv)&&['','FALSE'].includes(ov)))return;
+const col=c+ci;if(sheet==='People'&&col===28)return; // internal key
+out.push([when,who,sheet,rec,String(head[col-1]||'Column '+col),ov,nv])})})});
+if(!out.length)return;
+await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:out})});
+if(S.log)S.log.push(...out.map(x=>({when:x[0],who:x[1],sheet:x[2],rec:x[3],field:x[4],was:x[5],now:x[6]})));
+}
+async function loadLog(){if(PREVIEW){S.log=S.log||[];return}
+const [v]=await batchGet(["'Change Log'!A2:G"]);S.log=(v||[]).map(x=>({when:String(x[0]||''),who:x[1]||'',sheet:x[2]||'',rec:x[3]||'',field:x[4]||'',was:String(x[5]??''),now:String(x[6]??'')}))}
+function logTable(list,showRec){return `<div class="scroll"><table class="t"><thead><tr><th>When</th><th>Changed by</th>${showRec?'<th>Record</th>':''}<th>What</th><th>Was</th><th>Now</th></tr></thead><tbody>
+${list.map(x=>`<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(String(x.who).split('@')[0])}</td>${showRec?`<td>${esc(x.rec)}</td>`:''}<td>${esc(x.sheet==='People'?x.field:x.sheet+': '+x.field)}</td><td class="nt" style="color:var(--mute)">${esc(x.was)||'<i>blank</i>'}</td><td class="nt"><b>${esc(x.now)||'<i>blank</i>'}</b></td></tr>`).join('')||`<tr><td colspan="${showRec?6:5}" class="empty">No changes recorded yet. Changes are recorded from Dec 14, 2026 on.</td></tr>`}</tbody></table></div>`}
 
 /* ===== Load ===== */
 async function loadAll(){
 banner('Loading…');
 try{
-const [p,a,i,l,x,pr,ov,rt,inc]=await batchGet(['People!A2:AE','Attendance!A3:J',"'Driver Issues'!A2:I",'Lists!A1:V30','Settings!A2:B20','Settings!D2:F60','Settings!H2:K300','Routes!A1','Incoming!A2:M500']);
+const [p,a,i,l,x,pr,ov,rt,inc]=await batchGet(['People!A2:AF','Attendance!A3:J',"'Driver Issues'!A2:I",'Lists!A1:V30','Settings!A2:B20','Settings!D2:F60','Settings!H2:K300','Routes!A1','Incoming!A2:M500']);
 S.inc=(inc||[]).map((r,ix)=>({row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||'')})).filter(x=>x.name);
 takeSharedRoutes(rt);
 S.cfg={};(x||[]).forEach(r=>{if(r[0])S.cfg[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()});
@@ -308,7 +342,7 @@ render();
 }
 function rowToPerson(r,row){
 const g=k=>r[k]??'';
-return {row,id:g(0),name:g(1),status:g(2),group:g(3),position:g(4),start:String(g(5)),via:g(6),empId:String(g(7)),login:g(8),hire:String(g(9)),term:String(g(10)),reason:g(11),rehire:b(g(12)),cdl:String(g(13)),dot:String(g(14)),daysOff:g(15),phone:g(16),email:g(17),ec:g(18),ecPhone:g(19),uniform:g(20),fuel:String(g(21)),samsara:b(g(22)),rp:b(g(23)),notes:g(25),review:g(26),key:g(27),work:g(28),keep:String(g(29)),cont:String(g(30))};
+return {row,id:g(0),name:g(1),status:g(2),group:g(3),position:g(4),start:String(g(5)),via:g(6),empId:String(g(7)),login:g(8),hire:String(g(9)),term:String(g(10)),reason:g(11),rehire:b(g(12)),cdl:String(g(13)),dot:String(g(14)),daysOff:g(15),phone:g(16),email:g(17),ec:g(18),ecPhone:g(19),uniform:g(20),fuel:String(g(21)),samsara:b(g(22)),rp:b(g(23)),notes:g(25),review:g(26),key:g(27),work:g(28),keep:String(g(29)),cont:String(g(30)),offb:String(g(31))};
 }
 function parseLists(l){
 const col=c=>l.slice(1).map(r=>r[c]).filter(v=>v!==undefined&&v!=='');
@@ -329,7 +363,7 @@ const days=dayList(); if(!days.length)return;
 // Rows already there but still blank on someone's day off: mark them off too
 const dset=new Set(days.map(fd)), fix=S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&(offByRule(person(a.name),pd(a.date))||offByPerson(person(a.name),pd(a.date))));
 if(fix.length){fix.forEach(a=>{a.code='Scheduled Off';a.by='Schedule'});
-if(!PREVIEW)await write(fix.map(a=>({range:`Attendance!E${a.row}:J${a.row}`,values:[['Scheduled Off','',a.exc,a.doc,a.note,'Schedule']]})));}
+if(!PREVIEW)await write(fix.map(a=>({range:`Attendance!E${a.row}:J${a.row}`,values:[['Scheduled Off','',a.exc,a.doc,a.note,'Schedule']]})),{log:false});}
 const act=S.people.filter(p=>p.status==='Active'||p.status==='On leave');
 const missing=have=>{const add=[];days.forEach(d=>{const ds=fd(d);act.forEach(p=>{if(!have.has(ds+'|'+p.name))add.push([d,p])})});return add};
 if(PREVIEW){let r=Math.max(2,...S.att.map(a=>a.row));missing(new Set(S.att.map(a=>a.date+'|'+a.name))).forEach(([d,p])=>{const x=rowFor(p,d);S.att.push({row:++r,date:fd(d),name:p.name,code:x.code,min:'',exc:false,doc:false,note:x.note,by:x.by})});return}
@@ -341,7 +375,7 @@ const data=[];
 add.forEach(([d,p])=>{r++;const x=rowFor(p,d),ds=fd(d);
 data.push({range:`Attendance!A${r}:B${r}`,values:[[ds,p.name]]},{range:`Attendance!E${r}:J${r}`,values:[[x.code,'',false,false,x.note,x.by]]});
 S.att.push({row:r,date:ds,name:p.name,code:x.code,min:'',exc:false,doc:false,note:x.note,by:x.by})});
-await write(data); toast(add.length+' rows added');
+await write(data,{log:false}); toast(add.length+' rows added');
 }
 
 /* ===== Calculations ===== */
@@ -476,7 +510,7 @@ if(x.status==='Removed')return p&&p.status!=='Terminated'?`<span class="tag bad"
 if(p)return `<span class="tag off">On People · ${esc(p.status)}</span> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Already on People">Clear</button>`;
 return `<button class="btn red sm" data-incadd="${x.row}">Add to People</button> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Not coming">Not coming</button>`};
 return `<h1>People</h1><p class="sub">New hires found in the recruiting emails (Debra, Allison, People Source). Add them when they're set to start. Nothing is added until a manager clicks.</p>
-<div class="bar">${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['cont','Contingent'],['all','Everyone']].map(([k,l])=>`<button class="chip" data-pstat="${k}">${l}</button>`).join('')}${incChip()}</div>
+${pBar()}
 <div class="pips" role="group" aria-label="Hiring stage"><span class="pl">Stage</span>${[['ready','Ready to add'],['proc','Still in process'],['removed','Removed'],['done','Handled']].map(([k,l])=>`<button class="pip ${f===k?'on':''}" data-incf="${k}"><i></i>${l}<span class="n">${sets[k].length}</span></button>`).join('')}</div>
 <div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Position</th><th>Group</th><th>Hired through</th><th>Location</th><th>Stage</th><th>Start date</th><th>Last email</th><th></th></tr></thead><tbody>
 ${list.map(x=>`<tr><td><b>${esc(x.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(x.epos)}</div></td><td>${esc(POSLABEL[x.pos]||x.pos)}</td><td><span class="pill ${esc(x.group)}">${esc(x.group)}</span></td><td>${esc(x.via)}</td><td>${esc(x.loc)}</td><td>${tag(x.status)}${incBack(x)?' <span class="tag warn" title="'+esc(x.dec)+'">Back in process</span>':''}</td><td>${esc(x.start)}</td><td>${esc(x.last)}</td><td style="white-space:nowrap">${act(x)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Nobody here.</td></tr>'}
@@ -490,18 +524,88 @@ function contTag(p){if(!isCont(p))return '';return isDrug(p)?`<span class="tag b
 function startFlag(p){const h=pd(p.hire),t=pd(todayStr());if(!h||h>t)return '';const days=(t-h)/864e5;if(days>14)return '';
 if(p.status==='Offered')return 'Hire date passed, still Offered';
 if(p.status==='Active'&&h<t&&!S.att.some(a=>a.name===p.name&&a.date===fd(h)))return 'No attendance on start day ('+fd(h)+')';return ''}
+/* ===== Roster checks, setup and offboarding ===== */
+const WORKED=['Routed','Available','Late','Training'],AWAY=['Scheduled Off','Vacation','FMLA','Appointment'];
+const needsFuel=p=>!/helper|clerk|bopis/i.test(String(p.position||''));
+function setupItems(p){const it=[['empId','Employee ID',!!p.empId],['login','Driver login',!!p.login],['samsara','Samsara',!!p.samsara],['rp','RP login',!!p.rp],['uniform','Uniform size',!!p.uniform]];
+if(needsFuel(p))it.push(['fuel','Fuel card',!!p.fuel]);
+return p.via==='People Source'?it.filter(x=>x[0]!=='empId'):it}
+const setupMissing=p=>setupItems(p).filter(x=>!x[2]);
+const SETUP_DAYS=60;
+const setupOpen=p=>{if(!['Active','Offered'].includes(p.status)||!setupMissing(p).length)return false;const h=pd(p.hire);return p.status==='Offered'||!h||(pd(todayStr())-h)/864e5<=SETUP_DAYS};
+const OFFB=[['fuel','Fuel card turned off'],['samsara','Removed from Samsara'],['rp','RP login removed'],['gear','Uniform and equipment back'],['pcf','Term paperwork (PCF) sent']];
+const OFFB_FROM='12/1/2026';
+function offbItems(p){return OFFB.filter(([k])=>k!=='fuel'||p.fuel||needsFuel(p))}
+const offbDone=p=>String(p.offb||'').split(',').filter(Boolean);
+function offbApplies(p){const t=pd(p.term);return p.status==='Terminated'&&t&&t>=pd(OFFB_FROM)}
+const offbOpen=p=>offbApplies(p)&&offbItems(p).some(([k])=>!offbDone(p).includes(k));
+function mismatches(){
+const out=[],t=pd(todayStr()),wk=new Date(t);wk.setDate(wk.getDate()-6);
+const by={};S.att.forEach(a=>{(by[a.name]=by[a.name]||[]).push(a)});
+const seen={};S.people.forEach(p=>{const k=p.name.trim().toLowerCase();seen[k]=(seen[k]||0)+1});
+S.people.forEach(p=>{const why=[],mine=by[p.name]||[],term=pd(p.term),hire=pd(p.hire);
+if(seen[p.name.trim().toLowerCase()]>1)why.push('On People more than once');
+if(p.status==='Terminated'){
+if(!p.term||!p.reason)why.push('Terminated but missing '+(!p.term&&!p.reason?'term date and reason':!p.term?'term date':'term reason'));
+if(term)mine.filter(a=>WORKED.includes(a.code)&&pd(a.date)>term).forEach(a=>why.push(`Coded ${a.code} on ${a.date}, after their term date (${p.term})`));}
+if(p.status==='Never started'&&mine.some(a=>WORKED.includes(a.code)))why.push('Never started, but has days worked in attendance');
+if(['Active','Offered','On leave'].includes(p.status)){
+const tc=mine.filter(a=>a.code==='Terminated').sort((a,b)=>pd(b.date)-pd(a.date))[0];
+if(tc)why.push(`Coded Terminated in attendance on ${tc.date}, but People says ${p.status}`);
+if(p.term)why.push(`Has a term date (${p.term}) but People says ${p.status}`);}
+if(p.status==='Offered'&&hire&&hire<t)why.push(`Hire date ${p.hire} passed, still Offered`);
+if(p.status==='Active'&&(!hire||hire<=wk)){
+const wkRows=mine.filter(a=>{const d=pd(a.date);return d&&d>=wk&&d<=t&&a.code&&!AWAY.includes(a.code)});
+if(wkRows.length>=3&&!wkRows.some(a=>WORKED.includes(a.code))){const last=mine.filter(a=>WORKED.includes(a.code)).map(a=>pd(a.date)).sort((a,b)=>b-a)[0];
+why.push(`No days worked in the last 7 days (${[...new Set(wkRows.map(a=>a.code==='No Call / No Show'?'NCNS':a.code))].join(', ')})${last?'. Last worked '+fd(last):''}`)}}
+if(why.length)out.push({p,why})});
+return out.sort((a,b)=>a.p.name.localeCompare(b.p.name))}
+function chkChips(){const m=mismatches().length,s=S.people.filter(setupOpen).length,o=S.people.filter(offbOpen).length;
+const c=(k,l,n,hot)=>`<button class="chip ${view.pstat===k?'on':''}" data-pstat="${k}" style="${hot&&n?'border-color:var(--red)':''}">${l}<span class="n">${n}</span></button>`;
+return c('mis','Mismatches',m,1)+c('setup','Setup not done',s)+c('offb','Offboarding',o,1)}
+function pBar(extra){return `<div class="bar">${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['cont','Contingent'],['all','Everyone']].map(([k,l])=>`<button class="chip" data-pstat="${k}">${l}</button>`).join('')}${incChip()}${chkChips()}${extra||''}</div>`}
+function rMis(){const list=mismatches();
+return `<h1>People</h1><p class="sub">Places where People and attendance disagree. Open the person and fix whichever side is wrong. The list clears itself once they match.</p>${pBar()}
+<div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Status</th><th>Group</th><th>What doesn't match</th><th></th></tr></thead><tbody>
+${list.map(x=>`<tr><td><b>${esc(x.p.name)}</b></td><td>${esc(x.p.status)}</td><td><span class="pill ${esc(x.p.group)}">${esc(x.p.group)}</span></td><td>${x.why.map(w=>`<div style="color:var(--red2);font-weight:600">${esc(w)}</div>`).join('')}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-person="${x.p.row}">Open</button> <button class="btn ghost sm" data-look="${esc(x.p.name)}">Attendance</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Everything matches.</td></tr>'}
+</tbody></table></div>`}
+function rSetup(){const t=pd(todayStr()),list=S.people.filter(setupOpen).map(p=>({p,days:pd(p.hire)?Math.round((t-pd(p.hire))/864e5):null})).sort((a,b)=>(b.days??-1)-(a.days??-1)||a.p.name.localeCompare(b.p.name));
+const cols=[['empId','Employee ID'],['login','Driver login'],['samsara','Samsara'],['rp','RP login'],['uniform','Uniform'],['fuel','Fuel card']];
+return `<h1>People</h1><p class="sub">People hired in the last ${SETUP_DAYS} days (and anyone still Offered) who are missing setup. Open the person to fill it in. Fuel card isn't needed for helpers, clerks or BOPIS, and Employee ID isn't needed for People Source.</p>${pBar()}
+<div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Group</th><th>Position</th><th>Hire date</th><th>Days since</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>
+${list.map(({p,days})=>{const it=Object.fromEntries(setupItems(p).map(x=>[x[0],x[2]]));
+return `<tr><td><b>${esc(p.name)}</b>${p.status!=='Active'?` <span class="tag warn">${esc(p.status)}</span>`:''}</td><td><span class="pill ${esc(p.group)}">${esc(p.group)}</span></td><td>${esc(p.position)}</td><td>${esc(p.hire)}</td><td style="${days>7?'color:var(--red2);font-weight:600':''}">${days??''}</td>
+${cols.map(([k])=>`<td>${!(k in it)?'<span style="color:var(--mute)">n/a</span>':it[k]?'<span class="tag ok">Done</span>':'<span class="tag bad">Missing</span>'}</td>`).join('')}<td><button class="btn ghost sm" data-person="${p.row}">Open</button></td></tr>`}).join('')||`<tr><td colspan="${cols.length+6}" class="empty">Everyone's setup is done.</td></tr>`}
+</tbody></table></div>`}
+function rOffb(){const show=view.offb==='all'?S.people.filter(offbApplies):S.people.filter(offbOpen);
+const list=show.slice().sort((a,b)=>pd(b.term)-pd(a.term)),t=pd(todayStr());
+return `<h1>People</h1><p class="sub">Everyone terminated since ${OFFB_FROM}. Tick each step when it's done. It saves right away. Fuel card only shows for people who had one or drive.</p>${pBar()}
+<div class="pips"><span class="pl">Show</span><button class="pip ${view.offb!=='all'?'on':''}" data-offbv="open"><i></i>Still open<span class="n">${S.people.filter(offbOpen).length}</span></button><button class="pip ${view.offb==='all'?'on':''}" data-offbv="all"><i></i>All<span class="n">${S.people.filter(offbApplies).length}</span></button></div>
+<div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Group</th><th>Term date</th><th>Days since</th>${OFFB.map(o=>`<th>${o[1]}</th>`).join('')}<th></th></tr></thead><tbody>
+${list.map(p=>{const done=offbDone(p),items=offbItems(p).map(x=>x[0]),days=Math.round((t-pd(p.term))/864e5);
+return `<tr><td><b>${esc(p.name)}</b>${p.fuel?`<div style="font-size:12px;color:var(--mute)">Fuel card •••• ${esc(p.fuel)}</div>`:''}</td><td><span class="pill ${esc(p.group)}">${esc(p.group)}</span></td><td>${esc(p.term)}</td><td style="${days>3&&offbOpen(p)?'color:var(--red2);font-weight:600':''}">${days}</td>
+${OFFB.map(([k])=>`<td>${items.includes(k)?`<label class="cb"><input type="checkbox" data-offb="${p.row}" data-k="${k}" ${done.includes(k)?'checked':''}> Done</label>`:'<span style="color:var(--mute)">n/a</span>'}</td>`).join('')}
+<td><button class="btn ghost sm" data-person="${p.row}">Open</button></td></tr>`}).join('')||`<tr><td colspan="${OFFB.length+5}" class="empty">Nothing open.</td></tr>`}
+</tbody></table></div>`}
+async function offbToggle(row,k,on){const p=S.people.find(x=>x.row===row);if(!p)return;
+const d=new Set(offbDone(p));on?d.add(k):d.delete(k);p.offb=OFFB.map(x=>x[0]).filter(x=>d.has(x)).join(',');
+const data=[{range:`People!AF${row}`,values:[[p.offb]]}];
+if(on&&k==='samsara'&&p.samsara){p.samsara=false;data.push({range:`People!W${row}`,values:[[false]]})}
+if(on&&k==='rp'&&p.rp){p.rp=false;data.push({range:`People!X${row}`,values:[[false]]})}
+try{await write(data);toast(offbOpen(p)?'Saved':p.name+': offboarding done')}catch(e){toast('Not saved: '+e.message)}render()}
 function rPeople(){
 const stats={current:p=>['Active','Offered','On leave'].includes(p.status),Terminated:p=>p.status==='Terminated',review:p=>!!p.review||!!startFlag(p),cont:p=>isCont(p),all:()=>true};
 if(view.pstat==='incoming')return rIncoming();
+if(view.pstat==='mis')return rMis();if(view.pstat==='setup')return rSetup();if(view.pstat==='offb')return rOffb();
 let ps=S.people.filter(stats[view.pstat]);
 if(view.q)ps=ps.filter(p=>p.name.toLowerCase().includes(view.q.toLowerCase()));
 const gf=grpFilter(ps);ps=gf.list;const gChips=gf.html,posChips='';
 ps.sort((a,b)=>a.name.localeCompare(b.name));
 const n=k=>S.people.filter(stats[k]).length;
-const setup=p=>[p.empId,p.login,p.samsara,p.rp,p.uniform].filter(Boolean).length;
+const setup=p=>setupItems(p).filter(x=>x[2]).length;
 return `<h1>People</h1><p class="sub">One row per person, forever. Leaving only changes the status. A rehire goes back to Active on the same row.</p>
 <div class="bar">
-${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['cont','Contingent'],['all','Everyone']].map(([k,l])=>`<button class="chip ${view.pstat===k?'on':''}" data-pstat="${k}">${l}<span class="n">${n(k)}</span></button>`).join('')}${incChip()}
+${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['cont','Contingent'],['all','Everyone']].map(([k,l])=>`<button class="chip ${view.pstat===k?'on':''}" data-pstat="${k}">${l}<span class="n">${n(k)}</span></button>`).join('')}${incChip()}${chkChips()}
 <span class="spacer"></span>
 <input class="in" type="search" id="pQ" placeholder="Find a name" value="${esc(view.q)}" style="width:180px">
 ${isAdmin()?'<button class="btn ghost" data-act="syncOpen" title="Compare People with this week\'s resource sheet">Sync with resource sheet</button>':''}
@@ -512,7 +616,7 @@ ${gChips}${posChips}
 ${ps.map(p=>{const s=setup(p),soon=x=>{const d=pd(x);return d&&(d-new Date())/864e5<30};
 return `<tr class="click" data-person="${p.row}"><td><b>${esc(p.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(p.id)}</div>${contTag(p)?'<div>'+contTag(p)+'</div>':''}</td><td>${esc(p.status)}</td><td><span class="pill ${esc(p.group)}">${esc(p.group)}</span></td><td>${esc(p.position)}</td><td>${esc(p.start)}</td><td>${esc(p.via)}</td><td>${esc(p.hire)}</td>
 <td style="${soon(p.cdl)?'color:var(--red);font-weight:600':''}">${esc(p.cdl)}</td><td style="${soon(p.dot)?'color:var(--red);font-weight:600':''}">${esc(p.dot)}</td>
-<td><span class="pill" style="${s<5?'background:var(--yel)':''}">${s} of 5</span></td><td style="font-size:12px;color:#7A5600">${startFlag(p)?`<div style="color:var(--red2);font-weight:600">${esc(startFlag(p))}</div>`:''}${p.review?`${esc(p.review)} <button class="btn ghost sm" data-clearrev="${p.row}" title="Mark reviewed">Clear</button>`:''}</td></tr>`}).join('')}
+<td><span class="pill" style="${s<setupItems(p).length?'background:var(--yel)':''}">${s} of ${setupItems(p).length}</span></td><td style="font-size:12px;color:#7A5600">${startFlag(p)?`<div style="color:var(--red2);font-weight:600">${esc(startFlag(p))}</div>`:''}${p.review?`${esc(p.review)} <button class="btn ghost sm" data-clearrev="${p.row}" title="Mark reviewed">Clear</button>`:''}</td></tr>`}).join('')}
 </tbody></table></div>`;
 }
 
@@ -591,7 +695,7 @@ ${row('Personal phone',tel(p.phone))}${row('Work phone',tel(p.work))}${row('Emai
 <section class="card blk"><h3>Job</h3><dl>
 ${row('Employee ID #',val(p.empId))}${row('Driver login',val(p.login))}${row('Hire date',val(p.hire))}${row('Time with us',days!==''?days+' days':'<span class="no">—</span>')}
 ${row('Days off',val(p.daysOff))}${row('Last day worked',last?esc(last.date):'<span class="no">None on file</span>')}
-${p.status==='Terminated'?row('Term date',val(p.term))+row('Term reason',val(p.reason))+row('OK to rehire',p.rehire?'Yes':'No'):''}
+${p.status==='Terminated'?row('Term date',val(p.term))+row('Term reason',val(p.reason))+row('OK to rehire',p.rehire?'Yes':'No')+(offbApplies(p)?row('Offboarding',offbOpen(p)?`<span class="tag warn">${offbItems(p).filter(([k])=>offbDone(p).includes(k)).length} of ${offbItems(p).length} done</span>`:'<span class="tag ok">Done</span>'):''):''}
 </dl></section>
 <section class="card blk"><h3>License and setup</h3><dl>
 ${row('CDL expires',exp(p.cdl))}${row('DOT card expires',exp(p.dot))}${row('Samsara set up',yn(p.samsara))}${row('RP login set up',yn(p.rp))}
@@ -605,6 +709,7 @@ ${p.notes||p.review?`<section class="card blk"><h3>Notes</h3>${p.notes?`<p class
 <div class="scale"><span>0 OK</span><span>1.5 Watch</span><span>3 Coaching</span><span>4 Verbal</span><span>5 Written</span><span>6 Final</span></div>
 <div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Code</th><th>Excused</th><th>Points</th><th>Note</th></tr></thead><tbody>
 ${ex.map(a=>`<tr><td>${esc(a.date)}</td><td><span class="tag ${CODECLS[a.code]||''}">${esc(a.code)}</span></td><td>${a.exc?'Yes':''}</td><td>${a.exc?0:((S.lists.codes[a.code]||{}).pts||0)}</td><td class="nt">${esc(a.note)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Nothing out of the ordinary this year</td></tr>'}</tbody></table></div></section>
+<section class="card blk"><h3>Change history</h3>${S.log?logTable(S.log.filter(x=>x.rec===p.name||x.rec.startsWith(p.name+' (')).slice().reverse().slice(0,100),false):`<p class="sub" style="margin:0 0 8px">Who changed this person's record, attendance codes and issues, and when.</p><button class="btn ghost" data-act="showHist">Show changes</button>`}</section>
 <section class="card blk"><h3>Driver issues and compliance</h3>
 <div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Type</th><th>What happened</th><th>Action</th><th>Status</th></tr></thead><tbody>
 ${iss.map(i=>`<tr><td>${esc(i.date)}</td><td>${esc(i.type)}</td><td class="nt">${esc(i.what)}</td><td>${esc(i.action)}</td><td>${i.open==='Open'?'<span class="tag warn">Open</span>':'<span class="tag">Closed</span>'}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No issues logged</td></tr>'}</tbody></table></div></section>`}`;
@@ -802,7 +907,7 @@ const first=p.status!=='Terminated';p.status='Terminated';if(!p.term||first)p.te
 const by=(me||'').split('@')[0],stamp=`Terminated in Attendance ${a.date}${by?' by '+by:''}${a.note?': '+a.note:''}`;
 if(first)p.notes=p.notes?p.notes+' | '+stamp:stamp;
 try{if(!PREVIEW)await write([{range:`People!C${p.row}`,values:[['Terminated']]},{range:`People!K${p.row}:L${p.row}`,values:[[p.term,p.reason||'']]},{range:`People!Z${p.row}`,values:[[p.notes||'']]}]);
-if(!quiet)toast(first?`${p.name} is now Terminated on People (last day ${p.term})${a.note?'':'. Type the reason in the note and it goes to People too.'}`:`Reason saved to People for ${p.name}`)}catch(e){toast('People not updated: '+e.message)}}
+if(!quiet)toast(first?`${p.name} is now Terminated on People (last day ${p.term}). Offboarding steps are on People → Offboarding.${a.note?'':' Type the reason in the note and it goes to People too.'}`:`Reason saved to People for ${p.name}`)}catch(e){toast('People not updated: '+e.message)}}
 async function addNewPerson(){
 const v=id=>document.getElementById(id).value.trim(), err=document.getElementById('nwErr');
 const name=v('nwName').replace(/\s+/g,' '), group=v('nwGroup'), position=v('nwPos'), start=v('nwStart'), via=v('nwVia');
@@ -959,6 +1064,8 @@ const ovRow=o=>`<tr class="orow"><td>${sel(['',...active],o.name,'o-name')}</td>
 const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??'';
 return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Changes apply to Weekly Pay and the export as soon as you save.</p>
 ${hireCard()}
+<div class="card spad"><h2 class="sh">Change log</h2><p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Newest first.</p>
+${S.log?`<div class="bar" style="margin:0 0 8px"><input class="in" type="search" id="logQ" placeholder="Filter by name, manager or field" value="${esc(view.logq||'')}" style="width:280px"><button class="btn ghost sm" data-act="showHist">Refresh</button></div>${logTable(S.log.filter(x=>!view.logq||[x.who,x.rec,x.field,x.sheet,x.was,x.now].join(' ').toLowerCase().includes(view.logq.toLowerCase())).slice().reverse().slice(0,300),true)}`:'<button class="btn ghost" data-act="showHist">Show change log</button>'}</div>
 <div class="card spad"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
 <table class="t stab" id="rateTab"><thead><tr><th>Position</th><th>Weekly base</th><th>Weekly compliance</th><th>Per day</th><th></th></tr></thead><tbody>${rates.map(rateRow).join('')}</tbody></table>
 <button class="btn ghost sm" data-act="addRate">Add a position</button></div>
@@ -992,6 +1099,7 @@ if(k==='addRate'||k==='addOv'){const t=document.getElementById(k==='addRate'?'tp
 else if(k==='srowDel')a.closest('tr').remove();
 else if(k==='toggleLeft'){view.left=!view.left;render()}
 else if(k==='weekSummary')weekSummary();
+else if(k==='showHist'){toast('Loading changes…');loadLog().then(render).catch(er=>toast('Could not load the change log: '+er.message))}
 else if(k==='hireScan')hireScan(false);
 else if(k==='hireFolder')hireScan(true);
 else if(k==='saveSettings')saveSettings();
@@ -1353,10 +1461,11 @@ document.addEventListener('drop',e=>{if(e.target.closest&&e.target.closest('#rDr
 document.addEventListener('change',e=>{if(e.target.id==='rFile')takeRouteFiles(e.target.files)});
 
 document.addEventListener('click',e=>{
-const t=e.target.closest('[data-pg],[data-ppos],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue]');
+const t=e.target.closest('[data-offbv],[data-pg],[data-ppos],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue]');
 if(!t)return;
 if(t.dataset.act==='closeDim'&&e.target.closest('[data-stop]')&&!e.target.closest('button'))return;
 if(t.dataset.incf){view.inc=t.dataset.incf;render();return}
+if(t.dataset.offbv){view.offb=t.dataset.offbv;render();return}
 if(t.dataset.incdone){incDecide(+t.dataset.incdone,t.dataset.incdec);return}
 if(t.dataset.incadd){const x=S.inc.find(y=>y.row===+t.dataset.incadd);incAdding=x.row;const sd=pd(x.start),started=x.status==='Started'||(sd&&sd<=new Date());openDim(personForm({name:x.name,status:started?'Active':'Offered',group:x.group,position:x.pos,via:x.via,hire:x.start,review:'Added from hiring email - finish their info'}));return}
 if(t.dataset.pg){const g=t.dataset.pg;view.pg=(g==='*'||view.pg===g)?'':g;view.ppos='';render();return}
@@ -1410,6 +1519,7 @@ if(row&&t.dataset.f){const a=S.att.find(x=>x.row===+row.dataset.row);
 if(t.dataset.f==='exc'||t.dataset.f==='doc')a[t.dataset.f]=t.checked; else a[t.dataset.f]=t.value;
 if(t.dataset.f==='code'){if(a.code!=='Late')a.min='';saveAtt(a.row);if(a.code==='Terminated')termFromAtt(a);render();return}
 saveAtt(a.row); return}
+if(t.dataset.offb){offbToggle(+t.dataset.offb,t.dataset.k,t.checked);return}
 if(t.id==='attDate'){view.date=fromIso(t.value)||todayStr();render()}
 if(t.id==='whoSel'&&person(t.value)){view.who=t.value;render()}
 if(t.id==='payWeek'){view.week=fromIso(t.value)||lastSat();render()}
@@ -1417,6 +1527,7 @@ if(t.id==='payWeek'){view.week=fromIso(t.value)||lastSat();render()}
 document.addEventListener('input',e=>{
 const t=e.target;
 if(t.closest('.arow')&&t.dataset.f==='note'){const a=S.att.find(x=>x.row===+t.closest('.arow').dataset.row);a.note=t.value;saveAtt(a.row);if(a.code==='Terminated'){clearTimeout(window.__termT);window.__termT=setTimeout(()=>termFromAtt(a),1200)}}
+if(t.id==='logQ'){view.logq=t.value;const pos=t.selectionStart;render();const n=document.getElementById('logQ');n.focus();n.setSelectionRange(pos,pos);return}
 if(['attQ','pQ','iQ'].includes(t.id)){view.q=t.value;const pos=t.selectionStart;render();const n=document.getElementById(t.id);n.focus();n.setSelectionRange(pos,pos)}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDim()});
