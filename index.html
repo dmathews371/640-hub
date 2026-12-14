@@ -218,7 +218,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-14-19';
+const VERSION = 'v2026-12-14-20';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -422,8 +422,12 @@ const CODECLS={'Other':'off',Routed:'ok',Available:'ok',Training:'ok',Late:'warn
 const POSORDER={FDC:['Driver','Relay Driver','Shuttle Driver','Floater','Trainee','Travel Driver','ADL - Driver','ADL - Helper','FDC Clerk'],ProHub:['ProHub Flat','ProHub Box','ProHub Helper','PRR','BOPIS'],DFS:['Driver','Floater','Trainee']};
 const POSLABEL={'ProHub Flat':'ProHub - Flat','ProHub Box':'ProHub - Box','ADL - Driver':'ADL Driver','ADL - Helper':'ADL Helper','PRR Flat':'PRR'};
 function posKey(p){const x=String(p&&p.position||'');return x==='PRR Flat'?'PRR':x}
+/* Shuttles / night shift: the Attendance page for a day shows LAST NIGHT's shift (the row dated the day before),
+because managers code the night after it ends. */
+function prevDay(d){const x=pd(d);if(!x)return d;x.setDate(x.getDate()-1);return fd(x)}
+const attDateFor=(name,d)=>{const p=person(name);return p&&isNight(p)?prevDay(d):d};
 function attRows(){
-const d=view.date, day=S.att.filter(a=>a.date===d).map(a=>({...a,p:person(a.name)||{}}));
+const d=view.date, pv=prevDay(d), day=S.att.filter(a=>{const p=person(a.name);return p&&isNight(p)?a.date===pv:a.date===d}).map(a=>({...a,p:person(a.name)||{}}));
 const inGroup=day.filter(a=>view.show==='All'||a.p.group===view.show);
 let rows=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&(!view.pos||posKey(a.p)===view.pos));
 const leftCount=rows.filter(a=>!a.code).length;
@@ -449,7 +453,7 @@ const times={};inGroup.forEach(a=>{const k=String(a.p.start||'');times[k]=times[
 const tk=Object.keys(times).sort((x,y)=>mins(x)-mins(y));
 const leftHere=rows.filter(a=>!a.code).length;
 const opts=['',...CODES].map(c=>`<option value="${c}">${c||'Pick a code'}</option>`).join('');
-const w=dt.getDay(), note=w===0?'Sunday: only shuttles work tonight. Everyone else is marked Scheduled Off on their own.':w===6?'Saturday: no shuttles tonight. Shuttles are marked Scheduled Off on their own.':'';
+const w=dt.getDay(), pvn=pd(prevDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+`Shuttle rows on this page are last night's shift (${pvn} night). Code them here the morning after.`+(w===0?' Saturday night shuttles are off, so they show Scheduled Off.':'');
 return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}. Tap a code for each person. Changes save as you go.</p>
 ${note?`<div class="dayrule">${note}</div>`:''}
 <div class="summary">
@@ -481,7 +485,7 @@ ${rows.length?'<div class="ahead"><span>Start</span><span>Position</span><span>N
 <div class="list">${rows.length?rows.map(a=>{
 const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
 return `<div class="arow ${cls} g-${esc(a.p.group||'x')}" data-row="${a.row}">
-<div class="c0s">${esc(isNight(a.p)?'Shuttle':a.p.start||'—')}</div><div class="c0p">${esc(POSLABEL[posKey(a.p)]||posKey(a.p)||'—')}</div>
+<div class="c0s">${esc(isNight(a.p)?'Shuttle ('+pd(a.date).toLocaleDateString('en-US',{weekday:'short'})+' night)':a.p.start||'—')}</div><div class="c0p">${esc(POSLABEL[posKey(a.p)]||posKey(a.p)||'—')}</div>
 <div class="c1"><div class="nm">${esc(a.name)}</div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?' · <b style="color:var(--red)">entered twice</b>':''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&['Routed','Available','Late'].includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
 <div class="c3 codes">${QUICK.map(c=>`<button class="q ${a.code===c?'on '+CODECLS[c]:''}" data-q="${c}">${c==='No Call / No Show'?'NCNS':c}</button>`).join('')}
 <select class="in more ${a.code&&!QUICK.includes(a.code)?'on '+(CODECLS[a.code]||''):''}" data-f="code" aria-label="Code for ${esc(a.name)}">${(QUICK.includes(a.code)?opts:opts.replace(`value="${a.code}"`,`value="${a.code}" selected`)).replace('>Pick a code<','>More…<')}</select></div>
@@ -921,7 +925,7 @@ S.people.push({row,id,name,status:'Active',group,position,start,via,hire,review:
 closeDim(); await addAttRow(name);
 }
 async function addAttRow(name){
-const d=view.date;
+const d=attDateFor(name,view.date);
 let r;
 if(PREVIEW)r=Math.max(2,...S.att.map(a=>a.row))+1;
 else{const [col]=await batchGet(['Attendance!B3:B']); r=Math.max(col.length+2,...S.att.map(a=>a.row))+1;
@@ -1490,7 +1494,7 @@ else {const a=t.dataset.act;
 if(a==='signin')signIn(); else if(a==='reload')loadAll(); else if(a==='closeDim')closeDim();
 else if(a==='newPerson'){incAdding=0;openDim(personForm({}))} else if(a==='savePerson')savePerson(+t.dataset.prow||0);
 else if(a==='newIssue')openDim(issueForm()); else if(a==='saveIssue')saveIssue(+t.dataset.irow||0);
-else if(a==='addAtt'){const on=new Set(S.att.filter(x=>x.date===view.date).map(x=>x.name));
+else if(a==='addAtt'){const on=new Set(attRows().day.map(x=>x.name));
 const opts=S.people.filter(p=>p.status!=='Never started').map(p=>p.name).sort().map(n=>`<option ${on.has(n)?'disabled':''}>${esc(n)}</option>`).join('');
 openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>Add a person to ${esc(view.date)}</h2><p class="sub">For someone missed, or a back-dated entry. People already on this day are greyed out.</p>
 <select class="in" id="addWho" style="width:100%">${opts}</select><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="doAddAtt">Add</button></div>
