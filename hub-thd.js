@@ -75,7 +75,7 @@ function emlOpen(raw,out){out=out||{files:[],html:'',subject:'',date:''};
   if(!out.subject){out.subject=emlSubject(raw);const d=raw.match(/^Date:\s*(.*)$/im);out.date=d?d[1].trim():''}
   mimeParts(raw,[]).forEach(p=>{
     if(/\.eml$/i.test(p.name)||p.type==='message/rfc822'){const sub={files:[],html:'',subject:'',date:''};emlOpen(lat(p.bytes),sub);out.files.push(...sub.files);if(!out.html&&sub.html)out.html=sub.html;out.inner=(out.inner||[]).concat([sub.subject])}
-    else if(/\.xlsx$/i.test(p.name))out.files.push({name:p.name,bytes:p.bytes});
+    else if(/\.xls[xb]$/i.test(p.name))out.files.push({name:p.name,bytes:p.bytes});
     else if(p.type==='text/html'&&!out.html)out.html=new TextDecoder('utf-8').decode(p.bytes)});
   return out}
 async function gmAttach(m){const parts=[];(function walk(p){if(!p)return;if(p.filename&&p.body&&p.body.attachmentId)parts.push(p);(p.parts||[]).forEach(walk)})(m.payload);

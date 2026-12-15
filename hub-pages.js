@@ -1,5 +1,5 @@
 /* ===== Render ===== */
-const NAVG=[['Daily',['att','routes']],['THD',['thd']],['People',['people','lookup','issues','points']],['Pay',['pay']],['Admin',['settings']]];
+const NAVG=[['Daily',['att','routes']],['THD',['thd','plan']],['People',['people','lookup','issues','points']],['Pay',['pay']],['Admin',['settings']]];
 function loadF(){const arr=x=>Array.isArray(x)?x:(x?[x]:[]);try{const o=JSON.parse(localStorage.getItem('hubFilt')||'{}');view.fg=o.g||'';view.fv=arr(o.v);view.fp=arr(o.p)}catch(e){view.fg='';view.fv=[];view.fp=[]}}
 const fvOk=p=>!view.fv.length||view.fv.includes((p&&p.via)||'Not set'), fpOk=p=>!view.fp.length||view.fp.includes(posKey(p)||'No position');
 function fLabel(){const j=a=>a.length>2?a.length+' selected':a.join(' / ');return [view.fg,j(view.fv),j(view.fp.map(k=>POSLABEL[k]||k))].filter(Boolean).join(' · ')}
@@ -30,7 +30,7 @@ function renderWho(){
 function render(){
   syncF();renderTabs();
   if(!canTab(view.tab)){const f=PAGES.map(x=>x[0]).find(canTab);if(!f){document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">You don\'t have any pages yet. Ask Dave or Erik to turn some on for you.</p></div>';return}view.tab=f}
-  const f={thd:rThd,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
+  const f={thd:rThd,plan:rPlan,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
   document.body.classList.toggle('thdpres',view.tab==='thd'&&!!T.pres);
   document.getElementById('app').innerHTML=f().replace(/^\s*<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>/,'<div class="phead"><h1>$1</h1><p class="sub">$2</p></div>');
 }
@@ -396,7 +396,7 @@ async function setPaid(week,on){const list=paidWeeks().filter(w=>w!==week);if(on
   const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
   const nw=!(rows||[])[ix];await write([nw?{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Payroll exported',v]]}:{range:`Settings!B${ix+2}`,values:[[v]]}]);S.cfg['payroll exported']=v}
 function paidWeeks(){return String((S.cfg&&S.cfg['payroll exported'])||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean)}
-const PAGES=[['att','Attendance'],['routes','Routing'],['thd','THD Call'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay']];
+const PAGES=[['att','Attendance'],['routes','Routing'],['thd','THD Call'],['plan','Weekly Plan'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay']];
 function pageAccess(){try{const o=JSON.parse((S.cfg&&S.cfg['page access'])||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
 function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return (l.length?l:THD_DEFAULT).includes(em)}
 function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return oldThd(em)?['thd']:[]}

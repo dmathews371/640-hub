@@ -26,6 +26,14 @@ h2.slot{font-size:16px;margin:22px 0 8px;display:flex;gap:10px;align-items:basel
 .xbtn{border:1px solid var(--line);background:#fff;border-radius:8px;width:32px;height:32px;font-size:18px;line-height:1;color:var(--mute);cursor:pointer}.xbtn:hover{color:var(--red);border-color:var(--red)}
 .sgrid{display:grid;grid-template-columns:repeat(3,minmax(180px,1fr));gap:14px;margin-top:8px}.sgrid label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute);font-weight:600}.sgrid label>span{display:flex;align-items:center}.sgrid .in{width:100%}.sgrid .wide{grid-column:1/-1}
 @media (max-width:860px){.sgrid{grid-template-columns:1fr}.stab .s-pos,.stab .o-name{width:150px}.stab .in{width:90px}}
+.plchg{border-left:5px solid var(--red);padding:12px 16px;margin-bottom:6px}.plchg h2{margin:0 0 6px;font-size:17px}.plchg ul{margin:0;padding-left:18px}.plchg li{margin:4px 0}.plchg li.bad::marker{color:var(--red)}
+h2.plh{font-size:18px;margin:20px 0 8px}h2.plh .sub{font-size:13px;font-weight:500;margin-left:6px}h2.plh .sub a{color:var(--ink)}
+.plwk{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}.plnote{margin:6px 0 0;font-size:13px}
+.plok{color:#1E6B33;font-weight:800}.plbad{color:var(--red);font-weight:800}.plwait{color:#9C978F;font-weight:800}.plinfo{color:#2A4A7F;font-weight:800;font-style:italic}
+.t.plchk td:first-child{width:30px;text-align:center}
+details.plmatch{margin:8px 0 0}details.plmatch>summary{cursor:pointer;font-size:14px;color:var(--mute);list-style:none;padding:6px 2px}details.plmatch>summary::-webkit-details-marker{display:none}
+.pst{display:inline-block;background:#F1EEE8;border-radius:6px;padding:1px 7px;margin:1px 2px;font-size:13px}.pst.gone{background:var(--pink,#FBE3E6);color:var(--red2);text-decoration:line-through}
+tr.plnow td{background:#FFF8E6}.bar .sp{flex:1}.plppl{font-size:14px;margin:8px 2px 0}
 </style>
 </head>
 <body>
@@ -291,16 +299,17 @@ td.nt{font-size:13px;color:#444}
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-const VERSION = 'v2026-12-15-53';
+const VERSION = 'v2026-12-15-54';
 </script>
-<script src="hub-core.js?v=2026-12-15-53"></script>
-<script src="hub-pages.js?v=2026-12-15-53"></script>
-<script src="hub-reports.js?v=2026-12-15-53"></script>
-<script src="hub-saving.js?v=2026-12-15-53"></script>
-<script src="hub-settings.js?v=2026-12-15-53"></script>
-<script src="hub-thd.js?v=2026-12-15-53"></script>
-<script src="hub-routes.js?v=2026-12-15-53"></script>
-<script src="hub-events.js?v=2026-12-15-53"></script>
-<script src="hub-start.js?v=2026-12-15-53"></script>
+<script src="hub-core.js?v=2026-12-15-54"></script>
+<script src="hub-pages.js?v=2026-12-15-54"></script>
+<script src="hub-reports.js?v=2026-12-15-54"></script>
+<script src="hub-saving.js?v=2026-12-15-54"></script>
+<script src="hub-settings.js?v=2026-12-15-54"></script>
+<script src="hub-thd.js?v=2026-12-15-54"></script>
+<script src="hub-plan.js?v=2026-12-15-54"></script>
+<script src="hub-routes.js?v=2026-12-15-54"></script>
+<script src="hub-events.js?v=2026-12-15-54"></script>
+<script src="hub-start.js?v=2026-12-15-54"></script>
 </body>
 </html>

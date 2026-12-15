@@ -22,7 +22,7 @@ with sync_playwright() as p:
     pg.route('**/gsi/client',lambda r:r.fulfill(body=''))
     pg.route('**/fonts.googleapis.com/**',lambda r:r.abort())
     pg.goto('file:///tmp/prev.html');pg.wait_for_timeout(1000)
-    for tab in ['att','people','lookup','issues','points','pay','routes','thd','settings']:
+    for tab in ['att','people','lookup','issues','points','pay','routes','thd','plan','settings']:
         pg.click(f'[data-tab="{tab}"]');pg.wait_for_timeout(400)
         ok(pg.locator('#app h1').count()>0,f'page {tab} renders')
         pg.screenshot(path=f'/tmp/smoke-{tab}.png')
@@ -59,6 +59,15 @@ with sync_playwright() as p:
         ok('X-Unsent: 1' in eml and 'Subject: THD Call' in eml,'email copy downloads as an Outlook draft')
         open('/tmp/thd-email.html','w').write('<html><body>'+h+'</body></html>')
     else: print('SKIP email copy (no ESTES CALL file in sample data)')
+    # weekly plan page (sample FW47 numbers)
+    pg.click('[data-tab="plan"]');pg.wait_for_timeout(500)
+    t=pg.inner_text('#app')
+    ok('26 to 25 trucks' in t,'plan shows the DFS truck change')
+    ok("FDC 47' trucks" in t and 'should be 36ft' in t,'plan flags the 47ft mismatch on the resource sheet')
+    ok('On two tabs' in t,'plan flags a driver on two resource tabs')
+    ok('FDC weekday forecast' in t,'plan checks the FDC forecast')
+    m=pg.evaluate("__plan.planEmail()")
+    ok('font-family:Calibri' in m['html'] and '<button' not in m['html'] and 'FDC · next 4 weeks' in m['html'],'plan email copy is Outlook-safe')
     # presentation mode
     pg.click('[data-tab="thd"]');pg.wait_for_timeout(300)
     if pg.locator('[data-thd="mode1"]').count():
