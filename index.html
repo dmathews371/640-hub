@@ -218,7 +218,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-23';
+const VERSION = 'v2026-12-15-24';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -1085,6 +1085,7 @@ const ovRow=o=>`<tr class="orow"><td>${sel(['',...active],o.name,'o-name')}</td>
 const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??'';
 return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Changes apply to Weekly Pay and the export as soon as you save.</p>
 ${hireCard()}
+${accessCard()}
 <div class="card spad"><h2 class="sh">Change log</h2><p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Newest first.</p>
 ${S.log?`<div class="bar" style="margin:0 0 8px"><input class="in" type="search" id="logQ" placeholder="Filter by name, manager or field" value="${esc(view.logq||'')}" style="width:280px"><button class="btn ghost sm" data-act="showHist">Refresh</button></div>${logTable(S.log.filter(x=>!view.logq||[x.who,x.rec,x.field,x.sheet,x.was,x.now].join(' ').toLowerCase().includes(view.logq.toLowerCase())).slice().reverse().slice(0,300),true)}`:'<button class="btn ghost" data-act="showHist">Show change log</button>'}</div>
 <div class="card spad"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
@@ -1125,8 +1126,50 @@ else if(k==='hireScan')hireScan(false);
 else if(k==='hireFolder')hireScan(true);
 else if(k==='saveSettings')saveSettings();
 else if(k==='driveGrant')grantDrive();
+else if(k==='accGrant')grantAccess();
+else if(k==='accReload')loadAccess();
+else if(k==='accAdd')addAccess();
+else if(k==='accDel'){ACC.del=a.dataset.id;render()}
+else if(k==='accDelNo'){ACC.del='';render()}
+else if(k==='accDelYes')removeAccess(a.dataset.id);
 else if(k==='gmailGrant')grantGmail();
 else if(k==='gmailPull')pullGmail(true);});
+
+/* ===== Who can use the hub (sharing on the 640 - Operations sheet) ===== */
+const ACC_SCOPE='https://www.googleapis.com/auth/drive';
+const ACC={list:null,state:'',msg:'',del:''};
+function grantAccess(){if(!tokenClient)return;let h='';try{h=localStorage.getItem('hubWho')||''}catch(e){}
+tokenWait=new Promise(ok=>{window.__tokOk=ok});tokenClient.requestAccessToken({scope:SCOPES+' '+ACC_SCOPE,prompt:'',login_hint:h});
+tokenWait.then(()=>{try{localStorage.setItem('hubAcc','1')}catch(e){}return loadAccess()})}
+async function accFetch(path,opt={}){const r=await fetch('https://www.googleapis.com/drive/v3/files/'+SHEET_ID+'/permissions'+path,{...opt,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'}});
+if(r.status===403||r.status===401){ACC.state='need';throw new Error('need')}if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error(m||('Google said '+r.status))}return r.status===204?null:r.json()}
+async function loadAccess(){if(PREVIEW){ACC.list=[{id:'1',emailAddress:'you@example.com',role:'owner'},{id:'2',emailAddress:'manager@example.com',role:'writer'}];ACC.state='ok';render();return}
+ACC.state='loading';render();
+try{const j=await accFetch('?fields=permissions(id,emailAddress,role,displayName,type)&supportsAllDrives=true');ACC.list=(j.permissions||[]).filter(x=>x.type==='user');ACC.state='ok'}
+catch(e){if(e.message!=='need'){ACC.state='err';ACC.msg=e.message}}render()}
+async function addAccess(){const em=String(document.getElementById('accEmail').value||'').trim().toLowerCase(),role=document.getElementById('accRole').value;
+if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast('Type a full email address, like name@gmail.com');return}
+if((ACC.list||[]).some(x=>String(x.emailAddress).toLowerCase()===em)){toast(em+' already has access.');return}
+if(PREVIEW){ACC.list.push({id:String(Date.now()),emailAddress:em,role});render();return}
+toast('Adding '+em+'…');
+try{await accFetch('?sendNotificationEmail=true&emailMessage='+encodeURIComponent('You now have access to the 640 Operations hub: https://dmathews371.github.io/640-hub/ . Sign in with this email.'),{method:'POST',body:JSON.stringify({type:'user',role,emailAddress:em})});
+logAccess(em,'',role==='writer'?'Can use the hub':'View only');toast(em+' added. Google emailed them an invite.');await loadAccess()}
+catch(e){toast(e.message==='need'?'Allow access management first (button above).':'Could not add: '+e.message);render()}}
+async function removeAccess(id){const x=(ACC.list||[]).find(p=>p.id===id);if(!x)return;
+if(PREVIEW){ACC.list=ACC.list.filter(p=>p.id!==id);ACC.del='';render();return}
+try{await accFetch('/'+id+'?supportsAllDrives=true',{method:'DELETE'});logAccess(x.emailAddress,x.role==='writer'?'Can use the hub':'View only','Removed');ACC.del='';toast(x.emailAddress+' removed.');await loadAccess()}
+catch(e){toast('Could not remove: '+e.message)}}
+function logAccess(em,was,now){try{const r=[[new Date().toLocaleString('en-US'),me||'',"Hub access",em,'Access',was,now]];
+fetch('https://sheets.googleapis.com/v4/spreadsheets/'+SHEET_ID+'/values/'+encodeURIComponent("'Change Log'!A:G")+':append?valueInputOption=RAW',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({values:r})})}catch(e){}}
+function accessCard(){
+if(!ACC.state){let had='';try{had=localStorage.getItem('hubAcc')||''}catch(e){}if(had||PREVIEW)setTimeout(loadAccess,0);else ACC.state='need'}
+const head='<h2 class="sh">Who can use the hub</h2><p class="sub" style="margin:0 0 10px">Everyone here can sign in to the hub with that Google email. Adding someone shares the 640 – Operations sheet with them and Google emails them an invite. Removing them takes their access away right away.</p>';
+if(ACC.state==='need')return `<div class="card spad">${head}<p class="sub">The hub needs one more Google permission to see and change who has access. One time only, for you and Erik.</p><button class="btn red" data-act="accGrant">Allow managing access</button></div>`;
+if(ACC.state==='loading'||!ACC.list)return `<div class="card spad">${head}<p class="sub">${ACC.state==='err'?'Could not load the list: '+esc(ACC.msg):'Loading who has access…'}</p></div>`;
+const lbl={owner:'Owner',writer:'Can use the hub',reader:'View only',commenter:'View only'};
+const rows=ACC.list.slice().sort((a,b)=>(a.role==='owner'?-1:b.role==='owner'?1:0)||String(a.emailAddress).localeCompare(b.emailAddress)).map(x=>`<tr><td><b>${esc(x.emailAddress||x.displayName||'')}</b>${x.displayName&&x.displayName!==x.emailAddress?`<div class="sub" style="margin:0;font-size:12px">${esc(x.displayName)}</div>`:''}</td><td>${esc(lbl[x.role]||x.role)}</td><td style="text-align:right">${x.role==='owner'?'':ACC.del===x.id?`<span class="sub" style="margin:0 6px 0 0">Remove ${esc(x.emailAddress)}?</span><button class="btn red sm" data-act="accDelYes" data-id="${esc(x.id)}">Yes, remove</button> <button class="btn ghost sm" data-act="accDelNo">Keep</button>`:`<button class="btn ghost sm" data-act="accDel" data-id="${esc(x.id)}">Remove</button>`}</td></tr>`).join('');
+return `<div class="card spad">${head}<table class="t stab"><thead><tr><th>Email</th><th>Access</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+<div class="bar" style="margin:10px 0 0"><input class="in" type="email" id="accEmail" placeholder="name@gmail.com" style="width:260px"><select class="in" id="accRole" style="width:auto"><option value="writer">Can use the hub</option><option value="reader">View only</option></select><button class="btn red" data-act="accAdd">Add</button><button class="btn ghost sm" data-act="accReload">Refresh</button></div></div>`}
 
 /* ===== Resource sheet from the Market Resources folder ===== */
 const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.metadata.readonly';
