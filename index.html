@@ -298,7 +298,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-48';
+const VERSION = 'v2026-12-15-49';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['thd','THD Call'],['settings','Settings']];
@@ -362,15 +362,15 @@ async function batchGet(ranges){
 const q=ranges.map(r=>'ranges='+encodeURIComponent(r)).join('&');
 return (await api('/values:batchGet?'+q+'&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING')).valueRanges.map(v=>v.values||[]);
 }
-const LOGSKIP=/^'?(Routes|Change Log|Incoming)'?!/;
+const LOGSKIP=/^'?(Routes|Change Log|Incoming|Approvals)'?!/;
 /* Row guard: the sheet can be re-sorted while a page is open, so every save checks the row still holds the same record before writing */
-const RG={Attendance:{key:'A',to:'B',list:()=>S.att,id:x=>[x.date,x.name],col:"Attendance!A3:B",start:3},'Driver Issues':{key:'A',to:'B',list:()=>S.issues,id:x=>[x.date,x.name],col:"'Driver Issues'!A2:B",start:2},People:{key:'B',to:'B',list:()=>S.people,id:x=>[x.name],col:'People!B2:B',start:2}};
+const RG={Attendance:{key:'A',to:'B',list:()=>S.att.filter(x=>!x.arch),id:x=>[x.date,x.name],col:"Attendance!A3:B",start:3},'Attendance Archive':{key:'A',to:'B',list:()=>S.att.filter(x=>x.arch),id:x=>[x.date,x.name],col:"'Attendance Archive'!A3:B",start:3},'Driver Issues':{key:'A',to:'B',list:()=>S.issues,id:x=>[x.date,x.name],col:"'Driver Issues'!A2:B",start:2},People:{key:'B',to:'B',list:()=>S.people,id:x=>[x.name],col:'People!B2:B',start:2}};
 const normK=v=>String(v??'').trim().toLowerCase();
 async function guardRows(data){
 const items=data.map(d=>({d,...parseRange(d.range)})).filter(x=>RG[x.sheet]);if(!items.length)return data;
 const chk=[];items.forEach(x=>{const rec=RG[x.sheet].list().find(y=>y.row===x.r);if(rec&&!chk.some(c=>c.sheet===x.sheet&&c.r===x.r))chk.push({sheet:x.sheet,r:x.r,rec})});
 if(!chk.length)return data;
-const g=RG,got=await batchGet(chk.map(c=>`${c.sheet==='Attendance'?'Attendance':c.sheet==='People'?'People':"'Driver Issues'"}!${g[c.sheet].key}${c.r}:${g[c.sheet].to}${c.r}`));
+const g=RG,got=await batchGet(chk.map(c=>`'${c.sheet}'!${g[c.sheet].key}${c.r}:${g[c.sheet].to}${c.r}`));
 const bad=chk.filter((c,i)=>{const have=(got[i]||[])[0]||[],want=g[c.sheet].id(c.rec);if(!have.some(v=>normK(v)))return false;return want.some((w,k)=>normK(have[k])!==normK(w))});
 if(!bad.length)return data;
 const moved={};
@@ -381,8 +381,17 @@ moved[sh+'|'+b.r]=hits[0];b.rec.row=hits[0]})}
 S._stale=true;
 return data.map(d=>{const x=parseRange(d.range),nr=moved[x.sheet+'|'+x.r];if(!nr)return d;return {...d,range:d.range.replace(/(\d+)(:[A-Z]+)(\d+)$/,(m,a,b,c)=>nr+b+nr).replace(/^(.*![A-Z]+)(\d+)$/,(m,a)=>a+nr)}});
 }
+const safeV=v=>typeof v==='string'&&/^[=+\-@]/.test(v)&&!/^[-+]?\d+(\.\d+)?$/.test(v)?"'"+v:v;
+/* add rows at the end: Google picks the row, so two people saving at once never land on the same row */
+async function appendRows(range,rows,opt={}){rows=rows.map(r=>r.map(safeV));if(PREVIEW)return 0;
+const j=await api('/values/'+encodeURIComponent(range)+':append?valueInputOption=USER_ENTERED&insertDataOption=OVERWRITE',{method:'POST',body:JSON.stringify({values:rows})});
+const m=String(j.updates&&j.updates.updatedRange||'').match(/!([A-Z]+)(\d+)/);if(!m)throw new Error('Google did not say where the new row went');const r0=+m[2];
+if(opt.log!==false&&!LOGSKIP.test(range)){try{const sp=range.match(/^(.*)!/)[1],sheet=sp.replace(/^'|'$/g,''),hr=HEADROW[sheet]||1,[hd]=await batchGet([`${sp}!${hr}:${hr}`]);
+await logChanges(rows.map((v,i)=>({range:`${sp}!${m[1]}${r0+i}`,values:[v]})),{vals:[],heads:{[sheet]:(hd||[])[0]||[]}})}catch(e){}}
+return r0}
 async function write(data,opt={}){
 if(PREVIEW)return;
+data=data.map(d=>({...d,values:d.values.map(r=>r.map(safeV))}));
 try{data=await guardRows(data)}catch(e){setTimeout(()=>loadAll(),300);throw e}
 if(S._stale){S._stale=false;setTimeout(()=>{toast('The sheet was re-sorted. Refreshing so every row lines up.');loadAll()},1500)}
 const rs=opt.log===false?[]:data.filter(d=>!LOGSKIP.test(d.range));
@@ -393,14 +402,75 @@ before={vals:got.slice(0,rs.length),heads:Object.fromEntries(sh.map((x,i)=>[x,(g
 await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data})});
 if(before)logChanges(rs,before).catch(()=>{});
 }
+/* ===== Approvals: past days and name changes ===== */
+const jp=v=>{try{return JSON.parse(v||'{}')}catch(e){return {}}};
+const snap=a=>({code:a.code||'',min:a.code==='Late'?String(a.min??''):'',exc:!!a.exc,doc:!!a.doc,note:a.note||''});
+const attSheet=a=>a&&a.arch?"'Attendance Archive'":'Attendance';
+function canSkipAppr(){return isAdmin()||canEditPaid()}
+function attDue(date){const d=pd(date);if(!d)return 0;const x=new Date(d);x.setDate(x.getDate()+1);x.setHours((S.lists&&S.lists.due)||10,0,0,0);return +x}
+function attLocked(date){return !canSkipAppr()&&Date.now()>attDue(date)}
+function pendFor(type,key){return (S.appr||[]).find(x=>x.status==='Pending'&&x.type===type&&x.key===key)}
+async function askAppr(type,key,from,to){const mine=(S.appr||[]).find(x=>x.status==='Pending'&&x.type===type&&x.key===key&&x.by===me),when=new Date().toLocaleString('en-US');
+if(mine){mine.to=to;mine.at=when;if(!PREVIEW)await write([{range:`Approvals!E${mine.row}:G${mine.row}`,values:[[JSON.stringify(to),me,when]]}],{log:false});return mine}
+const x={id:'A-'+Date.now().toString(36),type,key,from,to,by:me,at:when,status:'Pending',dby:'',dat:''};
+x.row=PREVIEW?Math.max(1,...(S.appr||[]).map(y=>y.row))+1:await appendRows('Approvals!A:J',[[x.id,type,key,JSON.stringify(from),JSON.stringify(to),me,when,'Pending','','']],{log:false});
+(S.appr=S.appr||[]).push(x);return x}
+async function applyAtt(name,date,to,by){let a=S.att.find(x=>x.name===name&&x.date===date);if(!a&&!S.archLoaded&&pd(date)<archCut()){await loadArchive();a=S.att.find(x=>x.name===name&&x.date===date)}
+if(!a){const r=PREVIEW?Math.max(2,...S.att.map(x=>x.row))+1:await appendRows('Attendance!A3:B',[[date,name]]);a={row:r,date,name,code:'',min:'',exc:false,doc:false,note:'',by:''};S.att.push(a)}
+const was=a.code;Object.assign(a,{code:to.code,min:to.code==='Late'?to.min:'',exc:!!to.exc,doc:!!to.doc,note:to.note||'',by});
+await write([{range:`${attSheet(a)}!E${a.row}:J${a.row}`,values:[[a.code,a.min,a.exc,a.doc,a.note,by]]}]);a._o=snap(a);
+if(to.why){const ir=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[date,name]]),wtxt=`${to.why}: ${to.what} (lost: 1 day) - taken by ${by}`;
+await write([{range:`'Driver Issues'!D${ir}:I${ir}`,values:[['Compliance',wtxt,'','','Closed',date]]}]);S.issues.push({row:ir,date,name,type:'Compliance',what:wtxt,action:'',mgr:'',open:'Closed',closed:date})}
+if(a.code==='Terminated'&&was!=='Terminated')await termFromAtt(a,true);return a}
+/* rename a person everywhere their name is stored */
+async function renameEverywhere(from,to){if(PREVIEW){S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;return 0}
+const [pc,ac,arc,ic,nc,oc]=await batchGet(['People!B2:B','Attendance!B3:B',"'Attendance Archive'!B3:B","'Driver Issues'!B2:B",'Incoming!B2:B','Settings!H2:H300']);
+const data=[],hit=(col,start,sh,c)=>(col||[]).forEach((r,i)=>{if(String(r[0]||'')===from)data.push({range:`${sh}!${c}${i+start}`,values:[[to]]})});
+hit(pc,2,'People','B');hit(ac,3,'Attendance','B');hit(arc,3,"'Attendance Archive'",'B');hit(ic,2,"'Driver Issues'",'B');hit(nc,2,'Incoming','B');hit(oc,2,'Settings','H');
+if(data.length)await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
+const when=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+try{await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:[[when,me||'','People',to,'Name (changed everywhere: '+data.length+' cells)',from,to]]})})}catch(e){}
+S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});S.inc&&S.inc.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;
+const lo=from.toLowerCase();if(S.overrides&&S.overrides[lo]){S.overrides[to.toLowerCase()]={...S.overrides[lo],name:to};delete S.overrides[lo]}if(view.who===from)view.who=to;return data.length}
+async function decideAppr(id,ok){const x=(S.appr||[]).find(y=>y.id===id);if(!x||x.status!=='Pending'||!isAdmin())return;const by=(x.by||'').split('@')[0];
+try{if(ok){if(x.type==='att'){const [d,...n]=x.key.split('|');await applyAtt(n.join('|'),d,x.to,by+' (ok by '+String(me).split('@')[0]+')')}
+else if(x.type==='rename'){if(S.people.some(p=>p.name.toLowerCase()===String(x.to.name).toLowerCase()))throw new Error(x.to.name+' is already on People');await renameEverywhere(x.from.name,x.to.name)}}
+const when=new Date().toLocaleString('en-US');x.status=ok?'Approved':'Rejected';x.dby=me;x.dat=when;
+if(!PREVIEW)await write([{range:`Approvals!H${x.row}:J${x.row}`,values:[[x.status,me,when]]}],{log:false});toast(ok?'Approved and saved':'Rejected');render()}
+catch(e){toast('Not done: '+e.message)}}
+function apprText(x){if(x.type==='rename')return `Change name <b>${esc(x.from.name)}</b> → <b>${esc(x.to.name)}</b>`;
+const [d,...n]=x.key.split('|'),f=x.from||{},t=x.to||{},c=o=>(o.code||'blank')+(o.code==='Late'&&o.min?` (${o.min} min)`:'')+(o.exc?', excused':'')+(o.doc?', Dr note':'');
+return `<b>${esc(n.join('|'))}</b> · ${esc(d)}: ${esc(c(f))} → <b>${esc(c(t))}</b>${(t.note||'')!==(f.note||'')?`<br><span class="sub" style="margin:0">Note: ${esc(t.note||'(blank)')}</span>`:''}${t.why?`<br><span class="sub" style="margin:0">Take compliance: ${esc(t.why)}, ${esc(t.what)}</span>`:''}`}
+function apprCard(){const L=(S.appr||[]).filter(x=>x.status==='Pending');if(!L.length||!isAdmin())return '';
+return `<div class="card spad" style="border-left:5px solid var(--gold)"><h2 class="sh">Waiting for your approval <span class="pill">${L.length}</span></h2><p class="sub" style="margin:0 0 8px">Changes to closed days and name changes. Nothing changes until you approve.</p>
+<div class="scroll"><table class="t"><thead><tr><th>Change</th><th>Asked by</th><th>When</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${apprText(x)}</td><td>${esc(String(x.by).split('@')[0])}</td><td style="white-space:nowrap">${esc(x.at)}</td><td style="white-space:nowrap;text-align:right"><button class="btn red sm" data-appr="${esc(x.id)}" data-ok="1">Approve</button> <button class="btn ghost sm" data-appr="${esc(x.id)}" data-ok="0">Reject</button></td></tr>`).join('')}</tbody></table></div></div>`}
+/* ===== Attendance archive: older than 90 days lives on its own tab ===== */
+const ARCH_DAYS=90;
+function archCut(){const d=pd(todayStr());d.setDate(d.getDate()-ARCH_DAYS);return d}
+async function loadArchive(){if(S.archLoaded||S.archBusy)return;S.archBusy=true;
+try{if(!PREVIEW){const [v]=await batchGet(["'Attendance Archive'!A3:J"]);S.att=S.att.filter(a=>!a.arch);(v||[]).forEach((r,ix)=>{if(!r[1])return;const a={row:ix+3,arch:true,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''};a._o=snap(a);S.att.push(a)})}
+S.archLoaded=true}catch(e){S.archErr=e.message}finally{S.archBusy=false}
+if(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;render()}
+async function archiveNow(){if(!isAdmin()||PREVIEW)return;const cut=archCut();
+const [rows]=await batchGet(['Attendance!A3:J']);const old=[];(rows||[]).forEach((r,i)=>{const d=pd(String(r[0]||''));if(r[1]&&d&&d<cut)old.push({r:i+3,v:r})});
+if(!old.length){toast('Nothing older than '+ARCH_DAYS+' days to archive.');return}
+if(!confirm(`Move ${old.length} attendance rows older than ${fd(cut)} to the Attendance Archive tab? They stay in pay, points and Driver Lookup.`))return;
+const r0=await appendRows("'Attendance Archive'!A3:B",old.map(x=>[x.v[0],x.v[1]]),{log:false});
+const ef=old.map((x,i)=>({range:`'Attendance Archive'!E${r0+i}:J${r0+i}`,values:[[x.v[4]??'',x.v[5]??'',b(x.v[6]),b(x.v[7]),x.v[8]??'',x.v[9]??'']]}));
+for(let i=0;i<ef.length;i+=500)await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data:ef.slice(i,i+500).map(d=>({...d,values:d.values.map(r=>r.map(safeV))}))})});
+const ss=await api('?fields=sheets(properties(sheetId,title))'),sid=ss.sheets.find(x=>x.properties.title==='Attendance').properties.sheetId;
+const rs=old.map(x=>x.r).sort((a,b)=>b-a),grp=[];rs.forEach(r=>{const g=grp[grp.length-1];if(g&&g.s===r+1)g.s=r;else grp.push({s:r,e:r})});
+await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:grp.map(g=>({deleteDimension:{range:{sheetId:sid,dimension:'ROWS',startIndex:g.s-1,endIndex:g.e}}}))})});
+try{await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:[[new Date().toLocaleString('en-US'),me,'Attendance','Archive','Moved rows older than '+fd(cut),String(old.length)+' rows','Attendance Archive']]})})}catch(e){}
+toast(old.length+' rows archived');loadAll()}
 /* ===== Change history ===== */
-const HEADROW={Attendance:2};
+const HEADROW={Attendance:2,'Attendance Archive':2};
 function colNum(c){return c.split('').reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0)}
 function parseRange(r){const m=String(r).match(/^(.*)!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/);return {sheet:m[1].replace(/^'|'$/g,''),c:colNum(m[2]),r:+m[3]}}
 function normV(v){let x=v===true?'TRUE':v===false?'FALSE':String(v??'');x=x.replace(/^'/,'').trim();if(/^(true|false)$/i.test(x))x=x.toUpperCase();return x}
 function recordOf(sheet,row,cells){
 if(sheet==='People'){const p=S.people.find(x=>x.row===row);return p?p.name:(cells[2]||'')}
-if(sheet==='Attendance'){const a=S.att.find(x=>x.row===row);return a?`${a.name} (${a.date})`:[cells[2],cells[1]?'('+cells[1]+')':''].join(' ').trim()}
+if(sheet==='Attendance'||sheet==='Attendance Archive'){const ar=sheet!=='Attendance',a=S.att.find(x=>x.row===row&&!!x.arch===ar);return a?`${a.name} (${a.date})`:[cells[2],cells[1]?'('+cells[1]+')':''].join(' ').trim()}
 if(sheet==='Driver Issues'){const i=S.issues.find(x=>x.row===row);return i?`${i.name} (${i.date})`:[cells[2],cells[1]?'('+cells[1]+')':''].join(' ').trim()}
 return sheet+' row '+row}
 async function logChanges(rs,before){
@@ -425,14 +495,15 @@ ${list.map(x=>`<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(S
 async function loadAll(){
 banner('Loading…');
 try{
-const [p,a,i,l,x,pr,ov,rt,inc]=await batchGet(['People!A2:AF','Attendance!A3:J',"'Driver Issues'!A2:I",'Lists!A1:V30','Settings!A2:B20','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:M500']);
+const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AF','Attendance!A3:J',"'Driver Issues'!A2:I",'Lists!A1:V30','Settings!A2:B20','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:M500','Approvals!A2:K3000']);
+S.appr=(ap||[]).map((r,ix)=>({row:ix+2,id:r[0]||'',type:r[1]||'',key:r[2]||'',from:jp(r[3]),to:jp(r[4]),by:r[5]||'',at:String(r[6]||''),status:r[7]||'',dby:r[8]||'',dat:String(r[9]||''),note:r[10]||''})).filter(x=>x.id);S.archLoaded=false;S.archBusy=false;
 S.inc=(inc||[]).map((r,ix)=>({row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||'')})).filter(x=>x.name);
 takeSharedRoutes(rt);
 S.cfg={};(x||[]).forEach(r=>{if(r[0])S.cfg[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()});
 S.rates={};(pr||[]).forEach(r=>{if(r[0])S.rates[String(r[0]).trim().toLowerCase()]={label:String(r[0]).trim(),base:num(r[1]),comp:num(r[2])}});
 S.overrides={};(ov||[]).forEach(r=>{if(r[0])S.overrides[String(r[0]).trim().toLowerCase()]={name:String(r[0]).trim(),base:num(r[1]),comp:num(r[2]),note:r[3]||''}});
 S.people=p.filter(r=>r[1]).map((r,ix)=>rowToPerson(r,ix+2));
-S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);
+S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},1500);
 S.issues=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||'')})).filter(x=>x.name);
 S.lists=parseLists(l);S.lists.raw=l;
 if(view.tab==='settings'&&!isAdmin())view.tab='att';
@@ -476,12 +547,16 @@ if(PREVIEW){let r=Math.max(2,...S.att.map(a=>a.row));missing(new Set(S.att.map(a
 if(!missing(new Set(S.att.map(a=>a.date+'|'+a.name))).length)return;
 const [fresh]=await batchGet(['Attendance!A3:B']); // re-read right before adding, in case someone else just did it
 const add=missing(new Set(fresh.map(r=>String(r[0])+'|'+r[1]))); if(!add.length)return loadAll();
-let r=Math.max(fresh.length+2,...S.att.map(a=>a.row));
+const r0=await appendRows('Attendance!A3:B',add.map(([d,p])=>[fd(d),p.name]),{log:false});
 const data=[];
-add.forEach(([d,p])=>{r++;const x=rowFor(p,d),ds=fd(d);
-data.push({range:`Attendance!A${r}:B${r}`,values:[[ds,p.name]]},{range:`Attendance!E${r}:J${r}`,values:[[x.code,'',false,false,x.note,x.by]]});
+add.forEach(([d,p],i)=>{const r=r0+i,x=rowFor(p,d),ds=fd(d);
+data.push({range:`Attendance!E${r}:J${r}`,values:[[x.code,'',false,false,x.note,x.by]]});
 S.att.push({row:r,date:ds,name:p.name,code:x.code,min:'',exc:false,doc:false,note:x.note,by:x.by})});
-await write(data,{log:false}); toast(add.length+' rows added');
+await write(data,{log:false});
+/* two people opening the hub at the same moment can both add the same day: keep the first copy, clear the rest */
+try{const [chk]=await batchGet(['Attendance!A3:B']);const seen=new Set(),dup=[];chk.forEach((rw,i)=>{if(!rw[1])return;const k=String(rw[0])+'|'+rw[1];if(seen.has(k)){if(i+3>=r0)dup.push(i+3)}else seen.add(k)});
+if(dup.length){await write(dup.flatMap(r=>[{range:`Attendance!A${r}:B${r}`,values:[['','']]},{range:`Attendance!E${r}:J${r}`,values:[['','','','','','']]}]),{log:false});S.att=S.att.filter(a=>!dup.includes(a.row))}}catch(e){}
+toast(add.length+' rows added');
 }
 
 /* ===== Calculations ===== */
@@ -525,7 +600,7 @@ return `<div class="fh"><span>Filters</span>${g||view.fv.length||view.fp.length?
 <span class="fl">Position</span>${box('p','data-fpv',pos,view.fp,v=>POSLABEL[v]||v)}
 <div class="fn">Applies on every page until you clear it.</div><div class="fn" style="margin-top:6px;opacity:.6">Version ${VERSION.replace('v2026-','')}</div>`}
 function renderTabs(){const lab=Object.fromEntries(TABS),n=attTodo();
-document.getElementById('tabs').innerHTML=NAVG.map(([g,ks])=>{ks=ks.filter(canTab);return ks.length?`<div class="ng">${g}</div>`+ks.map(k=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${lab[k]}${k==='att'&&n?`<span class="ct" title="${n} still need a code today">${n}</span>`:''}</button>`).join(''):''}).join('');
+document.getElementById('tabs').innerHTML=NAVG.map(([g,ks])=>{ks=ks.filter(canTab);return ks.length?`<div class="ng">${g}</div>`+ks.map(k=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${lab[k]}${k==='att'&&n?`<span class="ct" title="${n} still need a code today">${n}</span>`:''}${k==='settings'&&isAdmin()&&(S.appr||[]).some(x=>x.status==='Pending')?`<span class="ct" title="Waiting for your approval">${(S.appr||[]).filter(x=>x.status==='Pending').length}</span>`:''}</button>`).join(''):''}).join('');
 const f=document.getElementById('flt');if(f)f.innerHTML=fltHtml();
 }
 function renderWho(){
@@ -590,7 +665,7 @@ ${isNight(a.p)?`<div class="c0s sh">Shuttle<small>${esc(pd(a.date).toLocaleDateS
 <div class="c4">${a.code==='Late'?`<input class="in" data-f="min" inputmode="numeric" placeholder="min late" value="${esc(a.min)}" style="width:84px" aria-label="Minutes late">`:''}</div>
 <div class="c5 ck">${OUTC.includes(a.code)||a.exc||a.doc?`<label><input type="checkbox" data-f="exc" ${a.exc?'checked':''}>Excused</label><label><input type="checkbox" data-f="doc" ${a.doc?'checked':''}>Dr note</label>`:''}</div>
 <div class="c6"><input class="in" data-f="note" placeholder="Note" value="${esc(a.note)}" style="width:100%" aria-label="Note"><div class="by">${a.by?'By '+esc(a.by):''}</div></div>
-<div class="c7 st" data-st></div>
+<div class="c7 st" data-st ${pendFor('att',a.date+'|'+a.name)?'title="Waiting for Dave or Erik to approve"':''}>${pendFor('att',a.date+'|'+a.name)?'⏳':''}</div>
 </div>`};
 let list='';
 if(!rows.length)list='<div class="empty">Nobody here for this view.</div>';
@@ -599,7 +674,10 @@ else{const grp={};rows.forEach(a=>{const k=String(a.p.start||'');(grp[k]=grp[k]|
 list=Object.keys(grp).sort((x,y)=>mins(x)-mins(y)).map(k=>{const g=grp[k],night=g.some(a=>isNight(a.p)),inN=g.filter(a=>['Routed','Late','Training'].includes(a.code)).length,todo=g.filter(a=>!a.code).length,open=!view.col.has(k);
 const lbl=night?`Shuttle · ${pd(prevDay(d)).toLocaleDateString('en-US',{weekday:'short'})} night`:(k||'No start time');
 return `<button class="asec" data-sec="${esc(k)}" aria-expanded="${open}"><span class="t">${esc(lbl)}</span><span class="c">${inN} of ${g.length} in</span>${todo?`<span class="stodo">${todo} need a code</span>`:'<span class="done">Done</span>'}<span class="chev">▾</span></button>${open?g.map(row).join(''):''}`}).join('')}
+if(dt<archCut()&&!S.archLoaded)loadArchive();
+const lockedDay=attLocked(d)||attLocked(prevDay(d));
 return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}${fLabel()?' · '+esc(fLabel()):''}</p>
+${apprCard()}${lockedDay?`<div class="mwarn">This day is closed (it locks at ${(S.lists.due||10)%12||12} ${(S.lists.due||10)>=12?'PM':'AM'} the next day). Changes you make here go to Dave or Erik for approval. Rows marked ⏳ are waiting.</div>`:''}${dt<archCut()&&!S.archLoaded?'<div class="mwarn">Loading older attendance…</div>':''}
 <div class="bar">
 <input class="in" type="date" id="attDate" value="${isoOf(d)}" aria-label="Date">
 <input class="in" type="search" id="attQ" placeholder="Find a name" value="${esc(view.q)}" style="width:170px">
@@ -799,7 +877,8 @@ const tel=v=>v?`<a href="tel:${esc(String(v).replace(/[^\d+]/g,''))}">${esc(v)}<
 const yn=v=>v?'<span class="tag ok">Yes</span>':'<span class="tag warn">No</span>';
 const row=(k,v)=>`<div class="fr"><dt>${k}</dt><dd>${v}</dd></div>`;
 const stCls={Active:'ok',Offered:'warn','On leave':'warn',Terminated:'bad','Never started':'bad'}[p.status]||'';
-return `<div class="lkbar"><label for="whoSel" class="lbl">Driver${fLabel()?` <span class="sub" style="margin:0;font-weight:400">(${esc(fLabel())})</span>`:''}</label>
+const archNote=S.archLoaded?'':`<div class="mwarn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Showing the last ${ARCH_DAYS} days.${S.archBusy?' Loading the rest…':''} <button class="btn ghost sm" data-act="loadArch">Load last 365 days</button></div>`;
+return archNote+`<div class="lkbar"><label for="whoSel" class="lbl">Driver${fLabel()?` <span class="sub" style="margin:0;font-weight:400">(${esc(fLabel())})</span>`:''}</label>
 <select class="in" id="whoSel" style="min-width:300px">${!view.who?'<option value="">Pick a driver</option>':''}${[['Active',x=>x.status!=='Terminated'],['Terminated',x=>x.status==='Terminated']].map(([g,f])=>{const l=names.filter(x=>f(x)&&(x.name===view.who||pOk(x.name)));return l.length?`<optgroup label="${g} (${l.length})">${l.map(x=>`<option ${x.name===view.who?'selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`:''}).join('')}</select>
 <span class="spacer"></span>${p.row?`<button class="btn ghost" data-act="copyDriver">Copy for email</button><button class="btn dark" data-person="${p.row}">Edit this person</button>`:''}</div>
 ${!p.name?'<div class="empty">Pick a driver.</div>':`
@@ -864,6 +943,7 @@ return `<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>$
 }
 
 function rPoints(){
+if(!S.archLoaded)loadArchive();
 const act=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&pOk(p.name)).map(p=>{const pts=pointsFor(p.name),lv=levelFor(pts);
 const last=S.att.filter(a=>a.name===p.name&&!a.exc&&(S.lists.codes[a.code]||{}).pts>0).map(a=>pd(a.date)).sort((a,b)=>b-a)[0];
 return {p,pts,lv,last}}).sort((a,b)=>b.pts-a.pts||a.p.name.localeCompare(b.p.name));
@@ -901,13 +981,13 @@ function paidWeeks(){return String((S.cfg&&S.cfg['payroll exported'])||'').split
 const PAGES=[['att','Attendance'],['routes','Routing'],['thd','THD Call'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay']];
 function pageAccess(){try{const o=JSON.parse((S.cfg&&S.cfg['page access'])||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
 function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return (l.length?l:THD_DEFAULT).includes(em)}
-function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return PAGES.map(x=>x[0]).filter(k=>k!=='thd'||oldThd(em))}
+function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return oldThd(em)?['thd']:[]}
 function canTab(k){if(k==='settings')return isAdmin();if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
 async function setCfg(key,val){const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
 await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}]);S.cfg[key.toLowerCase()]=val}
 /* sheet tab locks that follow page access */
 const ROSTER_PG=['att','people','lookup','issues','points','pay'];
-const TAB_LOCKS=[['Attendance',ROSTER_PG],['People',ROSTER_PG],['Driver Issues',ROSTER_PG],['Incoming',ROSTER_PG],['Routes',['routes']],['THD Notes',['thd']]];
+const TAB_LOCKS=[['Attendance',ROSTER_PG],['Attendance Archive',ROSTER_PG],['Approvals',ROSTER_PG],['People',ROSTER_PG],['Driver Issues',ROSTER_PG],['Incoming',ROSTER_PG],['Routes',['routes']],['THD Notes',['thd']]];
 async function syncLocks(){if(PREVIEW)return 'preview';if(!ACC.list)return 'nolist';
 const adm=admins(),users=ACC.list.filter(x=>x.role!=='owner'&&x.emailAddress).map(x=>String(x.emailAddress).toLowerCase());
 const pg=em=>adm.includes(em)?[...PAGES.map(x=>x[0]).filter(k=>k!=='thd'),...(pagesFor(em).includes('thd')?['thd']:[])]:pagesFor(em);
@@ -917,10 +997,16 @@ const eds=[...new Set([...adm,String(me||'').toLowerCase(),...users.filter(em=>p
 const ex=(sh.protectedRanges||[]).find(r=>/^Page access:/.test(r.description||'')),desc='Page access: only people with the matching hub page can edit '+title;
 if(ex)reqs.push({updateProtectedRange:{protectedRange:{protectedRangeId:ex.protectedRangeId,warningOnly:false,editors:{users:eds},description:desc},fields:'warningOnly,editors,description'}});
 else reqs.push({addProtectedRange:{protectedRange:{range:{sheetId:sh.properties.sheetId},description:desc,warningOnly:false,editors:{users:eds}}}})});
-if(reqs.length)await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:reqs})});return 'ok'}
+if(reqs.length)await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:reqs})});
+/* people with THD Call can view the THD data sheet (reports); their notes save to THD Notes */
+try{const want=new Set(users.filter(em=>pg(em).includes('thd'))),df=(path,o={})=>fetch('https://www.googleapis.com/drive/v3/files/'+thdDataId()+'/permissions'+path,{...o,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'}}).then(async r=>{if(!r.ok)throw new Error('THD data sheet '+r.status);return r.status===204?null:r.json()});
+const cur=((await df('?fields=permissions(id,emailAddress,role,type)&supportsAllDrives=true')).permissions||[]).filter(x=>x.type==='user');
+for(const em of want)if(!cur.some(x=>String(x.emailAddress).toLowerCase()===em))await df('?sendNotificationEmail=false&supportsAllDrives=true',{method:'POST',body:JSON.stringify({type:'user',role:'reader',emailAddress:em})});
+for(const x of cur)if(x.role==='reader'&&!want.has(String(x.emailAddress).toLowerCase()))await df('/'+x.id+'?supportsAllDrives=true',{method:'DELETE'})}catch(e){return 'err:'+e.message}
+return 'ok'}
 function pageCard(){const pa=pageAccess(),adm=admins();
 const emails=[...new Set([...(ACC.list||[]).filter(x=>x.role!=='owner').map(x=>String(x.emailAddress||'').toLowerCase()),...Object.keys(pa),...(view.paAdd||[])].filter(Boolean))].sort();
-const row=em=>{const a=adm.includes(em),on=pagesFor(em);return `<tr data-pa="${esc(em)}"><td><b>${esc(em)}</b>${a?'<div class="sub" style="margin:0;font-size:12px">Admin · sees every page except THD Call unless ticked</div>':!pa[em]?'<div class="sub" style="margin:0;font-size:12px">Not set yet · showing the default</div>':''}</td>${PAGES.map(([k,l])=>`<td style="text-align:center"><input type="checkbox" class="pa-cb" data-k="${k}" aria-label="${esc(l)} for ${esc(em)}" ${(a&&k!=='thd')||on.includes(k)?'checked':''} ${a&&k!=='thd'?'disabled':''} style="width:18px;height:18px;accent-color:#C8102E"></td>`).join('')}<td style="text-align:right;white-space:nowrap">${a?'':`<button class="btn ghost sm" data-act="paAll" data-em="${esc(em)}">All</button> <button class="btn ghost sm" data-act="paNone" data-em="${esc(em)}">None</button>`}</td></tr>`};
+const row=em=>{const a=adm.includes(em),on=pagesFor(em);return `<tr data-pa="${esc(em)}"><td><b>${esc(em)}</b>${a?'<div class="sub" style="margin:0;font-size:12px">Admin · sees every page except THD Call unless ticked</div>':!pa[em]?'<div class="sub" style="margin:0;font-size:12px">Not set yet · sees no pages</div>':''}</td>${PAGES.map(([k,l])=>`<td style="text-align:center"><input type="checkbox" class="pa-cb" data-k="${k}" aria-label="${esc(l)} for ${esc(em)}" ${(a&&k!=='thd')||on.includes(k)?'checked':''} ${a&&k!=='thd'?'disabled':''} style="width:18px;height:18px;accent-color:#C8102E"></td>`).join('')}<td style="text-align:right;white-space:nowrap">${a?'':`<button class="btn ghost sm" data-act="paAll" data-em="${esc(em)}">All</button> <button class="btn ghost sm" data-act="paNone" data-em="${esc(em)}">None</button>`}</td></tr>`};
 return `<div class="card spad"><h2 class="sh">Who sees which pages</h2><p class="sub" style="margin:0 0 10px">Tick the pages each person can open. Unticked pages drop out of their menu, and saving also locks the matching sheet tabs so only people with that page can edit them. Attendance, People, Driver Issues and Incoming stay editable for anyone with Attendance, People, Driver Lookup, Driver Issues, Points or Weekly Pay, since those pages all save to them. Settings stays you and Erik only.</p>
 ${emails.length?`<div class="scroll"><table class="t stab"><thead><tr><th>Person</th>${PAGES.map(([k,l])=>`<th style="text-align:center">${esc(l)}</th>`).join('')}<th></th></tr></thead><tbody>${emails.map(row).join('')}</tbody></table></div>`:'<p class="sub">Nobody to show yet. Load "Who can use the hub" above, or add an email below.</p>'}
 <div class="bar" style="margin:10px 0 0"><input class="in" type="email" id="paEmail" placeholder="Add someone: name@gmail.com" style="width:260px"><button class="btn ghost sm" data-act="paAdd">Add row</button><span style="flex:1"></span><button class="btn red" data-act="paSave">Save page access</button></div></div>`}
@@ -954,17 +1040,17 @@ if(why&&!what)return err.textContent='Say what happened before taking compliance
 const wa=w.row?S.att.find(x=>x.row===w.row):null;if(WORKC.includes(code)&&(!wa||wa.code!==code)&&(isOffDay(w.name,w.d)||(wa&&notStarted(wa)))&&w.okOff!==code){w.okOff=code;return err.textContent=(wa&&notStarted(wa)?'This shift hasn\'t started yet.':'This is their scheduled day off.')+' Click Save again if they really worked.'}
 const by=(me||'').split('@')[0],data=[];let a=w.row?S.att.find(x=>x.row===w.row):null,r=w.row,isNew=false;
 const changed=!a||a.code!==code||String(a.min||'')!==(code==='Late'?min:'')||!!a.exc!==exc||(a.note||'')!==note;
+if(attLocked(w.d)&&(changed||why)){try{await askAppr('att',w.d+'|'+w.name,a?(a._o||snap(a)):{code:''},{code,min:code==='Late'?min:'',exc,doc:a?a.doc:false,note,why,what});closeDim();toast('This day is closed. Sent to Dave or Erik for approval.');render()}catch(e){err.textContent='Not sent: '+e.message}return}
 try{
-if(changed){if(!a){isNew=true;if(PREVIEW)r=Math.max(2,...S.att.map(x=>x.row))+1;else{const [col]=await batchGet(['Attendance!B3:B']);r=Math.max(col.length+2,...S.att.map(x=>x.row))+1}
-data.push({range:`Attendance!A${r}:B${r}`,values:[[w.d,w.name]]})}
-data.push({range:`Attendance!E${r}:J${r}`,values:[[code,code==='Late'?min:'',exc,a?a.doc:false,note,by]]});}
+if(changed){if(!a){isNew=true;r=PREVIEW?Math.max(2,...S.att.map(x=>x.row))+1:await appendRows('Attendance!A3:B',[[w.d,w.name]])}
+data.push({range:`${attSheet(a)}!E${r}:J${r}`,values:[[code,code==='Late'?min:'',exc,a?a.doc:false,note,by]]});}
 let ir=0;const wtxt=`${why}: ${what} (lost: 1 day) - taken by ${by}`;
-if(why){if(PREVIEW)ir=Math.max(1,...S.issues.map(x=>x.row))+1;else{const [col]=await batchGet(["'Driver Issues'!B2:B"]);ir=col.length+2}
-data.push({range:`'Driver Issues'!A${ir}:B${ir}`,values:[[w.d,w.name]]},{range:`'Driver Issues'!D${ir}:I${ir}`,values:[['Compliance',wtxt,'','','Closed',w.d]]})}
+if(why){ir=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[w.d,w.name]]);
+data.push({range:`'Driver Issues'!D${ir}:I${ir}`,values:[['Compliance',wtxt,'','','Closed',w.d]]})}
 if(!data.length){closeDim();return}
 await write(data);
 if(isNew){a={row:r,date:w.d,name:w.name,code:'',min:'',exc:false,doc:false,note:'',by};S.att.push(a)}
-if(changed)Object.assign(a,{code,min:code==='Late'?min:'',exc,note,by});
+if(changed){Object.assign(a,{code,min:code==='Late'?min:'',exc,note,by});a._o=snap(a)}
 if(why)S.issues.push({row:ir,date:w.d,name:w.name,type:'Compliance',what:wtxt,action:'',mgr:'',open:'Closed',closed:w.d});
 if(changed&&code==='Terminated')termFromAtt(a);
 closeDim();toast(why?'Saved, compliance taken':'Saved');render();
@@ -983,6 +1069,7 @@ ${wr.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><span class="pill ${esc(r.gro
 <tfoot><tr><td>Worked each day</td><td></td><td></td><td></td>${perDay.map(n=>`<td class="n">${n}</td>`).join('')}<td class="n tl">${sum('worked')}</td><td class="n">${sum('train')}</td><td class="n">${sum('lost')}</td><td class="n">${sum('late')}</td><td class="n">${sum('co')}</td><td class="n">${sum('nc')}</td><td class="n">${sum('blank')}</td></tr></tfoot></table></div>
 <div class="wkkey wk"><span class="k-ok">Routed / Available</span><span class="k-tr">Training</span><span class="k-late">Late</span><span class="k-bad">Call Out / NCNS</span><span class="k-sick">Sick</span><span class="k-off">Off / Vacation / FMLA</span><span class="k-blank">Blank – fix</span><span class="k-none">– not on schedule</span><span class="hc">Compliance taken</span><span class="ow">Worked on a day off – check</span></div><p class="sub" style="margin:6px 0 0">Click any day to change the code or take compliance.</p>`}
 function rPay(){
+{const ws=pd(view.week);if(ws){ws.setDate(ws.getDate()-6);if(ws<archCut()&&!S.archLoaded)loadArchive()}}
 const end=pd(view.week), start=new Date(end);start.setDate(start.getDate()-6);
 const names=[...new Set(S.att.filter(a=>{const d=pd(a.date);return d&&d>=start&&d<=end}).map(a=>a.name))].sort();
 const allRows=names.map(n=>payFor(n,view.week));const gf=payFilter(allRows),rows=gf.list,wk=view.ptab==='week';
@@ -1121,7 +1208,7 @@ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{t
 a.download='640 Week at a glance WE '+view.week.replace(/\//g,'-')+'.xlsx';document.body.appendChild(a);a.click();a.remove();toast('Exported');
 }
 async function exportPay(){
-toast('Building the Excel file…');
+toast('Building the Excel file…');{const ws=pd(view.week);if(ws){ws.setDate(ws.getDate()-6);if(ws<archCut()&&!S.archLoaded)await loadArchive()}}
 try{await loadExcelJS()}catch(e){toast(e.message);return}
 const end=pd(view.week),start=new Date(end);start.setDate(start.getDate()-6);
 const names=[...new Set(S.att.filter(a=>{const d=pd(a.date);return d&&d>=start&&d<=end}).map(a=>a.name))]
@@ -1137,7 +1224,7 @@ const ws=wb.addWorksheet('Weekly Pay',{views:[{state:'frozen',xSplit:1,ySplit:6,
 const head=['Name','Emp ID','Position','Group','Hired through',...days.map(d=>pd(d).toLocaleDateString('en-US',{weekday:'short'})+'\n'+d.replace(/\/\d{4}$/,'')),'Days\nworked','Training\ndays','Compliance\nlost','Flat pay','Compliance\npay','Training\npay','Total pay','Blank\ncodes'];
 const N=head.length;
 [24,10,15,9,15,10,10,10,10,10,10,10,9,9,11,12,12,11,13,8].forEach((w,i)=>ws.getColumn(i+1).width=w);
-ws.mergeCells(1,1,1,N);const t=ws.getCell(1,1);t.value='640 Dallas  |  Weekly Pay';t.font={size:18,bold:true,color:{argb:'FFFFFFFF'}};t.fill=fill(C.ink);t.alignment={vertical:'middle',indent:1};ws.getRow(1).height=34;
+const draft=!canEditPaid();ws.mergeCells(1,1,1,N);const t=ws.getCell(1,1);t.value='640 Dallas  |  Weekly Pay'+(draft?'  |  DRAFT, NOT FINAL':'');t.font={size:18,bold:true,color:{argb:'FFFFFFFF'}};t.fill=fill(C.ink);t.alignment={vertical:'middle',indent:1};ws.getRow(1).height=34;
 ws.mergeCells(2,1,2,N);const t2=ws.getCell(2,1);t2.value='Week of '+fd(start)+' to '+view.week+'   •   Exported '+new Date().toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})+(me&&me!=='preview'?'   •   by '+me:'');t2.font={size:10,color:{argb:'FF2B2B2B'}};t2.fill=fill(C.gold);t2.alignment={indent:1,vertical:'middle'};ws.getRow(2).height=20;
 const sum=[['Estes pay total',est.reduce((s,x)=>s+x.r.total,0),'"$"#,##0.00'],['Paid by Estes',est.length,'0'],['People Source',rows.filter(x=>x.r.via==='People Source').length,'0'],['Blank codes',blank,'0']];
 sum.forEach(([k,v,f],i)=>{const c1=1+i*3;ws.mergeCells(4,c1,4,c1+2);ws.mergeCells(5,c1,5,c1+2);
@@ -1171,7 +1258,7 @@ r+=2;ws.getCell(r,1).value='Code colors';ws.getCell(r,1).font={bold:true,size:9}
 [['Worked',C.grn],['Late',C.gold],['Call out / NCNS',C.red],['Sick',C.pink],['Off / vacation',C.gry],['Blank: needs a code',C.pink]].forEach(([k,c],i)=>{const c1=2+i*3;ws.mergeCells(r,c1,r,c1+1);const cell=ws.getCell(r,c1);cell.value=k;cell.fill=fill(c);cell.font={size:9,bold:c===C.red,color:{argb:c===C.red?'FFFFFFFF':'FF2B2B2B'}};cell.alignment={horizontal:'center'}});
 const buf=await wb.xlsx.writeBuffer();
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-a.download='640 Weekly Pay WE '+view.week.replace(/\//g,'-')+'.xlsx';document.body.appendChild(a);a.click();a.remove();toast('Exported');markPaid(view.week);
+a.download=(draft?'DRAFT ':'')+'640 Weekly Pay WE '+view.week.replace(/\//g,'-')+'.xlsx';document.body.appendChild(a);a.click();a.remove();if(draft)toast('Exported a DRAFT. Only Dave, Erik or D\'Andrea can export the final copy, which marks the week paid.');else{toast('Exported');markPaid(view.week)}
 }
 
 /* ===== Saving ===== */
@@ -1180,13 +1267,15 @@ function saveAtt(rowNum){
 const a=S.att.find(x=>x.row===rowNum); if(!a)return;
 clearTimeout(pending[rowNum]);
 const el=document.querySelector(`.arow[data-row="${rowNum}"] [data-st]`); if(el){el.textContent='…';el.className='c7 st'}
+if(attLocked(a.date)){pending[rowNum]=setTimeout(async()=>{try{const first=!pendFor('att',a.date+'|'+a.name);await askAppr('att',a.date+'|'+a.name,a._o||snap(a),snap(a));
+if(el){el.textContent='⏳';el.className='c7 st';el.title='Waiting for Dave or Erik to approve'}if(first)toast('This day is closed. Your change went to Dave or Erik for approval.')}catch(e){if(el){el.textContent='!';el.className='c7 st bad'};toast('Not sent: '+e.message)}},1500);return}
 pending[rowNum]=setTimeout(async()=>{
-try{a.by=me.split('@')[0]; await write([{range:`Attendance!E${rowNum}:J${rowNum}`,values:[[a.code,a.code==='Late'?a.min:'',a.exc,a.doc,a.note,a.by]]}]);
+try{a.by=me.split('@')[0]; await write([{range:`${attSheet(a)}!E${rowNum}:J${rowNum}`,values:[[a.code,a.code==='Late'?a.min:'',a.exc,a.doc,a.note,a.by]]}]);a._o=snap(a);
 if(el){el.textContent='✓';el.className='c7 st ok'}}catch(e){if(el){el.textContent='!';el.className='c7 st bad'};toast('Not saved: '+e.message)}
 },500);
 }
 /* Marking someone Terminated in attendance also closes them out on People, so they drop off future days */
-async function termFromAtt(a,quiet){const p=person(a.name);if(!p)return;
+async function termFromAtt(a,quiet){const p=person(a.name);if(!p||attLocked(a.date))return;
 const first=p.status!=='Terminated';p.status='Terminated';if(!p.term||first)p.term=a.date;if(a.note)p.reason=a.note;
 const by=(me||'').split('@')[0],stamp=`Terminated in Attendance ${a.date}${by?' by '+by:''}${a.note?': '+a.note:''}`;
 if(first)p.notes=p.notes?p.notes+' | '+stamp:stamp;
@@ -1198,18 +1287,17 @@ const name=v('nwName').replace(/\s+/g,' '), group=v('nwGroup'), position=v('nwPo
 if(name.split(' ').length<2)return err.textContent='Enter a first and last name.';
 if(S.people.some(x=>x.name.toLowerCase()===name.toLowerCase()))return err.textContent='That name is already on People. Pick them from the list above.';
 const id='P-'+String(Math.max(0,...S.people.map(x=>+String(x.id).replace(/\D/g,'')||0))+1).padStart(4,'0'), hire=todayStr();
-let row; if(!PREVIEW){const [col]=await batchGet(['People!B2:B']);row=col.length+2}else row=Math.max(1,...S.people.map(x=>x.row))+1;
-try{ if(!PREVIEW)await write([{range:`People!A${row}:J${row}`,values:[[id,name,'Active',group,position,start,via,'','',hire]]},{range:`People!AA${row}:AB${row}`,values:[['New hire added from Attendance - finish their info',crypto.randomUUID()]]}]) }
+let row=PREVIEW?Math.max(1,...S.people.map(x=>x.row))+1:0;
+try{ if(!PREVIEW){row=await appendRows('People!A:J',[[id,name,'Active',group,position,start,via,'','',hire]]);await write([{range:`People!AA${row}:AB${row}`,values:[['New hire added from Attendance - finish their info',crypto.randomUUID()]]}])} }
 catch(e){return err.textContent='Not saved: '+e.message}
 S.people.push({row,id,name,status:'Active',group,position,start,via,hire,review:'New hire added from Attendance - finish their info'});
 closeDim(); await addAttRow(name);
 }
 async function addAttRow(name){
-const d=attDateFor(name,view.date);
+const d=attDateFor(name,view.date);if(attLocked(d)){await askAppr('att',d+'|'+name,{code:''},{code:'',note:'Add to this day'});toast('That day is closed. Adding them went to Dave or Erik for approval.');render();return}
 let r;
 if(PREVIEW)r=Math.max(2,...S.att.map(a=>a.row))+1;
-else{const [col]=await batchGet(['Attendance!B3:B']); r=Math.max(col.length+2,...S.att.map(a=>a.row))+1;
-await write([{range:`Attendance!A${r}:B${r}`,values:[[d,name]]},{range:`Attendance!J${r}`,values:[[me.split('@')[0]]]}]);}
+else{r=await appendRows('Attendance!A3:B',[[d,name]]);await write([{range:`Attendance!J${r}`,values:[[me.split('@')[0]]]}],{log:false});}
 S.att.push({row:r,date:d,name,code:'',min:'',exc:false,doc:false,note:'',by:me});
 toast(name+' added'); render();
 }
@@ -1221,25 +1309,32 @@ if(!p.name||!p.status||!p.group)return err.textContent='Name, status and group a
 if(p.status==='Terminated'&&(!p.term||!p.reason))return err.textContent='A termination needs a term date and a term reason.';
 if(p.fuel&&!/^\d{4}$/.test(p.fuel))return err.textContent='Fuel card: last 4 digits only.';
 if(!rowNum&&S.people.some(x=>x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='That name is already on People. Open their row instead (a rehire keeps the same row).';
+const ex0=rowNum?S.people.find(x=>x.row===rowNum):null;let renamed='';
+if(ex0&&p.name!==ex0.name){if(S.people.some(x=>x!==ex0&&x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='Someone else on People already has that name.';
+if(isAdmin()){try{const n=await renameEverywhere(ex0.name,p.name);renamed=` Name changed everywhere (${n} places).`}catch(e){return err.textContent='Name not changed: '+e.message}}
+else{try{await askAppr('rename',ex0.name,{name:ex0.name},{name:p.name});renamed=' Name change sent to Dave or Erik for approval.'}catch(e){return err.textContent='Name change not sent: '+e.message}p.name=ex0.name}}
 let row=rowNum, existing=S.people.find(x=>x.row===rowNum);
 let id=existing?existing.id:'P-'+String(Math.max(0,...S.people.map(x=>+String(x.id).replace(/\D/g,'')||0))+1).padStart(4,'0');
-if(!row){ if(!PREVIEW){const [col]=await batchGet(['People!B2:B']);row=col.length+2}else row=Math.max(1,...S.people.map(x=>x.row))+1 }
 const left=[id,p.name,p.status,p.group,p.position,p.start,p.via,p.empId?"'"+p.empId:'',p.login,p.hire,p.term,p.reason,p.rehire,p.cdl,p.dot,p.daysOff,p.phone];
-const data=[{range:`People!A${row}:X${row}`,values:[[...left,p.email,p.ec,p.ecPhone,p.uniform,p.fuel?"'"+p.fuel:'',p.samsara,p.rp]]},{range:`People!Z${row}:AA${row}`,values:[[p.notes,p.review]]},{range:`People!AC${row}`,values:[[p.work]]},{range:`People!AE${row}`,values:[[p.cont]]}];
-if(!existing)data.push({range:`People!AB${row}`,values:[[crypto.randomUUID()]]});
-try{await write(data)}catch(e){return err.textContent='Not saved: '+e.message}
+const mk=row=>[{range:`People!A${row}:X${row}`,values:[[...left,p.email,p.ec,p.ecPhone,p.uniform,p.fuel?"'"+p.fuel:'',p.samsara,p.rp]]},{range:`People!Z${row}:AA${row}`,values:[[p.notes,p.review]]},{range:`People!AC${row}`,values:[[p.work]]},{range:`People!AE${row}`,values:[[p.cont]]}];
+try{let data;if(!row){const first=mk(0)[0].values[0];if(PREVIEW)row=Math.max(1,...S.people.map(x=>x.row))+1;else row=await appendRows('People!A:X',[first]);
+data=mk(row).slice(1);data.push({range:`People!AB${row}`,values:[[crypto.randomUUID()]]})}else data=mk(row);
+await write(data)}catch(e){return err.textContent='Not saved: '+e.message}
 const np={...(existing||{}),...p,row,id}; if(existing)Object.assign(existing,np);else S.people.push(np);
 if(!existing&&incAdding){const ir=incAdding;incAdding=0;await incDecide(ir,'Added to People as '+p.status)}
-closeDim(); toast('Saved'); render();
+closeDim(); toast('Saved.'+renamed); render();
 }
 async function saveIssue(editRow){
 const g=f=>{const e=document.querySelector(`[data-if="${f}"]`);return e.type==='date'?fromIso(e.value):e.value.trim()};
 const i={date:g('date'),name:g('name'),type:g('type'),what:g('what'),action:g('action'),mgr:g('mgr'),open:g('open')};
 if(!i.date||!i.name||!i.type||!i.what)return document.getElementById('iErr').textContent='Date, name, type and what happened are required.';
 const old=editRow?S.issues.find(x=>x.row===editRow):null;
-let row=editRow; if(!row){ if(!PREVIEW){const [col]=await batchGet(["'Driver Issues'!B2:B"]);row=col.length+2}else row=Math.max(1,...S.issues.map(x=>x.row))+1 }
+let row=editRow;
 const closed=i.open==='Closed'?((old&&old.closed)||i.date):'';
-try{await write([{range:`'Driver Issues'!A${row}:B${row}`,values:[[i.date,i.name]]},{range:`'Driver Issues'!D${row}:I${row}`,values:[[i.type,i.what,i.action,i.mgr,i.open,closed]]}])}catch(e){return document.getElementById('iErr').textContent='Not saved: '+e.message}
+try{const data=[{range:`'Driver Issues'!D${row}:I${row}`,values:[[i.type,i.what,i.action,i.mgr,i.open,closed]]}];
+if(!row){row=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[i.date,i.name]]);data[0].range=`'Driver Issues'!D${row}:I${row}`}
+else data.unshift({range:`'Driver Issues'!A${row}:B${row}`,values:[[i.date,i.name]]});
+await write(data)}catch(e){return document.getElementById('iErr').textContent='Not saved: '+e.message}
 if(old)Object.assign(old,i,{closed}); else S.issues.push({...i,row,closed}); closeDim(); toast(old?'Saved':'Logged'); render();
 }
 async function closeIssue(row){
@@ -1352,6 +1447,7 @@ return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Pay cha
 <div id="sHire">${hireCard()}</div>
 <div id="sAcc">${accessCard()}</div>
 <div id="sPages">${pageCard()}</div>
+${apprCard()}<div class="card spad" id="sArch"><h2 class="sh">Attendance archive</h2><p class="sub" style="margin:0 0 10px">The hub loads the last ${ARCH_DAYS} days first so it opens fast. Older days move to the Attendance Archive tab. They still count for pay, points and Driver Lookup, and can still be edited (closed days go through approval). Run this about once a week.</p><button class="btn ghost" data-act="archiveNow">Archive days older than ${fd(archCut())}</button></div>
 <div class="card spad" id="sLog"><h2 class="sh">Change log</h2><p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Newest first.</p>
 ${S.log&&!view.logHide?`<div class="bar" style="margin:0 0 8px"><input class="in" type="search" id="logQ" placeholder="Filter by name, manager or field" value="${esc(view.logq||'')}" style="width:280px"><button class="btn ghost sm" data-act="showHist">Refresh</button><button class="btn ghost sm" data-act="hideHist">Hide</button></div>${logTable(S.log.filter(x=>!view.logq||[x.who,x.rec,x.field,x.sheet,x.was,x.now].join(' ').toLowerCase().includes(view.logq.toLowerCase())).slice().reverse().slice(0,300),true)}`:'<button class="btn ghost" data-act="showHist">Show change log</button>'}</div>
 <div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
@@ -1710,11 +1806,15 @@ async function thdNotesLoad(){try{const v=(await api('/values/'+encodeURICompone
 v.forEach((r,i)=>{if(!r[0])return;let f={};try{f=JSON.parse(r[5]||'{}')}catch(e){}o[r[0]]={row:i+2,kind:r[1],ord:r[2],day:r[3],note:r[4]||'',f,by:r[6]||'',upd:r[7]||''}});T.notes=o}
 catch(e){T.notes={};T.notesErr=e.message}render()}
 async function thdNoteSave(key,kind,ord,day,note,f){const by=String(me||'').split('@')[0],upd=new Date().toLocaleString('en-US');
-const ex=T.notes[key],row=[key,kind,ord,day,note,JSON.stringify(f),by,upd];
+const ex=T.notes[key],prev=ex?{note:ex.note||'',f:{...(ex.f||{})}}:{note:'',f:{}},row=[key,kind,ord,day,note,JSON.stringify(f),by,upd];
 if(ex)await api('/values/'+encodeURIComponent(`'THD Notes'!A${ex.row}:H${ex.row}`)+'?valueInputOption=RAW',{method:'PUT',body:JSON.stringify({values:[row]})});
 else{const r=await api('/values/'+encodeURIComponent("'THD Notes'!A:H")+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:[row]})});
 const m=String(r.updates&&r.updates.updatedRange||'').match(/!A(\d+)/);T.notes[key]={row:m?+m[1]:0}}
-Object.assign(T.notes[key],{kind,ord,day,note,f,by,upd});if(!T.notes[key].row)thdNotesLoad()}
+Object.assign(T.notes[key],{kind,ord,day,note,f,by,upd});if(!T.notes[key].row)thdNotesLoad();
+try{const when=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}),rec=(kind==='late'?'Late ':kind==='miss'?'Miss ':'CSAT ')+ord+' ('+day+')',out=[],o=prev.f,lab={b4pre:'Day before pre-call',b4con:'Day before contact',sys:'Notes in system',dpre:'Day of pre-call',dcon:'Day of contact',res:'Customer resolution',plan:'Action plan',din:'Driver in',dout:'Driver out'};
+if(prev.note!==note)out.push([when,me||'','THD Notes',rec,kind==='miss'?'Carrier notes':'Carrier comments',prev.note,note]);
+[...new Set([...Object.keys(o),...Object.keys(f)])].forEach(k=>{if((o[k]||'')!==(f[k]||''))out.push([when,me||'','THD Notes',rec,lab[k]||k,o[k]||'',f[k]||''])});
+if(out.length&&!PREVIEW)await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:out})})}catch(e){}}
 const MISSF=[['b4pre','Day before: THD pre-call made'],['b4con','Day before: THD pre-call contact made'],['sys','Notes in system'],['dpre','Day of: carrier pre-call made'],['dcon','Day of: THD contact made']];
 function thdEdit(kind,ord,day){const D=thdData(),key=kind+'|'+ord,n=(T.notes&&T.notes[key])||{f:{}},f=n.f||{},e=D.eodBy[ord]||Object.values(D.eodBy).find(x=>x.ord===ord);
 const st=stopOf(D,ord,day),lt=D.lt[ord]||{};
@@ -2133,7 +2233,7 @@ document.addEventListener('change',e=>{if(e.target.id==='rFile')takeRouteFiles(e
 
 document.addEventListener('click',e=>{
 if(!e.target.closest('.xmenu'))document.querySelectorAll('.xmenu.open').forEach(x=>x.classList.remove('open'));else if(e.target.closest('.xdd'))setTimeout(()=>document.querySelectorAll('.xmenu.open').forEach(x=>x.classList.remove('open')),0);
-const t=e.target.closest('[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel],[data-fg],[data-flt],[data-sec],[data-fclr]');
+const t=e.target.closest('[data-appr],[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel],[data-fg],[data-flt],[data-sec],[data-fclr]');
 if(!t)return;
 if(t.dataset.act==='closeDim'&&e.target.closest('[data-stop]')&&!e.target.closest('button'))return;
 if(t.dataset.incf){view.inc=t.dataset.incf;render();return}
@@ -2147,6 +2247,7 @@ if(t.dataset.fclr){view[t.dataset.fclr==='v'?'fv':'fp']=[];view.fdo=t.dataset.fc
 if(t.dataset.flt==='clear'){view.fg='';view.fv=[];view.fp=[];saveF();render();return}
 if(t.dataset.sec!==undefined){if(!view.col)view.col=new Set();const k=t.dataset.sec;view.col.has(k)?view.col.delete(k):view.col.add(k);render();return}
 if(t.dataset.wkc){openWkc(t.dataset.wkc);return}
+if(t.dataset.appr){t.disabled=true;decideAppr(t.dataset.appr,t.dataset.ok==='1');return}
 if(t.dataset.idel){if(!isAdmin())return;const i=S.issues.find(x=>x.row===+t.dataset.idel);if(!i||!confirm(`Remove this ${i.type.toLowerCase()} for ${i.name} on ${i.date}?\n\n${i.what}\n\nIt stays in the Change Log.`))return;
 write([{range:`'Driver Issues'!A${i.row}:B${i.row}`,values:[['','']]},{range:`'Driver Issues'!D${i.row}:I${i.row}`,values:[['','','','','','']]}]).then(()=>{S.issues=S.issues.filter(x=>x!==i);toast('Removed');render()}).catch(e=>toast('Not removed: '+e.message));return}
 if(t.dataset.ptab){view.ptab=t.dataset.ptab;render();return}
@@ -2190,9 +2291,11 @@ else if(a==='clearRoutes'){R.routes=[];R.files=[];R.date='';R.by='';saveRoutesLo
 else if(a==='copyEmail')copyEmail();
 else if(a==='bulkRouted'){const left=attRows().rows.filter(x=>!x.code&&!(isDrug(x.p)&&isCont(x.p))&&!(view.sort==='start'&&view.col&&view.col.has(String(x.p.start||''))));
 openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>Mark ${left.length} Routed?</h2><p class="sub">Everyone still blank in this view gets Routed for ${esc(view.date)}. Fix anyone who was late or out first.</p><div style="font-size:14px;line-height:1.8">${left.map(x=>esc(x.name)).join('<br>')}</div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="doBulk">Mark ${left.length} Routed</button></div></div></div>`)}
-else if(a==='doBulk'){const left=attRows().rows.filter(x=>!x.code&&!(isDrug(x.p)&&isCont(x.p))&&!(view.sort==='start'&&view.col&&view.col.has(String(x.p.start||'')))),by=me.split('@')[0];closeDim();
+else if(a==='loadArch'){loadArchive()}
+else if(a==='archiveNow'){archiveNow().catch(e=>toast('Archive stopped: '+e.message))}
+else if(a==='doBulk'){const left=attRows().rows.filter(x=>!attLocked(x.date)&&!x.code&&!(isDrug(x.p)&&isCont(x.p))&&!(view.sort==='start'&&view.col&&view.col.has(String(x.p.start||'')))),by=me.split('@')[0];closeDim();
 left.forEach(x=>{const r=S.att.find(y=>y.row===x.row);r.code='Routed';r.by=by});
-write(left.map(x=>({range:`Attendance!E${x.row}:J${x.row}`,values:[['Routed','',x.exc,x.doc,x.note,by]]}))).then(()=>toast(left.length+' marked Routed')).catch(e=>toast('Not saved: '+e.message));render()}
+write(left.map(x=>({range:`${attSheet(x)}!E${x.row}:J${x.row}`,values:[['Routed','',x.exc,x.doc,x.note,by]]}))).then(()=>toast(left.length+' marked Routed')).catch(e=>toast('Not saved: '+e.message));render()}
 else if(a==='doAddNew')addNewPerson();
 else if(a==='doAddAtt'){const n=document.getElementById('addWho').value;closeDim();addAttRow(n)}
 }
