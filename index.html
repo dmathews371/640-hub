@@ -218,7 +218,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-22';
+const VERSION = 'v2026-12-15-23';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -472,7 +472,7 @@ ${['All','FDC','DFS','ProHub'].map(k=>`<button class="chip ${view.show===k?'on':
 <input class="in" type="date" id="attDate" value="${isoOf(d)}" aria-label="Date">
 <input class="in" type="search" id="attQ" placeholder="Find a name" value="${esc(view.q)}" style="width:160px">
 <button class="btn dark" data-act="addAtt">Add a person</button>
-<button class="btn red" data-act="copyEmail" title="Copies the people who are out or late in this view, ready to paste into Outlook">Copy for email</button>
+<button class="btn red" data-act="copyEmail" title="Copies this view by start time: who is in, who is out or late, and who is available. Ready to paste into Outlook">Copy for email</button>
 </div>
 ${posRow(inGroup)}
 ${tk.length>1?`<div class="pips" role="group" aria-label="Start times">
@@ -817,25 +817,42 @@ w.document.open();w.document.write(html);w.document.close();
 
 /* ===== Copy for attendance email ===== */
 async function copyEmail(){
-const {rows}=attRows(), sched=rows.filter(a=>a.code!=='Scheduled Off');
-const here=sched.filter(a=>['Routed','Available','Late','Training'].includes(a.code)).length;
-const out=sched.filter(a=>!['Routed','Available','Training'].includes(a.code))
-.sort((x,y)=>(mins(x.p.start)-mins(y.p.start))||x.name.localeCompare(y.name));
-const grp=(view.show==='All'?'':view.show+' ')+(view.pos?(POSLABEL[view.pos]||view.pos)+' ':'');
-const now=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-const head=`${grp}${here} of ${sched.length} @ ${now}`;
-const col={Late:'#FFB81C','Call Out':'#C8102E','No Call / No Show':'#C8102E',Sick:'#F6C9CF'};
-const td='padding:6px 10px;border:1px solid #D5D1CA;font:13px Calibri,Arial,sans-serif;';
+const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&(!view.pos||posKey(a.p)===view.pos)&&a.code!=='Scheduled Off');
+const nowD=new Date(), now=nowD.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const isToday=view.date===todayStr(), nowM=nowD.getHours()*60+nowD.getMinutes();
+const HERE=['Routed','Available','Late','Training'], IN=['Routed','Available','Training'];
+const multi=view.show==='All', gOrd=['FDC','DFS','ProHub'];
+const secs={};base.forEach(a=>{const n=isNight(a.p),k=(multi?(a.p.group||''):'')+'|'+(n?'night':String(a.p.start||''));
+(secs[k]=secs[k]||{g:a.p.group||'',n,start:a.p.start||'',rows:[]}).rows.push(a)});
+const list=Object.values(secs).sort((x,y)=>(multi?((gOrd.indexOf(x.g)+9)%9)-((gOrd.indexOf(y.g)+9)%9):0)||(y.n-x.n)||(mins(x.start)-mins(y.start)));
+const wd=pd(prevDay(view.date)).toLocaleDateString('en-US',{weekday:'short'});
+const td='padding:5px 10px;border:1px solid #D5D1CA;font:13px Calibri,Arial,sans-serif;';
 const th=td+'background:#FFB81C;color:#2B2B2B;font-weight:bold;border-bottom:2px solid #2B2B2B;text-align:left;';
-const body=out.map((a,i)=>{const c=a.code||'No code yet',bg=col[a.code]||(a.code?'#E6E4E0':'#FBE3E6'),fg=(a.code==='Call Out'||a.code==='No Call / No Show')?'#fff':'#2B2B2B';
-const note=[a.code==='Late'&&a.min?a.min+' min late':'',a.note].filter(Boolean).join(' - ');
-return `<tr style="background:${i%2?'#F7F5F1':'#fff'}"><td style="${td}">${esc(d2(a))}</td><td style="${td}">${esc(POSLABEL[posKey(a.p)]||posKey(a.p))}</td><td style="${td}"><b>${esc(a.name)}</b></td><td style="${td}background:${bg};color:${fg};font-weight:bold;">${esc(c)}</td><td style="${td}">${a.exc?'Yes':a.code?'No':''}${a.doc?' (Dr note)':''}</td><td style="${td}">${esc(note)}</td></tr>`}).join('');
-function d2(a){return `${a.p.group||''} @ ${isNight(a.p)?'Shuttle ':''}${a.p.start||''}`}
-const html=`<div style="font:14px Calibri,Arial,sans-serif;color:#2B2B2B"><p style="font-size:16px;margin:0 0 8px"><b>${esc(head)}</b></p>${out.length?`<table style="border-collapse:collapse"><tr><th style="${th}">Start</th><th style="${th}">Position</th><th style="${th}">Name</th><th style="${th}">Code</th><th style="${th}">Excused</th><th style="${th}">Note</th></tr>${body}</table>`:'<p>Everyone is in.</p>'}</div>`;
-const text=head+'\n'+out.map(a=>`${d2(a)}\t${POSLABEL[posKey(a.p)]||posKey(a.p)}\t${a.name}\t${a.code||'No code yet'}\t${a.exc?'Excused':''}\t${a.note||''}`).join('\n');
+const thg=td+'background:#DCEFE0;color:#2B2B2B;font-weight:bold;border-bottom:2px solid #2B2B2B;text-align:left;';
+const col={Late:'#FFB81C','Call Out':'#C8102E','No Call / No Show':'#C8102E',Sick:'#F6C9CF'};
+const grpName=g=>multi?g:(view.show+(view.pos?' '+(POSLABEL[view.pos]||view.pos):''));
+let html='',text='',tot={in:0,of:0,out:0};
+list.forEach(sc=>{
+const started=sc.n||!isToday||mins(sc.start)<=nowM, coded=sc.rows.filter(a=>a.code);
+if(!started&&!coded.length)return;
+const rows=started?sc.rows:coded;
+const here=sc.rows.filter(a=>HERE.includes(a.code)).length, av=sc.rows.filter(a=>a.code==='Available');
+const out=rows.filter(a=>!IN.includes(a.code)).sort((x,y)=>x.name.localeCompare(y.name));
+tot.in+=here;tot.of+=sc.rows.length;tot.out+=out.length;
+const head=`${grpName(sc.g)} ${sc.n?'Shuttle ('+wd+' night)':'@ '+sc.start} — ${here} of ${sc.rows.length}${av.length?' – '+av.length+' available':''}`;
+html+=`<p style="font-size:15px;margin:14px 0 6px"><b>${esc(head)}</b></p>`+(started?'':'<p style="font-size:12px;color:#6B6B6B;margin:0 0 6px">Start time not here yet. Showing only what is already coded.</p>');
+html+=out.length?`<table style="border-collapse:collapse"><tr><th style="${th}">Position</th><th style="${th}">Name</th><th style="${th}">Code</th><th style="${th}">Excused</th><th style="${th}">Note</th></tr>${out.map((a,i)=>{const c=a.code||'No code yet',bg=col[a.code]||(a.code?'#E6E4E0':'#FBE3E6'),fg=(a.code==='Call Out'||a.code==='No Call / No Show')?'#fff':'#2B2B2B',note=[a.code==='Late'&&a.min?a.min+' min late':'',a.note].filter(Boolean).join(' - ');
+return `<tr style="background:${i%2?'#F7F5F1':'#fff'}"><td style="${td}">${esc(POSLABEL[posKey(a.p)]||posKey(a.p))}</td><td style="${td}"><b>${esc(a.name)}</b></td><td style="${td}background:${bg};color:${fg};font-weight:bold;">${esc(c)}</td><td style="${td}">${a.exc?'Yes':a.code?'No':''}${a.doc?' (Dr note)':''}</td><td style="${td}">${esc(note)}</td></tr>`}).join('')}</table>`
+:(started?'<p style="color:#1E6B33;margin:0 0 4px">Everyone is in.</p>':'');
+if(av.length)html+=`<p style="font-size:13px;margin:8px 0 4px"><b>Available</b></p><table style="border-collapse:collapse"><tr><th style="${thg}">Position</th><th style="${thg}">Name</th><th style="${thg}">Note</th></tr>${av.sort((x,y)=>x.name.localeCompare(y.name)).map((a,i)=>`<tr style="background:${i%2?'#F7F5F1':'#fff'}"><td style="${td}">${esc(POSLABEL[posKey(a.p)]||posKey(a.p))}</td><td style="${td}"><b>${esc(a.name)}</b></td><td style="${td}">${esc(a.note||'')}</td></tr>`).join('')}</table>`;
+text+='\n'+head+'\n'+out.map(a=>`${POSLABEL[posKey(a.p)]||posKey(a.p)}\t${a.name}\t${a.code||'No code yet'}\t${a.exc?'Excused':''}\t${a.note||''}`).join('\n')+(av.length?'\nAvailable\n'+av.map(a=>`${POSLABEL[posKey(a.p)]||posKey(a.p)}\t${a.name}\t${a.note||''}`).join('\n'):'')+'\n';
+});
+const top=`${multi?'640':view.show} attendance · copied ${now} ${pd(view.date).toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'})}`;
+html=`<div style="font:14px Calibri,Arial,sans-serif;color:#2B2B2B"><p style="font-size:13px;color:#6B6B6B;margin:0 0 4px">${esc(top)}</p>${html||'<p>No one scheduled yet for this view.</p>'}</div>`;
+text=top+'\n'+text;
 try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})])}
 catch(e){const box=document.createElement('div');box.contentEditable='true';box.style.cssText='position:fixed;left:-9999px';box.innerHTML=html;document.body.appendChild(box);const r=document.createRange();r.selectNodeContents(box);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);document.execCommand('copy');sel.removeAllRanges();box.remove()}
-toast(`Copied: ${head} · ${out.length} out or late. Paste into your email.`);
+toast(`Copied: ${tot.in} of ${tot.of} in · ${tot.out} out or late, by start time. Paste into your email.`);
 }
 
 /* ===== Export (styled Excel) ===== */
