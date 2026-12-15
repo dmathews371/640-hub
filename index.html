@@ -218,7 +218,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-24';
+const VERSION = 'v2026-12-15-25';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -817,10 +817,12 @@ w.document.open();w.document.write(html);w.document.close();
 
 /* ===== Copy for attendance email ===== */
 async function copyEmail(){
+if(!PREVIEW&&!R.res&&R.resState!=='loading'){toast('Getting the resource sheet…');try{await loadRes()}catch(e){}}
 const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&(!view.pos||posKey(a.p)===view.pos)&&a.code!=='Scheduled Off');
 const nowD=new Date(), now=nowD.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
 const isToday=view.date===todayStr(), nowM=nowD.getHours()*60+nowD.getMinutes();
-const HERE=['Routed','Available','Late','Training'], IN=['Routed','Available','Training'];
+const HERE=['Routed','Late','Training'], IN=['Routed','Available','Training'];
+const plan=sc=>{const d=sc.n?prevDay(view.date):view.date,day=R.res&&R.res.map[d];if(!day)return null;const n=day.filter(x=>tabGroup(x.tab)===sc.g&&(()=>{const t=normTime(x.val);if(!t)return false;return sc.n?isNight({start:t}):mins(t)===mins(sc.start)})()).length;return n||null};let noRes=false;
 const multi=view.show==='All', gOrd=['FDC','DFS','ProHub'];
 const secs={};base.forEach(a=>{const n=isNight(a.p),k=(multi?(a.p.group||''):'')+'|'+(n?'night':String(a.p.start||''));
 (secs[k]=secs[k]||{g:a.p.group||'',n,start:a.p.start||'',rows:[]}).rows.push(a)});
@@ -838,8 +840,9 @@ if(!started&&!coded.length)return;
 const rows=started?sc.rows:coded;
 const here=sc.rows.filter(a=>HERE.includes(a.code)).length, av=sc.rows.filter(a=>a.code==='Available');
 const out=rows.filter(a=>!IN.includes(a.code)).sort((x,y)=>x.name.localeCompare(y.name));
-tot.in+=here;tot.of+=sc.rows.length;tot.out+=out.length;
-const head=`${grpName(sc.g)} ${sc.n?'Shuttle ('+wd+' night)':'@ '+sc.start} — ${here} of ${sc.rows.length}${av.length?' – '+av.length+' available':''}`;
+tot.out+=out.length;
+const pl=plan(sc);if(pl==null)noRes=true;const need=pl==null?sc.rows.filter(a=>a.code!=='Available').length:pl;
+const head=`${grpName(sc.g)} ${here} of ${need} @ ${sc.n?'Shuttle ('+wd+' night)':sc.start}${av.length?' – '+av.length+' available':''}`;
 html+=`<p style="font-size:15px;margin:14px 0 6px"><b>${esc(head)}</b></p>`+(started?'':'<p style="font-size:12px;color:#6B6B6B;margin:0 0 6px">Start time not here yet. Showing only what is already coded.</p>');
 html+=out.length?`<table style="border-collapse:collapse"><tr><th style="${th}">Position</th><th style="${th}">Name</th><th style="${th}">Code</th><th style="${th}">Excused</th><th style="${th}">Note</th></tr>${out.map((a,i)=>{const c=a.code||'No code yet',bg=col[a.code]||(a.code?'#E6E4E0':'#FBE3E6'),fg=(a.code==='Call Out'||a.code==='No Call / No Show')?'#fff':'#2B2B2B',note=[a.code==='Late'&&a.min?a.min+' min late':'',a.note].filter(Boolean).join(' - ');
 return `<tr style="background:${i%2?'#F7F5F1':'#fff'}"><td style="${td}">${esc(POSLABEL[posKey(a.p)]||posKey(a.p))}</td><td style="${td}"><b>${esc(a.name)}</b></td><td style="${td}background:${bg};color:${fg};font-weight:bold;">${esc(c)}</td><td style="${td}">${a.exc?'Yes':a.code?'No':''}${a.doc?' (Dr note)':''}</td><td style="${td}">${esc(note)}</td></tr>`}).join('')}</table>`
@@ -848,11 +851,11 @@ if(av.length)html+=`<p style="font-size:13px;margin:8px 0 4px"><b>Available</b><
 text+='\n'+head+'\n'+out.map(a=>`${POSLABEL[posKey(a.p)]||posKey(a.p)}\t${a.name}\t${a.code||'No code yet'}\t${a.exc?'Excused':''}\t${a.note||''}`).join('\n')+(av.length?'\nAvailable\n'+av.map(a=>`${POSLABEL[posKey(a.p)]||posKey(a.p)}\t${a.name}\t${a.note||''}`).join('\n'):'')+'\n';
 });
 const top=`${multi?'640':view.show} attendance · copied ${now} ${pd(view.date).toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'})}`;
-html=`<div style="font:14px Calibri,Arial,sans-serif;color:#2B2B2B"><p style="font-size:13px;color:#6B6B6B;margin:0 0 4px">${esc(top)}</p>${html||'<p>No one scheduled yet for this view.</p>'}</div>`;
+html=`<div style="font:14px Calibri,Arial,sans-serif;color:#2B2B2B"><p style="font-size:13px;color:#6B6B6B;margin:0 0 4px">${esc(top)}${noRes?' · resource sheet not found, counts are from attendance':''}</p>${html||'<p>No one scheduled yet for this view.</p>'}</div>`;
 text=top+'\n'+text;
 try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})])}
 catch(e){const box=document.createElement('div');box.contentEditable='true';box.style.cssText='position:fixed;left:-9999px';box.innerHTML=html;document.body.appendChild(box);const r=document.createRange();r.selectNodeContents(box);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);document.execCommand('copy');sel.removeAllRanges();box.remove()}
-toast(`Copied: ${tot.in} of ${tot.of} in · ${tot.out} out or late, by start time. Paste into your email.`);
+toast(`Copied by start time${noRes?' (resource sheet not found, counts from attendance)':''} · ${tot.out} out or late. Paste into your email.`);
 }
 
 /* ===== Export (styled Excel) ===== */
