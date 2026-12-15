@@ -227,7 +227,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-30';
+const VERSION = 'v2026-12-15-31';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -387,7 +387,9 @@ Day shift is off on Sunday; shuttles / night shift are off on Saturday (their ro
 function dayList(){const out=[],t=pd(todayStr()),l=pd(LAUNCH);for(let i=6;i>=0;i--){const d=new Date(t);d.setDate(d.getDate()-i);if(d>=l)out.push(d)}return out}
 const WORKC=['Routed','Available','Late','Training'];
 function isOffDay(name,date){const p=person(name),d=pd(date);return !!(p&&d&&(offByRule(p,d)||offByPerson(p,d)))}
-function offOk(a,code){if(!WORKC.includes(code)||!isOffDay(a.name,a.date))return true;return confirm(`${a.name} is scheduled off on ${pd(a.date).toLocaleDateString('en-US',{weekday:'long'})} ${a.date}. Mark ${code} anyway?`)}
+function shiftStart(name,date){const p=person(name)||{},d=pd(date);if(!d)return null;const m=mins(p.start);if(!(m<9999))return null;const x=new Date(d);if(m<180)x.setDate(x.getDate()+1);x.setMinutes(m);return x}
+function notStarted(a){const s=shiftStart(a.name,a.date);return !!s&&Date.now()<s.getTime()-3600e3}
+function offOk(a,code){if(WORKC.includes(code)&&notStarted(a)&&!confirm(`${a.name}'s shift (${isNight(person(a.name)||{})?pd(a.date).toLocaleDateString('en-US',{weekday:'short'})+' night':a.date}) hasn't started yet. Mark ${code} anyway?`))return false;if(!WORKC.includes(code)||!isOffDay(a.name,a.date))return true;return confirm(`${a.name} is scheduled off on ${pd(a.date).toLocaleDateString('en-US',{weekday:'long'})} ${a.date}. Mark ${code} anyway?`)}
 function rowFor(p,d){const off=offByRule(p,d)||offByPerson(p,d),leave=p.status==='On leave';
 const code=off?'Scheduled Off':(leave?'FMLA':'');return {code,note:leave&&!off?'On leave':'',by:code?'Schedule':''}}
 async function ensureToday(){
@@ -425,7 +427,7 @@ const lost=S.issues.filter(i=>{const d=pd(i.date);return i.name===name&&i.type==
 const p=person(name)||{},estes=p.via==='Estes';
 const rt=rateFor(p);
 const flat=estes?Math.min(rt.base,worked*rt.base/6):0, comp=estes?Math.min(rt.comp,Math.max(0,compDays-lost)*rt.comp/6):0, tr=estes?train*L.train:0;
-return {name,group:p.group,position:p.position||'',via:p.via,worked,train,compDays,lost,flat,comp,tr,total:flat+comp+tr,blank:rows.filter(a=>!a.code).length};
+return {name,group:p.group,position:p.position||'',via:p.via,worked,train,compDays,lost,flat,comp,tr,total:flat+comp+tr,blank:rows.filter(a=>!a.code&&!notStarted(a)).length};
 }
 const num=v=>+String(v??'').replace(/[$,\s]/g,'')||0;
 function rateFor(p){const o=(S.overrides||{})[String(p.name||'').trim().toLowerCase()];if(o)return o;const R=S.rates||{},k=String(p.position||'').trim().toLowerCase(),L=S.lists;return R[k]||R['default']||{base:L.flatCap,comp:L.compCap}}
@@ -824,6 +826,7 @@ window.__wkc={name,d,row:a?a.row:0};
 openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal sm" data-stop role="dialog" aria-label="Change attendance"><h2>${esc(name)}</h2><p class="sub" style="margin:0 0 12px">${esc([p.position,p.group,p.via].filter(Boolean).join(' · '))}<br><b>${esc(day)}</b> · now: ${a?esc(a.code||'Blank'):'not on the schedule'}</p>
 ${paid?'<div class="mwarn">Payroll for this week was already exported. If you change pay, tell payroll.</div>':''}
 ${isOffDay(name,d)?`<div class="mwarn">${esc(d)} is ${esc(name.split(' ')[0])}'s scheduled day off. A worked code here needs a second click to save.</div>`:''}
+${a&&notStarted(a)?'<div class="mwarn">This shift hasn\'t started yet. A worked code here needs a second click to save.</div>':''}
 ${!a?'<div class="mwarn">No attendance row for this day. Saving adds one.</div>':''}
 ${isDrug(p)&&isCont(p)?'<div class="mwarn bad">Pending drug test: can\'t be Routed, Available or Late. Use Training.</div>':''}
 <div class="form"><label>Code<select class="in" id="wkCode">${['',...CODES].map(c=>`<option ${a&&a.code===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
@@ -839,7 +842,7 @@ const code=v('wkCode'),min=v('wkMin'),exc=!!v('wkExc'),note=v('wkNote'),why=v('w
 if(isDrug(p)&&isCont(p)&&['Routed','Available','Late'].includes(code))return err.textContent='Pending drug test: use Training.';
 if(code==='Late'&&!/^\d+$/.test(min))return err.textContent='Enter how many minutes late.';
 if(why&&!what)return err.textContent='Say what happened before taking compliance.';
-const wa=w.row?S.att.find(x=>x.row===w.row):null;if(WORKC.includes(code)&&(!wa||wa.code!==code)&&isOffDay(w.name,w.d)&&w.okOff!==code){w.okOff=code;return err.textContent=`This is their scheduled day off. Click Save again if they really worked.`}
+const wa=w.row?S.att.find(x=>x.row===w.row):null;if(WORKC.includes(code)&&(!wa||wa.code!==code)&&(isOffDay(w.name,w.d)||(wa&&notStarted(wa)))&&w.okOff!==code){w.okOff=code;return err.textContent=(wa&&notStarted(wa)?'This shift hasn\'t started yet.':'This is their scheduled day off.')+' Click Save again if they really worked.'}
 const by=(me||'').split('@')[0],data=[];let a=w.row?S.att.find(x=>x.row===w.row):null,r=w.row,isNew=false;
 const changed=!a||a.code!==code||String(a.min||'')!==(code==='Late'?min:'')||!!a.exc!==exc||(a.note||'')!==note;
 try{
@@ -858,7 +861,7 @@ if(changed&&code==='Terminated')termFromAtt(a);
 closeDim();toast(why?'Saved, compliance taken':'Saved');render();
 }catch(e){err.textContent='Not saved: '+e.message}}
 const WKSHORT={'No Call / No Show':'NCNS','Scheduled Off':'Off'};
-function wkCls(a){if(!a)return 'k-none';const c=a.code;if(!c)return 'k-blank';if(['Routed','Available'].includes(c))return 'k-ok';if(c==='Training')return 'k-tr';if(c==='Late')return 'k-late';if(['Call Out','No Call / No Show','Terminated'].includes(c))return 'k-bad';if(c==='Sick')return 'k-sick';return 'k-off'}
+function wkCls(a){if(!a)return 'k-none';const c=a.code;if(!c)return notStarted(a)?'k-none':'k-blank';if(['Routed','Available'].includes(c))return 'k-ok';if(c==='Training')return 'k-tr';if(c==='Late')return 'k-late';if(['Call Out','No Call / No Show','Terminated'].includes(c))return 'k-bad';if(c==='Sick')return 'k-sick';return 'k-off'}
 function weekRows(rows){const end=pd(view.week),start=new Date(end);start.setDate(start.getDate()-6);const days=[];for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);days.push(fd(d))}
 const order=['FDC','ProHub','DFS'];
 const out=rows.slice().sort((x,y)=>((order.indexOf(x.group)+9)%9)-((order.indexOf(y.group)+9)%9)||x.name.localeCompare(y.name)).map(r=>{const by=days.map(d=>S.att.find(a=>a.name===r.name&&a.date===d)||null);const n=c=>by.filter(a=>a&&a.code===c).length;
@@ -867,7 +870,7 @@ return {days,rows:out}}
 function rWeek(rows){const {days,rows:wr}=weekRows(rows);const sum=k=>wr.reduce((s,r)=>s+(r[k]||0),0);
 const perDay=days.map((d,i)=>wr.filter(r=>r.by[i]&&['Routed','Available','Late'].includes(r.by[i].code)).length);
 return `<div class="card scroll wk"><table class="t wk"><thead><tr><th>Name</th><th>Group</th><th>Position</th><th>Hired through</th>${days.map(d=>`<th class="d">${pd(d).toLocaleDateString('en-US',{weekday:'short'})}<small>${d.replace(/\/\d{4}$/,'')}</small></th>`).join('')}<th class="tl">Days worked</th><th>Training days</th><th>Compliance lost</th><th>Late</th><th>Call outs</th><th>NCNS</th><th>Blank</th></tr></thead><tbody>
-${wr.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><span class="pill ${esc(r.group)}">${esc(r.group||'')}</span></td><td>${esc(r.position)}</td><td>${esc(r.via||'')}</td>${r.by.map((a,di)=>{const hc=compOn(r.name,days[di]).length,ow=a&&WORKC.includes(a.code)&&isOffDay(r.name,days[di]);return `<td class="c ${wkCls(a)}${hc?' hc':''}${ow?' ow':''}" tabindex="0" role="button" data-wkc="${esc(r.name)}|${days[di]}" title="${esc([a?a.code||'Blank':'Not on the schedule',a&&a.note,hc?'Compliance taken':'',ow?'Coded as worked on a scheduled day off - check this':''].filter(Boolean).join(' - '))}. Click to change.">${a?esc(WKSHORT[a.code]||a.code||'Blank'):'–'}</td>`}).join('')}<td class="n tl"><b>${r.worked}</b></td><td class="n">${r.train}</td><td class="n">${r.lost}</td><td class="n">${r.late||''}</td><td class="n">${r.co||''}</td><td class="n">${r.nc||''}</td><td class="n" style="color:var(--red);font-weight:700">${r.blank||''}</td></tr>`).join('')}</tbody>
+${wr.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><span class="pill ${esc(r.group)}">${esc(r.group||'')}</span></td><td>${esc(r.position)}</td><td>${esc(r.via||'')}</td>${r.by.map((a,di)=>{const hc=compOn(r.name,days[di]).length,ow=a&&WORKC.includes(a.code)&&isOffDay(r.name,days[di]);return `<td class="c ${wkCls(a)}${hc?' hc':''}${ow?' ow':''}" tabindex="0" role="button" data-wkc="${esc(r.name)}|${days[di]}" title="${esc([a?a.code||'Blank':'Not on the schedule',a&&a.note,hc?'Compliance taken':'',ow?'Coded as worked on a scheduled day off - check this':''].filter(Boolean).join(' - '))}. Click to change.">${a?esc(WKSHORT[a.code]||a.code||(notStarted(a)?'Not yet':'Blank')):'–'}</td>`}).join('')}<td class="n tl"><b>${r.worked}</b></td><td class="n">${r.train}</td><td class="n">${r.lost}</td><td class="n">${r.late||''}</td><td class="n">${r.co||''}</td><td class="n">${r.nc||''}</td><td class="n" style="color:var(--red);font-weight:700">${r.blank||''}</td></tr>`).join('')}</tbody>
 <tfoot><tr><td>Worked each day</td><td></td><td></td><td></td>${perDay.map(n=>`<td class="n">${n}</td>`).join('')}<td class="n tl">${sum('worked')}</td><td class="n">${sum('train')}</td><td class="n">${sum('lost')}</td><td class="n">${sum('late')}</td><td class="n">${sum('co')}</td><td class="n">${sum('nc')}</td><td class="n">${sum('blank')}</td></tr></tfoot></table></div>
 <div class="wkkey wk"><span class="k-ok">Routed / Available</span><span class="k-tr">Training</span><span class="k-late">Late</span><span class="k-bad">Call Out / NCNS</span><span class="k-sick">Sick</span><span class="k-off">Off / Vacation / FMLA</span><span class="k-blank">Blank – fix</span><span class="k-none">– not on schedule</span><span class="hc">Compliance taken</span><span class="ow">Worked on a day off – check</span></div><p class="sub" style="margin:6px 0 0">Click any day to change the code or take compliance.</p>`}
 function rPay(){
