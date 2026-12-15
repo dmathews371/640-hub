@@ -266,7 +266,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-36';
+const VERSION = 'v2026-12-15-37';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -303,9 +303,9 @@ function checkVersion(){
 if(PREVIEW||location.protocol==='file:'||Date.now()-lastVc<10*60*1000)return;lastVc=Date.now();
 fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
 if(!t.includes("'"+VERSION+"'")&&!document.getElementById('upd')){
-document.body.insertAdjacentHTML('afterbegin','<div id="upd" class="upd">A newer version of the hub is ready. <button class="btn" onclick="location.reload()">Reload now</button></div>')}}).catch(()=>{});
+document.body.insertAdjacentHTML('afterbegin','<div id="upd" class="upd">A newer version of the hub is ready. <button class="btn" onclick="location.replace(location.pathname+\'?v=\'+Date.now())">Reload now</button></div>')}}).catch(()=>{});
 }
-setInterval(()=>{if(!document.hidden)checkVersion()},60*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();if(token&&tokenClient&&Date.now()-tokenAt>45*60*1000)freshToken()}});
+setInterval(()=>{if(!document.hidden)checkVersion()},10*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();if(token&&tokenClient&&Date.now()-tokenAt>45*60*1000)freshToken()}});
 setInterval(()=>{if(token&&tokenClient&&!document.hidden&&Date.now()-tokenAt>45*60*1000)freshToken()},5*60*1000);
 function initAuth(){
 if(PREVIEW){me='preview';loadPreview();return}
@@ -799,7 +799,7 @@ ${p.notes||p.review?`<section class="card blk"><h3>Notes</h3>${p.notes?`<p class
 ${adm?`<div class="lkadm"><b>Fix records</b> <span class="sub" style="margin:0">Only Dave and Erik see this.</span><span class="spacer"></span><label class="cb"><input type="checkbox" data-act="lkAll" ${view.lkAll?'checked':''}> Show every day</label><input class="in" type="date" id="lkDate" max="${isoOf(todayStr())}" aria-label="Date to fix"><button class="btn ghost sm" data-act="lkAddDay">Open that day</button></div>`:''}
 <div class="scroll" style="max-height:420px"><table class="t sticky"><thead><tr><th>Date</th><th>Code</th><th>Excused</th><th>Points</th><th>Note</th>${adm?'<th></th>':''}</tr></thead><tbody>
 ${(adm&&view.lkAll?mine.filter(a=>pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date)):ex).map(a=>`<tr><td>${esc(a.date)}${isOffDay(a.name,a.date)?' <span class="sub" style="margin:0">day off</span>':''}</td><td><span class="tag ${CODECLS[a.code]||''}">${esc(a.code||'Blank')}</span>${compOn(a.name,a.date).length?' <span class="tag bad">Comp taken</span>':''}</td><td>${a.exc?'Yes':''}</td><td>${a.exc?0:((S.lists.codes[a.code]||{}).pts||0)}</td><td class="nt">${esc(a.note)}</td>${adm?`<td><button class="btn ghost sm" data-wkc="${esc(a.name)}|${esc(a.date)}">Edit</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${adm?6:5}" class="empty">Nothing out of the ordinary this year</td></tr>`}</tbody></table></div></section>
-<section class="card blk"><h3>Change history</h3>${S.log?logTable(S.log.filter(x=>x.rec===p.name||x.rec.startsWith(p.name+' (')).slice().reverse().slice(0,100),false):`<p class="sub" style="margin:0 0 8px">Who changed this person's record, attendance codes and issues, and when.</p><button class="btn ghost" data-act="showHist">Show changes</button>`}</section>
+<section class="card blk"><h3>Change history${S.log&&!view.logHide?' <button class="btn ghost sm" data-act="hideHist" style="float:right;margin-top:-6px">Hide</button>':''}</h3>${S.log&&!view.logHide?logTable(S.log.filter(x=>x.rec===p.name||x.rec.startsWith(p.name+' (')).slice().reverse().slice(0,100),false):`<p class="sub" style="margin:0 0 8px">Who changed this person's record, attendance codes and issues, and when.</p><button class="btn ghost" data-act="showHist">Show changes</button>`}</section>
 <section class="card blk"><h3>Driver issues and compliance</h3>
 ${adm?`<div class="lkadm"><span class="sub" style="margin:0">Edit or remove a wrong entry, or log a new one.</span><span class="spacer"></span><button class="btn ghost sm" data-act="lkIssue">Log issue or compliance</button></div>`:''}
 <div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Type</th><th>What happened</th><th>Action</th><th>Status</th>${adm?'<th></th>':''}</tr></thead><tbody>
@@ -1293,7 +1293,7 @@ return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Pay cha
 <div id="sHire">${hireCard()}</div>
 <div id="sAcc">${accessCard()}</div>
 <div class="card spad" id="sLog"><h2 class="sh">Change log</h2><p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Newest first.</p>
-${S.log?`<div class="bar" style="margin:0 0 8px"><input class="in" type="search" id="logQ" placeholder="Filter by name, manager or field" value="${esc(view.logq||'')}" style="width:280px"><button class="btn ghost sm" data-act="showHist">Refresh</button></div>${logTable(S.log.filter(x=>!view.logq||[x.who,x.rec,x.field,x.sheet,x.was,x.now].join(' ').toLowerCase().includes(view.logq.toLowerCase())).slice().reverse().slice(0,300),true)}`:'<button class="btn ghost" data-act="showHist">Show change log</button>'}</div>
+${S.log&&!view.logHide?`<div class="bar" style="margin:0 0 8px"><input class="in" type="search" id="logQ" placeholder="Filter by name, manager or field" value="${esc(view.logq||'')}" style="width:280px"><button class="btn ghost sm" data-act="showHist">Refresh</button><button class="btn ghost sm" data-act="hideHist">Hide</button></div>${logTable(S.log.filter(x=>!view.logq||[x.who,x.rec,x.field,x.sheet,x.was,x.now].join(' ').toLowerCase().includes(view.logq.toLowerCase())).slice().reverse().slice(0,300),true)}`:'<button class="btn ghost" data-act="showHist">Show change log</button>'}</div>
 <div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
 <table class="t stab" id="rateTab"><thead><tr><th>Position</th><th>Weekly base</th><th>Weekly compliance</th><th>Per day</th><th></th></tr></thead><tbody>${rates.map(rateRow).join('')}</tbody></table>
 <button class="btn ghost sm" data-act="addRate">Add a position</button></div>
@@ -1327,7 +1327,8 @@ if(k==='addRate'||k==='addOv'){const t=document.getElementById(k==='addRate'?'tp
 else if(k==='srowDel')a.closest('tr').remove();
 else if(k==='toggleLeft'){view.left=!view.left;render()}
 else if(k==='weekSummary')weekSummary();
-else if(k==='showHist'){toast('Loading changes…');loadLog().then(render).catch(er=>toast('Could not load the change log: '+er.message))}
+else if(k==='hideHist'){view.logHide=true;render()}
+else if(k==='showHist'){view.logHide=false;toast('Loading changes…');loadLog().then(render).catch(er=>toast('Could not load the change log: '+er.message))}
 else if(k==='hireScan')hireScan(false);
 else if(k==='hireFolder')hireScan(true);
 else if(k==='saveSettings')saveSettings();
@@ -1661,7 +1662,7 @@ return `<div class="bar"><span class="sub" style="margin:0">Routes for</span><bu
 <button class="btn ghost sm" data-rday="${esc(i>0?days[i-1]:'')}" ${i<=0?'disabled':''} aria-label="Later day">›</button>
 ${R.pin?`<span class="tag warn">Looking back at ${esc(lbl(R.date))}</span><button class="btn ghost sm" data-rday="${esc(days[0])}">Back to latest</button>`:''}
 <span class="sub" style="margin:0 0 0 auto">Every night is kept, starting 12/14.</span></div>`}
-function routeChips(){const act=S.people.filter(p=>p.status==='Active'),c=g=>act.filter(p=>p.group===g).length;
+function routeChips(){const act=S.people.filter(p=>p.status==='Active'&&fvOk(p)&&fpOk(p)),c=g=>act.filter(p=>p.group===g).length;
 return `<div class="bar">${['FDC','ProHub','DFS'].map(g=>`<button class="chip ${view.rg===g?'on':''}" data-rg="${g}">${g}<span class="n">${c(g)}</span></button>`).join('')}
 <span class="sub" style="margin:0 0 0 6px">${view.rg==='FDC'?'Tonight\'s routes checked against People, attendance and the resource sheet.':'What the resource sheet has for '+esc(view.rg)+' on '+esc(rDate())+', checked against People and attendance.'}</span></div>`}
 function rPosRow(list){const g=view.rg;if(!POSORDER[g])return '';const c={};list.forEach(p=>{if(!p)return;const k=posKey(p)||'No position';c[k]=(c[k]||0)+1});
@@ -1670,7 +1671,7 @@ if(keys.length<2&&!view.rpos)return '';
 return `<div class="pips" role="group" aria-label="Positions"><span class="pl">Positions</span>
 ${keys.map(k=>`<button class="pip ${!view.rpos||view.rpos===k?'on':''}" data-rpos="${esc(k)}" aria-pressed="${view.rpos===k}"><i></i>${esc(POSLABEL[k]||k)}<span class="n">${c[k]||0}</span></button>`).join('')}
 ${view.rpos?`<button class="pipall" data-rpos="*">All positions</button>`:''}</div>`}
-const posOk=p=>!view.rpos||(p&&posKey(p)===view.rpos);
+const posOk=p=>(!view.rpos||(p&&posKey(p)===view.rpos))&&(p?(fvOk(p)&&fpOk(p)):(!view.fv.length&&!view.fp.length));
 function resView(g){
 const date=rDate(),day=(R.res&&R.res.map[date]||[]).filter(x=>tabGroup(x.tab)===g);
 if(!R.res)return `<div class="card empty" style="padding:30px">${R.resState==='loading'?'Loading the resource sheet…':R.resState==='needDrive'?'Allow folder access above so the hub can find this week\'s resource sheet.':R.resState==='err'?esc(R.resMsg):'No resource sheet loaded.'}</div>`;
