@@ -8,7 +8,7 @@ def inline(m):
     if "/* names */\nconst NSUF=" in js:
         js=js.replace("/* names */\nconst NSUF=","""window.__t={get S(){return S},get view(){return view},render,saveAtt,askAppr,decideAppr,attLocked,safeV,renameEverywhere,pagesFor,canTab,
  setAdmin(v){isAdmin=()=>v;canEditPaid=()=>v},T};
-window.__thd={T,thdEmail,parseCall,parseDfs,parseDlm,parseEod,emlOpen,render,view,thdSave,thdData,repDate};
+window.__thd={T,thdEmail,thdEmailHtml,parseCall,parseDfs,parseDlm,parseEod,emlOpen,render,view,thdSave,thdData,repDate};
 /* names */\nconst NSUF=""",1)
     return '<script>\n'+js.replace('</script>','<\\/script>')+'\n</script>'
 s=re.sub(r'<script src="(hub-[a-z]+\.js)\?v=[^"]*"></script>',inline,s)

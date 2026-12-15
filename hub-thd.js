@@ -348,46 +348,72 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-thd],[data
   else if(t.dataset.thd==='pull')thdPull(true);
   else if(t.dataset.thd==='fill')thdFill();
   else if(t.dataset.thd==='email')thdEmail();
+  else if(t.dataset.thd==='emailCopy'){const m=window.__thdMail;if(m){copyHtml(m.html,m.text).then(()=>{closeDim();toast('Copied. Paste into your email.')})}}
+  else if(t.dataset.thd==='emailEml')thdEmailEml();
   else if(t.dataset.thd==='print'){document.body.classList.add('printthd');setTimeout(()=>{window.print();document.body.classList.remove('printthd')},50)}});
 
 
-/* Email a copy: the presentation view (no internal notes, buttons or filters) as an email-safe HTML body.
-   Copies it for pasting and downloads an Outlook draft (.eml). Never sends anything. */
-async function thdEmail(){
+/* Email a copy: the presentation view, rebuilt in the same Outlook-safe style as the attendance email
+   (one font, fixed sizes, gold table headers, filled status cells). Shows a preview first; copies it or
+   downloads an Outlook draft. Never sends anything. */
+function thdEmailHtml(){
   const keepFold=Object.assign({},T.fold),keepPres=T.pres;
-  T.pres=true;['lates','misses','csat','pod','eq','eqt'].forEach(k=>T.fold[k]=true);document.querySelectorAll('[data-fold]').forEach(d=>T.fold[d.dataset.fold]=true);
-  document.body.classList.remove('thdpres');render();
-  const src=document.getElementById('app');
-  const P=['color','background-color','font-size','font-weight','font-style','text-align','vertical-align','padding-top','padding-right','padding-bottom','padding-left','border-radius','white-space'];
-  const skip=el=>el.matches('.thdint,.thdmode,button,.bar,.tfilt,script,style,input,select,textarea,[data-thdcsf]')||getComputedStyle(el).display==='none';
-  const rgb=c=>c&&c!=='rgba(0, 0, 0, 0)'&&c!=='transparent';
-  const sty=el=>{const c=getComputedStyle(el);let o=P.map(k=>{const v=c.getPropertyValue(k);if(!v||v==='0px'||v==='normal'||v==='start'||v==='baseline'||v==='400'&&k==='font-weight')return '';if(k==='background-color'&&!rgb(v))return '';return k+':'+v}).filter(Boolean);
-    ['top','right','bottom','left'].forEach(sd=>{const w=c.getPropertyValue('border-'+sd+'-width');if(w&&w!=='0px'&&c.getPropertyValue('border-'+sd+'-style')!=='none')o.push('border-'+sd+':'+w+' solid '+c.getPropertyValue('border-'+sd+'-color'))});
-    const bs=c.getPropertyValue('box-shadow');if(bs&&bs.includes('inset')&&el.tagName==='TR'){const m=bs.match(/rgba?\([^)]*\)/);o.push('__first:'+(m?m[0]:'#C8102E'))}
-    return o.join(';')};
-  const walk=el=>{
-    if(el.nodeType===3)return esc(el.textContent);if(el.nodeType!==1||skip(el))return '';
-    const c=getComputedStyle(el),kids=[...el.childNodes];
-    if(el.matches('.tkpis')){const cards=kids.filter(k=>k.nodeType===1&&!skip(k));return `<table role="presentation" cellpadding="0" cellspacing="8" style="border-collapse:separate;margin:0 0 6px"><tr>${cards.map(k=>`<td style="${sty(k)};vertical-align:top;min-width:120px">${[...k.childNodes].map(walk).join('')}</td>`).join('')}</tr></table>`}
-    let tag=el.tagName.toLowerCase();
-    if(['details','summary','section','main','span'].includes(tag))tag=tag==='span'?'span':'div';
-    if(!['table','thead','tbody','tr','td','th','b','i','br','p','h1','h2','h3','span','div','a'].includes(tag))tag='div';
-    if(tag==='br')return '<br>';
-    let st=sty(el),first='';const fm=st.match(/(?:^|;)__first:([^;]*)/);if(fm){first=fm[1];st=st.replace(/;?__first:[^;]*/,'')}
-    if(tag==='table')st+=';border-collapse:collapse;width:100%';
-    if(tag==='div'&&c.display.includes('flex'))st+=';display:block';
-    let inner=kids.map(walk).join('');
-    if(first&&tag==='tr')inner=inner.replace(/^<(td|th) style="/,`<$1 style="border-left:4px solid ${first};`);
-    if(!inner.trim()&&!['td','th'].includes(tag))return '';
-    return `<${tag} style="${st}"${tag==='table'?' cellpadding="0" cellspacing="0"':''}>${inner}</${tag}>`};
-  let body=walk(src);
-  const csf=(T.csf||'bad'),wk=document.querySelector('#app .phead p.sub');
+  T.pres=true;document.querySelectorAll('[data-fold]').forEach(d=>T.fold[d.dataset.fold]=true);['lates','misses','csat','pod','eq','eqt'].forEach(k=>T.fold[k]=true);
+  render();const src=document.getElementById('app');
+  const F='font-family:Calibri,Arial,sans-serif;',ink='#2B2B2B',mute='#6B6B6B',RED='#C8102E',GRN='#1E6B33';
+  const td=F+'font-size:13px;padding:5px 10px;border:1px solid #D5D1CA;vertical-align:top;color:'+ink+';';
+  const th=F+'font-size:13px;padding:5px 10px;border:1px solid #D5D1CA;background:#FFB81C;color:'+ink+';font-weight:bold;border-bottom:2px solid '+ink+';text-align:left;';
+  const fills={bad:[RED,'#fff'],open:['#F6C9CF',RED],ok:['#DCEFE0',GRN],done:['#DCEFE0',GRN],warn:['#FFB81C',ink],off:['#E6E4E0',ink]};
+  const hide=el=>el.matches('.thdint,.thdmode,button,.bar,.tfilt,input,select,textarea,script,style')||getComputedStyle(el).display==='none';
+  const kind=el=>{const c=el.classList;return ['bad','open','ok','done','warn','off'].find(k=>c.contains(k))};
+  /* inline text: keep bold and line breaks, colour small tags as text */
+  const txt=n=>{if(n.nodeType===3)return esc(n.textContent);if(n.nodeType!==1||hide(n))return '';
+    const inner=[...n.childNodes].map(txt).join('');if(n.tagName==='BR')return '<br>';
+    if(n.matches('.tag,.tst')){const k=kind(n),f=fills[k]||['#E6E4E0',ink];return `<span style="${F}background:${f[0]};color:${f[1]};font-weight:bold;padding:1px 6px">${inner}</span>`}
+    if(n.matches('.sub'))return `<span style="${F}font-size:12px;color:${mute}">${inner}</span>`;
+    if(n.tagName==='B'||n.tagName==='STRONG')return `<b>${inner}</b>`;
+    const col=n.style&&n.style.color;if(col&&/red/.test(col))return `<b style="color:${RED}">${inner}</b>`;
+    return inner};
+  const cell=(c,isTh,first)=>{const only=[...c.childNodes].filter(n=>n.nodeType===1&&!hide(n)||n.nodeType===3&&n.textContent.trim());
+    const tagOnly=only.length===1&&only[0].nodeType===1&&only[0].matches('.tag,.tst');let st=isTh?th:td;
+    if(tagOnly){const f=fills[kind(only[0])]||['#E6E4E0',ink];st+=`background:${f[0]};color:${f[1]};font-weight:bold;`;return `<td style="${st}">${esc(only[0].textContent)}</td>`}
+    if(first)st+='border-left:4px solid '+first+';';
+    return `<${isTh?'th':'td'} style="${st}">${[...c.childNodes].map(txt).join('')||'&nbsp;'}</${isTh?'th':'td'}>`};
+  const table=t=>{const rows=[...t.querySelectorAll('tr')];let z=0;
+    return `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 6px">`+rows.map(r=>{const cs=[...r.children].filter(c=>!hide(c));if(!cs.length)return '';
+      const isH=r.parentElement.tagName==='THEAD',mark=(r.getAttribute('style')||'').includes('inset')?RED:'';const bg=isH?'':` style="background:${z++%2?'#F7F5F1':'#fff'}"`;
+      return `<tr${bg}>`+cs.map((c,i)=>cell(c,isH||c.tagName==='TH',i===0?mark:'')).join('')+'</tr>'}).join('')+'</table>'};
+  const cards=w=>{const cs=[...w.children].filter(c=>!hide(c));return `<table cellpadding="0" cellspacing="6" style="border-collapse:separate;margin:0 0 4px"><tr>`+cs.map(c=>{
+      const bad=c.classList.contains('bad'),good=c.classList.contains('good'),edge=bad?RED:good?GRN:'#D8D3CA',vc=bad?RED:ink,q=s=>c.querySelector(s);
+      return `<td style="${F}border:1px solid #D5D1CA;border-left:5px solid ${edge};padding:8px 12px;vertical-align:top;background:#fff;min-width:110px">`+
+        `<div style="${F}font-size:12px;color:${mute};font-weight:bold">${q('.l')?esc(q('.l').textContent):''}</div>`+
+        `<div style="${F}font-size:24px;font-weight:bold;color:${vc}">${q('.v')?esc(q('.v').textContent):''}</div>`+
+        (q('.tkst')?`<div style="${F}font-size:12px;font-weight:bold;color:${bad?RED:good?GRN:mute}">${esc(q('.tkst').textContent)}</div>`:'')+
+        (q('.s')?`<div style="${F}font-size:12px;color:${mute}">${esc(q('.s').textContent)}</div>`:'')+'</td>'}).join('')+'</tr></table>'};
+  const out=[];
+  const walk=el=>{if(el.nodeType!==1||hide(el))return;
+    if(el.tagName==='TABLE')return out.push(table(el));
+    if(el.matches('.tkpis')||(el.querySelector(':scope > .tk')&&!el.matches('.tk')))return out.push(cards(el));
+    if(el.tagName==='H1')return out.push(`<p style="${F}font-size:20px;font-weight:bold;color:${ink};margin:0 0 2px">${txt(el).trim()}</p>`);
+    if(el.matches('h2.thdh')){const pl=el.querySelector('.pill');const t=[...el.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
+      return out.push(`<p style="${F}font-size:16px;font-weight:bold;color:${ink};margin:16px 0 4px;border-bottom:2px solid #FFB81C;padding-bottom:2px">${esc(t)}${pl?` (${esc(pl.textContent)})`:''}</p>`)}
+    if(el.matches('.tsum')){const sp=[...el.children].filter(c=>!hide(c));return out.push(`<p style="${F}font-size:13px;margin:0 0 4px">`+sp.map(c=>`<b style="color:${c.classList.contains('o')?RED:c.classList.contains('h')?GRN:ink}">${esc(c.textContent)}</b>`).join(' &nbsp;·&nbsp; ')+'</p>')}
+    if(el.tagName==='P'||el.matches('.empty')||(el.children.length===0&&el.textContent.trim())){const h=txt(el);if(h.trim())out.push(`<p style="${F}font-size:13px;color:${el.matches('.sub')?mute:ink};margin:2px 0 6px">${h}</p>`);return}
+    [...el.children].forEach(walk)};
+  walk(src);
   const D=thdData(),sub=`THD Call - Dallas 640 - week of ${mdL(D.wd[0])} to ${mdL(D.wd[6])}`+(T.day?` (${T.day})`:'');
-  const html=`<div style="font-family:Arial,Helvetica,sans-serif;color:#2B2B2B;font-size:14px;max-width:1100px">${body}<p style="color:#6b6b6b;font-size:12px;margin-top:14px">CSAT table shows ${csf==='all'?'all':csf==='bad'?'low scores':'good scores'} only.</p></div>`;
-  Object.assign(T,{pres:keepPres});T.fold=keepFold;if(keepPres)document.body.classList.add('thdpres');render();
-  let copied=false;try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([src.innerText||sub],{type:'text/plain'})})]);copied=true}catch(e){}
-  const b64=btoa(unescape(encodeURIComponent('<!doctype html><html><body>'+html+'</body></html>'))).replace(/.{76}/g,'$&\r\n');
-  const eml='To: \r\nSubject: '+sub+'\r\nX-Unsent: 1\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'+b64+'\r\n';
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([eml],{type:'message/rfc822'}));a.download=sub.replace(/[^A-Za-z0-9 _.-]/g,'-')+'.eml';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
-  toast(copied?'Copied. Paste into an email, or open the downloaded draft. Nothing was sent.':'Draft downloaded. Open it to send. Nothing was sent.');
-  return html}
+  const csf=T.csf||'bad';
+  const html=`<div style="${F}font-size:14px;color:${ink}">${out.join('')}<p style="${F}font-size:12px;color:${mute};margin:12px 0 0">CSAT table shows ${csf==='all'?'all scores':csf==='bad'?'low scores and driver back No':'good scores'} only.</p></div>`;
+  const text=src.innerText||sub;
+  T.fold=keepFold;T.pres=keepPres;render();
+  return {html,text,sub}}
+function thdEmail(){const m=thdEmailHtml();window.__thdMail=m;
+  openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" aria-label="Check the email before copying" style="max-width:min(1100px,96vw)"><h2>Check before you copy</h2><p class="sub" style="margin:0 0 10px">This is exactly what pastes into Outlook. Nothing is sent.</p>
+  <div style="max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:12px;background:#fff">${m.html}</div>
+  <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn ghost" data-thd="emailEml">Download Outlook draft</button><button class="btn red" data-thd="emailCopy">Copy for email</button></div></div></div>`);
+  return m.html}
+function thdEmailEml(){const m=window.__thdMail;if(!m)return;
+  const b64=btoa(unescape(encodeURIComponent('<!doctype html><html><body>'+m.html+'</body></html>'))).replace(/.{76}/g,'$&\r\n');
+  const eml='To: \r\nSubject: '+m.sub+'\r\nX-Unsent: 1\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'+b64+'\r\n';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([eml],{type:'message/rfc822'}));a.download=m.sub.replace(/[^A-Za-z0-9 _.-]/g,'-')+'.eml';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+  closeDim();toast('Draft downloaded. Open it, add who it goes to, and send.')}
