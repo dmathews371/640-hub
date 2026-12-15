@@ -260,7 +260,7 @@ function rThd(){
   const dn=d=>d.toLocaleDateString('en-US',{weekday:'short'});
   const weeks=`<div class="bar"><button class="btn ghost sm" data-thdwk="-1" aria-label="Week before">‹</button><b style="font-size:15px">Week of ${mdL(D.wd[0])} – ${mdL(D.wd[6])}</b><button class="btn ghost sm" data-thdwk="1" aria-label="Week after" ${pd(T.wk)>=pd(thisSat())?'disabled':''}>›</button>${T.wk!==satOf(new Date())?'<button class="btn ghost sm" data-thdwk="0">This week</button>':''}<span style="width:10px"></span>
     <button class="chip ${!T.day?'on':''}" data-thdday="">Whole week</button>${D.wd.slice(1).map(d=>`<button class="chip ${T.day===mdL(d)?'on':''}" data-thdday="${mdL(d)}">${dn(d)} ${mdL(d)}</button>`).join('')}<span style="flex:1"></span>
-    <button class="btn ghost sm" data-thd="exp1">Expand all</button><button class="btn ghost sm" data-thd="exp0">Collapse all</button>${CK?`<button class="btn ghost sm thdint" data-thd="fill" title="Downloads Irma's file with carrier comments, driver in/out, pre-calls and your notes filled in. Cells she already filled are left alone.">Fill Irma's file</button><button class="btn dark sm" data-thd="print">Print</button>`:''}</div>`;
+    <button class="btn ghost sm" data-thd="exp1">Expand all</button><button class="btn ghost sm" data-thd="exp0">Collapse all</button>${CK?`<button class="btn ghost sm thdint" data-thd="fill" title="Downloads Irma's file with carrier comments, driver in/out, pre-calls and your notes filled in. Cells she already filled are left alone.">Fill Irma's file</button><button class="btn dark sm" data-thd="print">Print</button><button class="btn ghost sm" data-thd="email" title="Copies the presentation view so you can paste it into an email, and downloads it as an Outlook draft. Nothing is sent.">Email a copy</button>`:''}</div>`;
   if(!CK)return head+strip+weeks+`<div class="card empty" style="padding:18px">${T.busy?'Loading…':"No ESTES CALL file from Irma for this week yet. It shows up here once she sends it and the flow forwards it."}</div>`;
   const k=CK.kpis,miss=F.misses.filter(x=>x.carrier),ours=F.lates.filter(x=>x.f.some(f=>f[1]==='Ours')),rem=F.lates.filter(x=>x.f.some(f=>f[0]==='ok'));
   const eq=D.eodLast?D.eodLast.data.eq:{},oos=(+eq['OOS Trailers']||0)+(+eq['OOS Moffetts']||0);
@@ -347,5 +347,47 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-thd],[data
   else if(t.dataset.thdday!=null){T.day=t.dataset.thdday;render()}
   else if(t.dataset.thd==='pull')thdPull(true);
   else if(t.dataset.thd==='fill')thdFill();
+  else if(t.dataset.thd==='email')thdEmail();
   else if(t.dataset.thd==='print'){document.body.classList.add('printthd');setTimeout(()=>{window.print();document.body.classList.remove('printthd')},50)}});
 
+
+/* Email a copy: the presentation view (no internal notes, buttons or filters) as an email-safe HTML body.
+   Copies it for pasting and downloads an Outlook draft (.eml). Never sends anything. */
+async function thdEmail(){
+  const keepFold=Object.assign({},T.fold),keepPres=T.pres;
+  T.pres=true;['lates','misses','csat','pod','eq','eqt'].forEach(k=>T.fold[k]=true);document.querySelectorAll('[data-fold]').forEach(d=>T.fold[d.dataset.fold]=true);
+  document.body.classList.remove('thdpres');render();
+  const src=document.getElementById('app');
+  const P=['color','background-color','font-size','font-weight','font-style','text-align','vertical-align','padding-top','padding-right','padding-bottom','padding-left','border-radius','white-space'];
+  const skip=el=>el.matches('.thdint,.thdmode,button,.bar,.tfilt,script,style,input,select,textarea,[data-thdcsf]')||getComputedStyle(el).display==='none';
+  const rgb=c=>c&&c!=='rgba(0, 0, 0, 0)'&&c!=='transparent';
+  const sty=el=>{const c=getComputedStyle(el);let o=P.map(k=>{const v=c.getPropertyValue(k);if(!v||v==='0px'||v==='normal'||v==='start'||v==='baseline'||v==='400'&&k==='font-weight')return '';if(k==='background-color'&&!rgb(v))return '';return k+':'+v}).filter(Boolean);
+    ['top','right','bottom','left'].forEach(sd=>{const w=c.getPropertyValue('border-'+sd+'-width');if(w&&w!=='0px'&&c.getPropertyValue('border-'+sd+'-style')!=='none')o.push('border-'+sd+':'+w+' solid '+c.getPropertyValue('border-'+sd+'-color'))});
+    const bs=c.getPropertyValue('box-shadow');if(bs&&bs.includes('inset')&&el.tagName==='TR'){const m=bs.match(/rgba?\([^)]*\)/);o.push('__first:'+(m?m[0]:'#C8102E'))}
+    return o.join(';')};
+  const walk=el=>{
+    if(el.nodeType===3)return esc(el.textContent);if(el.nodeType!==1||skip(el))return '';
+    const c=getComputedStyle(el),kids=[...el.childNodes];
+    if(el.matches('.tkpis')){const cards=kids.filter(k=>k.nodeType===1&&!skip(k));return `<table role="presentation" cellpadding="0" cellspacing="8" style="border-collapse:separate;margin:0 0 6px"><tr>${cards.map(k=>`<td style="${sty(k)};vertical-align:top;min-width:120px">${[...k.childNodes].map(walk).join('')}</td>`).join('')}</tr></table>`}
+    let tag=el.tagName.toLowerCase();
+    if(['details','summary','section','main','span'].includes(tag))tag=tag==='span'?'span':'div';
+    if(!['table','thead','tbody','tr','td','th','b','i','br','p','h1','h2','h3','span','div','a'].includes(tag))tag='div';
+    if(tag==='br')return '<br>';
+    let st=sty(el),first='';const fm=st.match(/(?:^|;)__first:([^;]*)/);if(fm){first=fm[1];st=st.replace(/;?__first:[^;]*/,'')}
+    if(tag==='table')st+=';border-collapse:collapse;width:100%';
+    if(tag==='div'&&c.display.includes('flex'))st+=';display:block';
+    let inner=kids.map(walk).join('');
+    if(first&&tag==='tr')inner=inner.replace(/^<(td|th) style="/,`<$1 style="border-left:4px solid ${first};`);
+    if(!inner.trim()&&!['td','th'].includes(tag))return '';
+    return `<${tag} style="${st}"${tag==='table'?' cellpadding="0" cellspacing="0"':''}>${inner}</${tag}>`};
+  let body=walk(src);
+  const csf=(T.csf||'bad'),wk=document.querySelector('#app .phead p.sub');
+  const D=thdData(),sub=`THD Call - Dallas 640 - week of ${mdL(D.wd[0])} to ${mdL(D.wd[6])}`+(T.day?` (${T.day})`:'');
+  const html=`<div style="font-family:Arial,Helvetica,sans-serif;color:#2B2B2B;font-size:14px;max-width:1100px">${body}<p style="color:#6b6b6b;font-size:12px;margin-top:14px">CSAT table shows ${csf==='all'?'all':csf==='bad'?'low scores':'good scores'} only.</p></div>`;
+  Object.assign(T,{pres:keepPres});T.fold=keepFold;if(keepPres)document.body.classList.add('thdpres');render();
+  let copied=false;try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([src.innerText||sub],{type:'text/plain'})})]);copied=true}catch(e){}
+  const b64=btoa(unescape(encodeURIComponent('<!doctype html><html><body>'+html+'</body></html>'))).replace(/.{76}/g,'$&\r\n');
+  const eml='To: \r\nSubject: '+sub+'\r\nX-Unsent: 1\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'+b64+'\r\n';
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([eml],{type:'message/rfc822'}));a.download=sub.replace(/[^A-Za-z0-9 _.-]/g,'-')+'.eml';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+  toast(copied?'Copied. Paste into an email, or open the downloaded draft. Nothing was sent.':'Draft downloaded. Open it to send. Nothing was sent.');
+  return html}
