@@ -298,7 +298,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-46';
+const VERSION = 'v2026-12-15-47';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['thd','THD Call'],['settings','Settings']];
@@ -896,7 +896,7 @@ function compOn(name,d){return S.issues.filter(i=>i.name===name&&i.type==='Compl
 function weekEndOf(d){const x=pd(d);if(!x)return '';x.setDate(x.getDate()+(6-x.getDay()));return fd(x)}
 async function setPaid(week,on){const list=paidWeeks().filter(w=>w!==week);if(on)list.push(week);const v=list.slice(-30).join(', ');
 const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
-await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Payroll exported',v]]}]);S.cfg['payroll exported']=v}
+const nw=!(rows||[])[ix];await write([nw?{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Payroll exported',v]]}:{range:`Settings!B${ix+2}`,values:[[v]]}]);S.cfg['payroll exported']=v}
 function paidWeeks(){return String((S.cfg&&S.cfg['payroll exported'])||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean)}
 const PAGES=[['att','Attendance'],['routes','Routing'],['thd','THD Call'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay']];
 function pageAccess(){try{const o=JSON.parse((S.cfg&&S.cfg['page access'])||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
@@ -914,7 +914,7 @@ ${emails.length?`<div class="scroll"><table class="t stab"><thead><tr><th>Person
 function canEditPaid(){if(isAdmin())return true;const l=String((S.cfg&&S.cfg['can change paid weeks'])||'').split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return l.includes(String(me||'').toLowerCase())}
 async function markPaid(week){if(PREVIEW||paidWeeks().includes(week))return;try{await setPaid(week,true);return}catch(e){}const list=[...paidWeeks(),week].slice(-30).join(', ');
 try{const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;if(ix>18)return}
-await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Payroll exported',list]]}]);S.cfg['payroll exported']=list}catch(e){}}
+const nw=!(rows||[])[ix];await write([nw?{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Payroll exported',list]]}:{range:`Settings!B${ix+2}`,values:[[list]]}]);S.cfg['payroll exported']=list}catch(e){}}
 function openWkc(key){const [name,d]=key.split('|'),p=person(name)||{},a=S.att.find(x=>x.name===name&&x.date===d)||null,paid=paidWeeks().includes(weekEndOf(d));
 if(paid&&!canEditPaid()){toast('Payroll for this week is already exported. Ask Dave, Erik or D\'Andrea to change it.');return}
 const cs=compOn(name,d),day=pd(d).toLocaleDateString('en-US',{weekday:'long',month:'numeric',day:'numeric'});
