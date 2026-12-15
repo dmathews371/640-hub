@@ -271,7 +271,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-41';
+const VERSION = 'v2026-12-15-42';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['thd','THD Call'],['settings','Settings']];
@@ -1539,6 +1539,7 @@ function thdStoreRow(id,m){const js=JSON.stringify(m.data),ch=[];for(let i=0;i<j
 return [id,m.kind,d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),m.subj,String(m.at),...ch]}
 function thdUsers(){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return l.length?l:THD_DEFAULT}
 function canThd(){return PREVIEW||thdUsers().includes(String(me||'').toLowerCase())}
+function thdOwner(){return PREVIEW||String(me||'').toLowerCase()===THD_DEFAULT[0]}
 const T={msgs:{},state:'',busy:'',last:0,trk:null,trkErr:'',wk:'',day:'',sec:'all',notes:null,store:null,storeHeads:null};
 const mdL=d=>(d.getMonth()+1)+'/'+d.getDate();
 function wkDates(sat){const e=pd(sat);if(!e)return [];return [6,5,4,3,2,1,0].map(i=>{const d=new Date(e);d.setDate(d.getDate()-i);return d})}
@@ -1727,10 +1728,10 @@ const tm=x=>x?new Date(x.at).toLocaleString('en-US',{weekday:'short',hour:'numer
 const today=new Date();today.setHours(0,0,0,0);const yest=new Date(today);yest.setDate(yest.getDate()-1);yest.setHours(15);
 const latest=k=>D.list.filter(x=>x.kind===k).sort((a,b)=>b.at-a.at)[0];
 const feed=THD_KINDS.map(([k,l,u])=>{const x=latest(k),fresh=x&&x.at>=(k==='eod'?+yest:+today);return `<div class="stat" style="border-left:4px solid ${fresh?'#1E6B33':'var(--red)'};padding:8px 12px"><div class="k" style="font-weight:700;color:var(--ink)">${l}</div><div style="font-size:13px">${fresh?'In '+tm(x):`<b style="color:var(--red)">Not in yet</b> · ${u}${x?'<br><span class="sub" style="font-size:12px">Last: '+tm(x)+'</span>':''}`}</div></div>`}).join('');
-const head=`<h1>THD Call</h1><p class="sub">${CK?`Irma's file ${esc(CK.file)} came in ${esc(tm(D.call))}. `:''}Reports come from your Gmail (Power Automate forwards them as "640 THD |"). Each report is read from Gmail once, then kept in your own "640 THD Data" sheet${T.storeErr?' <b style="color:var(--red)">(can\'t open it: '+esc(T.storeErr)+')</b>':''}. Use Add or Edit on a row to put in what you know; it goes into Irma's file.</p>`;
-const strip=`<div class="card" style="padding:10px 12px;margin-bottom:12px;border-style:dashed"><div class="bar" style="margin-bottom:8px"><span class="sub" style="margin:0;font-weight:700">Reports for today · only you see this page</span><span style="flex:1"></span>
-${T.state==='needGmail'||(!gmailOn()&&String(me).toLowerCase()===THD_DEFAULT[0])?'<button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>':`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Check Gmail now'}</button>`}
-<a class="btn ghost sm" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center" href="${RESEND_URL}" target="_blank" rel="noopener" title="Opens the Resend Last Day flow. Click Run there, wait a minute, then Check Gmail now.">Resend from Outlook</a></div>
+const head=`<h1>THD Call</h1><p class="sub">${CK?`Irma's file ${esc(CK.file)} came in ${esc(tm(D.call))}. `:''}${thdOwner()?'Reports come from your Gmail (Power Automate forwards them as "640 THD |"). Each report is read from Gmail once, then kept in the "640 THD Data" sheet':'Reports load from the 640 THD Data sheet'}${T.storeErr?' <b style="color:var(--red)">(can\'t open it: '+esc(T.storeErr)+')</b>':''}. Use Add or Edit on a row to put in what you know; it goes into Irma's file.</p>`;
+const strip=`<div class="card" style="padding:10px 12px;margin-bottom:12px;border-style:dashed"><div class="bar" style="margin-bottom:8px"><span class="sub" style="margin:0;font-weight:700">Reports for today${thdOwner()?' · only you see these buttons':''}</span><span style="flex:1"></span>
+${!thdOwner()?`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Refresh'}</button>`:T.state==='needGmail'||(!gmailOn()&&String(me).toLowerCase()===THD_DEFAULT[0])?'<button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>':`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Check Gmail now'}</button>`}
+${thdOwner()?`<a class="btn ghost sm" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center" href="${RESEND_URL}" target="_blank" rel="noopener" title="Opens the Resend Last Day flow. Click Run there, wait a minute, then Check Gmail now.">Resend from Outlook</a>`:''}</div>
 <div class="summary" style="margin:0;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${feed}</div></div>`;
 const dn=d=>d.toLocaleDateString('en-US',{weekday:'short'});
 const weeks=`<div class="bar"><button class="btn ghost sm" data-thdwk="-1" aria-label="Week before">‹</button><b style="font-size:15px">Week of ${mdL(D.wd[0])} – ${mdL(D.wd[6])}</b><button class="btn ghost sm" data-thdwk="1" aria-label="Week after" ${pd(T.wk)>=pd(thisSat())?'disabled':''}>›</button>${T.wk!==satOf(new Date())?'<button class="btn ghost sm" data-thdwk="0">This week</button>':''}<span style="width:10px"></span>
