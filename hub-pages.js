@@ -396,7 +396,7 @@ async function setPaid(week,on){const list=paidWeeks().filter(w=>w!==week);if(on
   const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
   const nw=!(rows||[])[ix];await write([nw?{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Payroll exported',v]]}:{range:`Settings!B${ix+2}`,values:[[v]]}]);S.cfg['payroll exported']=v}
 function paidWeeks(){return String((S.cfg&&S.cfg['payroll exported'])||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean)}
-const PAGES=[['att','Attendance'],['routes','Routing'],['thd','THD Call'],['plan','Weekly Plan'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay']];
+const PAGES=[['att','Attendance'],['routes','Routing'],['thd','THD FDC Call'],['plan','Weekly Plan'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay']];
 function pageAccess(){try{const o=JSON.parse((S.cfg&&S.cfg['page access'])||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
 function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return (l.length?l:THD_DEFAULT).includes(em)}
 function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return oldThd(em)?['thd']:[]}
