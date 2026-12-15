@@ -260,7 +260,7 @@ function thdSec(id,title,count,body){const open=T.fold[id]!=null?T.fold[id]:true
 function rThd(){
   if(!canThd())return '<h1>THD Call</h1><p class="sub">This page isn\'t open yet.</p>';
   if(!PREVIEW&&!T.state&&!T.busy){T.state='loading';Object.assign(T.msgs,thdCache());setTimeout(()=>{thdNotesLoad();thdPull(false)},0)}
-  const D=thdData(),F=thdFlags(D),C=F.C,CK=D.call&&D.call.data,TG=view.fg==='DFS'?'DFS':'FDC';
+  const D=thdData(),F=thdFlags(D),C=F.C,CK=D.call&&D.call.data,TG='FDC';
   const tm=x=>x?new Date(x.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'';
   const today=new Date();today.setHours(0,0,0,0);const yest=new Date(today);yest.setDate(yest.getDate()-1);yest.setHours(15);
   const latest=k=>D.list.filter(x=>x.kind===k).sort((a,b)=>b.at-a.at)[0];
@@ -273,7 +273,7 @@ function rThd(){
     <div class="summary" style="margin:0;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${feed}</div></div>`;
   const dn=d=>d.toLocaleDateString('en-US',{weekday:'short'});
   const weeks=`<div class="bar"><button class="btn ghost sm" data-thdwk="-1" aria-label="Week before">‹</button><b style="font-size:15px">Week of ${mdL(D.wd[0])} – ${mdL(D.wd[6])}</b><button class="btn ghost sm" data-thdwk="1" aria-label="Week after" ${pd(T.wk)>=pd(thisSat())?'disabled':''}>›</button>${T.wk!==satOf(new Date())?'<button class="btn ghost sm" data-thdwk="0">This week</button>':''}<span style="width:10px"></span>
-    <button class="chip ${!T.day?'on':''}" data-thdday="">Whole week</button>${D.wd.slice(1).map(d=>`<button class="chip ${T.day===mdL(d)?'on':''}" data-thdday="${mdL(d)}">${dn(d)} ${mdL(d)}</button>`).join('')}<span style="flex-basis:100%;height:0"></span><button class="chip ${TG==='FDC'?'on':''}" data-thdg="FDC" title="Same as the Group filter on the left">FDC</button><button class="chip ${TG==='DFS'?'on':''}" data-thdg="DFS" title="Same as the Group filter on the left">DFS</button><span style="flex:1"></span>
+    <button class="chip ${!T.day?'on':''}" data-thdday="">Whole week</button>${D.wd.slice(1).map(d=>`<button class="chip ${T.day===mdL(d)?'on':''}" data-thdday="${mdL(d)}">${dn(d)} ${mdL(d)}</button>`).join('')}<span style="flex-basis:100%;height:0"></span><span class="sub" style="margin:0;font-weight:600">FDC call</span><span style="flex:1"></span>
     <button class="btn ghost sm" data-thd="exp1">Expand all</button><button class="btn ghost sm" data-thd="exp0">Collapse all</button>${CK?`<button class="btn ghost sm thdint" data-thd="fill" title="Downloads Irma's file with carrier comments, driver in/out, pre-calls and your notes filled in. Cells she already filled are left alone.">Fill Irma's file</button><button class="btn dark sm" data-thd="print">Print</button><button class="btn ghost sm" data-thd="email" title="Copies the presentation view so you can paste it into an email, and downloads it as an Outlook draft. Nothing is sent.">Email a copy</button>`:''}</div>`;
   if(!CK&&TG==='FDC')return head+strip+weeks+`<div class="card empty" style="padding:18px">${T.busy?'Loading…':"No ESTES CALL file from Irma for this week yet. It shows up here once she sends it and the flow forwards it."}</div>`;
   const k=CK?CK.kpis:{},miss=F.misses.filter(x=>x.carrier),ours=F.lates.filter(x=>x.f.some(f=>f[1]==='Ours')),rem=F.lates.filter(x=>x.f.some(f=>f[0]==='ok'));
@@ -350,9 +350,8 @@ async function thdFill(){const D=thdData();if(!D.call)return;T.busy="Filling Irm
     a.download=f.name.replace(/\.xlsx$/i,'')+' filled.xlsx';document.body.appendChild(a);a.click();a.remove();toast(`Filled ${n} cell${n===1?'':'s'}. Cells Irma already filled were left alone.`);
   }catch(er){toast('Could not fill: '+er.message)}finally{T.busy='';render()}}
 document.addEventListener('toggle',e=>{const d=e.target;if(d&&d.dataset&&d.dataset.fold)T.fold[d.dataset.fold]=d.open},true);
-document.addEventListener('click',e=>{const t=e.target.closest('[data-thd],[data-thdsec],[data-thdwk],[data-thdday],[data-thdcsf],[data-thdg]');if(!t)return;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-thd],[data-thdsec],[data-thdwk],[data-thdday],[data-thdcsf]');if(!t)return;
   if(t.dataset.thdcsf){T.csf=t.dataset.thdcsf;render();return}
-  if(t.dataset.thdg){view.fg=t.dataset.thdg;saveF();render();return}
   if(t.dataset.thd==='mode0'||t.dataset.thd==='mode1'){T.pres=t.dataset.thd==='mode1';delete T.fold.eqt;render();window.scrollTo(0,0);return}
   if(t.dataset.thd==='exp1'||t.dataset.thd==='exp0'){const o=t.dataset.thd==='exp1';['lates','miss','csat','pod','equip'].forEach(k=>T.fold[k]=o);render();return}
   if(t.dataset.thdsec){T.sec=t.dataset.thdsec;render()}
