@@ -69,7 +69,7 @@ nav.tabs button .ct{float:right;background:var(--red);color:#fff;border-radius:9
 .flt .seg button.on{background:var(--gold);border-color:var(--gold);color:var(--ink);font-weight:600}
 .flt .fsel{width:100%;background:#333;color:#EEE;border:1px solid #4A4A4A;border-radius:8px;padding:6px 8px;min-height:36px;font-size:13px}
 .fdd{background:#333;border:1px solid #4A4A4A;border-radius:8px}.fdd summary{cursor:pointer;padding:7px 10px;min-height:36px;color:#EEE;list-style:none;display:flex;justify-content:space-between;align-items:center}.fdd summary::after{content:'▾';color:#9C978F}.fdd[open] summary::after{content:'▴'}.fdd summary::-webkit-details-marker{display:none}
-.fdl{border-top:1px solid #4A4A4A;padding:6px 8px;max-height:260px;overflow:auto}.fdl label{display:flex;gap:8px;align-items:center;padding:5px 2px;color:#DDD;font-size:13px;cursor:pointer}.fdl input{width:16px;height:16px;accent-color:#FFB81C}.jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}.jump a{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;color:var(--ink);text-decoration:none}.jump a:hover{border-color:var(--ink)}#sHire,#sAcc,#sLog,#sPay,#sOv,#sOther{scroll-margin-top:60px}
+.fdl{border-top:1px solid #4A4A4A;padding:6px 8px;max-height:260px;overflow:auto}.fdl label{display:flex;gap:8px;align-items:center;padding:5px 2px;color:#DDD;font-size:13px;cursor:pointer}.fdl input{width:16px;height:16px;accent-color:#FFB81C}.jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}.jump a{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;color:var(--ink);text-decoration:none}.jump a:hover{border-color:var(--ink)}#sHire,#sAcc,#sPages,#sLog,#sPay,#sOv,#sOther{scroll-margin-top:60px}
 .stat.zero{border-top-color:var(--line)!important}.stat.zero .v{color:#B5B0A8}
 .fct{font-size:11px;opacity:.7;margin-left:2px}.fall{background:none;border:0;color:var(--gold);font-size:12px;font-weight:600;padding:6px 2px}
 .flt .fn{font-size:11px;color:#8E8981;margin-top:10px;line-height:1.4}
@@ -298,7 +298,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-45';
+const VERSION = 'v2026-12-15-46';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['thd','THD Call'],['settings','Settings']];
@@ -525,7 +525,7 @@ return `<div class="fh"><span>Filters</span>${g||view.fv.length||view.fp.length?
 <span class="fl">Position</span>${box('p','data-fpv',pos,view.fp,v=>POSLABEL[v]||v)}
 <div class="fn">Applies on every page until you clear it.</div><div class="fn" style="margin-top:6px;opacity:.6">Version ${VERSION.replace('v2026-','')}</div>`}
 function renderTabs(){const lab=Object.fromEntries(TABS),n=attTodo();
-document.getElementById('tabs').innerHTML=NAVG.map(([g,ks])=>{ks=ks.filter(k=>(k!=='settings'||isAdmin())&&(k!=='thd'||canThd()));return ks.length?`<div class="ng">${g}</div>`+ks.map(k=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${lab[k]}${k==='att'&&n?`<span class="ct" title="${n} still need a code today">${n}</span>`:''}</button>`).join(''):''}).join('');
+document.getElementById('tabs').innerHTML=NAVG.map(([g,ks])=>{ks=ks.filter(canTab);return ks.length?`<div class="ng">${g}</div>`+ks.map(k=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${lab[k]}${k==='att'&&n?`<span class="ct" title="${n} still need a code today">${n}</span>`:''}</button>`).join(''):''}).join('');
 const f=document.getElementById('flt');if(f)f.innerHTML=fltHtml();
 }
 function renderWho(){
@@ -536,8 +536,7 @@ if(!token)document.getElementById('app').innerHTML='<div class="empty"><h1>640 O
 }
 function render(){
 syncF();renderTabs();
-if(view.tab==='settings'&&!isAdmin())view.tab='att';
-if(view.tab==='thd'&&!canThd())view.tab='att';
+if(!canTab(view.tab)){const f=PAGES.map(x=>x[0]).find(canTab);if(!f){document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">You don\'t have any pages yet. Ask Dave or Erik to turn some on for you.</p></div>';return}view.tab=f}
 const f={thd:rThd,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
 document.body.classList.toggle('thdpres',view.tab==='thd'&&!!T.pres);
 document.getElementById('app').innerHTML=f().replace(/^\s*<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>/,'<div class="phead"><h1>$1</h1><p class="sub">$2</p></div>');
@@ -899,6 +898,19 @@ async function setPaid(week,on){const list=paidWeeks().filter(w=>w!==week);if(on
 const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
 await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Payroll exported',v]]}]);S.cfg['payroll exported']=v}
 function paidWeeks(){return String((S.cfg&&S.cfg['payroll exported'])||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean)}
+const PAGES=[['att','Attendance'],['routes','Routing'],['thd','THD Call'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay']];
+function pageAccess(){try{const o=JSON.parse((S.cfg&&S.cfg['page access'])||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
+function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return (l.length?l:THD_DEFAULT).includes(em)}
+function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return PAGES.map(x=>x[0]).filter(k=>k!=='thd'||oldThd(em))}
+function canTab(k){if(k==='settings')return isAdmin();if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
+async function setCfg(key,val){const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
+await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}]);S.cfg[key.toLowerCase()]=val}
+function pageCard(){const pa=pageAccess(),adm=admins();
+const emails=[...new Set([...(ACC.list||[]).filter(x=>x.role!=='owner').map(x=>String(x.emailAddress||'').toLowerCase()),...Object.keys(pa),...(view.paAdd||[])].filter(Boolean))].sort();
+const row=em=>{const a=adm.includes(em),on=pagesFor(em);return `<tr data-pa="${esc(em)}"><td><b>${esc(em)}</b>${a?'<div class="sub" style="margin:0;font-size:12px">Admin · sees every page except THD Call unless ticked</div>':!pa[em]?'<div class="sub" style="margin:0;font-size:12px">Not set yet · showing the default</div>':''}</td>${PAGES.map(([k,l])=>`<td style="text-align:center"><input type="checkbox" class="pa-cb" data-k="${k}" aria-label="${esc(l)} for ${esc(em)}" ${(a&&k!=='thd')||on.includes(k)?'checked':''} ${a&&k!=='thd'?'disabled':''} style="width:18px;height:18px;accent-color:#C8102E"></td>`).join('')}<td style="text-align:right;white-space:nowrap">${a?'':`<button class="btn ghost sm" data-act="paAll" data-em="${esc(em)}">All</button> <button class="btn ghost sm" data-act="paNone" data-em="${esc(em)}">None</button>`}</td></tr>`};
+return `<div class="card spad"><h2 class="sh">Who sees which pages</h2><p class="sub" style="margin:0 0 10px">Tick the pages each person can open. Unticked pages drop out of their menu. Settings stays you and Erik only. This hides pages in the hub; the 640 – Operations sheet itself is still shared with everyone on the list above.</p>
+${emails.length?`<div class="scroll"><table class="t stab"><thead><tr><th>Person</th>${PAGES.map(([k,l])=>`<th style="text-align:center">${esc(l)}</th>`).join('')}<th></th></tr></thead><tbody>${emails.map(row).join('')}</tbody></table></div>`:'<p class="sub">Nobody to show yet. Load "Who can use the hub" above, or add an email below.</p>'}
+<div class="bar" style="margin:10px 0 0"><input class="in" type="email" id="paEmail" placeholder="Add someone: name@gmail.com" style="width:260px"><button class="btn ghost sm" data-act="paAdd">Add row</button><span style="flex:1"></span><button class="btn red" data-act="paSave">Save page access</button></div></div>`}
 function canEditPaid(){if(isAdmin())return true;const l=String((S.cfg&&S.cfg['can change paid weeks'])||'').split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return l.includes(String(me||'').toLowerCase())}
 async function markPaid(week){if(PREVIEW||paidWeeks().includes(week))return;try{await setPaid(week,true);return}catch(e){}const list=[...paidWeeks(),week].slice(-30).join(', ');
 try{const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;if(ix>18)return}
@@ -1323,9 +1335,10 @@ const rateRow=r=>`<tr class="srow"><td>${sel(r.pos?pos:['',...pos],r.pos,'s-pos'
 const ovRow=o=>`<tr class="orow"><td>${sel(['',...active],o.name,'o-name')}</td><td><span class="cur">$</span><input class="in o-base" inputmode="decimal" value="${esc(o.base)}"></td><td><span class="cur">$</span><input class="in o-comp" inputmode="decimal" value="${esc(o.comp)}"></td><td><input class="in o-note" value="${esc(o.note||'')}" placeholder="Why"></td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
 const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??'';
 return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Pay changes apply to Weekly Pay and the export as soon as you save.</p>
-<div class="jump">${[['sHire','Hiring emails'],['sAcc','Who has access'],['sLog','Change log'],['sPay','Pay by position'],['sOv','Pay overrides'],['sOther','Other settings']].map(([i,t])=>`<a href="#${i}" data-jump="${i}">${t}</a>`).join('')}</div>
+<div class="jump">${[['sHire','Hiring emails'],['sAcc','Who has access'],['sPages','Page access'],['sLog','Change log'],['sPay','Pay by position'],['sOv','Pay overrides'],['sOther','Other settings']].map(([i,t])=>`<a href="#${i}" data-jump="${i}">${t}</a>`).join('')}</div>
 <div id="sHire">${hireCard()}</div>
 <div id="sAcc">${accessCard()}</div>
+<div id="sPages">${pageCard()}</div>
 <div class="card spad" id="sLog"><h2 class="sh">Change log</h2><p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Newest first.</p>
 ${S.log&&!view.logHide?`<div class="bar" style="margin:0 0 8px"><input class="in" type="search" id="logQ" placeholder="Filter by name, manager or field" value="${esc(view.logq||'')}" style="width:280px"><button class="btn ghost sm" data-act="showHist">Refresh</button><button class="btn ghost sm" data-act="hideHist">Hide</button></div>${logTable(S.log.filter(x=>!view.logq||[x.who,x.rec,x.field,x.sheet,x.was,x.now].join(' ').toLowerCase().includes(view.logq.toLowerCase())).slice().reverse().slice(0,300),true)}`:'<button class="btn ghost" data-act="showHist">Show change log</button>'}</div>
 <div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
@@ -1369,6 +1382,10 @@ else if(k==='saveSettings')saveSettings();
 else if(k==='driveGrant')grantDrive();
 else if(k==='accGrant')grantAccess();
 else if(k==='accReload')loadAccess();
+else if(k==='paAdd'){const v=(document.getElementById('paEmail').value||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast('Type a full email address.');return}view.paAdd=[...(view.paAdd||[]),v];render();setTimeout(()=>{const e=document.getElementById('sPages');e&&e.scrollIntoView()},0)}
+else if(k==='paAll'||k==='paNone'){const tr=document.querySelector(`tr[data-pa="${CSS.escape(a.dataset.em)}"]`);tr&&tr.querySelectorAll('.pa-cb').forEach(c=>c.checked=k==='paAll')}
+else if(k==='paSave'){const adm=admins(),o=pageAccess();document.querySelectorAll('tr[data-pa]').forEach(tr=>{const em=tr.dataset.pa;if(adm.includes(em)){o[em]=tr.querySelector('.pa-cb[data-k="thd"]').checked?['thd']:[];return}o[em]=[...tr.querySelectorAll('.pa-cb')].filter(c=>c.checked).map(c=>c.dataset.k)});
+a.disabled=true;setCfg('Page access',JSON.stringify(o)).then(()=>{view.paAdd=[];toast('Page access saved. It takes effect the next time each person loads the hub.');render()}).catch(e=>{a.disabled=false;toast('Not saved: '+e.message)})}
 else if(k==='accAdd')addAccess();
 else if(k==='accDel'){ACC.del=a.dataset.id;render()}
 else if(k==='accDelNo'){ACC.del='';render()}
@@ -1566,7 +1583,7 @@ j.valueRanges.forEach((v,k)=>{const id=ids[i+k];try{out[id]=JSON.parse(((v.value
 function thdStoreRow(id,m){const js=JSON.stringify(m.data),ch=[];for(let i=0;i<js.length;i+=45000)ch.push(js.slice(i,i+45000));const d=new Date(m.rd);
 return [id,m.kind,d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),m.subj,String(m.at),...ch]}
 function thdUsers(){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return l.length?l:THD_DEFAULT}
-function canThd(){return PREVIEW||thdUsers().includes(String(me||'').toLowerCase())}
+function canThd(){return PREVIEW||canTab('thd')}
 function thdOwner(){return PREVIEW||String(me||'').toLowerCase()===THD_DEFAULT[0]}
 const T={msgs:{},state:'',busy:'',last:0,trk:null,trkErr:'',wk:'',day:'',sec:'all',notes:null,store:null,storeHeads:null,pres:false,fold:{},csf:'bad'};
 const mdL=d=>(d.getMonth()+1)+'/'+d.getDate();
