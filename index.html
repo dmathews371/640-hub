@@ -101,6 +101,10 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 .t td{border-bottom:1px solid #ECE8E1}
 .t tbody tr:nth-child(even) td{background:#FBFAF8}
 .t tbody tr:hover td{background:#FFF6DF}
+.subtabs{display:flex;border-bottom:2px solid #D5D1CA;margin:0 0 14px}.subtabs button{font:inherit;font-weight:600;background:none;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;padding:10px 18px;min-height:44px;color:var(--mute)}.subtabs button.on{color:var(--ink);border-bottom-color:var(--red)}
+.t.wk{min-width:1250px}.t.wk td,.t.wk th{white-space:nowrap}.t.wk th.d{text-align:center}.t.wk th small{display:block;font-weight:400;font-size:11px}.t.wk td.c{text-align:center;font-size:12px;font-weight:600}.t.wk td.n{text-align:center}.t.wk .tl{border-left:2px solid var(--ink)}
+.t.wk tbody tr td.k-ok{background:#E3F1E6}.t.wk tbody tr td.k-tr{background:#E7EEF0}.t.wk tbody tr td.k-late{background:#FFB81C}.t.wk tbody tr td.k-bad{background:#C8102E;color:#fff}.t.wk tbody tr td.k-sick{background:#FBE3E6}.t.wk tbody tr td.k-off{background:#ECEAE6;color:#6B6B6B}.t.wk tbody tr td.k-blank{outline:2px dashed #C8102E;outline-offset:-4px;color:#C8102E}.t.wk tbody tr td.k-none{color:#B9B4AC}
+.wkkey{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;font-size:12px}.wkkey span{padding:2px 8px;border-radius:6px}.wkkey .k-ok{background:#E3F1E6}.wkkey .k-tr{background:#E7EEF0}.wkkey .k-late{background:#FFB81C}.wkkey .k-bad{background:#C8102E;color:#fff}.wkkey .k-sick{background:#FBE3E6}.wkkey .k-off{background:#ECEAE6;color:#6B6B6B}.wkkey .k-blank{outline:2px dashed #C8102E;outline-offset:-2px;color:#C8102E}.wkkey .k-none{color:#8A857D}
 .t.pay{min-width:1100px}.t.pay td,.t.pay th{white-space:nowrap}
 .t.pay td:nth-child(n+4),.t.pay th:nth-child(n+4){text-align:right}
 .t tr.flag td{background:var(--pink)!important}
@@ -218,12 +222,12 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-26';
+const VERSION = 'v2026-12-15-27';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
 
-let token = null, me = '', S = {people:[], att:[], issues:[], lists:null}, view = {tab:'att', show:'All', sort:'start', date:todayStr(), q:'', pstat:'current', istat:'Open', who:'', week:lastSat(),off:new Set(),pos:'',rg:'FDC',rpos:'',pg:'',ppos:'',left:false};
+let token = null, me = '', S = {people:[], att:[], issues:[], lists:null}, view = {tab:'att', show:'All', sort:'start', date:todayStr(), q:'', pstat:'current', istat:'Open', who:'', week:lastSat(),off:new Set(),pos:'',rg:'FDC',rpos:'',pg:'',ppos:'',pvia:'',ptab:'pay',left:false};
 const LAUNCH='12/13/2026'; // auto rows start on this day; older days stay as transferred
 
 /* ===== Helpers ===== */
@@ -761,21 +765,46 @@ if(view.pg&&POSORDER[view.pg]){const c={};pgList.forEach(p=>{const k=posKey(p)||
 const keys=[...POSORDER[view.pg].filter(k=>c[k]),...Object.keys(c).filter(k=>!POSORDER[view.pg].includes(k)).sort()];
 if(keys.length>1||view.ppos)html+=`<div class="pips" role="group" aria-label="Positions"><span class="pl">Positions</span>${keys.map(k=>`<button class="pip ${!view.ppos||view.ppos===k?'on':''}" data-ppos="${esc(k)}" aria-pressed="${view.ppos===k}"><i></i>${esc(POSLABEL[k]||k)}<span class="n">${c[k]||0}</span></button>`).join('')}${view.ppos?'<button class="pipall" data-ppos="*">All positions</button>':''}</div>`}
 return {list,html}}
+function payFilter(base){
+let list=base;if(view.pg)list=list.filter(p=>p.group===view.pg);const gL=list;
+if(view.pvia)list=list.filter(p=>(p.via||'Not set')===view.pvia);const vL=list;
+if(view.ppos)list=list.filter(p=>(posKey(p)||'No position')===view.ppos);
+let html=`<div class="pips" role="group" aria-label="Group"><span class="pl">Group</span>${['FDC','ProHub','DFS'].map(g=>`<button class="pip ${!view.pg||view.pg===g?'on':''}" data-pg="${g}" aria-pressed="${view.pg===g}"><i></i>${g}<span class="n">${base.filter(p=>p.group===g).length}</span></button>`).join('')}${view.pg?'<button class="pipall" data-pg="*">All groups</button>':''}</div>`;
+const vc={};gL.forEach(p=>{const k=p.via||'Not set';vc[k]=(vc[k]||0)+1});const vk=['Estes','People Source','Other contractor',...Object.keys(vc).filter(k=>!['Estes','People Source','Other contractor'].includes(k)).sort()].filter(k=>vc[k]||view.pvia===k);
+html+=`<div class="pips" role="group" aria-label="Hired through"><span class="pl">Hired through</span>${vk.map(k=>`<button class="pip ${!view.pvia||view.pvia===k?'on':''}" data-pvia="${esc(k)}" aria-pressed="${view.pvia===k}"><i></i>${esc(k)}<span class="n">${vc[k]||0}</span></button>`).join('')}${view.pvia?'<button class="pipall" data-pvia="*">All</button>':''}</div>`;
+const c={};vL.forEach(p=>{const k=posKey(p)||'No position';c[k]=(c[k]||0)+1});const ord=view.pg?(POSORDER[view.pg]||[]):[...new Set(Object.values(POSORDER).flat())];
+const keys=[...ord.filter(k=>c[k]),...Object.keys(c).filter(k=>!ord.includes(k)).sort()];if(view.ppos&&!keys.includes(view.ppos))keys.push(view.ppos);
+html+=`<div class="pips" role="group" aria-label="Positions"><span class="pl">Positions</span>${keys.map(k=>`<button class="pip ${!view.ppos||view.ppos===k?'on':''}" data-ppos="${esc(k)}" aria-pressed="${view.ppos===k}"><i></i>${esc(POSLABEL[k]||k)}<span class="n">${c[k]||0}</span></button>`).join('')}${view.ppos?'<button class="pipall" data-ppos="*">All positions</button>':''}</div>`;
+return {list,html}}
+const WKSHORT={'No Call / No Show':'NCNS','Scheduled Off':'Off'};
+function wkCls(a){if(!a)return 'k-none';const c=a.code;if(!c)return 'k-blank';if(['Routed','Available'].includes(c))return 'k-ok';if(c==='Training')return 'k-tr';if(c==='Late')return 'k-late';if(['Call Out','No Call / No Show','Terminated'].includes(c))return 'k-bad';if(c==='Sick')return 'k-sick';return 'k-off'}
+function weekRows(rows){const end=pd(view.week),start=new Date(end);start.setDate(start.getDate()-6);const days=[];for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);days.push(fd(d))}
+const order=['FDC','ProHub','DFS'];
+const out=rows.slice().sort((x,y)=>((order.indexOf(x.group)+9)%9)-((order.indexOf(y.group)+9)%9)||x.name.localeCompare(y.name)).map(r=>{const by=days.map(d=>S.att.find(a=>a.name===r.name&&a.date===d)||null);const n=c=>by.filter(a=>a&&a.code===c).length;
+return {...r,by,late:n('Late'),co:n('Call Out'),nc:n('No Call / No Show')}});
+return {days,rows:out}}
+function rWeek(rows){const {days,rows:wr}=weekRows(rows);const sum=k=>wr.reduce((s,r)=>s+(r[k]||0),0);
+const perDay=days.map((d,i)=>wr.filter(r=>r.by[i]&&['Routed','Available','Late'].includes(r.by[i].code)).length);
+return `<div class="card scroll wk"><table class="t wk"><thead><tr><th>Name</th><th>Group</th><th>Position</th><th>Hired through</th>${days.map(d=>`<th class="d">${pd(d).toLocaleDateString('en-US',{weekday:'short'})}<small>${d.replace(/\/\d{4}$/,'')}</small></th>`).join('')}<th class="tl">Days worked</th><th>Training days</th><th>Compliance lost</th><th>Late</th><th>Call outs</th><th>NCNS</th><th>Blank</th></tr></thead><tbody>
+${wr.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><span class="pill ${esc(r.group)}">${esc(r.group||'')}</span></td><td>${esc(r.position)}</td><td>${esc(r.via||'')}</td>${r.by.map(a=>`<td class="c ${wkCls(a)}" title="${a?esc([a.code,a.note].filter(Boolean).join(' - ')):'Not on the schedule'}">${a?esc(WKSHORT[a.code]||a.code||'Blank'):'–'}</td>`).join('')}<td class="n tl"><b>${r.worked}</b></td><td class="n">${r.train}</td><td class="n">${r.lost}</td><td class="n">${r.late||''}</td><td class="n">${r.co||''}</td><td class="n">${r.nc||''}</td><td class="n" style="color:var(--red);font-weight:700">${r.blank||''}</td></tr>`).join('')}</tbody>
+<tfoot><tr><td>Worked each day</td><td></td><td></td><td></td>${perDay.map(n=>`<td class="n">${n}</td>`).join('')}<td class="n tl">${sum('worked')}</td><td class="n">${sum('train')}</td><td class="n">${sum('lost')}</td><td class="n">${sum('late')}</td><td class="n">${sum('co')}</td><td class="n">${sum('nc')}</td><td class="n">${sum('blank')}</td></tr></tfoot></table></div>
+<div class="wkkey wk"><span class="k-ok">Routed / Available</span><span class="k-tr">Training</span><span class="k-late">Late</span><span class="k-bad">Call Out / NCNS</span><span class="k-sick">Sick</span><span class="k-off">Off / Vacation / FMLA</span><span class="k-blank">Blank – fix</span><span class="k-none">– not on schedule</span></div>`}
 function rPay(){
 const end=pd(view.week), start=new Date(end);start.setDate(start.getDate()-6);
 const names=[...new Set(S.att.filter(a=>{const d=pd(a.date);return d&&d>=start&&d<=end}).map(a=>a.name))].sort();
-const allRows=names.map(n=>payFor(n,view.week));const gf=grpFilter(allRows),rows=gf.list;
+const allRows=names.map(n=>payFor(n,view.week));const gf=payFilter(allRows),rows=gf.list,wk=view.ptab==='week';
 const est=rows.filter(r=>r.via==='Estes'),tot=est.reduce((s,r)=>s+r.total,0),blank=rows.reduce((s,r)=>s+r.blank,0);
 return `<h1>Weekly Pay</h1><p class="sub">Worked out from Attendance and Driver Issues. Nobody types pay in.</p>
+<div class="subtabs" role="tablist"><button role="tab" class="${wk?'':'on'}" aria-selected="${!wk}" data-ptab="pay">Pay</button><button role="tab" class="${wk?'on':''}" aria-selected="${wk}" data-ptab="week">Week at a glance</button></div>
 <div class="bar"><label style="font-size:13px;color:var(--mute)">Week ending (Saturday) <input class="in" type="date" id="payWeek" value="${isoOf(view.week)}"></label><span class="spacer"></span>
-${blank?`<span style="font-size:13px;color:var(--red2);font-weight:600">Fix the ${blank} blank codes before you send this.</span>`:''}<button class="btn dark" data-act="weekSummary" title="One-page summary of this week to save as PDF and forward">Weekly summary (PDF)</button><button class="btn red" data-act="exportPay">Export for payroll (Excel)</button></div>
-${gf.html}
+${blank?`<span style="font-size:13px;color:var(--red2);font-weight:600">Fix the ${blank} blank codes before you send this.</span>`:''}${wk?'<button class="btn red" data-act="exportWeek" title="Saves this grid with your filters">Export week (Excel)</button>':'<button class="btn dark" data-act="weekSummary" title="One-page summary of this week to save as PDF and forward">Weekly summary (PDF)</button><button class="btn red" data-act="exportPay">Export for payroll (Excel)</button>'}</div>
+${gf.html}${wk?rWeek(rows):`
 <div class="summary"><div class="stat"><div class="k">Estes pay total</div><div class="v">${money(tot)}</div></div><div class="stat"><div class="k">People paid by Estes</div><div class="v">${est.length}</div></div>
 <div class="stat"><div class="k">People Source counted</div><div class="v">${rows.filter(r=>r.via==='People Source').length}</div></div><div class="stat ${blank?'bad':''}"><div class="k">Blank codes to fix first</div><div class="v">${blank}</div></div></div>
 <div class="card scroll"><table class="t pay"><thead><tr><th>Name</th><th>Position</th><th>Group</th><th>Hired through</th><th>Days worked</th><th>Training days</th><th>Compliance lost</th><th>Flat</th><th>Compliance</th><th>Training</th><th>Total</th><th>Blank codes</th></tr></thead><tbody>
 ${rows.map(r=>`<tr class="${r.blank?'flag':''}"><td><b>${esc(r.name)}</b></td><td>${esc(r.position)}</td><td><span class="pill ${esc(r.group)}">${esc(r.group)}</span></td><td>${esc(r.via)}</td><td>${r.worked}</td><td>${r.train}</td><td>${r.lost}</td>
 ${r.via==='Estes'?`<td>${money(r.flat)}</td><td>${money(r.comp)}</td><td>${money(r.tr)}</td><td><b>${money(r.total)}</b></td>`:`<td colspan="4" style="color:var(--mute)">${r.via==='People Source'?'Counted here, paid by People Source':'Not on Estes pay'}</td>`}<td>${r.blank?`<span class="tag bad">${r.blank}</span>`:''}</td></tr>`).join('')}</tbody>
-<tfoot><tr><td>Total</td><td></td><td></td><td></td><td>${rows.reduce((x,r)=>x+r.worked,0)}</td><td>${rows.reduce((x,r)=>x+r.train,0)}</td><td>${rows.reduce((x,r)=>x+r.lost,0)}</td><td>${money(est.reduce((x,r)=>x+r.flat,0))}</td><td>${money(est.reduce((x,r)=>x+r.comp,0))}</td><td>${money(est.reduce((x,r)=>x+r.tr,0))}</td><td>${money(tot)}</td><td>${blank||''}</td></tr></tfoot></table></div>`;
+<tfoot><tr><td>Total</td><td></td><td></td><td></td><td>${rows.reduce((x,r)=>x+r.worked,0)}</td><td>${rows.reduce((x,r)=>x+r.train,0)}</td><td>${rows.reduce((x,r)=>x+r.lost,0)}</td><td>${money(est.reduce((x,r)=>x+r.flat,0))}</td><td>${money(est.reduce((x,r)=>x+r.comp,0))}</td><td>${money(est.reduce((x,r)=>x+r.tr,0))}</td><td>${money(tot)}</td><td>${blank||''}</td></tr></tfoot></table></div>`}`;
 }
 
 
@@ -862,6 +891,38 @@ toast(`Copied by start time${noRes?' (resource sheet not found, counts from atte
 
 /* ===== Export (styled Excel) ===== */
 function loadExcelJS(){return window.ExcelJS?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';sc.onload=ok;sc.onerror=()=>no(new Error('Could not load the Excel tool'));document.head.appendChild(sc)})}
+async function exportWeek(){
+toast('Building the Excel file…');
+try{await loadExcelJS()}catch(e){toast(e.message);return}
+const end=pd(view.week),start=new Date(end);start.setDate(start.getDate()-6);
+const names=[...new Set(S.att.filter(a=>{const d=pd(a.date);return d&&d>=start&&d<=end}).map(a=>a.name))];
+const {days,rows}=weekRows(payFilter(names.map(n=>payFor(n,view.week))).list);
+const C={red:'FFC8102E',gold:'FFFFB81C',ink:'FF2B2B2B',band:'FFF7F5F1',line:'FFE3E0DA',pink:'FFFBE3E6',grn:'FFE3F1E6',tr:'FFE7EEF0',gry:'FFECEAE6'};
+const fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}}),thin={style:'thin',color:{argb:C.line}};
+const cf={'k-ok':C.grn,'k-tr':C.tr,'k-late':C.gold,'k-bad':C.red,'k-sick':C.pink,'k-off':C.gry};
+const wb=new ExcelJS.Workbook();wb.creator='640 Operations hub';
+const ws=wb.addWorksheet('Week at a glance',{views:[{state:'frozen',xSplit:1,ySplit:4,showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
+const head=['Name','Group','Position','Hired through',...days.map(d=>pd(d).toLocaleDateString('en-US',{weekday:'short'})+'\n'+d.replace(/\/\d{4}$/,'')),'Days\nworked','Training\ndays','Compliance\nlost','Late','Call\nouts','NCNS','Blank'];
+const N=head.length;[24,9,16,16,10,10,10,10,10,10,10,9,9,11,7,7,7,7].forEach((w,i)=>ws.getColumn(i+1).width=w);
+const flt=[view.pg,view.pvia,view.ppos&&(POSLABEL[view.ppos]||view.ppos)].filter(Boolean).join(' · ')||'Everyone';
+ws.mergeCells(1,1,1,N);const t=ws.getCell(1,1);t.value='640 Dallas  |  Week at a glance';t.font={size:18,bold:true,color:{argb:'FFFFFFFF'}};t.fill=fill(C.ink);t.alignment={vertical:'middle',indent:1};ws.getRow(1).height=34;
+ws.mergeCells(2,1,2,N);const t2=ws.getCell(2,1);t2.value='Week of '+fd(start)+' to '+view.week+'   •   Showing: '+flt+'   •   Exported '+new Date().toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})+(me&&me!=='preview'?'   •   by '+me:'');t2.font={size:10};t2.fill=fill(C.gold);t2.alignment={vertical:'middle',indent:1};ws.getRow(2).height=20;
+const hr=ws.getRow(4);hr.values=head;hr.height=34;
+hr.eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'},size:10};c.fill=fill(C.ink);c.alignment={vertical:'middle',horizontal:'center',wrapText:true};c.border={bottom:{style:'medium',color:{argb:C.gold}}}});
+hr.getCell(1).alignment={vertical:'middle',horizontal:'left',indent:1};
+let r=5;rows.forEach((x,bi)=>{const row=ws.getRow(r);
+row.values=[x.name,x.group||'',x.position||'',x.via||'',...x.by.map(a=>a?(WKSHORT[a.code]||a.code||'Blank'):'–'),x.worked,x.train,x.lost,x.late||null,x.co||null,x.nc||null,x.blank||null];row.height=20;
+for(let ci=1;ci<=N;ci++){const c=row.getCell(ci);c.border={bottom:thin};c.alignment={vertical:'middle',horizontal:ci<=4?'left':'center'};if(bi%2)c.fill=fill(C.band)}
+row.getCell(1).font={bold:true};row.getCell(1).alignment={vertical:'middle',indent:1};
+x.by.forEach((a,k)=>{const cell=row.getCell(5+k),k2=wkCls(a);if(cf[k2])cell.fill=fill(cf[k2]);if(k2==='k-bad')cell.font={bold:true,color:{argb:'FFFFFFFF'}};if(k2==='k-blank'){cell.font={bold:true,color:{argb:C.red}};cell.border={top:{style:'dashed',color:{argb:C.red}},bottom:{style:'dashed',color:{argb:C.red}},left:{style:'dashed',color:{argb:C.red}},right:{style:'dashed',color:{argb:C.red}}}}if(k2==='k-none')cell.font={color:{argb:'FFB9B4AC'}}});
+row.getCell(12).font={bold:true};row.getCell(12).border={bottom:thin,left:{style:'medium',color:{argb:C.ink}}};if(x.blank)row.getCell(18).font={bold:true,color:{argb:C.red}};r++});
+const perDay=days.map((d,i)=>rows.filter(x=>x.by[i]&&['Routed','Available','Late'].includes(x.by[i].code)).length),sum=k=>rows.reduce((s,x)=>s+(x[k]||0),0);
+const tr=ws.getRow(r);tr.values=['Worked each day','','','',...perDay,sum('worked'),sum('train'),sum('lost'),sum('late'),sum('co'),sum('nc'),sum('blank')];tr.height=24;
+for(let ci=1;ci<=N;ci++){const c=tr.getCell(ci);c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill=fill(C.ink);c.border={top:{style:'medium',color:{argb:C.gold}}};c.alignment={vertical:'middle',horizontal:ci===1?'left':'center',indent:ci===1?1:0}}
+const buf=await wb.xlsx.writeBuffer();
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+a.download='640 Week at a glance WE '+view.week.replace(/\//g,'-')+'.xlsx';document.body.appendChild(a);a.click();a.remove();toast('Exported');
+}
 async function exportPay(){
 toast('Building the Excel file…');
 try{await loadExcelJS()}catch(e){toast(e.message);return}
@@ -1549,7 +1610,7 @@ document.addEventListener('drop',e=>{if(e.target.closest&&e.target.closest('#rDr
 document.addEventListener('change',e=>{if(e.target.id==='rFile')takeRouteFiles(e.target.files)});
 
 document.addEventListener('click',e=>{
-const t=e.target.closest('[data-rday],[data-offbv],[data-pg],[data-ppos],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue]');
+const t=e.target.closest('[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue]');
 if(!t)return;
 if(t.dataset.act==='closeDim'&&e.target.closest('[data-stop]')&&!e.target.closest('button'))return;
 if(t.dataset.incf){view.inc=t.dataset.incf;render();return}
@@ -1557,6 +1618,8 @@ if(t.dataset.offbv){view.offb=t.dataset.offbv;render();return}
 if(t.dataset.incdone){incDecide(+t.dataset.incdone,t.dataset.incdec);return}
 if(t.dataset.incadd){const x=S.inc.find(y=>y.row===+t.dataset.incadd);incAdding=x.row;const sd=pd(x.start),started=x.status==='Started'||(sd&&sd<=new Date());openDim(personForm({name:x.name,status:started?'Active':'Offered',group:x.group,position:x.pos,via:x.via,hire:x.start,review:'Added from hiring email - finish their info'}));return}
 if(t.dataset.pg){const g=t.dataset.pg;view.pg=(g==='*'||view.pg===g)?'':g;view.ppos='';render();return}
+if(t.dataset.pvia!==undefined){const k=t.dataset.pvia;view.pvia=(k==='*'||view.pvia===k)?'':k;view.ppos='';render();return}
+if(t.dataset.ptab){view.ptab=t.dataset.ptab;render();return}
 if(t.dataset.ppos!==undefined){const k=t.dataset.ppos;view.ppos=(k==='*'||view.ppos===k)?'':k;render();return}
 if(t.dataset.rg){view.rg=t.dataset.rg;view.rpos='';render();return}
 if(t.dataset.rday!==undefined){showRouteDay(t.dataset.rday);return}
@@ -1591,6 +1654,7 @@ openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>
 <label>Hired through<select class="in" id="nwVia">${S.lists.via.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label></div>
 <div class="err" id="nwErr"></div><div class="actions"><button class="btn red" data-act="doAddNew">Add new person</button></div></div></div>`)}
 else if(a==='exportPay')exportPay();
+else if(a==='exportWeek')exportWeek();
 else if(a==='clearRoutes'){R.routes=[];R.files=[];R.date='';R.by='';saveRoutesLocal();render()}
 else if(a==='copyEmail')copyEmail();
 else if(a==='bulkRouted'){const left=attRows().rows.filter(x=>!x.code&&!(isDrug(x.p)&&isCont(x.p)));
