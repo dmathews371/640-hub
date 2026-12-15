@@ -68,6 +68,8 @@ nav.tabs button .ct{float:right;background:var(--red);color:#fff;border-radius:9
 .flt .seg button{background:#333;border:1px solid #4A4A4A;color:#DDD;border-radius:999px;padding:4px 11px;min-height:32px;font-size:13px}
 .flt .seg button.on{background:var(--gold);border-color:var(--gold);color:var(--ink);font-weight:600}
 .flt .fsel{width:100%;background:#333;color:#EEE;border:1px solid #4A4A4A;border-radius:8px;padding:6px 8px;min-height:36px;font-size:13px}
+.fdd{background:#333;border:1px solid #4A4A4A;border-radius:8px}.fdd summary{cursor:pointer;padding:7px 10px;min-height:36px;color:#EEE;list-style:none;display:flex;justify-content:space-between;align-items:center}.fdd summary::after{content:'▾';color:#9C978F}.fdd[open] summary::after{content:'▴'}.fdd summary::-webkit-details-marker{display:none}
+.fdl{border-top:1px solid #4A4A4A;padding:6px 8px;max-height:260px;overflow:auto}.fdl label{display:flex;gap:8px;align-items:center;padding:5px 2px;color:#DDD;font-size:13px;cursor:pointer}.fdl input{width:16px;height:16px;accent-color:#FFB81C}.fall{background:none;border:0;color:var(--gold);font-size:12px;font-weight:600;padding:6px 2px}
 .flt .fn{font-size:11px;color:#8E8981;margin-top:10px;line-height:1.4}
 .fbtn{display:none;background:#3A3A3A;border:1px solid #555;color:#fff;border-radius:8px;padding:6px 12px;font-size:13px}
 @media (max-width:860px){.fbtn{display:block}.flt{display:none;width:100%;order:4}header.fopen .flt{display:block}nav.tabs .ng{display:none}}
@@ -262,7 +264,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-33';
+const VERSION = 'v2026-12-15-34';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -471,18 +473,22 @@ const money=v=>'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFrac
 
 /* ===== Render ===== */
 const NAVG=[['Daily',['att','routes']],['People',['people','lookup','issues','points']],['Pay',['pay']],['Admin',['settings']]];
-function loadF(){try{const o=JSON.parse(localStorage.getItem('hubFilt')||'{}');view.fg=o.g||'';view.fv=o.v||'';view.fp=o.p||''}catch(e){view.fg=view.fv=view.fp=''}}
+function loadF(){const arr=x=>Array.isArray(x)?x:(x?[x]:[]);try{const o=JSON.parse(localStorage.getItem('hubFilt')||'{}');view.fg=o.g||'';view.fv=arr(o.v);view.fp=arr(o.p)}catch(e){view.fg='';view.fv=[];view.fp=[]}}
+const fvOk=p=>!view.fv.length||view.fv.includes((p&&p.via)||'Not set'), fpOk=p=>!view.fp.length||view.fp.includes(posKey(p)||'No position');
+function fLabel(){const j=a=>a.length>2?a.length+' selected':a.join(' / ');return [view.fg,j(view.fv),j(view.fp.map(k=>POSLABEL[k]||k))].filter(Boolean).join(' · ')}
 function saveF(){try{localStorage.setItem('hubFilt',JSON.stringify({g:view.fg,v:view.fv,p:view.fp}))}catch(e){}}
-function syncF(){if(view.fg===undefined)loadF();view.show=view.fg||'All';view.pg=view.fg;view.pvia=view.fv;view.pos=view.fp;view.ppos=view.fp}
+function syncF(){if(view.fg===undefined)loadF();view.show=view.fg||'All';view.pg=view.fg;view.pvia='';view.pos='';view.ppos=''}
 function attTodo(){if(!S.att||!S.att.length)return 0;const d=todayStr(),pv=prevDay(d);return S.att.filter(a=>{const p=person(a.name);return p&&(isNight(p)?a.date===pv:a.date===d)&&!a.code}).length}
 function fltHtml(){if(!S.people||!S.people.length)return '';const g=view.fg,act=S.people.filter(p=>p.status!=='Terminated'&&(!g||p.group===g));
 const vias=[...new Set(act.map(p=>p.via).filter(Boolean))].sort(),ord=g?(POSORDER[g]||[]):[...new Set(Object.values(POSORDER).flat())];
-const pc=[...new Set(act.filter(p=>!view.fv||p.via===view.fv).map(p=>posKey(p)).filter(Boolean))],pos=[...ord.filter(k=>pc.includes(k)),...pc.filter(k=>!ord.includes(k)).sort()];
-if(view.fp&&!pos.includes(view.fp))pos.push(view.fp);if(view.fv&&!vias.includes(view.fv))vias.push(view.fv);
-return `<div class="fh"><span>Filters</span>${g||view.fv||view.fp?'<button data-flt="clear">Clear</button>':''}</div>
+const pc=[...new Set(act.filter(fvOk).map(p=>posKey(p)).filter(Boolean))],pos=[...ord.filter(k=>pc.includes(k)),...pc.filter(k=>!ord.includes(k)).sort()];
+view.fp.forEach(k=>{if(!pos.includes(k))pos.push(k)});view.fv.forEach(k=>{if(!vias.includes(k))vias.push(k)});
+const sum=(a,lab)=>!a.length?'All':a.length>2?a.length+' selected':a.map(lab).join(', ');
+const box=(key,attr,list,sel,lab)=>`<details class="fdd" data-fdk="${key}" ${view.fdo===key?'open':''}><summary>${esc(sum(sel,lab))}</summary><div class="fdl">${list.map(v=>`<label><input type="checkbox" ${attr}="${esc(v)}" ${sel.includes(v)?'checked':''}> ${esc(lab(v))}</label>`).join('')}${sel.length?`<button class="fall" data-fclr="${key}">Select all</button>`:''}</div></details>`;
+return `<div class="fh"><span>Filters</span>${g||view.fv.length||view.fp.length?'<button data-flt="clear">Clear</button>':''}</div>
 <span class="fl">Group</span><div class="seg" role="group" aria-label="Group">${['','FDC','DFS','ProHub'].map(k=>`<button data-fg="${k}" class="${g===k?'on':''}" aria-pressed="${g===k}">${k||'All'}</button>`).join('')}</div>
-<label class="fl" for="fv">Hired through</label><select id="fv" class="fsel">${['',...vias].map(v=>`<option value="${esc(v)}" ${v===view.fv?'selected':''}>${esc(v||'All')}</option>`).join('')}</select>
-<label class="fl" for="fp">Position</label><select id="fp" class="fsel">${['',...pos].map(v=>`<option value="${esc(v)}" ${v===view.fp?'selected':''}>${esc(v?(POSLABEL[v]||v):'All')}</option>`).join('')}</select>
+<span class="fl">Hired through</span>${box('v','data-fvv',vias,view.fv,v=>v)}
+<span class="fl">Position</span>${box('p','data-fpv',pos,view.fp,v=>POSLABEL[v]||v)}
 <div class="fn">Applies on every page until you clear it.</div>`}
 function renderTabs(){const lab=Object.fromEntries(TABS),n=attTodo();
 document.getElementById('tabs').innerHTML=NAVG.map(([g,ks])=>{ks=ks.filter(k=>k!=='settings'||isAdmin());return ks.length?`<div class="ng">${g}</div>`+ks.map(k=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${lab[k]}${k==='att'&&n?`<span class="ct" title="${n} still need a code today">${n}</span>`:''}</button>`).join(''):''}).join('');
@@ -513,8 +519,8 @@ function prevDay(d){const x=pd(d);if(!x)return d;x.setDate(x.getDate()-1);return
 const attDateFor=(name,d)=>{const p=person(name);return p&&isNight(p)?prevDay(d):d};
 function attRows(){
 const d=view.date, pv=prevDay(d), day=S.att.filter(a=>{const p=person(a.name);return p&&isNight(p)?a.date===pv:a.date===d}).map(a=>({...a,p:person(a.name)||{}}));
-const inGroup=day.filter(a=>(view.show==='All'||a.p.group===view.show)&&(!view.fv||a.p.via===view.fv));
-let rows=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&(!view.pos||posKey(a.p)===view.pos));
+const inGroup=day.filter(a=>(view.show==='All'||a.p.group===view.show)&&fvOk(a.p));
+let rows=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p));
 const leftCount=rows.filter(a=>!a.code).length;
 if(view.left)rows=rows.filter(a=>!a.code);
 if(view.q)rows=rows.filter(a=>a.name.toLowerCase().includes(view.q.toLowerCase()));
@@ -558,7 +564,7 @@ else{const grp={};rows.forEach(a=>{const k=String(a.p.start||'');(grp[k]=grp[k]|
 list=Object.keys(grp).sort((x,y)=>mins(x)-mins(y)).map(k=>{const g=grp[k],night=g.some(a=>isNight(a.p)),inN=g.filter(a=>['Routed','Late','Training'].includes(a.code)).length,todo=g.filter(a=>!a.code).length,open=!view.col.has(k);
 const lbl=night?`Shuttle · ${pd(prevDay(d)).toLocaleDateString('en-US',{weekday:'short'})} night`:(k||'No start time');
 return `<button class="asec" data-sec="${esc(k)}" aria-expanded="${open}"><span class="t">${esc(lbl)}</span><span class="c">${inN} of ${g.length} in</span>${todo?`<span class="stodo">${todo} need a code</span>`:'<span class="done">Done</span>'}<span class="chev">▾</span></button>${open?g.map(row).join(''):''}`}).join('')}
-return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}${view.fg||view.fv||view.fp?' · '+esc([view.fg,view.fv,view.fp&&(POSLABEL[view.fp]||view.fp)].filter(Boolean).join(' · ')):''}</p>
+return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}${fLabel()?' · '+esc(fLabel()):''}</p>
 <div class="bar">
 <input class="in" type="date" id="attDate" value="${isoOf(d)}" aria-label="Date">
 <input class="in" type="search" id="attQ" placeholder="Find a name" value="${esc(view.q)}" style="width:170px">
@@ -833,12 +839,12 @@ ${show.map(x=>`<tr class="click" data-look="${esc(x.p.name)}"><td><b>${esc(x.p.n
 }
 
 function grpFilter(base){
-let list=base;if(view.fg)list=list.filter(p=>p.group===view.fg);if(view.fv)list=list.filter(p=>p.via===view.fv);if(view.fp)list=list.filter(p=>(posKey(p)||'No position')===view.fp);
+let list=base;if(view.fg)list=list.filter(p=>p.group===view.fg);list=list.filter(p=>fvOk(p)&&fpOk(p));
 return {list,html:''}}
 function payFilter(base){
 let list=base;if(view.pg)list=list.filter(p=>p.group===view.pg);const gL=list;
-if(view.pvia)list=list.filter(p=>(p.via||'Not set')===view.pvia);const vL=list;
-if(view.ppos)list=list.filter(p=>(posKey(p)||'No position')===view.ppos);
+list=list.filter(fvOk);const vL=list;
+list=list.filter(fpOk);
 let html=`<div class="pips" role="group" aria-label="Group"><span class="pl">Group</span>${['FDC','ProHub','DFS'].map(g=>`<button class="pip ${!view.pg||view.pg===g?'on':''}" data-pg="${g}" aria-pressed="${view.pg===g}"><i></i>${g}<span class="n">${base.filter(p=>p.group===g).length}</span></button>`).join('')}${view.pg?'<button class="pipall" data-pg="*">All groups</button>':''}</div>`;
 const vc={};gL.forEach(p=>{const k=p.via||'Not set';vc[k]=(vc[k]||0)+1});const vk=['Estes','People Source','Other contractor',...Object.keys(vc).filter(k=>!['Estes','People Source','Other contractor'].includes(k)).sort()].filter(k=>vc[k]||view.pvia===k);
 html+=`<div class="pips" role="group" aria-label="Hired through"><span class="pl">Hired through</span>${vk.map(k=>`<button class="pip ${!view.pvia||view.pvia===k?'on':''}" data-pvia="${esc(k)}" aria-pressed="${view.pvia===k}"><i></i>${esc(k)}<span class="n">${vc[k]||0}</span></button>`).join('')}${view.pvia?'<button class="pipall" data-pvia="*">All</button>':''}</div>`;
@@ -921,7 +927,7 @@ ${paidWeeks().includes(view.week)?`<div class="mwarn" style="display:flex;gap:10
 <div class="subtabs" role="tablist"><button role="tab" class="${wk?'':'on'}" aria-selected="${!wk}" data-ptab="pay">Pay</button><button role="tab" class="${wk?'on':''}" aria-selected="${wk}" data-ptab="week">Week at a glance</button></div>
 <div class="bar"><label style="font-size:13px;color:var(--mute)">Week ending (Saturday) <input class="in" type="date" id="payWeek" value="${isoOf(view.week)}"></label><span class="spacer"></span>
 <div class="xmenu"><button class="btn red" data-act="xmenu" aria-haspopup="true">Export ▾</button><div class="xdd"><button data-act="exportPay">Payroll (Excel) – everyone</button><button data-act="weekSummary">Weekly summary (PDF)</button><button data-act="exportWeek">Week at a glance (Excel) – as filtered</button></div></div></div>
-<div class="attn ${blank?'bad':''}">${blank?`<b>${blank} blank code${blank>1?'s':''}</b><span>Fix before export</span>`:'<span class="ok">No blank codes</span>'}<span>· ${paidWeeks().includes(view.week)?'Exported and locked':'Not exported yet'}</span>${view.fg||view.fv||view.fp?`<span>· Showing ${esc([view.fg,view.fv,view.fp&&(POSLABEL[view.fp]||view.fp)].filter(Boolean).join(' · '))}</span>`:''}</div>${wk?rWeek(rows):`
+<div class="attn ${blank?'bad':''}">${blank?`<b>${blank} blank code${blank>1?'s':''}</b><span>Fix before export</span>`:'<span class="ok">No blank codes</span>'}<span>· ${paidWeeks().includes(view.week)?'Exported and locked':'Not exported yet'}</span>${fLabel()?`<span>· Showing ${esc(fLabel())}</span>`:''}</div>${wk?rWeek(rows):`
 <div class="summary"><div class="stat"><div class="k">Estes pay total</div><div class="v">${money(tot)}</div></div><div class="stat"><div class="k">People paid by Estes</div><div class="v">${est.length}</div></div>
 <div class="stat"><div class="k">People Source counted</div><div class="v">${rows.filter(r=>r.via==='People Source').length}</div></div><div class="stat ${blank?'bad':''}"><div class="k">Blank codes to fix first</div><div class="v">${blank}</div></div></div>
 <div class="card scroll tall"><table class="t pay sticky"><thead><tr><th>Name</th><th>Position</th><th>Group</th><th>Hired through</th><th>Days worked</th><th>Training days</th><th>Compliance lost</th><th>Flat</th><th>Compliance</th><th>Training</th><th>Total</th><th>Blank codes</th></tr></thead><tbody>
@@ -970,7 +976,7 @@ w.document.open();w.document.write(html);w.document.close();
 /* ===== Copy for attendance email ===== */
 async function copyEmail(){
 if(!PREVIEW&&!R.res&&R.resState!=='loading'){toast('Getting the resource sheet…');try{await loadRes()}catch(e){}}
-const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&(!view.pos||posKey(a.p)===view.pos)&&a.code!=='Scheduled Off');
+const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p)&&a.code!=='Scheduled Off');
 const nowD=new Date(), now=nowD.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
 const isToday=view.date===todayStr(), nowM=nowD.getHours()*60+nowD.getMinutes();
 const HERE=['Routed','Late'], IN=['Routed','Available','Training'];
@@ -986,7 +992,7 @@ const td='padding:5px 10px;border:1px solid #D5D1CA;font:13px Calibri,Arial,sans
 const th=td+'background:#FFB81C;color:#2B2B2B;font-weight:bold;border-bottom:2px solid #2B2B2B;text-align:left;';
 const thg=td+'background:#DCEFE0;color:#2B2B2B;font-weight:bold;border-bottom:2px solid #2B2B2B;text-align:left;';
 const col={Late:'#FFB81C','Call Out':'#C8102E','No Call / No Show':'#C8102E',Sick:'#F6C9CF'};
-const grpName=g=>multi?g:(view.show+(view.pos?' '+(POSLABEL[view.pos]||view.pos):''));
+const grpName=g=>multi?g:(view.show+(view.fp.length?' '+view.fp.map(k=>POSLABEL[k]||k).join('/'):''));
 let html='',text='',tot={in:0,of:0,out:0};
 list.forEach(sc=>{
 const started=sc.n||!isToday||mins(sc.start)<=nowM, coded=sc.rows.filter(a=>a.code);
@@ -1030,7 +1036,7 @@ const wb=new ExcelJS.Workbook();wb.creator='640 Operations hub';
 const ws=wb.addWorksheet('Week at a glance',{views:[{state:'frozen',xSplit:1,ySplit:4,showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
 const head=['Name','Group','Position','Hired through',...days.map(d=>pd(d).toLocaleDateString('en-US',{weekday:'short'})+'\n'+d.replace(/\/\d{4}$/,'')),'Days\nworked','Training\ndays','Compliance\nlost','Late','Call\nouts','NCNS','Blank'];
 const N=head.length;[24,9,16,16,10,10,10,10,10,10,10,9,9,11,7,7,7,7].forEach((w,i)=>ws.getColumn(i+1).width=w);
-const flt=[view.pg,view.pvia,view.ppos&&(POSLABEL[view.ppos]||view.ppos)].filter(Boolean).join(' · ')||'Everyone';
+const flt=fLabel()||'Everyone';
 ws.mergeCells(1,1,1,N);const t=ws.getCell(1,1);t.value='640 Dallas  |  Week at a glance';t.font={size:18,bold:true,color:{argb:'FFFFFFFF'}};t.fill=fill(C.ink);t.alignment={vertical:'middle',indent:1};ws.getRow(1).height=34;
 ws.mergeCells(2,1,2,N);const t2=ws.getCell(2,1);t2.value='Week of '+fd(start)+' to '+view.week+'   •   Showing: '+flt+'   •   Exported '+new Date().toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short'})+(me&&me!=='preview'?'   •   by '+me:'');t2.font={size:10};t2.fill=fill(C.gold);t2.alignment={vertical:'middle',indent:1};ws.getRow(2).height=20;
 const hr=ws.getRow(4);hr.values=head;hr.height=34;
@@ -1738,7 +1744,7 @@ document.addEventListener('change',e=>{if(e.target.id==='rFile')takeRouteFiles(e
 
 document.addEventListener('click',e=>{
 if(!e.target.closest('.xmenu'))document.querySelectorAll('.xmenu.open').forEach(x=>x.classList.remove('open'));else if(e.target.closest('.xdd'))setTimeout(()=>document.querySelectorAll('.xmenu.open').forEach(x=>x.classList.remove('open')),0);
-const t=e.target.closest('[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel],[data-fg],[data-flt],[data-sec]');
+const t=e.target.closest('[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel],[data-fg],[data-flt],[data-sec],[data-fclr]');
 if(!t)return;
 if(t.dataset.act==='closeDim'&&e.target.closest('[data-stop]')&&!e.target.closest('button'))return;
 if(t.dataset.incf){view.inc=t.dataset.incf;render();return}
@@ -1747,8 +1753,9 @@ if(t.dataset.incdone){incDecide(+t.dataset.incdone,t.dataset.incdec);return}
 if(t.dataset.incadd){const x=S.inc.find(y=>y.row===+t.dataset.incadd);incAdding=x.row;const sd=pd(x.start),started=x.status==='Started'||(sd&&sd<=new Date());openDim(personForm({name:x.name,status:started?'Active':'Offered',group:x.group,position:x.pos,via:x.via,hire:x.start,review:'Added from hiring email - finish their info'}));return}
 if(t.dataset.pg){const g=t.dataset.pg;view.pg=(g==='*'||view.pg===g)?'':g;view.ppos='';render();return}
 if(t.dataset.pvia!==undefined){const k=t.dataset.pvia;view.pvia=(k==='*'||view.pvia===k)?'':k;view.ppos='';render();return}
-if(t.dataset.fg!==undefined){view.fg=t.dataset.fg;view.fv='';view.fp='';saveF();render();return}
-if(t.dataset.flt==='clear'){view.fg=view.fv=view.fp='';saveF();render();return}
+if(t.dataset.fg!==undefined){view.fg=t.dataset.fg;view.fv=[];view.fp=[];saveF();render();return}
+if(t.dataset.fclr){view[t.dataset.fclr==='v'?'fv':'fp']=[];view.fdo=t.dataset.fclr;saveF();render();return}
+if(t.dataset.flt==='clear'){view.fg='';view.fv=[];view.fp=[];saveF();render();return}
 if(t.dataset.sec!==undefined){if(!view.col)view.col=new Set();const k=t.dataset.sec;view.col.has(k)?view.col.delete(k):view.col.add(k);render();return}
 if(t.dataset.wkc){openWkc(t.dataset.wkc);return}
 if(t.dataset.idel){if(!isAdmin())return;const i=S.issues.find(x=>x.row===+t.dataset.idel);if(!i||!confirm(`Remove this ${i.type.toLowerCase()} for ${i.name} on ${i.date}?\n\n${i.what}\n\nIt stays in the Change Log.`))return;
@@ -1801,10 +1808,10 @@ else if(a==='doAddNew')addNewPerson();
 else if(a==='doAddAtt'){const n=document.getElementById('addWho').value;closeDim();addAttRow(n)}
 }
 });
+document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('fdd'))view.fdo=d.open?d.dataset.fdk:(view.fdo===d.dataset.fdk?'':view.fdo)},true);
 document.addEventListener('change',e=>{
 const t=e.target, row=t.closest('.arow');
-if(t.id==='fv'){view.fv=t.value;view.fp='';saveF();render();return}
-if(t.id==='fp'){view.fp=t.value;saveF();render();return}
+if(t.dataset.fvv!==undefined||t.dataset.fpv!==undefined){const k=t.dataset.fvv!==undefined?'fv':'fp',v=t.dataset.fvv??t.dataset.fpv;view[k]=t.checked?[...view[k],v]:view[k].filter(x=>x!==v);if(k==='fv')view.fp=view.fp.filter(x=>x);view.fdo=k==='fv'?'v':'p';saveF();render();return}
 if(row&&t.dataset.f){const a=S.att.find(x=>x.row===+row.dataset.row);
 if(t.dataset.f==='code'&&!offOk(a,t.value)){render();return}
 if(t.dataset.f==='exc'||t.dataset.f==='doc')a[t.dataset.f]=t.checked; else a[t.dataset.f]=t.value;
