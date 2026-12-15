@@ -1,13 +1,21 @@
 """Opens every hub page in preview mode (sample data, never touches the real sheet) and runs the main flows. Fails on any page error.
-Run from the repo folder: python3 test_smoke.py   (needs: pip install playwright, then: playwright install chromium)"""
+Run from the repo folder: python3 tests/smoke.py   (needs: pip install playwright, then: playwright install chromium)"""
 import subprocess,sys,json,os
 HERE=os.path.dirname(os.path.abspath(__file__))
 from playwright.sync_api import sync_playwright
-subprocess.run([sys.executable,os.path.join(HERE,'test_build_preview.py')]+sys.argv[1:2],check=True)
+subprocess.run([sys.executable,os.path.join(HERE,'build_preview.py')]+sys.argv[1:2],check=True)
 fails=[]
 def ok(c,m):
     print(('PASS ' if c else 'FAIL ')+m)
     if not c: fails.append(m)
+# every script tag uses the same version as VERSION, and every hub-*.js file is loaded (stops the "old cached copy" problem)
+import re as _re
+_root=os.path.join(HERE,'..');_ix=open(os.path.join(_root,'index.html')).read()
+_v=_re.search(r"const VERSION = 'v([^']+)'",_ix)
+_tags=_re.findall(r'<script src="(hub-[a-z]+\.js)\?v=([^"]+)"',_ix)
+ok(bool(_v),'index.html has a VERSION')
+ok(_v and all(t[1]==_v.group(1) for t in _tags),'every script tag uses VERSION '+(_v.group(1) if _v else '?'))
+ok(sorted(t[0] for t in _tags)==sorted(f for f in os.listdir(_root) if _re.fullmatch(r'hub-[a-z]+\.js',f)),'every hub-*.js file is loaded')
 with sync_playwright() as p:
     b=p.chromium.launch();pg=b.new_page(viewport={'width':1500,'height':1000});errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))

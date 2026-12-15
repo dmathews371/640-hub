@@ -37,75 +37,75 @@ function freshToken(){if(tokenWait)return tokenWait;tokenWait=new Promise(ok=>{w
 async function gfetch(url,opt={}){const go=()=>fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+token}});let r=await go();if(r.status===401&&tokenClient){await freshToken();r=await go()}return r}
 let lastVc=0;
 function checkVersion(){
-if(PREVIEW||location.protocol==='file:'||Date.now()-lastVc<10*60*1000)return;lastVc=Date.now();
-fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
-if(!t.includes("'"+VERSION+"'")&&!document.getElementById('upd')){
-document.body.insertAdjacentHTML('afterbegin','<div id="upd" class="upd">A newer version of the hub is ready. <button class="btn" onclick="location.replace(location.pathname+\'?v=\'+Date.now())">Reload now</button></div>')}}).catch(()=>{});
+  if(PREVIEW||location.protocol==='file:'||Date.now()-lastVc<10*60*1000)return;lastVc=Date.now();
+  fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
+    if(!t.includes("'"+VERSION+"'")&&!document.getElementById('upd')){
+      document.body.insertAdjacentHTML('afterbegin','<div id="upd" class="upd">A newer version of the hub is ready. <button class="btn" onclick="location.replace(location.pathname+\'?v=\'+Date.now())">Reload now</button></div>')}}).catch(()=>{});
 }
 setInterval(()=>{if(!document.hidden)checkVersion()},10*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();if(token&&tokenClient&&Date.now()-tokenAt>45*60*1000)freshToken()}});
 setInterval(()=>{if(token&&tokenClient&&!document.hidden&&Date.now()-tokenAt>45*60*1000)freshToken()},5*60*1000);
 function initAuth(){
-if(PREVIEW){me='preview';loadPreview();return}
-const wait=()=>{ if(!window.google||!google.accounts){return setTimeout(wait,100)}
-tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:async r=>{
-if(r.error){banner('Sign-in failed: '+r.error,true);return}
-token=r.access_token;tokenAt=Date.now();
-if(window.__tokOk){const k=window.__tokOk;window.__tokOk=null;tokenWait=null;k();return}
-try{const u=await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+token}})).json();me=u.email||'';try{if(me)localStorage.setItem('hubWho',me)}catch(e){}}catch(e){}
-renderWho(); loadAll();
-}});
-renderWho();
-}; wait();
+  if(PREVIEW){me='preview';loadPreview();return}
+  const wait=()=>{ if(!window.google||!google.accounts){return setTimeout(wait,100)}
+    tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:async r=>{
+      if(r.error){banner('Sign-in failed: '+r.error,true);return}
+      token=r.access_token;tokenAt=Date.now();
+      if(window.__tokOk){const k=window.__tokOk;window.__tokOk=null;tokenWait=null;k();return}
+      try{const u=await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+token}})).json();me=u.email||'';try{if(me)localStorage.setItem('hubWho',me)}catch(e){}}catch(e){}
+      renderWho(); loadAll();
+    }});
+    renderWho();
+  }; wait();
 }
 function signIn(){let h='';try{h=localStorage.getItem('hubWho')||''}catch(e){}tokenClient&&tokenClient.requestAccessToken(h?{prompt:'',login_hint:h}:{prompt:'select_account'})}
 async function api(path,opt={}){
-const r=await gfetch(API+path,{...opt,headers:{'Content-Type':'application/json'}});
-if(!r.ok){const t=await r.text();throw new Error(r.status+' '+t.slice(0,200))}
-return r.json();
+  const r=await gfetch(API+path,{...opt,headers:{'Content-Type':'application/json'}});
+  if(!r.ok){const t=await r.text();throw new Error(r.status+' '+t.slice(0,200))}
+  return r.json();
 }
 async function batchGet(ranges){
-const q=ranges.map(r=>'ranges='+encodeURIComponent(r)).join('&');
-return (await api('/values:batchGet?'+q+'&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING')).valueRanges.map(v=>v.values||[]);
+  const q=ranges.map(r=>'ranges='+encodeURIComponent(r)).join('&');
+  return (await api('/values:batchGet?'+q+'&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING')).valueRanges.map(v=>v.values||[]);
 }
 const LOGSKIP=/^'?(Routes|Change Log|Incoming|Approvals)'?!/;
 /* Row guard: the sheet can be re-sorted while a page is open, so every save checks the row still holds the same record before writing */
 const RG={Attendance:{key:'A',to:'B',list:()=>S.att.filter(x=>!x.arch),id:x=>[x.date,x.name],col:"Attendance!A3:B",start:3},'Attendance Archive':{key:'A',to:'B',list:()=>S.att.filter(x=>x.arch),id:x=>[x.date,x.name],col:"'Attendance Archive'!A3:B",start:3},'Driver Issues':{key:'A',to:'B',list:()=>S.issues,id:x=>[x.date,x.name],col:"'Driver Issues'!A2:B",start:2},People:{key:'B',to:'B',list:()=>S.people,id:x=>[x.name],col:'People!B2:B',start:2}};
 const normK=v=>String(v??'').trim().toLowerCase();
 async function guardRows(data){
-const items=data.map(d=>({d,...parseRange(d.range)})).filter(x=>RG[x.sheet]);if(!items.length)return data;
-const chk=[];items.forEach(x=>{const rec=RG[x.sheet].list().find(y=>y.row===x.r);if(rec&&!chk.some(c=>c.sheet===x.sheet&&c.r===x.r))chk.push({sheet:x.sheet,r:x.r,rec})});
-if(!chk.length)return data;
-const g=RG,got=await batchGet(chk.map(c=>`'${c.sheet}'!${g[c.sheet].key}${c.r}:${g[c.sheet].to}${c.r}`));
-const bad=chk.filter((c,i)=>{const have=(got[i]||[])[0]||[],want=g[c.sheet].id(c.rec);if(!have.some(v=>normK(v)))return false;return want.some((w,k)=>normK(have[k])!==normK(w))});
-if(!bad.length)return data;
-const moved={};
-for(const sh of [...new Set(bad.map(b=>b.sheet))]){const [col]=await batchGet([g[sh].col]);
-bad.filter(b=>b.sheet===sh).forEach(b=>{const want=g[sh].id(b.rec).map(normK),hits=[];col.forEach((row,i)=>{if(want.every((w,k)=>normK(row[k])===w))hits.push(i+g[sh].start)});
-if(hits.length!==1){S._stale=true;throw new Error(`The sheet was re-sorted, so ${b.rec.name||'that row'} couldn't be saved safely. The page is reloading. Enter it again.`)}
-moved[sh+'|'+b.r]=hits[0];b.rec.row=hits[0]})}
-S._stale=true;
-return data.map(d=>{const x=parseRange(d.range),nr=moved[x.sheet+'|'+x.r];if(!nr)return d;return {...d,range:d.range.replace(/(\d+)(:[A-Z]+)(\d+)$/,(m,a,b,c)=>nr+b+nr).replace(/^(.*![A-Z]+)(\d+)$/,(m,a)=>a+nr)}});
+  const items=data.map(d=>({d,...parseRange(d.range)})).filter(x=>RG[x.sheet]);if(!items.length)return data;
+  const chk=[];items.forEach(x=>{const rec=RG[x.sheet].list().find(y=>y.row===x.r);if(rec&&!chk.some(c=>c.sheet===x.sheet&&c.r===x.r))chk.push({sheet:x.sheet,r:x.r,rec})});
+  if(!chk.length)return data;
+  const g=RG,got=await batchGet(chk.map(c=>`'${c.sheet}'!${g[c.sheet].key}${c.r}:${g[c.sheet].to}${c.r}`));
+  const bad=chk.filter((c,i)=>{const have=(got[i]||[])[0]||[],want=g[c.sheet].id(c.rec);if(!have.some(v=>normK(v)))return false;return want.some((w,k)=>normK(have[k])!==normK(w))});
+  if(!bad.length)return data;
+  const moved={};
+  for(const sh of [...new Set(bad.map(b=>b.sheet))]){const [col]=await batchGet([g[sh].col]);
+    bad.filter(b=>b.sheet===sh).forEach(b=>{const want=g[sh].id(b.rec).map(normK),hits=[];col.forEach((row,i)=>{if(want.every((w,k)=>normK(row[k])===w))hits.push(i+g[sh].start)});
+      if(hits.length!==1){S._stale=true;throw new Error(`The sheet was re-sorted, so ${b.rec.name||'that row'} couldn't be saved safely. The page is reloading. Enter it again.`)}
+      moved[sh+'|'+b.r]=hits[0];b.rec.row=hits[0]})}
+  S._stale=true;
+  return data.map(d=>{const x=parseRange(d.range),nr=moved[x.sheet+'|'+x.r];if(!nr)return d;return {...d,range:d.range.replace(/(\d+)(:[A-Z]+)(\d+)$/,(m,a,b,c)=>nr+b+nr).replace(/^(.*![A-Z]+)(\d+)$/,(m,a)=>a+nr)}});
 }
 const safeV=v=>typeof v==='string'&&/^[=+\-@]/.test(v)&&!/^[-+]?\d+(\.\d+)?$/.test(v)?"'"+v:v;
 /* add rows at the end: Google picks the row, so two people saving at once never land on the same row */
 async function appendRows(range,rows,opt={}){rows=rows.map(r=>r.map(safeV));if(PREVIEW)return 0;
-const j=await api('/values/'+encodeURIComponent(range)+':append?valueInputOption=USER_ENTERED&insertDataOption=OVERWRITE',{method:'POST',body:JSON.stringify({values:rows})});
-const m=String(j.updates&&j.updates.updatedRange||'').match(/!([A-Z]+)(\d+)/);if(!m)throw new Error('Google did not say where the new row went');const r0=+m[2];
-if(opt.log!==false&&!LOGSKIP.test(range)){try{const sp=range.match(/^(.*)!/)[1],sheet=sp.replace(/^'|'$/g,''),hr=HEADROW[sheet]||1,[hd]=await batchGet([`${sp}!${hr}:${hr}`]);
-await logChanges(rows.map((v,i)=>({range:`${sp}!${m[1]}${r0+i}`,values:[v]})),{vals:[],heads:{[sheet]:(hd||[])[0]||[]}})}catch(e){}}
-return r0}
+  const j=await api('/values/'+encodeURIComponent(range)+':append?valueInputOption=USER_ENTERED&insertDataOption=OVERWRITE',{method:'POST',body:JSON.stringify({values:rows})});
+  const m=String(j.updates&&j.updates.updatedRange||'').match(/!([A-Z]+)(\d+)/);if(!m)throw new Error('Google did not say where the new row went');const r0=+m[2];
+  if(opt.log!==false&&!LOGSKIP.test(range)){try{const sp=range.match(/^(.*)!/)[1],sheet=sp.replace(/^'|'$/g,''),hr=HEADROW[sheet]||1,[hd]=await batchGet([`${sp}!${hr}:${hr}`]);
+    await logChanges(rows.map((v,i)=>({range:`${sp}!${m[1]}${r0+i}`,values:[v]})),{vals:[],heads:{[sheet]:(hd||[])[0]||[]}})}catch(e){}}
+  return r0}
 async function write(data,opt={}){
-if(PREVIEW)return;
-data=data.map(d=>({...d,values:d.values.map(r=>r.map(safeV))}));
-try{data=await guardRows(data)}catch(e){setTimeout(()=>loadAll(),300);throw e}
-if(S._stale){S._stale=false;setTimeout(()=>{toast('The sheet was re-sorted. Refreshing so every row lines up.');loadAll()},1500)}
-const rs=opt.log===false?[]:data.filter(d=>!LOGSKIP.test(d.range));
-let before=null;
-if(rs.length){try{const sh=[...new Set(rs.map(d=>parseRange(d.range).sheet))];
-const got=await batchGet([...rs.map(d=>d.range),...sh.map(x=>`'${x}'!${HEADROW[x]||1}:${HEADROW[x]||1}`)]);
-before={vals:got.slice(0,rs.length),heads:Object.fromEntries(sh.map((x,i)=>[x,(got[rs.length+i]||[])[0]||[]]))}}catch(e){before=null}}
-await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data})});
-if(before)logChanges(rs,before).catch(()=>{});
+  if(PREVIEW)return;
+  data=data.map(d=>({...d,values:d.values.map(r=>r.map(safeV))}));
+  try{data=await guardRows(data)}catch(e){setTimeout(()=>loadAll(),300);throw e}
+  if(S._stale){S._stale=false;setTimeout(()=>{toast('The sheet was re-sorted. Refreshing so every row lines up.');loadAll()},1500)}
+  const rs=opt.log===false?[]:data.filter(d=>!LOGSKIP.test(d.range));
+  let before=null;
+  if(rs.length){try{const sh=[...new Set(rs.map(d=>parseRange(d.range).sheet))];
+    const got=await batchGet([...rs.map(d=>d.range),...sh.map(x=>`'${x}'!${HEADROW[x]||1}:${HEADROW[x]||1}`)]);
+    before={vals:got.slice(0,rs.length),heads:Object.fromEntries(sh.map((x,i)=>[x,(got[rs.length+i]||[])[0]||[]]))}}catch(e){before=null}}
+  await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data})});
+  if(before)logChanges(rs,before).catch(()=>{});
 }
 /* ===== Approvals: past days and name changes ===== */
 const jp=v=>{try{return JSON.parse(v||'{}')}catch(e){return {}}};
@@ -116,122 +116,122 @@ function attDue(date){const d=pd(date);if(!d)return 0;const x=new Date(d);x.setD
 function attLocked(date){return !canSkipAppr()&&Date.now()>attDue(date)}
 function pendFor(type,key){return (S.appr||[]).find(x=>x.status==='Pending'&&x.type===type&&x.key===key)}
 async function askAppr(type,key,from,to){const mine=(S.appr||[]).find(x=>x.status==='Pending'&&x.type===type&&x.key===key&&x.by===me),when=new Date().toLocaleString('en-US');
-if(mine){mine.to=to;mine.at=when;if(!PREVIEW)await write([{range:`Approvals!E${mine.row}:G${mine.row}`,values:[[JSON.stringify(to),me,when]]}],{log:false});return mine}
-const x={id:'A-'+Date.now().toString(36),type,key,from,to,by:me,at:when,status:'Pending',dby:'',dat:''};
-x.row=PREVIEW?Math.max(1,...(S.appr||[]).map(y=>y.row))+1:await appendRows('Approvals!A:J',[[x.id,type,key,JSON.stringify(from),JSON.stringify(to),me,when,'Pending','','']],{log:false});
-(S.appr=S.appr||[]).push(x);return x}
+  if(mine){mine.to=to;mine.at=when;if(!PREVIEW)await write([{range:`Approvals!E${mine.row}:G${mine.row}`,values:[[JSON.stringify(to),me,when]]}],{log:false});return mine}
+  const x={id:'A-'+Date.now().toString(36),type,key,from,to,by:me,at:when,status:'Pending',dby:'',dat:''};
+  x.row=PREVIEW?Math.max(1,...(S.appr||[]).map(y=>y.row))+1:await appendRows('Approvals!A:J',[[x.id,type,key,JSON.stringify(from),JSON.stringify(to),me,when,'Pending','','']],{log:false});
+  (S.appr=S.appr||[]).push(x);return x}
 async function applyAtt(name,date,to,by){let a=S.att.find(x=>x.name===name&&x.date===date);if(!a&&!S.archLoaded&&pd(date)<archCut()){await loadArchive();a=S.att.find(x=>x.name===name&&x.date===date)}
-if(!a){const r=PREVIEW?Math.max(2,...S.att.map(x=>x.row))+1:await appendRows('Attendance!A3:B',[[date,name]]);a={row:r,date,name,code:'',min:'',exc:false,doc:false,note:'',by:''};S.att.push(a)}
-const was=a.code;Object.assign(a,{code:to.code,min:to.code==='Late'?to.min:'',exc:!!to.exc,doc:!!to.doc,note:to.note||'',by});
-await write([{range:`${attSheet(a)}!E${a.row}:J${a.row}`,values:[[a.code,a.min,a.exc,a.doc,a.note,by]]}]);a._o=snap(a);
-if(to.why){const ir=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[date,name]]),wtxt=`${to.why}: ${to.what} (lost: 1 day) - taken by ${by}`;
-await write([{range:`'Driver Issues'!D${ir}:I${ir}`,values:[['Compliance',wtxt,'','','Closed',date]]}]);S.issues.push({row:ir,date,name,type:'Compliance',what:wtxt,action:'',mgr:'',open:'Closed',closed:date})}
-if(a.code==='Terminated'&&was!=='Terminated')await termFromAtt(a,true);return a}
+  if(!a){const r=PREVIEW?Math.max(2,...S.att.map(x=>x.row))+1:await appendRows('Attendance!A3:B',[[date,name]]);a={row:r,date,name,code:'',min:'',exc:false,doc:false,note:'',by:''};S.att.push(a)}
+  const was=a.code;Object.assign(a,{code:to.code,min:to.code==='Late'?to.min:'',exc:!!to.exc,doc:!!to.doc,note:to.note||'',by});
+  await write([{range:`${attSheet(a)}!E${a.row}:J${a.row}`,values:[[a.code,a.min,a.exc,a.doc,a.note,by]]}]);a._o=snap(a);
+  if(to.why){const ir=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[date,name]]),wtxt=`${to.why}: ${to.what} (lost: 1 day) - taken by ${by}`;
+    await write([{range:`'Driver Issues'!D${ir}:I${ir}`,values:[['Compliance',wtxt,'','','Closed',date]]}]);S.issues.push({row:ir,date,name,type:'Compliance',what:wtxt,action:'',mgr:'',open:'Closed',closed:date})}
+  if(a.code==='Terminated'&&was!=='Terminated')await termFromAtt(a,true);return a}
 /* rename a person everywhere their name is stored */
 async function renameEverywhere(from,to){if(PREVIEW){S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;return 0}
-const [pc,ac,arc,ic,nc,oc]=await batchGet(['People!B2:B','Attendance!B3:B',"'Attendance Archive'!B3:B","'Driver Issues'!B2:B",'Incoming!B2:B','Settings!H2:H300']);
-const data=[],hit=(col,start,sh,c)=>(col||[]).forEach((r,i)=>{if(String(r[0]||'')===from)data.push({range:`${sh}!${c}${i+start}`,values:[[to]]})});
-hit(pc,2,'People','B');hit(ac,3,'Attendance','B');hit(arc,3,"'Attendance Archive'",'B');hit(ic,2,"'Driver Issues'",'B');hit(nc,2,'Incoming','B');hit(oc,2,'Settings','H');
-if(data.length)await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
-const when=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
-try{await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:[[when,me||'','People',to,'Name (changed everywhere: '+data.length+' cells)',from,to]]})})}catch(e){}
-S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});S.inc&&S.inc.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;
-const lo=from.toLowerCase();if(S.overrides&&S.overrides[lo]){S.overrides[to.toLowerCase()]={...S.overrides[lo],name:to};delete S.overrides[lo]}if(view.who===from)view.who=to;return data.length}
+  const [pc,ac,arc,ic,nc,oc]=await batchGet(['People!B2:B','Attendance!B3:B',"'Attendance Archive'!B3:B","'Driver Issues'!B2:B",'Incoming!B2:B','Settings!H2:H300']);
+  const data=[],hit=(col,start,sh,c)=>(col||[]).forEach((r,i)=>{if(String(r[0]||'')===from)data.push({range:`${sh}!${c}${i+start}`,values:[[to]]})});
+  hit(pc,2,'People','B');hit(ac,3,'Attendance','B');hit(arc,3,"'Attendance Archive'",'B');hit(ic,2,"'Driver Issues'",'B');hit(nc,2,'Incoming','B');hit(oc,2,'Settings','H');
+  if(data.length)await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
+  const when=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+  try{await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:[[when,me||'','People',to,'Name (changed everywhere: '+data.length+' cells)',from,to]]})})}catch(e){}
+  S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});S.inc&&S.inc.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;
+  const lo=from.toLowerCase();if(S.overrides&&S.overrides[lo]){S.overrides[to.toLowerCase()]={...S.overrides[lo],name:to};delete S.overrides[lo]}if(view.who===from)view.who=to;return data.length}
 async function decideAppr(id,ok){const x=(S.appr||[]).find(y=>y.id===id);if(!x||x.status!=='Pending'||!isAdmin())return;const by=(x.by||'').split('@')[0];
-try{if(ok){if(x.type==='att'){const [d,...n]=x.key.split('|');await applyAtt(n.join('|'),d,x.to,by+' (ok by '+String(me).split('@')[0]+')')}
-else if(x.type==='rename'){if(S.people.some(p=>p.name.toLowerCase()===String(x.to.name).toLowerCase()))throw new Error(x.to.name+' is already on People');await renameEverywhere(x.from.name,x.to.name)}}
-const when=new Date().toLocaleString('en-US');x.status=ok?'Approved':'Rejected';x.dby=me;x.dat=when;
-if(!PREVIEW)await write([{range:`Approvals!H${x.row}:J${x.row}`,values:[[x.status,me,when]]}],{log:false});toast(ok?'Approved and saved':'Rejected');render()}
-catch(e){toast('Not done: '+e.message)}}
+  try{if(ok){if(x.type==='att'){const [d,...n]=x.key.split('|');await applyAtt(n.join('|'),d,x.to,by+' (ok by '+String(me).split('@')[0]+')')}
+      else if(x.type==='rename'){if(S.people.some(p=>p.name.toLowerCase()===String(x.to.name).toLowerCase()))throw new Error(x.to.name+' is already on People');await renameEverywhere(x.from.name,x.to.name)}}
+    const when=new Date().toLocaleString('en-US');x.status=ok?'Approved':'Rejected';x.dby=me;x.dat=when;
+    if(!PREVIEW)await write([{range:`Approvals!H${x.row}:J${x.row}`,values:[[x.status,me,when]]}],{log:false});toast(ok?'Approved and saved':'Rejected');render()}
+  catch(e){toast('Not done: '+e.message)}}
 function apprText(x){if(x.type==='rename')return `Change name <b>${esc(x.from.name)}</b> → <b>${esc(x.to.name)}</b>`;
-const [d,...n]=x.key.split('|'),f=x.from||{},t=x.to||{},c=o=>(o.code||'blank')+(o.code==='Late'&&o.min?` (${o.min} min)`:'')+(o.exc?', excused':'')+(o.doc?', Dr note':'');
-return `<b>${esc(n.join('|'))}</b> · ${esc(d)}: ${esc(c(f))} → <b>${esc(c(t))}</b>${(t.note||'')!==(f.note||'')?`<br><span class="sub" style="margin:0">Note: ${esc(t.note||'(blank)')}</span>`:''}${t.why?`<br><span class="sub" style="margin:0">Take compliance: ${esc(t.why)}, ${esc(t.what)}</span>`:''}`}
+  const [d,...n]=x.key.split('|'),f=x.from||{},t=x.to||{},c=o=>(o.code||'blank')+(o.code==='Late'&&o.min?` (${o.min} min)`:'')+(o.exc?', excused':'')+(o.doc?', Dr note':'');
+  return `<b>${esc(n.join('|'))}</b> · ${esc(d)}: ${esc(c(f))} → <b>${esc(c(t))}</b>${(t.note||'')!==(f.note||'')?`<br><span class="sub" style="margin:0">Note: ${esc(t.note||'(blank)')}</span>`:''}${t.why?`<br><span class="sub" style="margin:0">Take compliance: ${esc(t.why)}, ${esc(t.what)}</span>`:''}`}
 function apprCard(){const L=(S.appr||[]).filter(x=>x.status==='Pending');if(!L.length||!isAdmin())return '';
-return `<div class="card spad" style="border-left:5px solid var(--gold)"><h2 class="sh">Waiting for your approval <span class="pill">${L.length}</span></h2><p class="sub" style="margin:0 0 8px">Changes to closed days and name changes. Nothing changes until you approve.</p>
-<div class="scroll"><table class="t"><thead><tr><th>Change</th><th>Asked by</th><th>When</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${apprText(x)}</td><td>${esc(String(x.by).split('@')[0])}</td><td style="white-space:nowrap">${esc(x.at)}</td><td style="white-space:nowrap;text-align:right"><button class="btn red sm" data-appr="${esc(x.id)}" data-ok="1">Approve</button> <button class="btn ghost sm" data-appr="${esc(x.id)}" data-ok="0">Reject</button></td></tr>`).join('')}</tbody></table></div></div>`}
+  return `<div class="card spad" style="border-left:5px solid var(--gold)"><h2 class="sh">Waiting for your approval <span class="pill">${L.length}</span></h2><p class="sub" style="margin:0 0 8px">Changes to closed days and name changes. Nothing changes until you approve.</p>
+  <div class="scroll"><table class="t"><thead><tr><th>Change</th><th>Asked by</th><th>When</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${apprText(x)}</td><td>${esc(String(x.by).split('@')[0])}</td><td style="white-space:nowrap">${esc(x.at)}</td><td style="white-space:nowrap;text-align:right"><button class="btn red sm" data-appr="${esc(x.id)}" data-ok="1">Approve</button> <button class="btn ghost sm" data-appr="${esc(x.id)}" data-ok="0">Reject</button></td></tr>`).join('')}</tbody></table></div></div>`}
 /* ===== Attendance archive: older than 90 days lives on its own tab ===== */
 const ARCH_DAYS=90;
 function archCut(){const d=pd(todayStr());d.setDate(d.getDate()-ARCH_DAYS);return d}
 async function loadArchive(){if(S.archLoaded||S.archBusy)return;S.archBusy=true;
-try{if(!PREVIEW){const [v]=await batchGet(["'Attendance Archive'!A3:J"]);S.att=S.att.filter(a=>!a.arch);(v||[]).forEach((r,ix)=>{if(!r[1])return;const a={row:ix+3,arch:true,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''};a._o=snap(a);S.att.push(a)})}
-S.archLoaded=true}catch(e){S.archErr=e.message}finally{S.archBusy=false}
-if(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;render()}
+  try{if(!PREVIEW){const [v]=await batchGet(["'Attendance Archive'!A3:J"]);S.att=S.att.filter(a=>!a.arch);(v||[]).forEach((r,ix)=>{if(!r[1])return;const a={row:ix+3,arch:true,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''};a._o=snap(a);S.att.push(a)})}
+    S.archLoaded=true}catch(e){S.archErr=e.message}finally{S.archBusy=false}
+  if(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;render()}
 async function archiveNow(){if(!isAdmin()||PREVIEW)return;const cut=archCut();
-const [rows]=await batchGet(['Attendance!A3:J']);const old=[];(rows||[]).forEach((r,i)=>{const d=pd(String(r[0]||''));if(r[1]&&d&&d<cut)old.push({r:i+3,v:r})});
-if(!old.length){toast('Nothing older than '+ARCH_DAYS+' days to archive.');return}
-if(!confirm(`Move ${old.length} attendance rows older than ${fd(cut)} to the Attendance Archive tab? They stay in pay, points and Driver Lookup.`))return;
-const r0=await appendRows("'Attendance Archive'!A3:B",old.map(x=>[x.v[0],x.v[1]]),{log:false});
-const ef=old.map((x,i)=>({range:`'Attendance Archive'!E${r0+i}:J${r0+i}`,values:[[x.v[4]??'',x.v[5]??'',b(x.v[6]),b(x.v[7]),x.v[8]??'',x.v[9]??'']]}));
-for(let i=0;i<ef.length;i+=500)await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data:ef.slice(i,i+500).map(d=>({...d,values:d.values.map(r=>r.map(safeV))}))})});
-const ss=await api('?fields=sheets(properties(sheetId,title))'),sid=ss.sheets.find(x=>x.properties.title==='Attendance').properties.sheetId;
-const rs=old.map(x=>x.r).sort((a,b)=>b-a),grp=[];rs.forEach(r=>{const g=grp[grp.length-1];if(g&&g.s===r+1)g.s=r;else grp.push({s:r,e:r})});
-await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:grp.map(g=>({deleteDimension:{range:{sheetId:sid,dimension:'ROWS',startIndex:g.s-1,endIndex:g.e}}}))})});
-try{await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:[[new Date().toLocaleString('en-US'),me,'Attendance','Archive','Moved rows older than '+fd(cut),String(old.length)+' rows','Attendance Archive']]})})}catch(e){}
-toast(old.length+' rows archived');loadAll()}
+  const [rows]=await batchGet(['Attendance!A3:J']);const old=[];(rows||[]).forEach((r,i)=>{const d=pd(String(r[0]||''));if(r[1]&&d&&d<cut)old.push({r:i+3,v:r})});
+  if(!old.length){toast('Nothing older than '+ARCH_DAYS+' days to archive.');return}
+  if(!confirm(`Move ${old.length} attendance rows older than ${fd(cut)} to the Attendance Archive tab? They stay in pay, points and Driver Lookup.`))return;
+  const r0=await appendRows("'Attendance Archive'!A3:B",old.map(x=>[x.v[0],x.v[1]]),{log:false});
+  const ef=old.map((x,i)=>({range:`'Attendance Archive'!E${r0+i}:J${r0+i}`,values:[[x.v[4]??'',x.v[5]??'',b(x.v[6]),b(x.v[7]),x.v[8]??'',x.v[9]??'']]}));
+  for(let i=0;i<ef.length;i+=500)await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data:ef.slice(i,i+500).map(d=>({...d,values:d.values.map(r=>r.map(safeV))}))})});
+  const ss=await api('?fields=sheets(properties(sheetId,title))'),sid=ss.sheets.find(x=>x.properties.title==='Attendance').properties.sheetId;
+  const rs=old.map(x=>x.r).sort((a,b)=>b-a),grp=[];rs.forEach(r=>{const g=grp[grp.length-1];if(g&&g.s===r+1)g.s=r;else grp.push({s:r,e:r})});
+  await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:grp.map(g=>({deleteDimension:{range:{sheetId:sid,dimension:'ROWS',startIndex:g.s-1,endIndex:g.e}}}))})});
+  try{await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:[[new Date().toLocaleString('en-US'),me,'Attendance','Archive','Moved rows older than '+fd(cut),String(old.length)+' rows','Attendance Archive']]})})}catch(e){}
+  toast(old.length+' rows archived');loadAll()}
 /* ===== Change history ===== */
 const HEADROW={Attendance:2,'Attendance Archive':2};
 function colNum(c){return c.split('').reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0)}
 function parseRange(r){const m=String(r).match(/^(.*)!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/);return {sheet:m[1].replace(/^'|'$/g,''),c:colNum(m[2]),r:+m[3]}}
 function normV(v){let x=v===true?'TRUE':v===false?'FALSE':String(v??'');x=x.replace(/^'/,'').trim();if(/^(true|false)$/i.test(x))x=x.toUpperCase();return x}
 function recordOf(sheet,row,cells){
-if(sheet==='People'){const p=S.people.find(x=>x.row===row);return p?p.name:(cells[2]||'')}
-if(sheet==='Attendance'||sheet==='Attendance Archive'){const ar=sheet!=='Attendance',a=S.att.find(x=>x.row===row&&!!x.arch===ar);return a?`${a.name} (${a.date})`:[cells[2],cells[1]?'('+cells[1]+')':''].join(' ').trim()}
-if(sheet==='Driver Issues'){const i=S.issues.find(x=>x.row===row);return i?`${i.name} (${i.date})`:[cells[2],cells[1]?'('+cells[1]+')':''].join(' ').trim()}
-return sheet+' row '+row}
+  if(sheet==='People'){const p=S.people.find(x=>x.row===row);return p?p.name:(cells[2]||'')}
+  if(sheet==='Attendance'||sheet==='Attendance Archive'){const ar=sheet!=='Attendance',a=S.att.find(x=>x.row===row&&!!x.arch===ar);return a?`${a.name} (${a.date})`:[cells[2],cells[1]?'('+cells[1]+')':''].join(' ').trim()}
+  if(sheet==='Driver Issues'){const i=S.issues.find(x=>x.row===row);return i?`${i.name} (${i.date})`:[cells[2],cells[1]?'('+cells[1]+')':''].join(' ').trim()}
+  return sheet+' row '+row}
 async function logChanges(rs,before){
-const when=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}),who=me||'';
-const out=[];
-rs.forEach((d,i)=>{const {sheet,c,r}=parseRange(d.range),old=before.vals[i]||[],head=before.heads[sheet]||[];
-d.values.forEach((row,ri)=>{const cells={};row.forEach((v,ci)=>cells[c+ci]=normV(v));
-const rec=recordOf(sheet,r+ri,cells)||(sheet==='Settings'||sheet==='Lists'?(normV((old[ri]||[])[0])||cells[c]||''):'');
-row.forEach((v,ci)=>{const nv=normV(v),ov=normV((old[ri]||[])[ci]);if(nv===ov||(['','FALSE'].includes(nv)&&['','FALSE'].includes(ov)))return;
-const col=c+ci;if(sheet==='People'&&col===28)return; // internal key
-out.push([when,who,sheet,rec,String(head[col-1]||'Column '+col),ov,nv])})})});
-if(!out.length)return;
-await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:out})});
-if(S.log)S.log.push(...out.map(x=>({when:x[0],who:x[1],sheet:x[2],rec:x[3],field:x[4],was:x[5],now:x[6]})));
+  const when=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}),who=me||'';
+  const out=[];
+  rs.forEach((d,i)=>{const {sheet,c,r}=parseRange(d.range),old=before.vals[i]||[],head=before.heads[sheet]||[];
+    d.values.forEach((row,ri)=>{const cells={};row.forEach((v,ci)=>cells[c+ci]=normV(v));
+      const rec=recordOf(sheet,r+ri,cells)||(sheet==='Settings'||sheet==='Lists'?(normV((old[ri]||[])[0])||cells[c]||''):'');
+      row.forEach((v,ci)=>{const nv=normV(v),ov=normV((old[ri]||[])[ci]);if(nv===ov||(['','FALSE'].includes(nv)&&['','FALSE'].includes(ov)))return;
+        const col=c+ci;if(sheet==='People'&&col===28)return; // internal key
+        out.push([when,who,sheet,rec,String(head[col-1]||'Column '+col),ov,nv])})})});
+  if(!out.length)return;
+  await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:out})});
+  if(S.log)S.log.push(...out.map(x=>({when:x[0],who:x[1],sheet:x[2],rec:x[3],field:x[4],was:x[5],now:x[6]})));
 }
 async function loadLog(){if(PREVIEW){S.log=S.log||[];return}
-const [v]=await batchGet(["'Change Log'!A2:G"]);S.log=(v||[]).map(x=>({when:String(x[0]||''),who:x[1]||'',sheet:x[2]||'',rec:x[3]||'',field:x[4]||'',was:String(x[5]??''),now:String(x[6]??'')}))}
+  const [v]=await batchGet(["'Change Log'!A2:G"]);S.log=(v||[]).map(x=>({when:String(x[0]||''),who:x[1]||'',sheet:x[2]||'',rec:x[3]||'',field:x[4]||'',was:String(x[5]??''),now:String(x[6]??'')}))}
 function logTable(list,showRec){return `<div class="scroll"><table class="t"><thead><tr><th>When</th><th>Changed by</th>${showRec?'<th>Record</th>':''}<th>What</th><th>Was</th><th>Now</th></tr></thead><tbody>
-${list.map(x=>`<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(String(x.who).split('@')[0])}</td>${showRec?`<td>${esc(x.rec)}</td>`:''}<td>${esc(x.sheet==='People'?x.field:x.sheet+': '+x.field)}</td><td class="nt" style="color:var(--mute)">${esc(x.was)||'<i>blank</i>'}</td><td class="nt"><b>${esc(x.now)||'<i>blank</i>'}</b></td></tr>`).join('')||`<tr><td colspan="${showRec?6:5}" class="empty">No changes recorded yet. Changes are recorded from Dec 14, 2026 on.</td></tr>`}</tbody></table></div>`}
+  ${list.map(x=>`<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(String(x.who).split('@')[0])}</td>${showRec?`<td>${esc(x.rec)}</td>`:''}<td>${esc(x.sheet==='People'?x.field:x.sheet+': '+x.field)}</td><td class="nt" style="color:var(--mute)">${esc(x.was)||'<i>blank</i>'}</td><td class="nt"><b>${esc(x.now)||'<i>blank</i>'}</b></td></tr>`).join('')||`<tr><td colspan="${showRec?6:5}" class="empty">No changes recorded yet. Changes are recorded from Dec 14, 2026 on.</td></tr>`}</tbody></table></div>`}
 
 /* ===== Load ===== */
 async function loadAll(){
-banner('Loading…');
-try{
-const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AF','Attendance!A3:J',"'Driver Issues'!A2:I",'Lists!A1:V30','Settings!A2:B20','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:M500','Approvals!A2:K3000']);
-S.appr=(ap||[]).map((r,ix)=>({row:ix+2,id:r[0]||'',type:r[1]||'',key:r[2]||'',from:jp(r[3]),to:jp(r[4]),by:r[5]||'',at:String(r[6]||''),status:r[7]||'',dby:r[8]||'',dat:String(r[9]||''),note:r[10]||''})).filter(x=>x.id);S.archLoaded=false;S.archBusy=false;
-S.inc=(inc||[]).map((r,ix)=>({row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||'')})).filter(x=>x.name);
-takeSharedRoutes(rt);
-S.cfg={};(x||[]).forEach(r=>{if(r[0])S.cfg[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()});
-S.rates={};(pr||[]).forEach(r=>{if(r[0])S.rates[String(r[0]).trim().toLowerCase()]={label:String(r[0]).trim(),base:num(r[1]),comp:num(r[2])}});
-S.overrides={};(ov||[]).forEach(r=>{if(r[0])S.overrides[String(r[0]).trim().toLowerCase()]={name:String(r[0]).trim(),base:num(r[1]),comp:num(r[2]),note:r[3]||''}});
-S.people=p.filter(r=>r[1]).map((r,ix)=>rowToPerson(r,ix+2));
-S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},1500);
-S.issues=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||'')})).filter(x=>x.name);
-S.lists=parseLists(l);S.lists.raw=l;
-if(view.tab==='settings'&&!isAdmin())view.tab='att';
-banner('');
-if(ROSTER_PG.some(canTab))await ensureToday();
-render();
-}catch(e){banner('Could not load the sheet: '+e.message,true)}
+  banner('Loading…');
+  try{
+    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AF','Attendance!A3:J',"'Driver Issues'!A2:I",'Lists!A1:V30','Settings!A2:B20','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:M500','Approvals!A2:K3000']);
+    S.appr=(ap||[]).map((r,ix)=>({row:ix+2,id:r[0]||'',type:r[1]||'',key:r[2]||'',from:jp(r[3]),to:jp(r[4]),by:r[5]||'',at:String(r[6]||''),status:r[7]||'',dby:r[8]||'',dat:String(r[9]||''),note:r[10]||''})).filter(x=>x.id);S.archLoaded=false;S.archBusy=false;
+    S.inc=(inc||[]).map((r,ix)=>({row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||'')})).filter(x=>x.name);
+    takeSharedRoutes(rt);
+    S.cfg={};(x||[]).forEach(r=>{if(r[0])S.cfg[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()});
+    S.rates={};(pr||[]).forEach(r=>{if(r[0])S.rates[String(r[0]).trim().toLowerCase()]={label:String(r[0]).trim(),base:num(r[1]),comp:num(r[2])}});
+    S.overrides={};(ov||[]).forEach(r=>{if(r[0])S.overrides[String(r[0]).trim().toLowerCase()]={name:String(r[0]).trim(),base:num(r[1]),comp:num(r[2]),note:r[3]||''}});
+    S.people=p.filter(r=>r[1]).map((r,ix)=>rowToPerson(r,ix+2));
+    S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},1500);
+    S.issues=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||'')})).filter(x=>x.name);
+    S.lists=parseLists(l);S.lists.raw=l;
+    if(view.tab==='settings'&&!isAdmin())view.tab='att';
+    banner('');
+    if(ROSTER_PG.some(canTab))await ensureToday();
+    render();
+  }catch(e){banner('Could not load the sheet: '+e.message,true)}
 }
 function rowToPerson(r,row){
-const g=k=>r[k]??'';
-return {row,id:g(0),name:g(1),status:g(2),group:g(3),position:g(4),start:String(g(5)),via:g(6),empId:String(g(7)),login:g(8),hire:String(g(9)),term:String(g(10)),reason:g(11),rehire:b(g(12)),cdl:String(g(13)),dot:String(g(14)),daysOff:g(15),phone:g(16),email:g(17),ec:g(18),ecPhone:g(19),uniform:g(20),fuel:String(g(21)),samsara:b(g(22)),rp:b(g(23)),notes:g(25),review:g(26),key:g(27),work:g(28),keep:String(g(29)),cont:String(g(30)),offb:String(g(31))};
+  const g=k=>r[k]??'';
+  return {row,id:g(0),name:g(1),status:g(2),group:g(3),position:g(4),start:String(g(5)),via:g(6),empId:String(g(7)),login:g(8),hire:String(g(9)),term:String(g(10)),reason:g(11),rehire:b(g(12)),cdl:String(g(13)),dot:String(g(14)),daysOff:g(15),phone:g(16),email:g(17),ec:g(18),ecPhone:g(19),uniform:g(20),fuel:String(g(21)),samsara:b(g(22)),rp:b(g(23)),notes:g(25),review:g(26),key:g(27),work:g(28),keep:String(g(29)),cont:String(g(30)),offb:String(g(31))};
 }
 function parseLists(l){
-const col=c=>l.slice(1).map(r=>r[c]).filter(v=>v!==undefined&&v!=='');
-const codes={};l.slice(1).forEach(r=>{if(r[6])codes[r[6]]={worked:r[7]==='Yes',comp:r[8]==='Yes',train:r[9]==='Yes',pts:+r[10]||0}});
-const set={};l.slice(1).forEach(r=>{if(r[16])set[r[16]]=r[17]});
-const levels=l.slice(1).filter(r=>r[19]!==undefined&&r[19]!=='').map(r=>({from:+r[19],level:r[20],todo:r[21]}));
-return {status:col(0),group:col(1),position:col(2),start:col(3),via:col(4),reason:col(5),itype:col(11),action:col(12),oc:col(13),managers:col(14),codes,
-flat:+set['Daily flat pay']||1000/6,comp:+set['Daily compliance pay']||500/6,train:+set['Daily training pay']||150,flatCap:+set['Flat pay weekly cap']||1000,compCap:+set['Compliance pay weekly cap']||500,lookback:+set['Points look back (days)']||365,due:+set['Attendance due by (hour, 24h)']||10,levels};
+  const col=c=>l.slice(1).map(r=>r[c]).filter(v=>v!==undefined&&v!=='');
+  const codes={};l.slice(1).forEach(r=>{if(r[6])codes[r[6]]={worked:r[7]==='Yes',comp:r[8]==='Yes',train:r[9]==='Yes',pts:+r[10]||0}});
+  const set={};l.slice(1).forEach(r=>{if(r[16])set[r[16]]=r[17]});
+  const levels=l.slice(1).filter(r=>r[19]!==undefined&&r[19]!=='').map(r=>({from:+r[19],level:r[20],todo:r[21]}));
+  return {status:col(0),group:col(1),position:col(2),start:col(3),via:col(4),reason:col(5),itype:col(11),action:col(12),oc:col(13),managers:col(14),codes,
+    flat:+set['Daily flat pay']||1000/6,comp:+set['Daily compliance pay']||500/6,train:+set['Daily training pay']||150,flatCap:+set['Flat pay weekly cap']||1000,compCap:+set['Compliance pay weekly cap']||500,lookback:+set['Points look back (days)']||365,due:+set['Attendance due by (hour, 24h)']||10,levels};
 }
 
 /* Daily rows: every Active person gets a row for each day from the launch date (last 7 days at most).
-Day shift is off on Sunday; shuttles / night shift are off on Saturday (their row is the night that starts on that date). */
+   Day shift is off on Sunday; shuttles / night shift are off on Saturday (their row is the night that starts on that date). */
 function dayList(){const out=[],t=pd(todayStr()),l=pd(LAUNCH);for(let i=6;i>=0;i--){const d=new Date(t);d.setDate(d.getDate()-i);if(d>=l)out.push(d)}return out}
 const WORKC=['Routed','Available','Late','Training'];
 function isOffDay(name,date){const p=person(name),d=pd(date);return !!(p&&d&&(offByRule(p,d)||offByPerson(p,d)))}
@@ -239,47 +239,47 @@ function shiftStart(name,date){const p=person(name)||{},d=pd(date);if(!d)return 
 function notStarted(a){const s=shiftStart(a.name,a.date);return !!s&&Date.now()<s.getTime()-3600e3}
 function offOk(a,code){if(WORKC.includes(code)&&notStarted(a)&&!confirm(`${a.name}'s shift (${isNight(person(a.name)||{})?pd(a.date).toLocaleDateString('en-US',{weekday:'short'})+' night':a.date}) hasn't started yet. Mark ${code} anyway?`))return false;if(!WORKC.includes(code)||!isOffDay(a.name,a.date))return true;return confirm(`${a.name} is scheduled off on ${pd(a.date).toLocaleDateString('en-US',{weekday:'long'})} ${a.date}. Mark ${code} anyway?`)}
 function rowFor(p,d){const off=offByRule(p,d)||offByPerson(p,d),leave=p.status==='On leave';
-const code=off?'Scheduled Off':(leave?'FMLA':'');return {code,note:leave&&!off?'On leave':'',by:code?'Schedule':''}}
+  const code=off?'Scheduled Off':(leave?'FMLA':'');return {code,note:leave&&!off?'On leave':'',by:code?'Schedule':''}}
 async function ensureToday(){
-const days=dayList(); if(!days.length)return;
-// Rows already there but still blank on someone's day off: mark them off too
-const dset=new Set(days.map(fd)), fix=S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&(offByRule(person(a.name),pd(a.date))||offByPerson(person(a.name),pd(a.date))));
-if(fix.length){fix.forEach(a=>{a.code='Scheduled Off';a.by='Schedule'});
-if(!PREVIEW)await write(fix.map(a=>({range:`Attendance!E${a.row}:J${a.row}`,values:[['Scheduled Off','',a.exc,a.doc,a.note,'Schedule']]})),{log:false});}
-const act=S.people.filter(p=>p.status==='Active'||p.status==='On leave');
-const missing=have=>{const add=[];days.forEach(d=>{const ds=fd(d);act.forEach(p=>{if(!have.has(ds+'|'+p.name))add.push([d,p])})});return add};
-if(PREVIEW){let r=Math.max(2,...S.att.map(a=>a.row));missing(new Set(S.att.map(a=>a.date+'|'+a.name))).forEach(([d,p])=>{const x=rowFor(p,d);S.att.push({row:++r,date:fd(d),name:p.name,code:x.code,min:'',exc:false,doc:false,note:x.note,by:x.by})});return}
-if(!missing(new Set(S.att.map(a=>a.date+'|'+a.name))).length)return;
-const [fresh]=await batchGet(['Attendance!A3:B']); // re-read right before adding, in case someone else just did it
-const add=missing(new Set(fresh.map(r=>String(r[0])+'|'+r[1]))); if(!add.length)return loadAll();
-const r0=await appendRows('Attendance!A3:B',add.map(([d,p])=>[fd(d),p.name]),{log:false});
-const data=[];
-add.forEach(([d,p],i)=>{const r=r0+i,x=rowFor(p,d),ds=fd(d);
-data.push({range:`Attendance!E${r}:J${r}`,values:[[x.code,'',false,false,x.note,x.by]]});
-S.att.push({row:r,date:ds,name:p.name,code:x.code,min:'',exc:false,doc:false,note:x.note,by:x.by})});
-await write(data,{log:false});
-/* two people opening the hub at the same moment can both add the same day: keep the first copy, clear the rest */
-try{const [chk]=await batchGet(['Attendance!A3:B']);const seen=new Set(),dup=[];chk.forEach((rw,i)=>{if(!rw[1])return;const k=String(rw[0])+'|'+rw[1];if(seen.has(k)){if(i+3>=r0)dup.push(i+3)}else seen.add(k)});
-if(dup.length){await write(dup.flatMap(r=>[{range:`Attendance!A${r}:B${r}`,values:[['','']]},{range:`Attendance!E${r}:J${r}`,values:[['','','','','','']]}]),{log:false});S.att=S.att.filter(a=>!dup.includes(a.row))}}catch(e){}
-toast(add.length+' rows added');
+  const days=dayList(); if(!days.length)return;
+  // Rows already there but still blank on someone's day off: mark them off too
+  const dset=new Set(days.map(fd)), fix=S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&(offByRule(person(a.name),pd(a.date))||offByPerson(person(a.name),pd(a.date))));
+  if(fix.length){fix.forEach(a=>{a.code='Scheduled Off';a.by='Schedule'});
+    if(!PREVIEW)await write(fix.map(a=>({range:`Attendance!E${a.row}:J${a.row}`,values:[['Scheduled Off','',a.exc,a.doc,a.note,'Schedule']]})),{log:false});}
+  const act=S.people.filter(p=>p.status==='Active'||p.status==='On leave');
+  const missing=have=>{const add=[];days.forEach(d=>{const ds=fd(d);act.forEach(p=>{if(!have.has(ds+'|'+p.name))add.push([d,p])})});return add};
+  if(PREVIEW){let r=Math.max(2,...S.att.map(a=>a.row));missing(new Set(S.att.map(a=>a.date+'|'+a.name))).forEach(([d,p])=>{const x=rowFor(p,d);S.att.push({row:++r,date:fd(d),name:p.name,code:x.code,min:'',exc:false,doc:false,note:x.note,by:x.by})});return}
+  if(!missing(new Set(S.att.map(a=>a.date+'|'+a.name))).length)return;
+  const [fresh]=await batchGet(['Attendance!A3:B']); // re-read right before adding, in case someone else just did it
+  const add=missing(new Set(fresh.map(r=>String(r[0])+'|'+r[1]))); if(!add.length)return loadAll();
+  const r0=await appendRows('Attendance!A3:B',add.map(([d,p])=>[fd(d),p.name]),{log:false});
+  const data=[];
+  add.forEach(([d,p],i)=>{const r=r0+i,x=rowFor(p,d),ds=fd(d);
+    data.push({range:`Attendance!E${r}:J${r}`,values:[[x.code,'',false,false,x.note,x.by]]});
+    S.att.push({row:r,date:ds,name:p.name,code:x.code,min:'',exc:false,doc:false,note:x.note,by:x.by})});
+  await write(data,{log:false});
+  /* two people opening the hub at the same moment can both add the same day: keep the first copy, clear the rest */
+  try{const [chk]=await batchGet(['Attendance!A3:B']);const seen=new Set(),dup=[];chk.forEach((rw,i)=>{if(!rw[1])return;const k=String(rw[0])+'|'+rw[1];if(seen.has(k)){if(i+3>=r0)dup.push(i+3)}else seen.add(k)});
+    if(dup.length){await write(dup.flatMap(r=>[{range:`Attendance!A${r}:B${r}`,values:[['','']]},{range:`Attendance!E${r}:J${r}`,values:[['','','','','','']]}]),{log:false});S.att=S.att.filter(a=>!dup.includes(a.row))}}catch(e){}
+  toast(add.length+' rows added');
 }
 
 /* ===== Calculations ===== */
 function pointsFor(name,asOf=new Date()){
-const L=S.lists, from=new Date(asOf); from.setDate(from.getDate()-L.lookback);
-return S.att.filter(a=>a.name===name&&!a.exc).reduce((s,a)=>{const d=pd(a.date);return d&&d>=from&&d<=asOf?s+((L.codes[a.code]||{}).pts||0):s},0);
+  const L=S.lists, from=new Date(asOf); from.setDate(from.getDate()-L.lookback);
+  return S.att.filter(a=>a.name===name&&!a.exc).reduce((s,a)=>{const d=pd(a.date);return d&&d>=from&&d<=asOf?s+((L.codes[a.code]||{}).pts||0):s},0);
 }
 function levelFor(p){let r=S.lists.levels[0]||{level:'OK',todo:''};S.lists.levels.forEach(l=>{if(p>=l.from)r=l});return r}
 function payFor(name,weekEnd){
-const L=S.lists,end=pd(weekEnd),start=new Date(end);start.setDate(start.getDate()-6);
-const rows=S.att.filter(a=>{const d=pd(a.date);return a.name===name&&d&&d>=start&&d<=end});
-const c=k=>rows.filter(a=>(L.codes[a.code]||{})[k]).length;
-const worked=c('worked'),train=c('train'),compDays=c('comp');
-const lost=S.issues.filter(i=>{const d=pd(i.date);return i.name===name&&i.type==='Compliance'&&d&&d>=start&&d<=end}).length;
-const p=person(name)||{},estes=p.via==='Estes';
-const rt=rateFor(p);
-const flat=estes?Math.min(rt.base,worked*rt.base/6):0, comp=estes?Math.min(rt.comp,Math.max(0,compDays-lost)*rt.comp/6):0, tr=estes?train*L.train:0;
-return {name,group:p.group,position:p.position||'',via:p.via,worked,train,compDays,lost,flat,comp,tr,total:flat+comp+tr,blank:rows.filter(a=>!a.code&&!notStarted(a)).length};
+  const L=S.lists,end=pd(weekEnd),start=new Date(end);start.setDate(start.getDate()-6);
+  const rows=S.att.filter(a=>{const d=pd(a.date);return a.name===name&&d&&d>=start&&d<=end});
+  const c=k=>rows.filter(a=>(L.codes[a.code]||{})[k]).length;
+  const worked=c('worked'),train=c('train'),compDays=c('comp');
+  const lost=S.issues.filter(i=>{const d=pd(i.date);return i.name===name&&i.type==='Compliance'&&d&&d>=start&&d<=end}).length;
+  const p=person(name)||{},estes=p.via==='Estes';
+  const rt=rateFor(p);
+  const flat=estes?Math.min(rt.base,worked*rt.base/6):0, comp=estes?Math.min(rt.comp,Math.max(0,compDays-lost)*rt.comp/6):0, tr=estes?train*L.train:0;
+  return {name,group:p.group,position:p.position||'',via:p.via,worked,train,compDays,lost,flat,comp,tr,total:flat+comp+tr,blank:rows.filter(a=>!a.code&&!notStarted(a)).length};
 }
 const num=v=>+String(v??'').replace(/[$,\s]/g,'')||0;
 function rateFor(p){const o=(S.overrides||{})[String(p.name||'').trim().toLowerCase()];if(o)return o;const R=S.rates||{},k=String(p.position||'').trim().toLowerCase(),L=S.lists;return R[k]||R['default']||{base:L.flatCap,comp:L.compCap}}

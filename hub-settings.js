@@ -7,26 +7,26 @@ const HSTAGES=[['Removed',/\bREMOVED\b|Terminated in THD|removed from the accoun
 const hn=s=>String(s??'').replace(/_x000D_/g,' ').replace(/\s+/g,' ').trim();
 function hTitle(s){return s===s.toUpperCase()?s.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()):s}
 function hiresFromRows(rows){
-rows.sort((a,b)=>a.t.localeCompare(b.t));
-const th={},cur={};
-for(const r of rows){const s=r.s;if(!s.includes('640'))continue;
-const m2=s.match(/Contractor People Source\)\s*-\s*([^-]+?)\s*(-|$)/),m=s.match(/640[^()]*?\bUL\s+(.*?)\s*\(([^)]+)\)\s*(.*)$/);
-let name,pos,tail,via;
-if(m2){name=m2[1];pos='CDL FDC Flatbed';tail='FDC';via='People Source'}
-else if(m&&!/Contractor/.test(m[2])){name=m[2];pos=m[1];tail=m[3];via='Estes'}else continue;
-name=hTitle(hn(name));const subj=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').toLowerCase();
-const c=r.p.match(/Candidate:\s*([A-Za-z'.-]+(?:\s+[A-Za-z'.-]+){1,3}?)\s+(Phone|Email|Manager)\b/i);
-if(c&&hTitle(hn(c[1])).toLowerCase()!==name.toLowerCase())cur[subj]=hTitle(hn(c[1]));
-if(cur[subj])name=cur[subj];
-const t=th[name.toLowerCase()]||(th[name.toLowerCase()]={name,pos:hn(pos),tail:hn(tail),via,msgs:[]});t.msgs.push(r)}
-return Object.entries(th).map(([k,t])=>{const txt=t.msgs.map(x=>x.p).join(' ');let st='Applied';for(const[nm,re]of HSTAGES)if(re.test(txt)){st=nm;break}
-const P=t.pos.toUpperCase(),grp=P.includes('PRO HUB')?'ProHub':/\bDFS\b/i.test(t.tail)?'DFS':'FDC';
-const hp=P.includes('PRO HUB HELPER')?'ProHub Helper':P.includes('ADL DRIVER')?'ADL - Driver':P.includes('ADL HELPER')?'ADL - Helper':(P.includes('RELAY')&&grp==='FDC')?'Relay Driver':'Driver';
-let sd='';for(const x of t.msgs){const m=x.p.match(/Start Date:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i)||x.p.match(/start date for \w+ (\d{1,2}\/\d{1,2}\/\d{4})/i);if(m)sd=m[1]}
-return {key:k,name:t.name,epos:t.pos,group:grp,pos:hp,via:t.via,loc:t.tail.replace(/^(FDC|DFS)\s*/i,'').replace(/^[ ()]+|[ ()]+$/g,''),status:st,start:sd,last:t.msgs[t.msgs.length-1].t.slice(0,10)}})}
+  rows.sort((a,b)=>a.t.localeCompare(b.t));
+  const th={},cur={};
+  for(const r of rows){const s=r.s;if(!s.includes('640'))continue;
+    const m2=s.match(/Contractor People Source\)\s*-\s*([^-]+?)\s*(-|$)/),m=s.match(/640[^()]*?\bUL\s+(.*?)\s*\(([^)]+)\)\s*(.*)$/);
+    let name,pos,tail,via;
+    if(m2){name=m2[1];pos='CDL FDC Flatbed';tail='FDC';via='People Source'}
+    else if(m&&!/Contractor/.test(m[2])){name=m[2];pos=m[1];tail=m[3];via='Estes'}else continue;
+    name=hTitle(hn(name));const subj=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').toLowerCase();
+    const c=r.p.match(/Candidate:\s*([A-Za-z'.-]+(?:\s+[A-Za-z'.-]+){1,3}?)\s+(Phone|Email|Manager)\b/i);
+    if(c&&hTitle(hn(c[1])).toLowerCase()!==name.toLowerCase())cur[subj]=hTitle(hn(c[1]));
+    if(cur[subj])name=cur[subj];
+    const t=th[name.toLowerCase()]||(th[name.toLowerCase()]={name,pos:hn(pos),tail:hn(tail),via,msgs:[]});t.msgs.push(r)}
+  return Object.entries(th).map(([k,t])=>{const txt=t.msgs.map(x=>x.p).join(' ');let st='Applied';for(const[nm,re]of HSTAGES)if(re.test(txt)){st=nm;break}
+    const P=t.pos.toUpperCase(),grp=P.includes('PRO HUB')?'ProHub':/\bDFS\b/i.test(t.tail)?'DFS':'FDC';
+    const hp=P.includes('PRO HUB HELPER')?'ProHub Helper':P.includes('ADL DRIVER')?'ADL - Driver':P.includes('ADL HELPER')?'ADL - Helper':(P.includes('RELAY')&&grp==='FDC')?'Relay Driver':'Driver';
+    let sd='';for(const x of t.msgs){const m=x.p.match(/Start Date:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i)||x.p.match(/start date for \w+ (\d{1,2}\/\d{1,2}\/\d{4})/i);if(m)sd=m[1]}
+    return {key:k,name:t.name,epos:t.pos,group:grp,pos:hp,via:t.via,loc:t.tail.replace(/^(FDC|DFS)\s*/i,'').replace(/^[ ()]+|[ ()]+$/g,''),status:st,start:sd,last:t.msgs[t.msgs.length-1].t.slice(0,10)}})}
 async function hRows(file){await loadExcelJS();const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());const ws=wb.worksheets[0],out=[];
-ws.eachRow((row,i)=>{if(i<2)return;const v=j=>{const c=row.getCell(j).value;return c&&typeof c==='object'&&!(c instanceof Date)?(c.text||c.result||(c.richText||[]).map(x=>x.text).join('')||''):c};
-const tv=v(1),t=tv instanceof Date?tv.toISOString():hn(tv);out.push({t,s:hn(v(3)),p:hn(v(4))})});return out}
+  ws.eachRow((row,i)=>{if(i<2)return;const v=j=>{const c=row.getCell(j).value;return c&&typeof c==='object'&&!(c instanceof Date)?(c.text||c.result||(c.richText||[]).map(x=>x.text).join('')||''):c};
+    const tv=v(1),t=tv instanceof Date?tv.toISOString():hn(tv);out.push({t,s:hn(v(3)),p:hn(v(4))})});return out}
 const hIdb=()=>new Promise((ok,no)=>{const r=indexedDB.open('hub640',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function hGet(k){try{const d=await hIdb();return await new Promise(ok=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})}catch(e){return null}}
 async function hSet(k,v){try{const d=await hIdb();d.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch(e){}}
@@ -34,220 +34,220 @@ function hMonths(){const d=new Date(),f=x=>`EmailLog_${x.getFullYear()}-${String
 function hPickFiles(){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx';i.multiple=true;i.onchange=()=>ok([...i.files]);i.click()})}
 let hBusy=false;
 async function hireScan(pickNew){if(hBusy)return;hBusy=true;const st=document.getElementById('hireMsg');const say=m=>{if(st)st.textContent=m};
-try{let files=[];
-if(window.showDirectoryPicker){let dir=pickNew?null:await hGet('emaillogDir');
-if(dir&&(await dir.queryPermission({mode:'read'}))!=='granted'&&(await dir.requestPermission({mode:'read'}))!=='granted')dir=null;
-if(!dir){say('Pick your EmailLog folder in OneDrive…');dir=await window.showDirectoryPicker({id:'emaillog',mode:'read'});await hSet('emaillogDir',dir)}
-for(const n of hMonths()){try{files.push(await (await dir.getFileHandle(n)).getFile())}catch(e){}}
-if(!files.length)throw new Error(`No ${hMonths()[1]} in that folder. Click "Change folder" and pick EmailLog.`)}
-else{say('Pick this month\'s EmailLog file…');files=await hPickFiles();if(!files.length){say('');return}}
-say('Reading '+files.map(f=>f.name).join(' and ')+'…');let rows=[];for(const f of files)rows=rows.concat(await hRows(f));
-const found=hiresFromRows(rows);const inc=S.inc||(S.inc=[]);let next=inc.reduce((m,x)=>Math.max(m,x.row),1)+1,added=0,changed=0,back=0;const data=[];
-for(const h of found){const x=inc.find(y=>y.key===h.key||y.name.toLowerCase()===h.key);const vals=[h.key,h.name,h.epos,h.group,h.pos,h.via,h.loc,h.status,h.start,h.last];
-if(x){if(x.status!==h.status||x.start!==h.start||x.last!==h.last){Object.assign(x,{status:h.status,start:h.start,last:h.last});data.push({range:`Incoming!A${x.row}:J${x.row}`,values:[vals]});changed++}
-const wi=mdyIso(x.when);
-if((x.dec==='Not coming'||(x.dec==='Removed - checked'&&h.status!=='Removed'))&&wi&&h.last>wi){const d=`Back in process (was ${x.dec} ${x.when})`;Object.assign(x,{dec:d,by:'',when:''});data.push({range:`Incoming!K${x.row}:M${x.row}`,values:[[d,'','']]});back++}}
-else{inc.push({row:next,...h,dec:'',by:'',when:''});data.push({range:`Incoming!A${next}:J${next}`,values:[vals]});next++;added++}}
-if(data.length)await write(data);
-const t=new Date().toLocaleString();await hSet('hireLast',t);
-say(`Done ${t}: ${added} new, ${changed} updated${back?`, ${back} back in process`:''}, ${incReady().length} ready to add.`);toast(`Hiring emails checked: ${added} new, ${changed} updated${back?`, ${back} back`:''}`)}
-catch(e){say(e.name==='AbortError'?'Cancelled.':'Not done: '+e.message)}finally{hBusy=false}}
+  try{let files=[];
+    if(window.showDirectoryPicker){let dir=pickNew?null:await hGet('emaillogDir');
+      if(dir&&(await dir.queryPermission({mode:'read'}))!=='granted'&&(await dir.requestPermission({mode:'read'}))!=='granted')dir=null;
+      if(!dir){say('Pick your EmailLog folder in OneDrive…');dir=await window.showDirectoryPicker({id:'emaillog',mode:'read'});await hSet('emaillogDir',dir)}
+      for(const n of hMonths()){try{files.push(await (await dir.getFileHandle(n)).getFile())}catch(e){}}
+      if(!files.length)throw new Error(`No ${hMonths()[1]} in that folder. Click "Change folder" and pick EmailLog.`)}
+    else{say('Pick this month\'s EmailLog file…');files=await hPickFiles();if(!files.length){say('');return}}
+    say('Reading '+files.map(f=>f.name).join(' and ')+'…');let rows=[];for(const f of files)rows=rows.concat(await hRows(f));
+    const found=hiresFromRows(rows);const inc=S.inc||(S.inc=[]);let next=inc.reduce((m,x)=>Math.max(m,x.row),1)+1,added=0,changed=0,back=0;const data=[];
+    for(const h of found){const x=inc.find(y=>y.key===h.key||y.name.toLowerCase()===h.key);const vals=[h.key,h.name,h.epos,h.group,h.pos,h.via,h.loc,h.status,h.start,h.last];
+      if(x){if(x.status!==h.status||x.start!==h.start||x.last!==h.last){Object.assign(x,{status:h.status,start:h.start,last:h.last});data.push({range:`Incoming!A${x.row}:J${x.row}`,values:[vals]});changed++}
+        const wi=mdyIso(x.when);
+        if((x.dec==='Not coming'||(x.dec==='Removed - checked'&&h.status!=='Removed'))&&wi&&h.last>wi){const d=`Back in process (was ${x.dec} ${x.when})`;Object.assign(x,{dec:d,by:'',when:''});data.push({range:`Incoming!K${x.row}:M${x.row}`,values:[[d,'','']]});back++}}
+      else{inc.push({row:next,...h,dec:'',by:'',when:''});data.push({range:`Incoming!A${next}:J${next}`,values:[vals]});next++;added++}}
+    if(data.length)await write(data);
+    const t=new Date().toLocaleString();await hSet('hireLast',t);
+    say(`Done ${t}: ${added} new, ${changed} updated${back?`, ${back} back in process`:''}, ${incReady().length} ready to add.`);toast(`Hiring emails checked: ${added} new, ${changed} updated${back?`, ${back} back`:''}`)}
+  catch(e){say(e.name==='AbortError'?'Cancelled.':'Not done: '+e.message)}finally{hBusy=false}}
 function hireCard(){return `<div class="card spad"><h2 class="sh">Hiring emails</h2><p class="sub" style="margin:0 0 10px">Reads this month's and last month's EmailLog from your OneDrive and updates People → Incoming hires. Pick the EmailLog folder the first time on each computer; after that it's one click.</p>
-<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn red" data-act="hireScan">Check hiring emails</button>${window.showDirectoryPicker?'<button class="btn ghost" data-act="hireFolder">Change folder</button>':''}<span id="hireMsg" class="sub" style="margin:0"></span></div></div>`}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn red" data-act="hireScan">Check hiring emails</button>${window.showDirectoryPicker?'<button class="btn ghost" data-act="hireFolder">Change folder</button>':''}<span id="hireMsg" class="sub" style="margin:0"></span></div></div>`}
 function rSettings(){
-if(!isAdmin())return '<h1>Settings</h1><p class="sub">Only Dave and Erik can open settings.</p>';
-const L=S.lists,pos=['Default',...L.position.filter(p=>p!=='Default')];
-const rates=Object.entries(S.rates||{}).map(([k,v])=>({pos:v.label||k,base:v.base,comp:v.comp}));
-const ov=Object.values(S.overrides||{});
-const active=S.people.filter(p=>p.status==='Active').map(p=>p.name).sort();
-const sel=(opts,v,cls)=>`<select class="in ${cls}">${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
-const rateRow=r=>`<tr class="srow"><td>${sel(r.pos?pos:['',...pos],r.pos,'s-pos')}</td><td><span class="cur">$</span><input class="in s-base" inputmode="decimal" value="${esc(r.base)}"></td><td><span class="cur">$</span><input class="in s-comp" inputmode="decimal" value="${esc(r.comp)}"></td><td class="pday">${money((+r.base||0)/6)} / ${money((+r.comp||0)/6)}</td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
-const ovRow=o=>`<tr class="orow"><td>${sel(['',...active],o.name,'o-name')}</td><td><span class="cur">$</span><input class="in o-base" inputmode="decimal" value="${esc(o.base)}"></td><td><span class="cur">$</span><input class="in o-comp" inputmode="decimal" value="${esc(o.comp)}"></td><td><input class="in o-note" value="${esc(o.note||'')}" placeholder="Why"></td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
-const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??'';
-return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Pay changes apply to Weekly Pay and the export as soon as you save.</p>
-<div class="jump">${[['sHire','Hiring emails'],['sAcc','Who has access'],['sPages','Page access'],['sLog','Change log'],['sPay','Pay by position'],['sOv','Pay overrides'],['sOther','Other settings']].map(([i,t])=>`<a href="#${i}" data-jump="${i}">${t}</a>`).join('')}</div>
-<div id="sHire">${hireCard()}</div>
-<div id="sAcc">${accessCard()}</div>
-<div id="sPages">${pageCard()}</div>
-${apprCard()}<div class="card spad" id="sArch"><h2 class="sh">Attendance archive</h2><p class="sub" style="margin:0 0 10px">The hub loads the last ${ARCH_DAYS} days first so it opens fast. Older days move to the Attendance Archive tab. They still count for pay, points and Driver Lookup, and can still be edited (closed days go through approval). Run this about once a week.</p><button class="btn ghost" data-act="archiveNow">Archive days older than ${fd(archCut())}</button></div>
-<div class="card spad" id="sLog"><h2 class="sh">Change log</h2><p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Newest first.</p>
-${S.log&&!view.logHide?`<div class="bar" style="margin:0 0 8px"><input class="in" type="search" id="logQ" placeholder="Filter by name, manager or field" value="${esc(view.logq||'')}" style="width:280px"><button class="btn ghost sm" data-act="showHist">Refresh</button><button class="btn ghost sm" data-act="hideHist">Hide</button></div>${logTable(S.log.filter(x=>!view.logq||[x.who,x.rec,x.field,x.sheet,x.was,x.now].join(' ').toLowerCase().includes(view.logq.toLowerCase())).slice().reverse().slice(0,300),true)}`:'<button class="btn ghost" data-act="showHist">Show change log</button>'}</div>
-<div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
-<table class="t stab" id="rateTab"><thead><tr><th>Position</th><th>Weekly base</th><th>Weekly compliance</th><th>Per day</th><th></th></tr></thead><tbody>${rates.map(rateRow).join('')}</tbody></table>
-<button class="btn ghost sm" data-act="addRate">Add a position</button></div>
-<div class="card spad" id="sOv"><h2 class="sh">Driver pay override</h2><p class="sub" style="margin:0 0 10px">A different rate for one person. It replaces their position rate until you remove it.</p>
-<table class="t stab" id="ovTab"><thead><tr><th>Name</th><th>Weekly base</th><th>Weekly compliance</th><th>Note</th><th></th></tr></thead><tbody>${ov.map(ovRow).join('')||''}</tbody></table>
-<button class="btn ghost sm" data-act="addOv">Add a driver</button></div>
-<div class="card spad" id="sOther"><h2 class="sh">Other settings</h2>
-<div class="sgrid">
-<label>Training pay per day<span><span class="cur">$</span><input class="in" id="setTrain" inputmode="decimal" value="${esc(num(set('Daily training pay'))||150)}"></span></label>
-<label>Attendance due by (hour, 24h)<span><input class="in" id="setDue" inputmode="numeric" value="${esc(set('Attendance due by (hour, 24h)')||10)}"></span></label>
-<label>Points look back (days)<span><input class="in" id="setLook" inputmode="numeric" value="${esc(set('Points look back (days)')||365)}"></span></label>
-<label class="wide">Resource sheets folder<span><input class="in" id="setFolder" value="${esc((S.cfg&&S.cfg['resource folder'])||'')}" placeholder="Google Drive folder link"></span></label>
-</div></div>
-<div class="bar" style="justify-content:flex-end"><button class="btn red" data-act="saveSettings">Save settings</button></div>
-<template id="tplRate">${rateRow({pos:'',base:'',comp:''})}</template><template id="tplOv">${ovRow({name:'',base:'',comp:'',note:''})}</template>`;
+  if(!isAdmin())return '<h1>Settings</h1><p class="sub">Only Dave and Erik can open settings.</p>';
+  const L=S.lists,pos=['Default',...L.position.filter(p=>p!=='Default')];
+  const rates=Object.entries(S.rates||{}).map(([k,v])=>({pos:v.label||k,base:v.base,comp:v.comp}));
+  const ov=Object.values(S.overrides||{});
+  const active=S.people.filter(p=>p.status==='Active').map(p=>p.name).sort();
+  const sel=(opts,v,cls)=>`<select class="in ${cls}">${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  const rateRow=r=>`<tr class="srow"><td>${sel(r.pos?pos:['',...pos],r.pos,'s-pos')}</td><td><span class="cur">$</span><input class="in s-base" inputmode="decimal" value="${esc(r.base)}"></td><td><span class="cur">$</span><input class="in s-comp" inputmode="decimal" value="${esc(r.comp)}"></td><td class="pday">${money((+r.base||0)/6)} / ${money((+r.comp||0)/6)}</td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
+  const ovRow=o=>`<tr class="orow"><td>${sel(['',...active],o.name,'o-name')}</td><td><span class="cur">$</span><input class="in o-base" inputmode="decimal" value="${esc(o.base)}"></td><td><span class="cur">$</span><input class="in o-comp" inputmode="decimal" value="${esc(o.comp)}"></td><td><input class="in o-note" value="${esc(o.note||'')}" placeholder="Why"></td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
+  const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??'';
+  return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Pay changes apply to Weekly Pay and the export as soon as you save.</p>
+  <div class="jump">${[['sHire','Hiring emails'],['sAcc','Who has access'],['sPages','Page access'],['sLog','Change log'],['sPay','Pay by position'],['sOv','Pay overrides'],['sOther','Other settings']].map(([i,t])=>`<a href="#${i}" data-jump="${i}">${t}</a>`).join('')}</div>
+  <div id="sHire">${hireCard()}</div>
+  <div id="sAcc">${accessCard()}</div>
+  <div id="sPages">${pageCard()}</div>
+  ${apprCard()}<div class="card spad" id="sArch"><h2 class="sh">Attendance archive</h2><p class="sub" style="margin:0 0 10px">The hub loads the last ${ARCH_DAYS} days first so it opens fast. Older days move to the Attendance Archive tab. They still count for pay, points and Driver Lookup, and can still be edited (closed days go through approval). Run this about once a week.</p><button class="btn ghost" data-act="archiveNow">Archive days older than ${fd(archCut())}</button></div>
+  <div class="card spad" id="sLog"><h2 class="sh">Change log</h2><p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Newest first.</p>
+    ${S.log&&!view.logHide?`<div class="bar" style="margin:0 0 8px"><input class="in" type="search" id="logQ" placeholder="Filter by name, manager or field" value="${esc(view.logq||'')}" style="width:280px"><button class="btn ghost sm" data-act="showHist">Refresh</button><button class="btn ghost sm" data-act="hideHist">Hide</button></div>${logTable(S.log.filter(x=>!view.logq||[x.who,x.rec,x.field,x.sheet,x.was,x.now].join(' ').toLowerCase().includes(view.logq.toLowerCase())).slice().reverse().slice(0,300),true)}`:'<button class="btn ghost" data-act="showHist">Show change log</button>'}</div>
+  <div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
+    <table class="t stab" id="rateTab"><thead><tr><th>Position</th><th>Weekly base</th><th>Weekly compliance</th><th>Per day</th><th></th></tr></thead><tbody>${rates.map(rateRow).join('')}</tbody></table>
+    <button class="btn ghost sm" data-act="addRate">Add a position</button></div>
+  <div class="card spad" id="sOv"><h2 class="sh">Driver pay override</h2><p class="sub" style="margin:0 0 10px">A different rate for one person. It replaces their position rate until you remove it.</p>
+    <table class="t stab" id="ovTab"><thead><tr><th>Name</th><th>Weekly base</th><th>Weekly compliance</th><th>Note</th><th></th></tr></thead><tbody>${ov.map(ovRow).join('')||''}</tbody></table>
+    <button class="btn ghost sm" data-act="addOv">Add a driver</button></div>
+  <div class="card spad" id="sOther"><h2 class="sh">Other settings</h2>
+    <div class="sgrid">
+      <label>Training pay per day<span><span class="cur">$</span><input class="in" id="setTrain" inputmode="decimal" value="${esc(num(set('Daily training pay'))||150)}"></span></label>
+      <label>Attendance due by (hour, 24h)<span><input class="in" id="setDue" inputmode="numeric" value="${esc(set('Attendance due by (hour, 24h)')||10)}"></span></label>
+      <label>Points look back (days)<span><input class="in" id="setLook" inputmode="numeric" value="${esc(set('Points look back (days)')||365)}"></span></label>
+      <label class="wide">Resource sheets folder<span><input class="in" id="setFolder" value="${esc((S.cfg&&S.cfg['resource folder'])||'')}" placeholder="Google Drive folder link"></span></label>
+    </div></div>
+  <div class="bar" style="justify-content:flex-end"><button class="btn red" data-act="saveSettings">Save settings</button></div>
+  <template id="tplRate">${rateRow({pos:'',base:'',comp:''})}</template><template id="tplOv">${ovRow({name:'',base:'',comp:'',note:''})}</template>`;
 }
 async function saveSettings(){
-const rates=[...document.querySelectorAll('#rateTab .srow')].map(r=>[r.querySelector('.s-pos').value,num(r.querySelector('.s-base').value),num(r.querySelector('.s-comp').value)]).filter(r=>r[0]);
-const ov=[...document.querySelectorAll('#ovTab .orow')].map(r=>[r.querySelector('.o-name').value,num(r.querySelector('.o-base').value),num(r.querySelector('.o-comp').value),r.querySelector('.o-note').value.trim()]).filter(r=>r[0]);
-const dup=rates.map(r=>r[0]).find((p,i,a)=>a.indexOf(p)!==i)||ov.map(r=>r[0]).find((p,i,a)=>a.indexOf(p)!==i);
-if(dup){toast(dup+' is listed twice. Remove one.');return}
-if(!rates.some(r=>r[0]==='Default')){toast('Keep a Default row so everyone has a rate.');return}
-const pad=(rows,n,w)=>rows.concat(Array.from({length:n-rows.length},()=>Array(w).fill('')));
-const raw=S.lists.raw||[],rowOf=k=>{const i=raw.findIndex(r=>r[16]===k);return i<0?null:i+1};
-const data=[{range:'Settings!D2:F60',values:pad(rates,59,3)},{range:'Settings!H2:K300',values:pad(ov,299,4)},{range:'Settings!B3',values:[[document.getElementById('setFolder').value.trim()]]}];
-[['Daily training pay','setTrain'],['Attendance due by (hour, 24h)','setDue'],['Points look back (days)','setLook']].forEach(([k,id])=>{const r=rowOf(k);if(r)data.push({range:`Lists!R${r}`,values:[[document.getElementById(id).value.trim()]]})});
-try{await write(data);toast('Settings saved');R.res=null;R.resState='';await loadAll()}catch(e){toast('Not saved: '+e.message)}
+  const rates=[...document.querySelectorAll('#rateTab .srow')].map(r=>[r.querySelector('.s-pos').value,num(r.querySelector('.s-base').value),num(r.querySelector('.s-comp').value)]).filter(r=>r[0]);
+  const ov=[...document.querySelectorAll('#ovTab .orow')].map(r=>[r.querySelector('.o-name').value,num(r.querySelector('.o-base').value),num(r.querySelector('.o-comp').value),r.querySelector('.o-note').value.trim()]).filter(r=>r[0]);
+  const dup=rates.map(r=>r[0]).find((p,i,a)=>a.indexOf(p)!==i)||ov.map(r=>r[0]).find((p,i,a)=>a.indexOf(p)!==i);
+  if(dup){toast(dup+' is listed twice. Remove one.');return}
+  if(!rates.some(r=>r[0]==='Default')){toast('Keep a Default row so everyone has a rate.');return}
+  const pad=(rows,n,w)=>rows.concat(Array.from({length:n-rows.length},()=>Array(w).fill('')));
+  const raw=S.lists.raw||[],rowOf=k=>{const i=raw.findIndex(r=>r[16]===k);return i<0?null:i+1};
+  const data=[{range:'Settings!D2:F60',values:pad(rates,59,3)},{range:'Settings!H2:K300',values:pad(ov,299,4)},{range:'Settings!B3',values:[[document.getElementById('setFolder').value.trim()]]}];
+  [['Daily training pay','setTrain'],['Attendance due by (hour, 24h)','setDue'],['Points look back (days)','setLook']].forEach(([k,id])=>{const r=rowOf(k);if(r)data.push({range:`Lists!R${r}`,values:[[document.getElementById(id).value.trim()]]})});
+  try{await write(data);toast('Settings saved');R.res=null;R.resState='';await loadAll()}catch(e){toast('Not saved: '+e.message)}
 }
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act;
-if(k==='addRate'||k==='addOv'){const t=document.getElementById(k==='addRate'?'tplRate':'tplOv');document.querySelector(k==='addRate'?'#rateTab tbody':'#ovTab tbody').insertAdjacentHTML('beforeend',t.innerHTML)}
-else if(k==='srowDel')a.closest('tr').remove();
-else if(k==='toggleLeft'){view.left=!view.left;render()}
-else if(k==='weekSummary')weekSummary();
-else if(k==='hideHist'){view.logHide=true;render()}
-else if(k==='showHist'){view.logHide=false;toast('Loading changes…');loadLog().then(render).catch(er=>toast('Could not load the change log: '+er.message))}
-else if(k==='hireScan')hireScan(false);
-else if(k==='hireFolder')hireScan(true);
-else if(k==='saveSettings')saveSettings();
-else if(k==='driveGrant')grantDrive();
-else if(k==='accGrant')grantAccess();
-else if(k==='accReload')loadAccess();
-else if(k==='paAdd'){const v=(document.getElementById('paEmail').value||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast('Type a full email address.');return}view.paAdd=[...(view.paAdd||[]),v];render();setTimeout(()=>{const e=document.getElementById('sPages');e&&e.scrollIntoView()},0)}
-else if(k==='paAll'||k==='paNone'){const tr=document.querySelector(`tr[data-pa="${CSS.escape(a.dataset.em)}"]`);tr&&tr.querySelectorAll('.pa-cb').forEach(c=>c.checked=k==='paAll')}
-else if(k==='paSave'){const adm=admins(),o=pageAccess();document.querySelectorAll('tr[data-pa]').forEach(tr=>{const em=tr.dataset.pa;if(adm.includes(em)){o[em]=tr.querySelector('.pa-cb[data-k="thd"]').checked?['thd']:[];return}o[em]=[...tr.querySelectorAll('.pa-cb')].filter(c=>c.checked).map(c=>c.dataset.k)});
-a.disabled=true;setCfg('Page access',JSON.stringify(o)).then(async()=>{view.paAdd=[];let lk='';try{lk=await syncLocks()}catch(e){lk='err:'+e.message}toast(lk==='ok'?'Page access saved, and the sheet tabs are locked to match. It takes effect the next time each person loads the hub.':lk==='nolist'?'Page access saved. Tab locks not updated: open "Who can use the hub" above first so the hub knows everyone, then save again.':lk.startsWith('err:')?'Page access saved, but the tab locks didn\'t update: '+lk.slice(4):'Page access saved.');render()}).catch(e=>{a.disabled=false;toast('Not saved: '+e.message)})}
-else if(k==='accAdd')addAccess();
-else if(k==='accDel'){ACC.del=a.dataset.id;render()}
-else if(k==='accDelNo'){ACC.del='';render()}
-else if(k==='accDelYes')removeAccess(a.dataset.id);
-else if(k==='gmailGrant')grantGmail();
-else if(k==='gmailPull')pullGmail(true);});
+  if(k==='addRate'||k==='addOv'){const t=document.getElementById(k==='addRate'?'tplRate':'tplOv');document.querySelector(k==='addRate'?'#rateTab tbody':'#ovTab tbody').insertAdjacentHTML('beforeend',t.innerHTML)}
+  else if(k==='srowDel')a.closest('tr').remove();
+  else if(k==='toggleLeft'){view.left=!view.left;render()}
+  else if(k==='weekSummary')weekSummary();
+  else if(k==='hideHist'){view.logHide=true;render()}
+  else if(k==='showHist'){view.logHide=false;toast('Loading changes…');loadLog().then(render).catch(er=>toast('Could not load the change log: '+er.message))}
+  else if(k==='hireScan')hireScan(false);
+  else if(k==='hireFolder')hireScan(true);
+  else if(k==='saveSettings')saveSettings();
+  else if(k==='driveGrant')grantDrive();
+  else if(k==='accGrant')grantAccess();
+  else if(k==='accReload')loadAccess();
+  else if(k==='paAdd'){const v=(document.getElementById('paEmail').value||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast('Type a full email address.');return}view.paAdd=[...(view.paAdd||[]),v];render();setTimeout(()=>{const e=document.getElementById('sPages');e&&e.scrollIntoView()},0)}
+  else if(k==='paAll'||k==='paNone'){const tr=document.querySelector(`tr[data-pa="${CSS.escape(a.dataset.em)}"]`);tr&&tr.querySelectorAll('.pa-cb').forEach(c=>c.checked=k==='paAll')}
+  else if(k==='paSave'){const adm=admins(),o=pageAccess();document.querySelectorAll('tr[data-pa]').forEach(tr=>{const em=tr.dataset.pa;if(adm.includes(em)){o[em]=tr.querySelector('.pa-cb[data-k="thd"]').checked?['thd']:[];return}o[em]=[...tr.querySelectorAll('.pa-cb')].filter(c=>c.checked).map(c=>c.dataset.k)});
+    a.disabled=true;setCfg('Page access',JSON.stringify(o)).then(async()=>{view.paAdd=[];let lk='';try{lk=await syncLocks()}catch(e){lk='err:'+e.message}toast(lk==='ok'?'Page access saved, and the sheet tabs are locked to match. It takes effect the next time each person loads the hub.':lk==='nolist'?'Page access saved. Tab locks not updated: open "Who can use the hub" above first so the hub knows everyone, then save again.':lk.startsWith('err:')?'Page access saved, but the tab locks didn\'t update: '+lk.slice(4):'Page access saved.');render()}).catch(e=>{a.disabled=false;toast('Not saved: '+e.message)})}
+  else if(k==='accAdd')addAccess();
+  else if(k==='accDel'){ACC.del=a.dataset.id;render()}
+  else if(k==='accDelNo'){ACC.del='';render()}
+  else if(k==='accDelYes')removeAccess(a.dataset.id);
+  else if(k==='gmailGrant')grantGmail();
+  else if(k==='gmailPull')pullGmail(true);});
 
 /* ===== Who can use the hub (sharing on the 640 - Operations sheet) ===== */
 const ACC_SCOPE='https://www.googleapis.com/auth/drive';
 const ACC={list:null,state:'',msg:'',del:''};
 function grantAccess(){if(!tokenClient)return;let h='';try{h=localStorage.getItem('hubWho')||''}catch(e){}
-tokenWait=new Promise(ok=>{window.__tokOk=ok});tokenClient.requestAccessToken({scope:SCOPES+' '+ACC_SCOPE,prompt:'',login_hint:h});
-tokenWait.then(()=>{try{localStorage.setItem('hubAcc','1')}catch(e){}return loadAccess()})}
+  tokenWait=new Promise(ok=>{window.__tokOk=ok});tokenClient.requestAccessToken({scope:SCOPES+' '+ACC_SCOPE,prompt:'',login_hint:h});
+  tokenWait.then(()=>{try{localStorage.setItem('hubAcc','1')}catch(e){}return loadAccess()})}
 async function accFetch(path,opt={}){const r=await fetch('https://www.googleapis.com/drive/v3/files/'+SHEET_ID+'/permissions'+path,{...opt,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'}});
-if(r.status===403||r.status===401){ACC.state='need';throw new Error('need')}if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error(m||('Google said '+r.status))}return r.status===204?null:r.json()}
+  if(r.status===403||r.status===401){ACC.state='need';throw new Error('need')}if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error(m||('Google said '+r.status))}return r.status===204?null:r.json()}
 async function loadAccess(){if(PREVIEW){ACC.list=[{id:'1',emailAddress:'you@example.com',role:'owner'},{id:'2',emailAddress:'manager@example.com',role:'writer'}];ACC.state='ok';render();return}
-ACC.state='loading';render();
-try{const j=await accFetch('?fields=permissions(id,emailAddress,role,displayName,type)&supportsAllDrives=true');ACC.list=(j.permissions||[]).filter(x=>x.type==='user');ACC.state='ok'}
-catch(e){if(e.message!=='need'){ACC.state='err';ACC.msg=e.message}}render()}
+  ACC.state='loading';render();
+  try{const j=await accFetch('?fields=permissions(id,emailAddress,role,displayName,type)&supportsAllDrives=true');ACC.list=(j.permissions||[]).filter(x=>x.type==='user');ACC.state='ok'}
+  catch(e){if(e.message!=='need'){ACC.state='err';ACC.msg=e.message}}render()}
 async function addAccess(){const em=String(document.getElementById('accEmail').value||'').trim().toLowerCase(),role=document.getElementById('accRole').value;
-if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast('Type a full email address, like name@gmail.com');return}
-if((ACC.list||[]).some(x=>String(x.emailAddress).toLowerCase()===em)){toast(em+' already has access.');return}
-if(PREVIEW){ACC.list.push({id:String(Date.now()),emailAddress:em,role});render();return}
-toast('Adding '+em+'…');
-try{await accFetch('?sendNotificationEmail=true&emailMessage='+encodeURIComponent('You now have access to the 640 Operations hub: https://dmathews371.github.io/640-hub/ . Sign in with this email.'),{method:'POST',body:JSON.stringify({type:'user',role,emailAddress:em})});
-logAccess(em,'',role==='writer'?'Can use the hub':'View only');toast(em+' added. Google emailed them an invite.');await loadAccess()}
-catch(e){toast(e.message==='need'?'Allow access management first (button above).':'Could not add: '+e.message);render()}}
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast('Type a full email address, like name@gmail.com');return}
+  if((ACC.list||[]).some(x=>String(x.emailAddress).toLowerCase()===em)){toast(em+' already has access.');return}
+  if(PREVIEW){ACC.list.push({id:String(Date.now()),emailAddress:em,role});render();return}
+  toast('Adding '+em+'…');
+  try{await accFetch('?sendNotificationEmail=true&emailMessage='+encodeURIComponent('You now have access to the 640 Operations hub: https://dmathews371.github.io/640-hub/ . Sign in with this email.'),{method:'POST',body:JSON.stringify({type:'user',role,emailAddress:em})});
+    logAccess(em,'',role==='writer'?'Can use the hub':'View only');toast(em+' added. Google emailed them an invite.');await loadAccess()}
+  catch(e){toast(e.message==='need'?'Allow access management first (button above).':'Could not add: '+e.message);render()}}
 async function removeAccess(id){const x=(ACC.list||[]).find(p=>p.id===id);if(!x)return;
-if(PREVIEW){ACC.list=ACC.list.filter(p=>p.id!==id);ACC.del='';render();return}
-try{await accFetch('/'+id+'?supportsAllDrives=true',{method:'DELETE'});logAccess(x.emailAddress,x.role==='writer'?'Can use the hub':'View only','Removed');ACC.del='';toast(x.emailAddress+' removed.');await loadAccess()}
-catch(e){toast('Could not remove: '+e.message)}}
+  if(PREVIEW){ACC.list=ACC.list.filter(p=>p.id!==id);ACC.del='';render();return}
+  try{await accFetch('/'+id+'?supportsAllDrives=true',{method:'DELETE'});logAccess(x.emailAddress,x.role==='writer'?'Can use the hub':'View only','Removed');ACC.del='';toast(x.emailAddress+' removed.');await loadAccess()}
+  catch(e){toast('Could not remove: '+e.message)}}
 function logAccess(em,was,now){try{const r=[[new Date().toLocaleString('en-US'),me||'',"Hub access",em,'Access',was,now]];
-fetch('https://sheets.googleapis.com/v4/spreadsheets/'+SHEET_ID+'/values/'+encodeURIComponent("'Change Log'!A:G")+':append?valueInputOption=RAW',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({values:r})})}catch(e){}}
+  fetch('https://sheets.googleapis.com/v4/spreadsheets/'+SHEET_ID+'/values/'+encodeURIComponent("'Change Log'!A:G")+':append?valueInputOption=RAW',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({values:r})})}catch(e){}}
 function accessCard(){
-if(!ACC.state){let had='';try{had=localStorage.getItem('hubAcc')||''}catch(e){}if(had||PREVIEW)setTimeout(loadAccess,0);else ACC.state='need'}
-const head='<h2 class="sh">Who can use the hub</h2><p class="sub" style="margin:0 0 10px">Everyone here can sign in to the hub with that Google email. Adding someone shares the 640 – Operations sheet with them and Google emails them an invite. Removing them takes their access away right away.</p>';
-if(ACC.state==='need')return `<div class="card spad">${head}<p class="sub">The hub needs one more Google permission to see and change who has access. One time only, for you and Erik.</p><button class="btn red" data-act="accGrant">Allow managing access</button></div>`;
-if(ACC.state==='loading'||!ACC.list)return `<div class="card spad">${head}<p class="sub">${ACC.state==='err'?'Could not load the list: '+esc(ACC.msg):'Loading who has access…'}</p></div>`;
-const lbl={owner:'Owner',writer:'Can use the hub',reader:'View only',commenter:'View only'};
-const rows=ACC.list.slice().sort((a,b)=>(a.role==='owner'?-1:b.role==='owner'?1:0)||String(a.emailAddress).localeCompare(b.emailAddress)).map(x=>`<tr><td><b>${esc(x.emailAddress||x.displayName||'')}</b>${x.displayName&&x.displayName!==x.emailAddress?`<div class="sub" style="margin:0;font-size:12px">${esc(x.displayName)}</div>`:''}</td><td>${esc(lbl[x.role]||x.role)}</td><td style="text-align:right">${x.role==='owner'?'':ACC.del===x.id?`<span class="sub" style="margin:0 6px 0 0">Remove ${esc(x.emailAddress)}?</span><button class="btn red sm" data-act="accDelYes" data-id="${esc(x.id)}">Yes, remove</button> <button class="btn ghost sm" data-act="accDelNo">Keep</button>`:`<button class="btn ghost sm" data-act="accDel" data-id="${esc(x.id)}">Remove</button>`}</td></tr>`).join('');
-return `<div class="card spad">${head}<table class="t stab"><thead><tr><th>Email</th><th>Access</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-<div class="bar" style="margin:10px 0 0"><input class="in" type="email" id="accEmail" placeholder="name@gmail.com" style="width:260px"><select class="in" id="accRole" style="width:auto"><option value="writer">Can use the hub</option><option value="reader">View only</option></select><button class="btn red" data-act="accAdd">Add</button><button class="btn ghost sm" data-act="accReload">Refresh</button></div></div>`}
+  if(!ACC.state){let had='';try{had=localStorage.getItem('hubAcc')||''}catch(e){}if(had||PREVIEW)setTimeout(loadAccess,0);else ACC.state='need'}
+  const head='<h2 class="sh">Who can use the hub</h2><p class="sub" style="margin:0 0 10px">Everyone here can sign in to the hub with that Google email. Adding someone shares the 640 – Operations sheet with them and Google emails them an invite. Removing them takes their access away right away.</p>';
+  if(ACC.state==='need')return `<div class="card spad">${head}<p class="sub">The hub needs one more Google permission to see and change who has access. One time only, for you and Erik.</p><button class="btn red" data-act="accGrant">Allow managing access</button></div>`;
+  if(ACC.state==='loading'||!ACC.list)return `<div class="card spad">${head}<p class="sub">${ACC.state==='err'?'Could not load the list: '+esc(ACC.msg):'Loading who has access…'}</p></div>`;
+  const lbl={owner:'Owner',writer:'Can use the hub',reader:'View only',commenter:'View only'};
+  const rows=ACC.list.slice().sort((a,b)=>(a.role==='owner'?-1:b.role==='owner'?1:0)||String(a.emailAddress).localeCompare(b.emailAddress)).map(x=>`<tr><td><b>${esc(x.emailAddress||x.displayName||'')}</b>${x.displayName&&x.displayName!==x.emailAddress?`<div class="sub" style="margin:0;font-size:12px">${esc(x.displayName)}</div>`:''}</td><td>${esc(lbl[x.role]||x.role)}</td><td style="text-align:right">${x.role==='owner'?'':ACC.del===x.id?`<span class="sub" style="margin:0 6px 0 0">Remove ${esc(x.emailAddress)}?</span><button class="btn red sm" data-act="accDelYes" data-id="${esc(x.id)}">Yes, remove</button> <button class="btn ghost sm" data-act="accDelNo">Keep</button>`:`<button class="btn ghost sm" data-act="accDel" data-id="${esc(x.id)}">Remove</button>`}</td></tr>`).join('');
+  return `<div class="card spad">${head}<table class="t stab"><thead><tr><th>Email</th><th>Access</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="bar" style="margin:10px 0 0"><input class="in" type="email" id="accEmail" placeholder="name@gmail.com" style="width:260px"><select class="in" id="accRole" style="width:auto"><option value="writer">Can use the hub</option><option value="reader">View only</option></select><button class="btn red" data-act="accAdd">Add</button><button class="btn ghost sm" data-act="accReload">Refresh</button></div></div>`}
 
 /* ===== Resource sheet from the Market Resources folder ===== */
 const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.metadata.readonly';
 function folderId(){return (String((S.cfg&&S.cfg['resource folder'])||'').match(/folders\/([\w-]+)/)||[])[1]||''}
 function grantDrive(){if(!tokenClient)return;let h='';try{h=localStorage.getItem('hubWho')||''}catch(e){}
-tokenWait=new Promise(ok=>{window.__tokOk=ok});tokenClient.requestAccessToken({scope:SCOPES+' '+DRIVE_SCOPE,prompt:'',login_hint:h});
-tokenWait.then(()=>{R.res=null;R.resState='';return loadRes()}).then(render)}
+  tokenWait=new Promise(ok=>{window.__tokOk=ok});tokenClient.requestAccessToken({scope:SCOPES+' '+DRIVE_SCOPE,prompt:'',login_hint:h});
+  tokenWait.then(()=>{R.res=null;R.resState='';return loadRes()}).then(render)}
 function weekOf(name){const m=String(name).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s*-\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return null;return {from:new Date(+m[3],m[1]-1,+m[2]),to:new Date(+m[6],m[4]-1,+m[5])}}
 async function pickResourceFile(){
-const fid=folderId();if(!fid)throw new Error('No resource folder set. Dave or Erik can add it in Settings.');
-const q=encodeURIComponent(`'${fid}' in parents and trashed=false and mimeType='application/vnd.google-apps.spreadsheet'`);
-const r=await gfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true`);
-if(r.status===403||r.status===401){const t=await r.text();if(/insufficient|scope|PERMISSION/i.test(t)){R.resState='needDrive';return null}if(/has not been used|disabled/i.test(t))throw new Error('Drive access isn\'t switched on for the hub yet.');throw new Error('Can\'t open the resource folder.')}
-const files=((await r.json()).files||[]).map(f=>({...f,w:weekOf(f.name)})).filter(f=>f.w);
-const d=pd(R.date)||new Date();d.setHours(12);
-const hit=files.find(f=>d>=f.w.from&&d<=new Date(f.w.to.getTime()+86399000))||files.filter(f=>f.w.from<=d).sort((a,b)=>b.w.from-a.w.from)[0];
-if(!hit)throw new Error('No resource sheet in the folder covers '+(R.date||'that day')+'.');
-return hit.id}
+  const fid=folderId();if(!fid)throw new Error('No resource folder set. Dave or Erik can add it in Settings.');
+  const q=encodeURIComponent(`'${fid}' in parents and trashed=false and mimeType='application/vnd.google-apps.spreadsheet'`);
+  const r=await gfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true`);
+  if(r.status===403||r.status===401){const t=await r.text();if(/insufficient|scope|PERMISSION/i.test(t)){R.resState='needDrive';return null}if(/has not been used|disabled/i.test(t))throw new Error('Drive access isn\'t switched on for the hub yet.');throw new Error('Can\'t open the resource folder.')}
+  const files=((await r.json()).files||[]).map(f=>({...f,w:weekOf(f.name)})).filter(f=>f.w);
+  const d=pd(R.date)||new Date();d.setHours(12);
+  const hit=files.find(f=>d>=f.w.from&&d<=new Date(f.w.to.getTime()+86399000))||files.filter(f=>f.w.from<=d).sort((a,b)=>b.w.from-a.w.from)[0];
+  if(!hit)throw new Error('No resource sheet in the folder covers '+(R.date||'that day')+'.');
+  return hit.id}
 
 
 /* ===== Sync People with the resource sheet (Dave and Erik only) ===== */
 let SY={items:[],busy:false,msg:''};
 function resWeek(){
-const by={};
-Object.entries((R.res&&R.res.map)||{}).forEach(([d,list])=>list.forEach(x=>{const k=x.name.toLowerCase();const o=by[k]=by[k]||{name:x.name,tabs:{},times:{},term:'',work:0};
-o.tabs[x.tab]=(o.tabs[x.tab]||0)+1;const t=normTime(x.val);if(t){o.times[t]=(o.times[t]||0)+1;o.work++}
-if(/\bterm/i.test(x.val)&&(!o.term||pd(d)<pd(o.term)))o.term=d}));
-return Object.values(by).map(o=>{const top=m=>Object.entries(m).sort((a,b)=>b[1]-a[1])[0];const tb=top(o.tabs),tm=top(o.times);
-return {...o,group:tb?tabGroup(tb[0]):'',start:tm?tm[0]:''}})}
+  const by={};
+  Object.entries((R.res&&R.res.map)||{}).forEach(([d,list])=>list.forEach(x=>{const k=x.name.toLowerCase();const o=by[k]=by[k]||{name:x.name,tabs:{},times:{},term:'',work:0};
+    o.tabs[x.tab]=(o.tabs[x.tab]||0)+1;const t=normTime(x.val);if(t){o.times[t]=(o.times[t]||0)+1;o.work++}
+    if(/\bterm/i.test(x.val)&&(!o.term||pd(d)<pd(o.term)))o.term=d}));
+  return Object.values(by).map(o=>{const top=m=>Object.entries(m).sort((a,b)=>b[1]-a[1])[0];const tb=top(o.tabs),tm=top(o.times);
+    return {...o,group:tb?tabGroup(tb[0]):'',start:tm?tm[0]:''}})}
 const resName=n=>{const m=String(n).match(/^\s*([^,]+),\s*(.+)$/);return m?(m[2]+' '+m[1]).replace(/\s+/g,' ').trim():String(n).trim()};
 function keptHas(p,key){return String(p.keep||'').split(';').map(s=>s.trim()).includes(key)}
 function syncBuild(){
-const items=[],seen=new Set(),wk=resWeek();
-wk.forEach(r=>{
-const c=S.people.filter(p=>nameMatch(p.name,r.name)),p=c.find(x=>x.status==='Active')||c[0];
-if(!p){if(r.work)items.push({kind:'add',name:resName(r.name),what:'On the resource sheet, not on People',ppl:'Not on People',res:`${r.group}${r.start?', '+r.start:''}`,r});return}
-seen.add(p.row);
-const add=(f,what,ppl,res,key)=>{if(!keptHas(p,key))items.push({kind:'chg',f,p,name:p.name,what,ppl,res,key,r})};
-if(r.work&&r.group&&p.group!==r.group)add('group','Group',p.group||'blank',r.group,'group='+r.group);
-if(r.start&&mins(r.start)!==mins(p.start))add('start','Start time',p.start||'blank',r.start,'start='+r.start);
-if(r.term&&!r.work&&p.status==='Active')add('term','Status','Active','Term ('+r.term+')','status=Term');
-else if(r.work&&['Terminated','Never started','Offered'].includes(p.status))add('active','Status',p.status,'Working '+(r.start||''),'status=Working');
-});
-const gs=new Set(wk.map(r=>r.group));S.people.filter(p=>p.status==='Active'&&gs.has(p.group)&&!seen.has(p.row)&&!keptHas(p,'listed=no')).forEach(p=>items.push({kind:'miss',p,name:p.name,what:'Not on the resource sheet',ppl:`Active, ${p.group}`,res:'Not listed',key:'listed=no'}));
-const ord={chg:0,add:1,miss:2};items.sort((a,b)=>ord[a.kind]-ord[b.kind]||a.name.localeCompare(b.name));
-return items}
+  const items=[],seen=new Set(),wk=resWeek();
+  wk.forEach(r=>{
+    const c=S.people.filter(p=>nameMatch(p.name,r.name)),p=c.find(x=>x.status==='Active')||c[0];
+    if(!p){if(r.work)items.push({kind:'add',name:resName(r.name),what:'On the resource sheet, not on People',ppl:'Not on People',res:`${r.group}${r.start?', '+r.start:''}`,r});return}
+    seen.add(p.row);
+    const add=(f,what,ppl,res,key)=>{if(!keptHas(p,key))items.push({kind:'chg',f,p,name:p.name,what,ppl,res,key,r})};
+    if(r.work&&r.group&&p.group!==r.group)add('group','Group',p.group||'blank',r.group,'group='+r.group);
+    if(r.start&&mins(r.start)!==mins(p.start))add('start','Start time',p.start||'blank',r.start,'start='+r.start);
+    if(r.term&&!r.work&&p.status==='Active')add('term','Status','Active','Term ('+r.term+')','status=Term');
+    else if(r.work&&['Terminated','Never started','Offered'].includes(p.status))add('active','Status',p.status,'Working '+(r.start||''),'status=Working');
+  });
+  const gs=new Set(wk.map(r=>r.group));S.people.filter(p=>p.status==='Active'&&gs.has(p.group)&&!seen.has(p.row)&&!keptHas(p,'listed=no')).forEach(p=>items.push({kind:'miss',p,name:p.name,what:'Not on the resource sheet',ppl:`Active, ${p.group}`,res:'Not listed',key:'listed=no'}));
+  const ord={chg:0,add:1,miss:2};items.sort((a,b)=>ord[a.kind]-ord[b.kind]||a.name.localeCompare(b.name));
+  return items}
 async function syncOpen(){
-if(!isAdmin())return;
-if(!R.res){openDim(syncShell('<div class="empty" style="padding:24px">Loading the resource sheet…</div>'));await loadRes();closeDim()}
-SY.items=R.res?syncBuild():[];SY.msg='';openDim(syncShell(syncBody()))}
+  if(!isAdmin())return;
+  if(!R.res){openDim(syncShell('<div class="empty" style="padding:24px">Loading the resource sheet…</div>'));await loadRes();closeDim()}
+  SY.items=R.res?syncBuild():[];SY.msg='';openDim(syncShell(syncBody()))}
 function syncShell(inner){return `<div class="dim" data-act="closeDim"><div class="drawer" data-stop style="width:min(860px,100%)" id="syncBox">${inner}</div></div>`}
 function syncBody(){
-if(!R.res)return `<h2>Sync with resource sheet</h2>${R.resState==='needDrive'?`<p class="sub">The hub needs permission to see the file names in the Market Resources folder. One time only.</p><button class="btn red" data-act="syncGrant">Allow folder access</button>`:`<p class="sub">${esc(R.resMsg||'No resource sheet found.')}</p>`}<div class="actions"><button class="btn ghost" data-act="closeDim">Close</button></div>`;
-const its=SY.items,nChg=its.filter(x=>x.kind==='chg'&&!x.done).length;
-const row=(x,i)=>`<tr class="${x.kind==='chg'&&x.f!=='start'?'rbad':x.kind==='miss'?'':'rwarn'}"><td><b>${esc(x.name)}</b></td><td>${esc(x.what)}</td><td>${esc(x.ppl)}</td><td><b>${esc(x.res)}</b></td>
-<td style="white-space:nowrap">${x.kind==='chg'?`<button class="btn red sm" data-act="syUse" data-i="${i}">Use resource sheet</button> <button class="btn ghost sm" data-act="syKeep" data-i="${i}">Keep People</button>`:x.kind==='add'?`<button class="btn red sm" data-act="syAdd" data-i="${i}">Add to People</button> <button class="btn ghost sm" data-act="sySkip" data-i="${i}">Skip</button>`:`<button class="btn ghost sm" data-act="syKeep" data-i="${i}">OK, leave it</button>`}</td></tr>`;
-return `<h2>Sync with resource sheet</h2><p class="sub">Comparing People with <b>${esc(R.res.title)}</b>, using what each person has for most of the week. Pick what's right for each line. Keep People stops a line coming back until the resource sheet changes.</p>
-<div class="bar">${nChg?`<button class="btn red" data-act="syAll">Use resource sheet for all ${nChg} changes</button>`:''}<span class="spacer"></span><span class="sub" style="margin:0" id="syMsg">${esc(SY.msg)}</span></div>
-${its.some(x=>!x.done)?`<div class="card scroll"><table class="t rt"><thead><tr><th>Name</th><th>What's different</th><th>People has</th><th>Resource sheet has</th><th></th></tr></thead><tbody>${its.map((x,i)=>x.done?'':row(x,i)).join('')}</tbody></table></div>`:'<div class="card empty" style="padding:24px">People matches the resource sheet. Nothing to change.</div>'}
-<div class="actions"><button class="btn ghost" data-act="closeDim">Done</button></div>`}
+  if(!R.res)return `<h2>Sync with resource sheet</h2>${R.resState==='needDrive'?`<p class="sub">The hub needs permission to see the file names in the Market Resources folder. One time only.</p><button class="btn red" data-act="syncGrant">Allow folder access</button>`:`<p class="sub">${esc(R.resMsg||'No resource sheet found.')}</p>`}<div class="actions"><button class="btn ghost" data-act="closeDim">Close</button></div>`;
+  const its=SY.items,nChg=its.filter(x=>x.kind==='chg'&&!x.done).length;
+  const row=(x,i)=>`<tr class="${x.kind==='chg'&&x.f!=='start'?'rbad':x.kind==='miss'?'':'rwarn'}"><td><b>${esc(x.name)}</b></td><td>${esc(x.what)}</td><td>${esc(x.ppl)}</td><td><b>${esc(x.res)}</b></td>
+    <td style="white-space:nowrap">${x.kind==='chg'?`<button class="btn red sm" data-act="syUse" data-i="${i}">Use resource sheet</button> <button class="btn ghost sm" data-act="syKeep" data-i="${i}">Keep People</button>`:x.kind==='add'?`<button class="btn red sm" data-act="syAdd" data-i="${i}">Add to People</button> <button class="btn ghost sm" data-act="sySkip" data-i="${i}">Skip</button>`:`<button class="btn ghost sm" data-act="syKeep" data-i="${i}">OK, leave it</button>`}</td></tr>`;
+  return `<h2>Sync with resource sheet</h2><p class="sub">Comparing People with <b>${esc(R.res.title)}</b>, using what each person has for most of the week. Pick what's right for each line. Keep People stops a line coming back until the resource sheet changes.</p>
+  <div class="bar">${nChg?`<button class="btn red" data-act="syAll">Use resource sheet for all ${nChg} changes</button>`:''}<span class="spacer"></span><span class="sub" style="margin:0" id="syMsg">${esc(SY.msg)}</span></div>
+  ${its.some(x=>!x.done)?`<div class="card scroll"><table class="t rt"><thead><tr><th>Name</th><th>What's different</th><th>People has</th><th>Resource sheet has</th><th></th></tr></thead><tbody>${its.map((x,i)=>x.done?'':row(x,i)).join('')}</tbody></table></div>`:'<div class="card empty" style="padding:24px">People matches the resource sheet. Nothing to change.</div>'}
+  <div class="actions"><button class="btn ghost" data-act="closeDim">Done</button></div>`}
 function syRedraw(){const b=document.getElementById('syncBox');if(b)b.innerHTML=syncBody()}
 const syBy=()=>(me||'').split('@')[0]||'hub';
 function syNote(p,txt){return (p.notes?p.notes+'\n':'')+`${todayStr()} ${syBy()}: ${txt} (resource sheet sync)`}
 async function syUse(i,quiet){
-const x=SY.items[i];if(!x||x.done)return;const p=x.p,row=p.row,data=[];let txt='';
-if(x.f==='group'){txt=`Group ${p.group||'blank'} to ${x.r.group}`;p.group=x.r.group;data.push({range:`People!D${row}`,values:[[p.group]]})}
-else if(x.f==='start'){txt=`Start ${p.start||'blank'} to ${x.r.start}`;p.start=x.r.start;data.push({range:`People!F${row}`,values:[[p.start]]})}
-else if(x.f==='term'){txt=`Status Active to Terminated, last day ${x.r.term}`;p.status='Terminated';p.term=x.r.term;p.reason=p.reason||'Other';data.push({range:`People!C${row}`,values:[['Terminated']]},{range:`People!K${row}:L${row}`,values:[[p.term,p.reason]]})}
-else if(x.f==='active'){txt=`Status ${p.status} to Active`;p.status='Active';data.push({range:`People!C${row}`,values:[['Active']]})}
-p.notes=syNote(p,txt);data.push({range:`People!Z${row}`,values:[[p.notes]]});
-if(x.f==='term'){p.review='Terminated from resource sheet - add the real term reason';data.push({range:`People!AA${row}`,values:[[p.review]]})}
-try{if(!PREVIEW)await write(data);x.done=true;SY.msg=`${p.name}: ${txt}`}catch(e){SY.msg='Not saved: '+e.message}
-if(!quiet){syRedraw();render()}}
+  const x=SY.items[i];if(!x||x.done)return;const p=x.p,row=p.row,data=[];let txt='';
+  if(x.f==='group'){txt=`Group ${p.group||'blank'} to ${x.r.group}`;p.group=x.r.group;data.push({range:`People!D${row}`,values:[[p.group]]})}
+  else if(x.f==='start'){txt=`Start ${p.start||'blank'} to ${x.r.start}`;p.start=x.r.start;data.push({range:`People!F${row}`,values:[[p.start]]})}
+  else if(x.f==='term'){txt=`Status Active to Terminated, last day ${x.r.term}`;p.status='Terminated';p.term=x.r.term;p.reason=p.reason||'Other';data.push({range:`People!C${row}`,values:[['Terminated']]},{range:`People!K${row}:L${row}`,values:[[p.term,p.reason]]})}
+  else if(x.f==='active'){txt=`Status ${p.status} to Active`;p.status='Active';data.push({range:`People!C${row}`,values:[['Active']]})}
+  p.notes=syNote(p,txt);data.push({range:`People!Z${row}`,values:[[p.notes]]});
+  if(x.f==='term'){p.review='Terminated from resource sheet - add the real term reason';data.push({range:`People!AA${row}`,values:[[p.review]]})}
+  try{if(!PREVIEW)await write(data);x.done=true;SY.msg=`${p.name}: ${txt}`}catch(e){SY.msg='Not saved: '+e.message}
+  if(!quiet){syRedraw();render()}}
 async function syKeep(i){
-const x=SY.items[i];if(!x||x.done)return;const p=x.p,ks=String(p.keep||'').split(';').map(s=>s.trim()).filter(s=>s&&s.split('=')[0]!==x.key.split('=')[0]);ks.push(x.key);p.keep=ks.join('; ');
-try{if(!PREVIEW)await write([{range:`People!AD${p.row}`,values:[[p.keep]]}]);x.done=true;SY.msg=`Kept People for ${p.name}`}catch(e){SY.msg='Not saved: '+e.message}syRedraw()}
+  const x=SY.items[i];if(!x||x.done)return;const p=x.p,ks=String(p.keep||'').split(';').map(s=>s.trim()).filter(s=>s&&s.split('=')[0]!==x.key.split('=')[0]);ks.push(x.key);p.keep=ks.join('; ');
+  try{if(!PREVIEW)await write([{range:`People!AD${p.row}`,values:[[p.keep]]}]);x.done=true;SY.msg=`Kept People for ${p.name}`}catch(e){SY.msg='Not saved: '+e.message}syRedraw()}
 async function syAll(){const n=SY.items.filter(x=>x.kind==='chg'&&!x.done).length;SY.msg=`Saving ${n} changes…`;syRedraw();
-for(let i=0;i<SY.items.length;i++)if(SY.items[i].kind==='chg'&&!SY.items[i].done)await syUse(i,true);
-SY.msg=`${n} changes saved to People.`;syRedraw();render()}
+  for(let i=0;i<SY.items.length;i++)if(SY.items[i].kind==='chg'&&!SY.items[i].done)await syUse(i,true);
+  SY.msg=`${n} changes saved to People.`;syRedraw();render()}
 function syAdd(i){const x=SY.items[i];if(!x)return;closeDim();
-openDim(personForm({name:x.name,status:'Active',group:x.r.group,start:x.r.start,review:'Added from resource sheet sync - finish their info'}))}
+  openDim(personForm({name:x.name,status:'Active',group:x.r.group,start:x.r.start,review:'Added from resource sheet sync - finish their info'}))}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act,i=+a.dataset.i;
-if(k==='syncOpen')syncOpen();
-else if(k==='syncGrant'){closeDim();grantDrive();const w=setInterval(()=>{if(R.res||R.resState==='err'){clearInterval(w);syncOpen()}},500);setTimeout(()=>clearInterval(w),60000)}
-else if(k==='syUse')syUse(i);
-else if(k==='syKeep')syKeep(i);
-else if(k==='sySkip'){SY.items[i].done=true;syRedraw()}
-else if(k==='syAll')syAll();
-else if(k==='syAdd')syAdd(i)});
+  if(k==='syncOpen')syncOpen();
+  else if(k==='syncGrant'){closeDim();grantDrive();const w=setInterval(()=>{if(R.res||R.resState==='err'){clearInterval(w);syncOpen()}},500);setTimeout(()=>clearInterval(w),60000)}
+  else if(k==='syUse')syUse(i);
+  else if(k==='syKeep')syKeep(i);
+  else if(k==='sySkip'){SY.items[i].done=true;syRedraw()}
+  else if(k==='syAll')syAll();
+  else if(k==='syAdd')syAdd(i)});
 
 /* ===== Routing check ===== */
 const R={routes:[],date:'',files:[],busy:'',res:null,resState:'',resMsg:'',hist:{},pin:''};
@@ -256,13 +256,13 @@ function saveRoutesLocal(){try{localStorage.setItem('hubRoutes',JSON.stringify({
 /* routes are shared through the hidden Routes tab, so everyone sees what was loaded */
 function dnum(d){const x=pd(d);return x?x.getTime():0}
 function takeSharedRoutes(rt){R.hist={};(rt||[]).forEach((r,ix)=>{if(!ix)return;try{const j=JSON.parse(r[0]||'null');if(j&&j.date&&j.routes&&j.routes.length)R.hist[j.date]={...j,row:ix+1}}catch(e){}});
-try{const j=JSON.parse((rt&&rt[0]&&rt[0][0])||'null');if(!j||!j.routes||!j.routes.length)return;
-if(!R.hist[j.date])R.hist[j.date]={...j,row:0};if(R.pin)return;
-if(dnum(j.date)>dnum(R.date)||(j.date===R.date&&(j.at||0)>(R.at||0))){R.routes=j.routes;R.date=j.date;R.files=j.files||[];R.at=j.at||0;R.by=j.by||'';R.res=null;R.resState='';saveRoutesLocal()}}catch(e){}}
+  try{const j=JSON.parse((rt&&rt[0]&&rt[0][0])||'null');if(!j||!j.routes||!j.routes.length)return;
+  if(!R.hist[j.date])R.hist[j.date]={...j,row:0};if(R.pin)return;
+  if(dnum(j.date)>dnum(R.date)||(j.date===R.date&&(j.at||0)>(R.at||0))){R.routes=j.routes;R.date=j.date;R.files=j.files||[];R.at=j.at||0;R.by=j.by||'';R.res=null;R.resState='';saveRoutesLocal()}}catch(e){}}
 async function shareRoutes(){if(PREVIEW||!R.routes.length)return;R.at=Date.now();let by='';try{by=localStorage.getItem('hubWho')||''}catch(e){}R.by=by;
-const js=JSON.stringify({date:R.date,files:R.files,routes:R.routes,at:R.at,by}),h=R.hist[R.date];
-const row=h&&h.row?h.row:Math.max(1,...Object.values(R.hist).map(x=>x.row||0))+1;
-const newest=!Object.keys(R.hist).some(d=>dnum(d)>dnum(R.date));
-R.hist[R.date]={date:R.date,files:R.files,routes:R.routes,at:R.at,by,row};
-try{await write([{range:'Routes!A'+row,values:[[js]]}].concat(newest?[{range:'Routes!A1',values:[[js]]}]:[]));if(newest&&!R.pin)saveRoutesLocal()}catch(e){toast('Routes loaded here, but not saved for the team: '+e.message)}}
+  const js=JSON.stringify({date:R.date,files:R.files,routes:R.routes,at:R.at,by}),h=R.hist[R.date];
+  const row=h&&h.row?h.row:Math.max(1,...Object.values(R.hist).map(x=>x.row||0))+1;
+  const newest=!Object.keys(R.hist).some(d=>dnum(d)>dnum(R.date));
+  R.hist[R.date]={date:R.date,files:R.files,routes:R.routes,at:R.at,by,row};
+  try{await write([{range:'Routes!A'+row,values:[[js]]}].concat(newest?[{range:'Routes!A1',values:[[js]]}]:[]));if(newest&&!R.pin)saveRoutesLocal()}catch(e){toast('Routes loaded here, but not saved for the team: '+e.message)}}
 
