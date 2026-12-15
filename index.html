@@ -298,7 +298,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-47';
+const VERSION = 'v2026-12-15-48';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['thd','THD Call'],['settings','Settings']];
@@ -437,7 +437,7 @@ S.issues=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]|
 S.lists=parseLists(l);S.lists.raw=l;
 if(view.tab==='settings'&&!isAdmin())view.tab='att';
 banner('');
-await ensureToday();
+if(ROSTER_PG.some(canTab))await ensureToday();
 render();
 }catch(e){banner('Could not load the sheet: '+e.message,true)}
 }
@@ -905,10 +905,23 @@ function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];i
 function canTab(k){if(k==='settings')return isAdmin();if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
 async function setCfg(key,val){const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
 await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}]);S.cfg[key.toLowerCase()]=val}
+/* sheet tab locks that follow page access */
+const ROSTER_PG=['att','people','lookup','issues','points','pay'];
+const TAB_LOCKS=[['Attendance',ROSTER_PG],['People',ROSTER_PG],['Driver Issues',ROSTER_PG],['Incoming',ROSTER_PG],['Routes',['routes']],['THD Notes',['thd']]];
+async function syncLocks(){if(PREVIEW)return 'preview';if(!ACC.list)return 'nolist';
+const adm=admins(),users=ACC.list.filter(x=>x.role!=='owner'&&x.emailAddress).map(x=>String(x.emailAddress).toLowerCase());
+const pg=em=>adm.includes(em)?[...PAGES.map(x=>x[0]).filter(k=>k!=='thd'),...(pagesFor(em).includes('thd')?['thd']:[])]:pagesFor(em);
+const ss=await api('?fields=sheets(properties(sheetId,title),protectedRanges(protectedRangeId,description))');const reqs=[];
+TAB_LOCKS.forEach(([title,pages])=>{const sh=(ss.sheets||[]).find(x=>x.properties.title===title);if(!sh)return;
+const eds=[...new Set([...adm,String(me||'').toLowerCase(),...users.filter(em=>pg(em).some(k=>pages.includes(k)))])].filter(Boolean);
+const ex=(sh.protectedRanges||[]).find(r=>/^Page access:/.test(r.description||'')),desc='Page access: only people with the matching hub page can edit '+title;
+if(ex)reqs.push({updateProtectedRange:{protectedRange:{protectedRangeId:ex.protectedRangeId,warningOnly:false,editors:{users:eds},description:desc},fields:'warningOnly,editors,description'}});
+else reqs.push({addProtectedRange:{protectedRange:{range:{sheetId:sh.properties.sheetId},description:desc,warningOnly:false,editors:{users:eds}}}})});
+if(reqs.length)await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:reqs})});return 'ok'}
 function pageCard(){const pa=pageAccess(),adm=admins();
 const emails=[...new Set([...(ACC.list||[]).filter(x=>x.role!=='owner').map(x=>String(x.emailAddress||'').toLowerCase()),...Object.keys(pa),...(view.paAdd||[])].filter(Boolean))].sort();
 const row=em=>{const a=adm.includes(em),on=pagesFor(em);return `<tr data-pa="${esc(em)}"><td><b>${esc(em)}</b>${a?'<div class="sub" style="margin:0;font-size:12px">Admin · sees every page except THD Call unless ticked</div>':!pa[em]?'<div class="sub" style="margin:0;font-size:12px">Not set yet · showing the default</div>':''}</td>${PAGES.map(([k,l])=>`<td style="text-align:center"><input type="checkbox" class="pa-cb" data-k="${k}" aria-label="${esc(l)} for ${esc(em)}" ${(a&&k!=='thd')||on.includes(k)?'checked':''} ${a&&k!=='thd'?'disabled':''} style="width:18px;height:18px;accent-color:#C8102E"></td>`).join('')}<td style="text-align:right;white-space:nowrap">${a?'':`<button class="btn ghost sm" data-act="paAll" data-em="${esc(em)}">All</button> <button class="btn ghost sm" data-act="paNone" data-em="${esc(em)}">None</button>`}</td></tr>`};
-return `<div class="card spad"><h2 class="sh">Who sees which pages</h2><p class="sub" style="margin:0 0 10px">Tick the pages each person can open. Unticked pages drop out of their menu. Settings stays you and Erik only. This hides pages in the hub; the 640 – Operations sheet itself is still shared with everyone on the list above.</p>
+return `<div class="card spad"><h2 class="sh">Who sees which pages</h2><p class="sub" style="margin:0 0 10px">Tick the pages each person can open. Unticked pages drop out of their menu, and saving also locks the matching sheet tabs so only people with that page can edit them. Attendance, People, Driver Issues and Incoming stay editable for anyone with Attendance, People, Driver Lookup, Driver Issues, Points or Weekly Pay, since those pages all save to them. Settings stays you and Erik only.</p>
 ${emails.length?`<div class="scroll"><table class="t stab"><thead><tr><th>Person</th>${PAGES.map(([k,l])=>`<th style="text-align:center">${esc(l)}</th>`).join('')}<th></th></tr></thead><tbody>${emails.map(row).join('')}</tbody></table></div>`:'<p class="sub">Nobody to show yet. Load "Who can use the hub" above, or add an email below.</p>'}
 <div class="bar" style="margin:10px 0 0"><input class="in" type="email" id="paEmail" placeholder="Add someone: name@gmail.com" style="width:260px"><button class="btn ghost sm" data-act="paAdd">Add row</button><span style="flex:1"></span><button class="btn red" data-act="paSave">Save page access</button></div></div>`}
 function canEditPaid(){if(isAdmin())return true;const l=String((S.cfg&&S.cfg['can change paid weeks'])||'').split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return l.includes(String(me||'').toLowerCase())}
@@ -1385,7 +1398,7 @@ else if(k==='accReload')loadAccess();
 else if(k==='paAdd'){const v=(document.getElementById('paEmail').value||'').trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)){toast('Type a full email address.');return}view.paAdd=[...(view.paAdd||[]),v];render();setTimeout(()=>{const e=document.getElementById('sPages');e&&e.scrollIntoView()},0)}
 else if(k==='paAll'||k==='paNone'){const tr=document.querySelector(`tr[data-pa="${CSS.escape(a.dataset.em)}"]`);tr&&tr.querySelectorAll('.pa-cb').forEach(c=>c.checked=k==='paAll')}
 else if(k==='paSave'){const adm=admins(),o=pageAccess();document.querySelectorAll('tr[data-pa]').forEach(tr=>{const em=tr.dataset.pa;if(adm.includes(em)){o[em]=tr.querySelector('.pa-cb[data-k="thd"]').checked?['thd']:[];return}o[em]=[...tr.querySelectorAll('.pa-cb')].filter(c=>c.checked).map(c=>c.dataset.k)});
-a.disabled=true;setCfg('Page access',JSON.stringify(o)).then(()=>{view.paAdd=[];toast('Page access saved. It takes effect the next time each person loads the hub.');render()}).catch(e=>{a.disabled=false;toast('Not saved: '+e.message)})}
+a.disabled=true;setCfg('Page access',JSON.stringify(o)).then(async()=>{view.paAdd=[];let lk='';try{lk=await syncLocks()}catch(e){lk='err:'+e.message}toast(lk==='ok'?'Page access saved, and the sheet tabs are locked to match. It takes effect the next time each person loads the hub.':lk==='nolist'?'Page access saved. Tab locks not updated: open "Who can use the hub" above first so the hub knows everyone, then save again.':lk.startsWith('err:')?'Page access saved, but the tab locks didn\'t update: '+lk.slice(4):'Page access saved.');render()}).catch(e=>{a.disabled=false;toast('Not saved: '+e.message)})}
 else if(k==='accAdd')addAccess();
 else if(k==='accDel'){ACC.del=a.dataset.id;render()}
 else if(k==='accDelNo'){ACC.del='';render()}
@@ -2228,7 +2241,7 @@ const codes={Routed:[1,1,0,0],Available:[1,1,0,0],Training:[0,0,1,0],Late:[1,1,0
 S.lists={status:['Offered','Active','On leave','Terminated','Never started'],group:['FDC','DFS','ProHub'],position:['Driver','Relay Driver','Floater','Trainee','ProHub Box','ProHub Flat','ProHub Helper'],start:['1:00 AM','4:30 AM','5:00 AM','5:30 AM','6:00 AM','6:30 AM'],via:['Estes','People Source','Other contractor'],reason:['Quit or resigned','Fired: conduct','Fired: attendance','Never started','Other'],itype:['Driver issue','Compliance'],action:['Coaching','Verbal','Written','Final','Termination','None'],oc:['Open','Closed'],managers:['Manager Four','Manager Two','Manager One',"Manager Three",'Jazmine'],
 codes:Object.fromEntries(Object.entries(codes).map(([k,v])=>[k,{worked:!!v[0],comp:!!v[1],train:!!v[2],pts:v[3]}])),flat:1000/6,comp:500/6,train:150,flatCap:1000,compCap:500,lookback:365,due:10,
 levels:[{from:0,level:'OK',todo:'Manager awareness'},{from:1.5,level:'Watch',todo:'Document to file'},{from:3,level:'Coaching',todo:'Coaching, 1-day comp'},{from:4,level:'Verbal',todo:'Verbal warning, 2-day comp'},{from:5,level:'Written',todo:'Written warning, 3-day comp'},{from:6,level:'Final',todo:'Termination review'}]};
-ensureToday(); renderWho(); render();
+if(ROSTER_PG.some(canTab))ensureToday(); renderWho(); render();
 }
 
 renderTabs(); initAuth();
