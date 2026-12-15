@@ -218,7 +218,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-14-20';
+const VERSION = 'v2026-12-14-21';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -324,7 +324,7 @@ ${list.map(x=>`<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(S
 async function loadAll(){
 banner('Loading…');
 try{
-const [p,a,i,l,x,pr,ov,rt,inc]=await batchGet(['People!A2:AF','Attendance!A3:J',"'Driver Issues'!A2:I",'Lists!A1:V30','Settings!A2:B20','Settings!D2:F60','Settings!H2:K300','Routes!A1','Incoming!A2:M500']);
+const [p,a,i,l,x,pr,ov,rt,inc]=await batchGet(['People!A2:AF','Attendance!A3:J',"'Driver Issues'!A2:I",'Lists!A1:V30','Settings!A2:B20','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:M500']);
 S.inc=(inc||[]).map((r,ix)=>({row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||'')})).filter(x=>x.name);
 takeSharedRoutes(rt);
 S.cfg={};(x||[]).forEach(r=>{if(r[0])S.cfg[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()});
@@ -1201,15 +1201,21 @@ else if(k==='syAll')syAll();
 else if(k==='syAdd')syAdd(i)});
 
 /* ===== Routing check ===== */
-const R={routes:[],date:'',files:[],busy:'',res:null,resState:'',resMsg:''};
+const R={routes:[],date:'',files:[],busy:'',res:null,resState:'',resMsg:'',hist:{},pin:''};
 try{const s=JSON.parse(localStorage.getItem('hubRoutes')||'null');if(s&&s.routes){R.routes=s.routes;R.date=s.date;R.files=s.files||[]}}catch(e){}
 function saveRoutesLocal(){try{localStorage.setItem('hubRoutes',JSON.stringify({routes:R.routes,date:R.date,files:R.files}))}catch(e){}}
 /* routes are shared through the hidden Routes tab, so everyone sees what was loaded */
 function dnum(d){const x=pd(d);return x?x.getTime():0}
-function takeSharedRoutes(rt){try{const j=JSON.parse((rt&&rt[0]&&rt[0][0])||'null');if(!j||!j.routes||!j.routes.length)return;
+function takeSharedRoutes(rt){R.hist={};(rt||[]).forEach((r,ix)=>{if(!ix)return;try{const j=JSON.parse(r[0]||'null');if(j&&j.date&&j.routes&&j.routes.length)R.hist[j.date]={...j,row:ix+1}}catch(e){}});
+try{const j=JSON.parse((rt&&rt[0]&&rt[0][0])||'null');if(!j||!j.routes||!j.routes.length)return;
+if(!R.hist[j.date])R.hist[j.date]={...j,row:0};if(R.pin)return;
 if(dnum(j.date)>dnum(R.date)||(j.date===R.date&&(j.at||0)>(R.at||0))){R.routes=j.routes;R.date=j.date;R.files=j.files||[];R.at=j.at||0;R.by=j.by||'';R.res=null;R.resState='';saveRoutesLocal()}}catch(e){}}
 async function shareRoutes(){if(PREVIEW||!R.routes.length)return;R.at=Date.now();let by='';try{by=localStorage.getItem('hubWho')||''}catch(e){}R.by=by;
-try{await write([{range:'Routes!A1',values:[[JSON.stringify({date:R.date,files:R.files,routes:R.routes,at:R.at,by})]]}]);saveRoutesLocal()}catch(e){toast('Routes loaded here, but not saved for the team: '+e.message)}}
+const js=JSON.stringify({date:R.date,files:R.files,routes:R.routes,at:R.at,by}),h=R.hist[R.date];
+const row=h&&h.row?h.row:Math.max(1,...Object.values(R.hist).map(x=>x.row||0))+1;
+const newest=!Object.keys(R.hist).some(d=>dnum(d)>dnum(R.date));
+R.hist[R.date]={date:R.date,files:R.files,routes:R.routes,at:R.at,by,row};
+try{await write([{range:'Routes!A'+row,values:[[js]]}].concat(newest?[{range:'Routes!A1',values:[[js]]}]:[]));if(newest&&!R.pin)saveRoutesLocal()}catch(e){toast('Routes loaded here, but not saved for the team: '+e.message)}}
 
 /* ===== Dispatch emails from Gmail (Power Automate sends them there) ===== */
 const GMAIL_SCOPE='https://www.googleapis.com/auth/gmail.readonly',GM='https://gmail.googleapis.com/gmail/v1/users/me';
@@ -1376,6 +1382,18 @@ function shortRoute(t){return String(t||'').replace(/^FLAT_\d+_ESTES_/,'').repla
 
 const tabGroup=t=>/PRO/i.test(t)?'ProHub':/DFS/i.test(t)?'DFS':'FDC';
 function rDate(){return R.date||todayStr()}
+function routeDays(){const d=new Set(Object.keys(R.hist));if(R.date&&!R.pin)d.add(R.date);return [...d].sort((a,b)=>dnum(b)-dnum(a))}
+function showRouteDay(d){const days=routeDays();if(!d||!days.length)return;const newest=days[0];
+if(!R.pin&&R.date)R.cur={routes:R.routes,date:R.date,files:R.files,at:R.at,by:R.by};
+if(d===newest&&R.cur&&R.cur.date===d){Object.assign(R,R.cur);R.pin=''}
+else{const h=R.hist[d];if(!h)return;R.routes=h.routes;R.date=h.date;R.files=h.files||[];R.at=h.at||0;R.by=h.by||'';R.pin=d===newest?'':d}
+R.res=null;R.resState='';render()}
+function dayBar(){const days=routeDays();if(!days.length)return '';const i=days.indexOf(R.date),lbl=d=>{const x=pd(d);return x?x.toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}):d};
+return `<div class="bar"><span class="sub" style="margin:0">Routes for</span><button class="btn ghost sm" data-rday="${esc(days[i+1]||'')}" ${i<0||i>=days.length-1?'disabled':''} aria-label="Earlier day">‹</button>
+<select class="in" id="rDay" style="width:auto">${days.map(d=>`<option value="${esc(d)}" ${d===R.date?'selected':''}>${esc(lbl(d))}${d===days[0]?' (latest)':''}</option>`).join('')}</select>
+<button class="btn ghost sm" data-rday="${esc(i>0?days[i-1]:'')}" ${i<=0?'disabled':''} aria-label="Later day">›</button>
+${R.pin?`<span class="tag warn">Looking back at ${esc(lbl(R.date))}</span><button class="btn ghost sm" data-rday="${esc(days[0])}">Back to latest</button>`:''}
+<span class="sub" style="margin:0 0 0 auto">Every night is kept, starting 12/14.</span></div>`}
 function routeChips(){const act=S.people.filter(p=>p.status==='Active'),c=g=>act.filter(p=>p.group===g).length;
 return `<div class="bar">${['FDC','ProHub','DFS'].map(g=>`<button class="chip ${view.rg===g?'on':''}" data-rg="${g}">${g}<span class="n">${c(g)}</span></button>`).join('')}
 <span class="sub" style="margin:0 0 0 6px">${view.rg==='FDC'?'Tonight\'s routes checked against People, attendance and the resource sheet.':'What the resource sheet has for '+esc(view.rg)+' on '+esc(rDate())+', checked against People and attendance.'}</span></div>`}
@@ -1424,11 +1442,11 @@ const drop=`<label class="drop" id="rDrop"><input type="file" id="rFile" multipl
 <b>${R.busy?esc(R.busy):'Drop emails here, or click to choose'}</b><span>.eml files saved from Outlook, the CSV attachments, or screenshots. Add more files for the same day and they're combined.</span></label>`;
 const link=`<div class="bar"><span class="sub" style="margin:0">Resource sheet:</span>${R.res?`<b>${esc(R.res.title)}</b><span class="sub" style="margin:0">picked from the Market Resources folder for ${esc(rDate())}</span>`:R.resState==='needDrive'?`<span class="sub" style="margin:0">The hub needs permission to see the file names in the Market Resources folder. One time only.</span><span class="spacer"></span><button class="btn red" data-act="driveGrant">Allow folder access</button>`:R.resState==='err'?`<span class="tag bad">${esc(R.resMsg)}</span>`:R.routes.length?'<span class="sub" style="margin:0">looking in the folder…</span>':'<span class="sub" style="margin:0">picked automatically once routes are loaded</span>'}</div>`;
 const gm=`<div class="bar"><span class="sub" style="margin:0">Dispatch emails:</span>${gmailOn()?`<span class="sub" style="margin:0">pulled from Gmail automatically${gmLast?' · checked '+new Date(gmLast).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}</span><span class="spacer"></span><button class="btn ghost sm" data-act="gmailPull">Check now</button>`:`<span class="sub" style="margin:0">${R.gmState==='need'?'Gmail permission is needed again.':'Have the hub pull them from Gmail instead of dropping files. Only needed on the account that gets the emails.'}</span><span class="spacer"></span><button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>`}${R.by?`<span class="sub" style="margin:0 0 0 10px">· loaded by ${esc(R.by)}</span>`:''}</div>`;
-if(gmailOn()&&!PREVIEW&&!gmPulling&&Date.now()-gmLast>15*60000){gmLast=Date.now();setTimeout(()=>pullGmail(false),0)}
+if(gmailOn()&&!PREVIEW&&!R.pin&&!gmPulling&&Date.now()-gmLast>15*60000){gmLast=Date.now();setTimeout(()=>pullGmail(false),0)}
 if(!PREVIEW&&!R.res&&!R.resState){loadRes().then(render)}
 const chips=routeChips();
 if(view.rg!=='FDC')return head+chips+link+resView(view.rg)+gm+drop;
-if(!R.routes.length)return head+chips+link+'<div class="card empty" style="padding:18px;margin-bottom:12px">No routes loaded yet for tonight. Below is what the resource sheet has for FDC today.</div>'+resView('FDC')+gm+drop;
+if(!R.routes.length)return head+chips+dayBar()+link+'<div class="card empty" style="padding:18px;margin-bottom:12px">No routes loaded yet for tonight. Below is what the resource sheet has for FDC today.</div>'+resView('FDC')+gm+drop;
 const ck=routeCheck(),groups=ck.groups,allDrivers=ck.drivers,drivers=allDrivers.filter(x=>posOk(x.p)),notRouted=ck.notRouted.filter(x=>posOk(x.p)),dt=pd(R.date);
 const slot=x=>x.relay?'Relays':x.start||'No time',order=['4:00 AM','4:30 AM','5:00 AM','5:30 AM','6:00 AM'];
 const slots={};drivers.forEach(x=>(slots[slot(x)]=slots[slot(x)]||[]).push(x));
@@ -1439,7 +1457,7 @@ const row=x=>`<tr class="${x.flags.some(f=>f[0]==='bad')?'rbad':x.flags.length?'
 <td>${esc(x.when)}</td><td>${x.att?`<span class="tag ${CODECLS[x.att]||''}">${esc(x.att)}</span>`:'<span class="sub" style="margin:0">—</span>'}</td>
 <td>${R.res?esc(x.res||'—'):'<span class="sub" style="margin:0">—</span>'}</td>
 <td>${x.flags.map(f=>`<span class="tag ${f[0]}">${esc(f[1])}</span>`).join(' ')||'<span class="tag ok">OK</span>'}</td></tr>`;
-return head+chips+gm+drop+link+rPosRow(allDrivers.map(x=>x.p).concat(ck.notRouted.map(x=>x.p)))+`
+return head+chips+dayBar()+gm+drop+link+rPosRow(allDrivers.map(x=>x.p).concat(ck.notRouted.map(x=>x.p)))+`
 <div class="summary">
 <div class="stat"><div class="k">Routes for</div><div class="v" style="font-size:20px">${esc(dt?dt.toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}):R.date)}</div></div>
 <div class="stat"><div class="k">Drivers / routes</div><div class="v">${drivers.length} / ${R.routes.length}</div></div>
@@ -1465,7 +1483,7 @@ document.addEventListener('drop',e=>{if(e.target.closest&&e.target.closest('#rDr
 document.addEventListener('change',e=>{if(e.target.id==='rFile')takeRouteFiles(e.target.files)});
 
 document.addEventListener('click',e=>{
-const t=e.target.closest('[data-offbv],[data-pg],[data-ppos],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue]');
+const t=e.target.closest('[data-rday],[data-offbv],[data-pg],[data-ppos],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue]');
 if(!t)return;
 if(t.dataset.act==='closeDim'&&e.target.closest('[data-stop]')&&!e.target.closest('button'))return;
 if(t.dataset.incf){view.inc=t.dataset.incf;render();return}
@@ -1475,6 +1493,7 @@ if(t.dataset.incadd){const x=S.inc.find(y=>y.row===+t.dataset.incadd);incAdding=
 if(t.dataset.pg){const g=t.dataset.pg;view.pg=(g==='*'||view.pg===g)?'':g;view.ppos='';render();return}
 if(t.dataset.ppos!==undefined){const k=t.dataset.ppos;view.ppos=(k==='*'||view.ppos===k)?'':k;render();return}
 if(t.dataset.rg){view.rg=t.dataset.rg;view.rpos='';render();return}
+if(t.dataset.rday!==undefined){showRouteDay(t.dataset.rday);return}
 if(t.dataset.rpos!==undefined){const k=t.dataset.rpos;view.rpos=(k==='*'||view.rpos===k)?'':k;render();return}
 if(t.dataset.pos!==undefined){const k=t.dataset.pos;view.pos=(k==='*'||view.pos===k)?'':k;render();return}
 if(t.dataset.pip!==undefined){const k=t.dataset.pip;if(k==='*')view.off.clear();else view.off.has(k)?view.off.delete(k):view.off.add(k);render()}
@@ -1524,6 +1543,7 @@ if(t.dataset.f==='exc'||t.dataset.f==='doc')a[t.dataset.f]=t.checked; else a[t.d
 if(t.dataset.f==='code'){if(a.code!=='Late')a.min='';saveAtt(a.row);if(a.code==='Terminated')termFromAtt(a);render();return}
 saveAtt(a.row); return}
 if(t.dataset.offb){offbToggle(+t.dataset.offb,t.dataset.k,t.checked);return}
+if(t.id==='rDay'){showRouteDay(t.value);return}
 if(t.id==='attDate'){view.date=fromIso(t.value)||todayStr();render()}
 if(t.id==='whoSel'&&person(t.value)){view.who=t.value;render()}
 if(t.id==='payWeek'){view.week=fromIso(t.value)||lastSat();render()}
