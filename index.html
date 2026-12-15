@@ -271,7 +271,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-43';
+const VERSION = 'v2026-12-15-44';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['thd','THD Call'],['settings','Settings']];
@@ -1687,6 +1687,12 @@ const callsW=calls.filter(x=>datesOf(x).some(d=>wk.includes(d)));
 const call=callsW.slice().sort((a,b)=>inWk(b)-inWk(a)||b.at-a.at)[0]||null;
 /* every file of hers that week, newest first; a row seen in two files is kept once */
 const merged={lates:[],misses:[],csat:[]};const seenR=new Set();callsW.forEach(x=>['lates','misses','csat'].forEach(k=>x.data[k].forEach(r=>{if(!wk.includes(r.d))return;const key=k+'|'+r.d+'|'+(r.wo||'')+'|'+r.ord;if(seenR.has(key))return;seenR.add(key);merged[k].push(r)})));
+const hm12=v=>{const m=String(v||'').match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);if(!m)return v||'?';let h=+m[1];if(m[3]){if(/pm/i.test(m[3])&&h<12)h+=12;if(/am/i.test(m[3])&&h===12)h=0}return String(h).padStart(2,'0')+':'+m[2]};
+/* days Irma's files cover: from the first to the last day with lates or misses in each file */
+const cov=d=>calls.some(x=>{const n=[...x.data.lates,...x.data.misses].map(r=>mdNum(r.d)).filter(Boolean);return n.length&&mdNum(d)>=Math.min(...n)&&mdNum(d)<=Math.max(...n)});
+const eodFill=new Set();list.filter(x=>x.kind==='eod'&&wk.includes(x.data.day)&&!cov(x.data.day)).sort((a,b)=>b.at-a.at).forEach(x=>{const d=x.data.day;if(eodFill.has(d))return;eodFill.add(d);
+x.data.prem.forEach(r=>merged.lates.push({d,drv:r.drv,ord:r.ord,wo:r.wo,win:'Premium',exc:hm12(r.arr)+' / '+hm12(r.win),src:'eod'}));
+x.data.miss.forEach(r=>merged.misses.push({d,drv:r.drv,ord:r.ord,wo:r.wo,exc:'Miss-End of day-'+(r.rc||''),dc:'',src:'eod'}))});
 const eods=list.filter(x=>x.kind==='eod').sort((a,b)=>b.at-a.at),dlms=list.filter(x=>x.kind==='dlm').sort((a,b)=>b.at-a.at);
 const dfsW=list.filter(x=>x.kind==='dfs'&&x.rd&&thdNeed('dfs',new Date(x.rd),T.wk)).sort((a,b)=>b.rd-a.rd),dfs=dfsW[0]||null;
 const lt={};dfsW.slice().reverse().forEach(x=>Object.assign(lt,x.data.lt||{}));
@@ -1694,7 +1700,7 @@ const eodBy={};eods.filter(x=>inWeek(x.data.day)).forEach(x=>['prem','gen','miss
 const stops=[];const seenDay=new Set();dlms.forEach(x=>{if(seenDay.has(x.data.day))return;seenDay.add(x.data.day);if(inWeek(x.data.day))stops.push(...x.data.stops)});
 const stopBy={};stops.forEach(s=>{(stopBy[s.ord]=stopBy[s.ord]||[]).push(s)});
 const eodW=eods.filter(x=>inWeek(x.data.day));
-return {list,calls,call,merged,wd,wk,days,eods,eodLast:eodW[0]||eods[0]||null,eodDays:[...new Set(eodW.map(x=>x.data.day))],dlmDays:[...seenDay].filter(inWeek).sort((a,b)=>mdNum(a)-mdNum(b)),dfs,lt,eodBy,stops,stopBy,inWeek}}
+return {list,calls,call,merged,eodFill:[...eodFill].sort((a,b)=>mdNum(a)-mdNum(b)),wd,wk,days,eods,eodLast:eodW[0]||eods[0]||null,eodDays:[...new Set(eodW.map(x=>x.data.day))],dlmDays:[...seenDay].filter(inWeek).sort((a,b)=>mdNum(a)-mdNum(b)),dfs,lt,eodBy,stops,stopBy,inWeek}}
 function myNote(kind,ord){const n=T.notes&&T.notes[kind+'|'+ord];if(!n)return '';const ks=Object.entries(n.f||{}).filter(([k,v])=>v).length;
 return `<div style="margin-top:6px;padding:6px 8px;background:#FFF8E5;border-left:3px solid var(--gold);border-radius:4px;font-size:13px;color:var(--ink)"><b>Your note:</b> ${esc(n.note)||'<span class="sub">—</span>'}${ks?` <span class="sub">· ${ks} field${ks>1?'s':''} set</span>`:''}</div>`}
 function edBtn(kind,ord,d){const has=T.notes&&T.notes[kind+'|'+ord];return `<button class="btn ghost sm" data-thd="edit" data-k="${kind}" data-o="${esc(ord)}" data-d="${esc(d)}" title="Add or change notes for Irma's file">${has?'Edit':'Add'}</button>`}
@@ -1705,10 +1711,10 @@ const pre=s.pre==='1'?'<span class="tag ok">Yes</span>':s.pre==='0'?'<span class
 const disp=s.pod==='0'&&/signature/i.test(s.podc)&&/^The delivery is compliant/i.test(s.dc);
 const pod=s.pod==='1'?'<span class="tag ok">Pass</span>':s.pod==='0'?`<span class="tag ${disp?'warn':'bad'}" title="${esc(s.podc)}">${disp?'Fail, dispute':'Fail'}</span>`:'<span class="sub">—</span>';
 return `<td>${pre}</td><td>${pod}</td>`}
-function thdFlags(D){const C0=D.merged,C={lates:C0.lates.filter(x=>D.inWeek(x.d)),misses:C0.misses.filter(x=>D.inWeek(x.d)),csat:C0.csat.filter(x=>D.inWeek(x.d))};
+function thdFlags(D){const nm=r=>{if(r.drv)return r;const s0=stopOf(D,r.ord,r.d);return s0&&s0.drv?{...r,drv:s0.drv}:r};const C0={lates:D.merged.lates.map(nm),misses:D.merged.misses.map(nm),csat:D.merged.csat},C={lates:C0.lates.filter(x=>D.inWeek(x.d)),misses:C0.misses.filter(x=>D.inWeek(x.d)),csat:C0.csat.filter(x=>D.inWeek(x.d))};
 const lates=C.lates.map(l=>{const e=D.eodBy[l.wo]||D.eodBy[l.ord];const t=e?(e.rc+' '+e.nt):'';const f=[];
 if(!e){if(D.eodDays.includes(l.d))f.push(['warn','Not in end of day'])}else{if(/^driver error/i.test(e.rc)||/driver error/i.test(e.nt))f.push(['bad','Ours']);if(/breakdown|mechanical/i.test(t))f.push(['warn','Equipment']);if(isOnTime(e.nt))f.push(['ok','Note says on time: ask THD to remove'])}
-const a=String(l.exc).match(/Arrived:\s*([\d:]+).*Window:\s*([\d:]+)/i);return {...l,e,f,aw:a?a[1]+' / '+a[2]:l.exc}});
+if(l.src)f.unshift(['warn',"From end of day, not in Irma's file"]);const a=String(l.exc).match(/Arrived:\s*([\d:]+).*Window:\s*([\d:]+)/i);return {...l,e,f,aw:a?a[1]+' / '+a[2]:l.exc}});
 const misses=C.misses.map(m=>{const e=D.eodBy[m.wo]||D.eodBy[m.ord];const mm=String(m.exc).match(/^Miss-(STORE\/4-WALLS|JOBSITE PICKUP|[^-]+)-(.*)$/i)||[];const grp=(mm[1]||'Other').replace('STORE/4-WALLS','Store / 4 walls').trim(),why=(mm[2]||m.exc).trim();
 return {...m,e,grp,why,carrier:/^CARRIER$/i.test(grp)}}).sort((a,b)=>(b.carrier-a.carrier)||mdNum(a.d)-mdNum(b.d));
 /* CSAT compare */
@@ -1747,7 +1753,7 @@ const attn=[rem.length&&`${rem.length} late${rem.length>1?'s':''} to ask THD to 
 const kp=`<div class="summary">${thdKpi(k['OTC FDC Controllable'],'OTC FDC controllable',1)}${thdKpi(k['Premium On-Time'],'Premium on-time',1)}${thdKpi(k['Driver Back Score'],'Driver back',1)}${thdKpi(k['CSAT Score'],'CSAT',1)}
 <div class="stat"><div class="k">Misses ${T.day?esc(T.day):'this week'}</div><div class="v">${C.misses.length}</div><div class="sub" style="margin:2px 0 0;font-size:12px">${miss.length} coded carrier</div></div>
 <div class="stat ${(T.trk&&T.trk.length)?'bad':''}"><div class="k">Equipment down</div><div class="v">${T.trk?T.trk.length:'—'}</div><div class="sub" style="margin:2px 0 0;font-size:12px">Tracker${D.eodLast?` · EOD ${esc(D.eodLast.data.day)} says ${oos}`:''}</div></div></div>
-<p class="sub" style="margin:-8px 0 12px">Scores are Estes only, week to date, from the Metric Recap tab of Irma's file. ${T.day?'Tables below show '+esc(T.day)+' only. ':''}${D.dlmDays.length?`Pre-call and POD from Driver Level Metrics for ${D.dlmDays.join(', ')}.`:'No Driver Level Metrics for this week loaded yet, so Pre-call and POD show "…".'}</p>`;
+<p class="sub" style="margin:-8px 0 12px">Scores are Estes only, week to date, from the Metric Recap tab of Irma's file. ${T.day?'Tables below show '+esc(T.day)+' only. ':''}${D.eodFill.length?`<b>Irma's file doesn't cover ${D.eodFill.join(', ')}</b>, so lates and misses for ${D.eodFill.length>1?'those days':'that day'} come from the end of day report. `:''}${D.dlmDays.length?`Pre-call and POD from Driver Level Metrics for ${D.dlmDays.join(', ')}.`:'No Driver Level Metrics for this week loaded yet, so Pre-call and POD show "…".'}</p>`;
 const secs=[['all','Everything'],['lates','Lates'],['miss','Misses'],['csat','CSAT'],['pod','POD & pre-call'],['equip','Equipment']];
 const bar=`<div class="bar">${secs.map(([v,l])=>`<button class="chip ${T.sec===v?'on':''}" data-thdsec="${v}">${l}</button>`).join('')}<span style="flex:1"></span>
 <button class="btn ghost sm" data-thd="fill" title="Downloads Irma's file with carrier comments, driver in/out, pre-calls and your notes filled in. Cells she already filled are left alone.">Fill Irma's file</button><button class="btn dark sm" data-thd="print">Print for the call</button></div>`;
@@ -1761,7 +1767,7 @@ ${F.lates.map(l=>`<tr><td>${esc(l.d)}</td><td><b>${esc(l.drv)}</b><br><span clas
 if(show('miss')){const g={};F.misses.forEach(m=>{g[m.grp]=(g[m.grp]||0)+1});
 h+=`<h2 class="thdh">Misses <span class="pill">${F.misses.length}</span></h2><p class="sub" style="margin:0 0 8px">${Object.entries(g).sort((a,b)=>b[1]-a[1]).map(([r,n])=>`${esc(r.toLowerCase().replace(/^./,c=>c.toUpperCase()))} <b>${n}</b>`).join(' · ')}. Carrier-coded first.</p>
 <div class="card scroll"><table class="t"><thead><tr><th>Day</th><th>Driver / order</th><th>THD code</th><th>Pre-call</th><th>POD</th><th>Driver comment</th><th>End of day</th><th></th></tr></thead><tbody>
-${F.misses.map(m=>`<tr${m.carrier?' style="box-shadow:inset 4px 0 0 var(--red)"':''}><td>${esc(m.d)}</td><td><b>${esc(m.drv)}</b><br><span class="sub" style="font-size:12px">${esc(m.ord)}</span></td><td>${m.carrier?'<b style="color:var(--red)">Carrier</b>':esc(m.grp.toLowerCase().replace(/^./,c=>c.toUpperCase()))}<br><span class="sub" style="font-size:12px">${esc(m.why)}</span></td>${pcCell(D,m.ord,m.d,'miss')}<td class="nt">${esc(m.dc)}</td><td class="nt">${m.e?`<b>${esc(m.e.rc)}</b> ${esc(m.e.nt)}`:D.eodDays.includes(m.d)?'<span class="tag warn">Not in end of day</span>':'<span class="sub" title="That day\'s end of day isn\'t loaded">…</span>'}${myNote('miss',m.ord)}</td><td>${edBtn('miss',m.ord,m.d)}</td></tr>`).join('')||'<tr><td colspan="8" class="sub">No misses in this period.</td></tr>'}</tbody></table></div>`}
+${F.misses.map(m=>`<tr${m.carrier?' style="box-shadow:inset 4px 0 0 var(--red)"':''}><td>${esc(m.d)}</td><td><b>${esc(m.drv)}</b><br><span class="sub" style="font-size:12px">${esc(m.ord)}</span></td><td>${m.carrier?'<b style="color:var(--red)">Carrier</b>':esc(m.grp.toLowerCase().replace(/^./,c=>c.toUpperCase()))}<br><span class="sub" style="font-size:12px">${esc(m.why)}</span></td>${pcCell(D,m.ord,m.d,'miss')}<td class="nt">${m.src?'<span class="tag warn">From end of day, not in Irma\'s file</span>':esc(m.dc)}</td><td class="nt">${m.e?`<b>${esc(m.e.rc)}</b> ${esc(m.e.nt)}`:D.eodDays.includes(m.d)?'<span class="tag warn">Not in end of day</span>':'<span class="sub" title="That day\'s end of day isn\'t loaded">…</span>'}${myNote('miss',m.ord)}</td><td>${edBtn('miss',m.ord,m.d)}</td></tr>`).join('')||'<tr><td colspan="8" class="sub">No misses in this period.</td></tr>'}</tbody></table></div>`}
 if(show('csat')){h+=`<h2 class="thdh">CSAT <span class="pill">${C.csat.length}</span></h2>
 ${D.dfs?`<div class="summary"><div class="stat"><div class="k">In both reports</div><div class="v">${F.both.length}</div></div><div class="stat"><div class="k">Only in Irma's file</div><div class="v">${F.onlyI.length}</div></div><div class="stat"><div class="k">Only in DMS (FDC)</div><div class="v">${F.onlyD.length}</div></div><div class="stat ${F.diff.length?'bad':''}"><div class="k">Scored differently</div><div class="v">${F.diff.length}</div></div><div class="stat"><div class="k">DFS store surveys (DMS only)</div><div class="v">${F.dfsOnly.length}</div></div></div>`:'<p class="sub">No DFS Combined file loaded yet, so there\'s nothing to compare against.</p>'}
 ${F.diff.length?`<div class="card" style="padding:12px 14px;margin-bottom:10px"><b>Scored differently</b> · ask THD which one counts${F.diff.map(x=>{const d=F.dBy[x.ord];return `<div style="font-size:14px;margin-top:6px"><b>${esc(x.ord)}</b> · ${esc(x.drv)} · ${esc(x.d)} — Irma: <b>${x.cs}, driver back ${esc(x.db)}</b> · DMS: <b>${d.v>=100?'top box':'not top box'}, driver back ${esc(d.db)}</b>${x.cm?` · "${esc(x.cm)}"`:''}</div>`}).join('')}</div>`:''}
