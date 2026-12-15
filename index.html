@@ -69,7 +69,9 @@ nav.tabs button .ct{float:right;background:var(--red);color:#fff;border-radius:9
 .flt .seg button.on{background:var(--gold);border-color:var(--gold);color:var(--ink);font-weight:600}
 .flt .fsel{width:100%;background:#333;color:#EEE;border:1px solid #4A4A4A;border-radius:8px;padding:6px 8px;min-height:36px;font-size:13px}
 .fdd{background:#333;border:1px solid #4A4A4A;border-radius:8px}.fdd summary{cursor:pointer;padding:7px 10px;min-height:36px;color:#EEE;list-style:none;display:flex;justify-content:space-between;align-items:center}.fdd summary::after{content:'▾';color:#9C978F}.fdd[open] summary::after{content:'▴'}.fdd summary::-webkit-details-marker{display:none}
-.fdl{border-top:1px solid #4A4A4A;padding:6px 8px;max-height:260px;overflow:auto}.fdl label{display:flex;gap:8px;align-items:center;padding:5px 2px;color:#DDD;font-size:13px;cursor:pointer}.fdl input{width:16px;height:16px;accent-color:#FFB81C}.fct{font-size:11px;opacity:.7;margin-left:2px}.fall{background:none;border:0;color:var(--gold);font-size:12px;font-weight:600;padding:6px 2px}
+.fdl{border-top:1px solid #4A4A4A;padding:6px 8px;max-height:260px;overflow:auto}.fdl label{display:flex;gap:8px;align-items:center;padding:5px 2px;color:#DDD;font-size:13px;cursor:pointer}.fdl input{width:16px;height:16px;accent-color:#FFB81C}.jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}.jump a{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;color:var(--ink);text-decoration:none}.jump a:hover{border-color:var(--ink)}#sHire,#sAcc,#sLog,#sPay,#sOv,#sOther{scroll-margin-top:60px}
+.stat.zero{border-top-color:var(--line)!important}.stat.zero .v{color:#B5B0A8}
+.fct{font-size:11px;opacity:.7;margin-left:2px}.fall{background:none;border:0;color:var(--gold);font-size:12px;font-weight:600;padding:6px 2px}
 .flt .fn{font-size:11px;color:#8E8981;margin-top:10px;line-height:1.4}
 .fbtn{display:none;background:#3A3A3A;border:1px solid #555;color:#fff;border-radius:8px;padding:6px 12px;font-size:13px}
 @media (max-width:860px){.fbtn{display:block}.flt{display:none;width:100%;order:4}header.fopen .flt{display:block}nav.tabs .ng{display:none}}
@@ -228,7 +230,7 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 h3{font-size:15px;margin:0 0 8px}
 .lkbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
 .lkbar .lbl{font-size:13px;font-weight:600;color:var(--mute)}
-.hero{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between;padding:20px 22px;border-left:6px solid var(--red)}
+.hero{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between;padding:20px 22px;border-left:6px solid var(--gold)}.hero.bad{border-left-color:var(--red)}
 .hl{display:flex;gap:16px;align-items:center}
 .av{width:56px;height:56px;border-radius:50%;background:var(--ink);color:var(--gold);display:grid;place-items:center;font:700 20px 'Space Grotesk',sans-serif;flex:none}
 .hero h1{font-size:28px}
@@ -237,7 +239,7 @@ h3{font-size:15px;margin:0 0 8px}
 .todo{background:var(--yel);border:1px solid var(--gold);border-radius:10px;padding:10px 14px;margin:12px 0 0;font-size:14px}
 .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin:14px 0}
 .blk{padding:16px 18px;margin-bottom:14px}.grid3 .blk{margin-bottom:0}
-.blk h3{font:700 13px Inter,sans-serif;color:var(--red2);letter-spacing:.02em;margin:0 0 10px;padding-bottom:8px;border-bottom:2px solid var(--gold)}
+.blk h3{font:700 13px Inter,sans-serif;color:var(--ink);letter-spacing:.02em;margin:0 0 10px;padding-bottom:8px;border-bottom:2px solid var(--gold)}
 .blk h3.mt{margin-top:16px}
 dl{margin:0}.fr{display:grid;grid-template-columns:130px 1fr;gap:10px;padding:7px 0;border-bottom:1px solid #F0EDE8;font-size:14px}.fr:last-child{border-bottom:0}
 dt{color:var(--mute)}dd{margin:0;font-weight:600;word-break:break-word}
@@ -264,7 +266,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-35';
+const VERSION = 'v2026-12-15-36';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -477,7 +479,7 @@ function loadF(){const arr=x=>Array.isArray(x)?x:(x?[x]:[]);try{const o=JSON.par
 const fvOk=p=>!view.fv.length||view.fv.includes((p&&p.via)||'Not set'), fpOk=p=>!view.fp.length||view.fp.includes(posKey(p)||'No position');
 function fLabel(){const j=a=>a.length>2?a.length+' selected':a.join(' / ');return [view.fg,j(view.fv),j(view.fp.map(k=>POSLABEL[k]||k))].filter(Boolean).join(' · ')}
 function saveF(){try{localStorage.setItem('hubFilt',JSON.stringify({g:view.fg,v:view.fv,p:view.fp}))}catch(e){}}
-function syncF(){if(view.fg===undefined)loadF();view.show=view.fg||'All';view.pg=view.fg;view.pvia='';view.pos='';view.ppos=''}
+function syncF(){if(view.fg===undefined)loadF();view.show=view.fg||'All';if(view.fg)view.rg=view.fg;view.pg=view.fg;view.pvia='';view.pos='';view.ppos=''}
 function attTodo(){if(!S.att||!S.att.length)return 0;const d=todayStr(),pv=prevDay(d);return S.att.filter(a=>{const p=person(a.name);return p&&(isNight(p)?a.date===pv:a.date===d)&&!a.code}).length}
 function fltHtml(){if(!S.people||!S.people.length)return '';const g=view.fg,act=S.people.filter(p=>p.status!=='Terminated'&&(!g||p.group===g));
 const vias=[...new Set(act.map(p=>p.via).filter(Boolean))].sort(),ord=g?(POSORDER[g]||[]):[...new Set(Object.values(POSORDER).flat())];
@@ -764,11 +766,11 @@ const tel=v=>v?`<a href="tel:${esc(String(v).replace(/[^\d+]/g,''))}">${esc(v)}<
 const yn=v=>v?'<span class="tag ok">Yes</span>':'<span class="tag warn">No</span>';
 const row=(k,v)=>`<div class="fr"><dt>${k}</dt><dd>${v}</dd></div>`;
 const stCls={Active:'ok',Offered:'warn','On leave':'warn',Terminated:'bad','Never started':'bad'}[p.status]||'';
-return `<div class="lkbar"><label for="whoSel" class="lbl">Driver</label>
-<select class="in" id="whoSel" style="min-width:300px">${!view.who?'<option value="">Pick a driver</option>':''}${[['Active',x=>x.status!=='Terminated'],['Terminated',x=>x.status==='Terminated']].map(([g,f])=>{const l=names.filter(f);return l.length?`<optgroup label="${g} (${l.length})">${l.map(x=>`<option ${x.name===view.who?'selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`:''}).join('')}</select>
+return `<div class="lkbar"><label for="whoSel" class="lbl">Driver${fLabel()?` <span class="sub" style="margin:0;font-weight:400">(${esc(fLabel())})</span>`:''}</label>
+<select class="in" id="whoSel" style="min-width:300px">${!view.who?'<option value="">Pick a driver</option>':''}${[['Active',x=>x.status!=='Terminated'],['Terminated',x=>x.status==='Terminated']].map(([g,f])=>{const l=names.filter(x=>f(x)&&(x.name===view.who||pOk(x.name)));return l.length?`<optgroup label="${g} (${l.length})">${l.map(x=>`<option ${x.name===view.who?'selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`:''}).join('')}</select>
 <span class="spacer"></span>${p.row?`<button class="btn ghost" data-act="copyDriver">Copy for email</button><button class="btn dark" data-person="${p.row}">Edit this person</button>`:''}</div>
 ${!p.name?'<div class="empty">Pick a driver.</div>':`
-<section class="hero card">
+<section class="hero card ${pts>=3||p.status==='Terminated'?'bad':''}">
 <div class="hl"><div class="av">${esc((p.name||'?').split(' ').map(w=>w[0]).slice(0,2).join(''))}</div>
 <div><h1>${esc(p.name)}</h1>
 <div class="hm"><span class="tag ${stCls}">${esc(p.status||'')}</span>${contTag(p)}<span class="pill ${esc(p.group)}">${esc(p.group||'')}</span><span>${esc(p.position||'')}</span><span>${isNight(p)?'Shuttle · ':''}${esc(p.start||'')}</span><span>${esc(p.via||'')}</span></div></div></div>
@@ -795,7 +797,7 @@ ${p.notes||p.review?`<section class="card blk"><h3>Notes</h3>${p.notes?`<p class
 <div class="meter" style="margin:14px 0 4px"><i style="width:${Math.min(100,pts/6*100)}%"></i></div>
 <div class="scale"><span>0 OK</span><span>1.5 Watch</span><span>3 Coaching</span><span>4 Verbal</span><span>5 Written</span><span>6 Final</span></div>
 ${adm?`<div class="lkadm"><b>Fix records</b> <span class="sub" style="margin:0">Only Dave and Erik see this.</span><span class="spacer"></span><label class="cb"><input type="checkbox" data-act="lkAll" ${view.lkAll?'checked':''}> Show every day</label><input class="in" type="date" id="lkDate" max="${isoOf(todayStr())}" aria-label="Date to fix"><button class="btn ghost sm" data-act="lkAddDay">Open that day</button></div>`:''}
-<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Code</th><th>Excused</th><th>Points</th><th>Note</th>${adm?'<th></th>':''}</tr></thead><tbody>
+<div class="scroll" style="max-height:420px"><table class="t sticky"><thead><tr><th>Date</th><th>Code</th><th>Excused</th><th>Points</th><th>Note</th>${adm?'<th></th>':''}</tr></thead><tbody>
 ${(adm&&view.lkAll?mine.filter(a=>pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date)):ex).map(a=>`<tr><td>${esc(a.date)}${isOffDay(a.name,a.date)?' <span class="sub" style="margin:0">day off</span>':''}</td><td><span class="tag ${CODECLS[a.code]||''}">${esc(a.code||'Blank')}</span>${compOn(a.name,a.date).length?' <span class="tag bad">Comp taken</span>':''}</td><td>${a.exc?'Yes':''}</td><td>${a.exc?0:((S.lists.codes[a.code]||{}).pts||0)}</td><td class="nt">${esc(a.note)}</td>${adm?`<td><button class="btn ghost sm" data-wkc="${esc(a.name)}|${esc(a.date)}">Edit</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${adm?6:5}" class="empty">Nothing out of the ordinary this year</td></tr>`}</tbody></table></div></section>
 <section class="card blk"><h3>Change history</h3>${S.log?logTable(S.log.filter(x=>x.rec===p.name||x.rec.startsWith(p.name+' (')).slice().reverse().slice(0,100),false):`<p class="sub" style="margin:0 0 8px">Who changed this person's record, attendance codes and issues, and when.</p><button class="btn ghost" data-act="showHist">Show changes</button>`}</section>
 <section class="card blk"><h3>Driver issues and compliance</h3>
@@ -805,15 +807,17 @@ ${iss.map(i=>`<tr><td>${esc(i.date)}</td><td>${esc(i.type)}</td><td class="nt">$
 }
 
 function rIssues(){
-let is=S.issues.filter(i=>view.istat==='All'||i.open===view.istat||(view.istat==='Compliance'&&i.type==='Compliance'));
+const base=S.issues.filter(i=>pOk(i.name));let is=base.filter(i=>view.istat==='All'||i.open===view.istat||(view.istat==='Compliance'&&i.type==='Compliance'));
+const nOpen=base.filter(i=>i.open==='Open').length,old=base.filter(i=>i.open==='Open'&&pd(i.date)&&(new Date()-pd(i.date))/864e5>14).length,wk=new Date();wk.setDate(wk.getDate()-7);const nComp=base.filter(i=>i.type==='Compliance'&&pd(i.date)>=wk).length,cnt=k=>k==='All'?base.length:k==='Compliance'?base.filter(i=>i.type==='Compliance').length:base.filter(i=>i.open===k).length;
 if(view.q)is=is.filter(i=>i.name.toLowerCase().includes(view.q.toLowerCase()));
 is.sort((a,b)=>pd(b.date)-pd(a.date));
-return `<h1>Driver Issues</h1><p class="sub">Driver issues and compliance in one log. A compliance entry takes that day's compliance pay. Claims stay in Idelic.</p>
-<div class="bar">${['Open','Closed','Compliance','All'].map(k=>`<button class="chip ${view.istat===k?'on':''}" data-istat="${k}">${k}</button>`).join('')}
+return `<h1>Driver Issues</h1><p class="sub">Issues and compliance in one log${fLabel()?' · '+esc(fLabel()):''}. Claims stay in Idelic.</p>
+<div class="attn ${old?'bad':''}">${nOpen?`<span><b style="color:${old?'var(--red)':'var(--ink)'}">${nOpen} open</b></span>`:'<span class="ok">Nothing open</span>'}${old?`<span>· <b>${old} open more than 2 weeks</b></span>`:''}<span>· ${nComp} compliance taken in the last 7 days</span></div>
+<div class="bar">${['Open','Closed','Compliance','All'].map(k=>`<button class="chip ${view.istat===k?'on':''}" data-istat="${k}">${k}<span class="n">${cnt(k)}</span></button>`).join('')}
 <span class="spacer"></span><input class="in" type="search" id="iQ" placeholder="Find a name" value="${esc(view.q)}" style="width:180px"><button class="btn red" data-act="newIssue">Log an issue</button></div>
-<div class="card scroll"><table class="t"><thead><tr><th>Date</th><th>Name</th><th>Type</th><th>What happened</th><th>Action</th><th>Manager</th><th>Status</th><th></th></tr></thead><tbody>
+<div class="card scroll tall"><table class="t sticky"><thead><tr><th>Date</th><th>Name</th><th>Type</th><th>What happened</th><th>Action</th><th>Manager</th><th>Status</th><th></th></tr></thead><tbody>
 ${is.map(i=>`<tr><td>${esc(i.date)}</td><td><b>${esc(i.name)}</b></td><td><span class="tag ${i.type==='Compliance'?'bad':''}">${esc(i.type)}</span></td><td class="nt" style="max-width:420px">${esc(i.what)}</td><td>${esc(i.action)}</td><td>${esc(i.mgr)}</td>
-<td>${i.open==='Open'?`<span class="tag warn">Open</span> <button class="btn ghost sm" data-close="${i.row}">Close it</button>`:'<span class="tag">Closed</span>'}</td><td><button class="btn ghost sm" data-issue="${i.row}">Edit</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nothing here.</td></tr>'}</tbody></table></div>`;
+<td>${i.open==='Open'?`<span class="tag ${pd(i.date)&&(new Date()-pd(i.date))/864e5>14?'bad':'warn'}">Open</span> <button class="btn ghost sm" data-close="${i.row}">Close it</button>`:'<span class="tag">Closed</span>'}</td><td><button class="btn ghost sm" data-issue="${i.row}">Edit</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nothing here.</td></tr>'}</tbody></table></div>`;
 }
 function issueForm(it){
 it=it||{};
@@ -827,17 +831,19 @@ return `<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>$
 }
 
 function rPoints(){
-const act=S.people.filter(p=>p.status==='Active'||p.status==='On leave').map(p=>{const pts=pointsFor(p.name),lv=levelFor(pts);
+const act=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&pOk(p.name)).map(p=>{const pts=pointsFor(p.name),lv=levelFor(pts);
 const last=S.att.filter(a=>a.name===p.name&&!a.exc&&(S.lists.codes[a.code]||{}).pts>0).map(a=>pd(a.date)).sort((a,b)=>b-a)[0];
 return {p,pts,lv,last}}).sort((a,b)=>b.pts-a.pts||a.p.name.localeCompare(b.p.name));
 const show=view.pts==='all'?act:act.filter(x=>x.pts>=3);
-return `<h1>Points</h1><p class="sub">Last ${S.lists.lookback} days. Only unexcused Late (0.5), Call Out (1) and No Call / No Show (1) count.</p>
-<div class="summary">${S.lists.levels.slice().reverse().map(l=>{const n=act.filter(x=>levelFor(x.pts).level===l.level).length;return `<div class="stat lvl-${esc(l.level)}"><div class="k">${esc(l.level)}${l.from?' ('+l.from+'+)':''}</div><div class="v">${n}</div></div>`}).join('')}</div>
+return `<h1>Points</h1><p class="sub">Last ${S.lists.lookback} days${fLabel()?' · '+esc(fLabel()):''}. Only unexcused Late (0.5), Call Out (1) and No Call / No Show (1) count.</p>
+${(()=>{const n=act.filter(x=>x.pts>=3).length;return `<div class="attn ${n?'bad':''}">${n?`<b>${n} need action</b><span>Coaching or higher. Click a name to open their record.</span>`:'<span class="ok">No one at Coaching or higher</span>'}</div>`})()}
+<div class="summary">${S.lists.levels.slice().reverse().map(l=>{const n=act.filter(x=>levelFor(x.pts).level===l.level).length;return `<div class="stat lvl-${esc(l.level)} ${n?'':'zero'}"><div class="k">${esc(l.level)}${l.from?' ('+l.from+'+)':''}</div><div class="v">${n}</div></div>`}).join('')}</div>
 <div class="bar"><button class="chip ${view.pts!=='all'?'on':''}" data-pts="need">Needs action (Coaching or higher)<span class="n">${act.filter(x=>x.pts>=3).length}</span></button><button class="chip ${view.pts==='all'?'on':''}" data-pts="all">Everyone<span class="n">${act.length}</span></button></div>
-<div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Group</th><th>Points</th><th>Level</th><th>What to do</th><th>Last occurrence</th></tr></thead><tbody>
+<div class="card scroll tall"><table class="t sticky"><thead><tr><th>Name</th><th>Group</th><th>Points</th><th>Level</th><th>What to do</th><th>Last occurrence</th></tr></thead><tbody>
 ${show.map(x=>`<tr class="click" data-look="${esc(x.p.name)}"><td><b>${esc(x.p.name)}</b></td><td><span class="pill ${esc(x.p.group)}">${esc(x.p.group)}</span></td><td><b>${x.pts.toFixed(1)}</b></td><td><span class="lv ${esc(x.lv.level)}">${esc(x.lv.level)}</span></td><td>${esc(x.lv.todo)}</td><td>${x.last?fd(x.last):''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
+const pOk=name=>{const p=person(name);if(!p)return !view.fg&&!view.fv.length&&!view.fp.length;return (!view.fg||p.group===view.fg)&&fvOk(p)&&fpOk(p)};
 function grpFilter(base){
 let list=base;if(view.fg)list=list.filter(p=>p.group===view.fg);list=list.filter(p=>fvOk(p)&&fpOk(p));
 return {list,html:''}}
@@ -1282,18 +1288,19 @@ const sel=(opts,v,cls)=>`<select class="in ${cls}">${opts.map(o=>`<option ${o===
 const rateRow=r=>`<tr class="srow"><td>${sel(r.pos?pos:['',...pos],r.pos,'s-pos')}</td><td><span class="cur">$</span><input class="in s-base" inputmode="decimal" value="${esc(r.base)}"></td><td><span class="cur">$</span><input class="in s-comp" inputmode="decimal" value="${esc(r.comp)}"></td><td class="pday">${money((+r.base||0)/6)} / ${money((+r.comp||0)/6)}</td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
 const ovRow=o=>`<tr class="orow"><td>${sel(['',...active],o.name,'o-name')}</td><td><span class="cur">$</span><input class="in o-base" inputmode="decimal" value="${esc(o.base)}"></td><td><span class="cur">$</span><input class="in o-comp" inputmode="decimal" value="${esc(o.comp)}"></td><td><input class="in o-note" value="${esc(o.note||'')}" placeholder="Why"></td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
 const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??'';
-return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Changes apply to Weekly Pay and the export as soon as you save.</p>
-${hireCard()}
-${accessCard()}
-<div class="card spad"><h2 class="sh">Change log</h2><p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Newest first.</p>
+return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Pay changes apply to Weekly Pay and the export as soon as you save.</p>
+<div class="jump">${[['sHire','Hiring emails'],['sAcc','Who has access'],['sLog','Change log'],['sPay','Pay by position'],['sOv','Pay overrides'],['sOther','Other settings']].map(([i,t])=>`<a href="#${i}" data-jump="${i}">${t}</a>`).join('')}</div>
+<div id="sHire">${hireCard()}</div>
+<div id="sAcc">${accessCard()}</div>
+<div class="card spad" id="sLog"><h2 class="sh">Change log</h2><p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Newest first.</p>
 ${S.log?`<div class="bar" style="margin:0 0 8px"><input class="in" type="search" id="logQ" placeholder="Filter by name, manager or field" value="${esc(view.logq||'')}" style="width:280px"><button class="btn ghost sm" data-act="showHist">Refresh</button></div>${logTable(S.log.filter(x=>!view.logq||[x.who,x.rec,x.field,x.sheet,x.was,x.now].join(' ').toLowerCase().includes(view.logq.toLowerCase())).slice().reverse().slice(0,300),true)}`:'<button class="btn ghost" data-act="showHist">Show change log</button>'}</div>
-<div class="card spad"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
+<div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
 <table class="t stab" id="rateTab"><thead><tr><th>Position</th><th>Weekly base</th><th>Weekly compliance</th><th>Per day</th><th></th></tr></thead><tbody>${rates.map(rateRow).join('')}</tbody></table>
 <button class="btn ghost sm" data-act="addRate">Add a position</button></div>
-<div class="card spad"><h2 class="sh">Driver pay override</h2><p class="sub" style="margin:0 0 10px">A different rate for one person. It replaces their position rate until you remove it.</p>
+<div class="card spad" id="sOv"><h2 class="sh">Driver pay override</h2><p class="sub" style="margin:0 0 10px">A different rate for one person. It replaces their position rate until you remove it.</p>
 <table class="t stab" id="ovTab"><thead><tr><th>Name</th><th>Weekly base</th><th>Weekly compliance</th><th>Note</th><th></th></tr></thead><tbody>${ov.map(ovRow).join('')||''}</tbody></table>
 <button class="btn ghost sm" data-act="addOv">Add a driver</button></div>
-<div class="card spad"><h2 class="sh">Other settings</h2>
+<div class="card spad" id="sOther"><h2 class="sh">Other settings</h2>
 <div class="sgrid">
 <label>Training pay per day<span><span class="cur">$</span><input class="in" id="setTrain" inputmode="decimal" value="${esc(num(set('Daily training pay'))||150)}"></span></label>
 <label>Attendance due by (hour, 24h)<span><input class="in" id="setDue" inputmode="numeric" value="${esc(set('Attendance due by (hour, 24h)')||10)}"></span></label>
@@ -1762,7 +1769,7 @@ if(t.dataset.idel){if(!isAdmin())return;const i=S.issues.find(x=>x.row===+t.data
 write([{range:`'Driver Issues'!A${i.row}:B${i.row}`,values:[['','']]},{range:`'Driver Issues'!D${i.row}:I${i.row}`,values:[['','','','','','']]}]).then(()=>{S.issues=S.issues.filter(x=>x!==i);toast('Removed');render()}).catch(e=>toast('Not removed: '+e.message));return}
 if(t.dataset.ptab){view.ptab=t.dataset.ptab;render();return}
 if(t.dataset.ppos!==undefined){const k=t.dataset.ppos;view.ppos=(k==='*'||view.ppos===k)?'':k;render();return}
-if(t.dataset.rg){view.rg=t.dataset.rg;view.rpos='';render();return}
+if(t.dataset.rg){view.rg=t.dataset.rg;view.rpos='';if(view.fg&&view.fg!==view.rg){view.fg=view.rg;view.fp=[];saveF()}render();return}
 if(t.dataset.rday!==undefined){showRouteDay(t.dataset.rday);return}
 if(t.dataset.rpos!==undefined){const k=t.dataset.rpos;view.rpos=(k==='*'||view.rpos===k)?'':k;render();return}
 if(t.dataset.pos!==undefined){const k=t.dataset.pos;view.pos=(k==='*'||view.pos===k)?'':k;render();return}
@@ -1808,6 +1815,7 @@ else if(a==='doAddNew')addNewPerson();
 else if(a==='doAddAtt'){const n=document.getElementById('addWho').value;closeDim();addAttRow(n)}
 }
 });
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-jump]');if(!a)return;e.preventDefault();const el=document.getElementById(a.dataset.jump);el&&el.scrollIntoView({behavior:'smooth',block:'start'})},true);
 document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('fdd'))view.fdo=d.open?d.dataset.fdk:(view.fdo===d.dataset.fdk?'':view.fdo)},true);
 document.addEventListener('change',e=>{
 const t=e.target, row=t.closest('.arow');
