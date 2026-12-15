@@ -266,7 +266,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-37';
+const VERSION = 'v2026-12-15-38';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -491,7 +491,7 @@ return `<div class="fh"><span>Filters</span>${g||view.fv.length||view.fp.length?
 <span class="fl">Group</span><div class="seg" role="group" aria-label="Group">${['','FDC','DFS','ProHub'].map(k=>{const n=S.people.filter(p=>p.status==='Active'&&(!k||p.group===k)&&fvOk(p)&&fpOk(p)).length;return `<button data-fg="${k}" class="${g===k?'on':''}" aria-pressed="${g===k}">${k||'All'} <span class="fct">${n}</span></button>`}).join('')}</div>
 <span class="fl">Hired through</span>${box('v','data-fvv',vias,view.fv,v=>v)}
 <span class="fl">Position</span>${box('p','data-fpv',pos,view.fp,v=>POSLABEL[v]||v)}
-<div class="fn">Applies on every page until you clear it.</div>`}
+<div class="fn">Applies on every page until you clear it.</div><div class="fn" style="margin-top:6px;opacity:.6">Version ${VERSION.replace('v2026-','')}</div>`}
 function renderTabs(){const lab=Object.fromEntries(TABS),n=attTodo();
 document.getElementById('tabs').innerHTML=NAVG.map(([g,ks])=>{ks=ks.filter(k=>k!=='settings'||isAdmin());return ks.length?`<div class="ng">${g}</div>`+ks.map(k=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${lab[k]}${k==='att'&&n?`<span class="ct" title="${n} still need a code today">${n}</span>`:''}</button>`).join(''):''}).join('');
 const f=document.getElementById('flt');if(f)f.innerHTML=fltHtml();
