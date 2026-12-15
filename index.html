@@ -45,16 +45,16 @@ nav.tabs button.on{color:#fff;font-weight:600;border-bottom-color:var(--gold)}
 .banner.err{background:var(--red);color:#fff}
 main{max-width:1280px;margin:0 auto;padding:20px}
 @media (min-width:861px){
-body{padding-left:228px}
-header{position:fixed;left:0;top:0;bottom:0;width:228px;border-bottom:0;border-right:4px solid var(--gold);overflow-y:auto}
-.hrow{flex-direction:column;align-items:stretch;gap:0;padding:0;min-height:100%;flex-wrap:nowrap}
-.logo{padding:22px 20px;border-bottom:1px solid #444}
-nav.tabs{flex-direction:column;margin:4px 0 0;overflow:visible;gap:1px}
-nav.tabs button{text-align:left;padding:9px 20px;font-size:15px;border-bottom:0;border-left:4px solid transparent}
-nav.tabs button:hover{background:#383838;color:#fff}
-nav.tabs button.on{border-left-color:var(--gold);background:#3A3A3A}
-.who{margin-top:auto;padding:18px 20px;border-top:1px solid #444;flex-direction:column;align-items:flex-start;gap:8px;word-break:break-all}
-#banner{position:sticky;top:0;z-index:15}
+  body{padding-left:228px}
+  header{position:fixed;left:0;top:0;bottom:0;width:228px;border-bottom:0;border-right:4px solid var(--gold);overflow-y:auto}
+  .hrow{flex-direction:column;align-items:stretch;gap:0;padding:0;min-height:100%;flex-wrap:nowrap}
+  .logo{padding:22px 20px;border-bottom:1px solid #444}
+  nav.tabs{flex-direction:column;margin:4px 0 0;overflow:visible;gap:1px}
+  nav.tabs button{text-align:left;padding:9px 20px;font-size:15px;border-bottom:0;border-left:4px solid transparent}
+  nav.tabs button:hover{background:#383838;color:#fff}
+  nav.tabs button.on{border-left-color:var(--gold);background:#3A3A3A}
+  .who{margin-top:auto;padding:18px 20px;border-top:1px solid #444;flex-direction:column;align-items:flex-start;gap:8px;word-break:break-all}
+  #banner{position:sticky;top:0;z-index:15}
 }
 h1{font:700 26px/1.15 'Space Grotesk',sans-serif;margin:0}
 /* sidebar: grouped menu + shared filters */
@@ -119,13 +119,13 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 </style>
 
 <header>
-<div class="hrow">
-<div class="logo"><b>640</b>Operations</div>
-<button class="fbtn" data-act="fToggle" aria-label="Filters">Filters</button>
-<nav class="tabs" id="tabs"></nav>
-<div class="flt" id="flt"></div>
-<div class="who" id="who"></div>
-</div>
+  <div class="hrow">
+    <div class="logo"><b>640</b>Operations</div>
+    <button class="fbtn" data-act="fToggle" aria-label="Filters">Filters</button>
+    <nav class="tabs" id="tabs"></nav>
+    <div class="flt" id="flt"></div>
+    <div class="who" id="who"></div>
+  </div>
 </header>
 <div id="banner"></div>
 
@@ -169,10 +169,10 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 .st.ok{color:#1E6B33}.st.bad{color:var(--red)}
 .ahead{display:grid;grid-template-columns:74px 118px minmax(150px,1fr) 300px 84px 176px minmax(130px,1fr) 24px;gap:10px;padding:11px 14px 11px 20px;font-size:12px;color:#fff;font-weight:600;background:var(--ink);border-bottom:3px solid var(--gold);border-radius:12px 12px 0 0;margin-bottom:8px}
 @media (max-width:1440px){
-.ahead{display:none}
-.arow>.c0s,.arow>.c0p{display:none}
-.arow{grid-template-columns:1fr 1fr;grid-template-areas:"n n" "c c" "m k" "o o"}
-.arow>.c1{grid-area:n}.arow>.c3{grid-area:c}.arow>.c4{grid-area:m}.arow>.c5{grid-area:k}.arow>.c6{grid-area:o}.arow>.c7{display:none}
+  .ahead{display:none}
+  .arow>.c0s,.arow>.c0p{display:none}
+  .arow{grid-template-columns:1fr 1fr;grid-template-areas:"n n" "c c" "m k" "o o"}
+  .arow>.c1{grid-area:n}.arow>.c3{grid-area:c}.arow>.c4{grid-area:m}.arow>.c5{grid-area:k}.arow>.c6{grid-area:o}.arow>.c7{display:none}
 }
 .arow .meta .pill{margin-right:2px}
 .c0s{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.c0s.sh{white-space:normal;line-height:1.15}.c0s.sh small{display:block;font-size:12px;font-weight:600;color:var(--mute)}.c0p{font-size:13px;color:var(--mute);line-height:1.25}
@@ -229,7 +229,7 @@ body.thdpres .t{font-size:16px}body.thdpres .t td{padding:12px}body.thdpres .tk 
 @media print{.thdmode,.thdint,[data-thdcsf]{display:none!important}details.tsec>summary h2:before{content:""}}
 
 @media print{body.printthd nav,body.printthd header,body.printthd .side,body.printthd #tabs,body.printthd [data-thd],body.printthd [data-thdsec],body.printthd [data-thdwk],body.printthd [data-thdday],body.printthd .upd{display:none!important}
-body.printthd main{margin:0!important;padding:0!important;max-width:none!important}body.printthd .card.scroll{max-height:none!important;overflow:visible!important}body.printthd .t th{position:static!important}}
+ body.printthd main{margin:0!important;padding:0!important;max-width:none!important}body.printthd .card.scroll{max-height:none!important;overflow:visible!important}body.printthd .t th{position:static!important}}
 </style>
 <main id="app"><div class="empty">Loading…</div></main>
 
@@ -291,16 +291,16 @@ td.nt{font-size:13px;color:#444}
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-const VERSION = 'v2026-12-15-50';
+const VERSION = 'v2026-12-15-51';
 </script>
-<script src="hub-core.js?v=2026-12-15-50"></script>
-<script src="hub-pages.js?v=2026-12-15-50"></script>
-<script src="hub-reports.js?v=2026-12-15-50"></script>
-<script src="hub-saving.js?v=2026-12-15-50"></script>
-<script src="hub-settings.js?v=2026-12-15-50"></script>
-<script src="hub-thd.js?v=2026-12-15-50"></script>
-<script src="hub-routes.js?v=2026-12-15-50"></script>
-<script src="hub-events.js?v=2026-12-15-50"></script>
-<script src="hub-start.js?v=2026-12-15-50"></script>
+<script src="hub-core.js?v=2026-12-15-51"></script>
+<script src="hub-pages.js?v=2026-12-15-51"></script>
+<script src="hub-reports.js?v=2026-12-15-51"></script>
+<script src="hub-saving.js?v=2026-12-15-51"></script>
+<script src="hub-settings.js?v=2026-12-15-51"></script>
+<script src="hub-thd.js?v=2026-12-15-51"></script>
+<script src="hub-routes.js?v=2026-12-15-51"></script>
+<script src="hub-events.js?v=2026-12-15-51"></script>
+<script src="hub-start.js?v=2026-12-15-51"></script>
 </body>
 </html>
