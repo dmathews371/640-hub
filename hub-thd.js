@@ -258,7 +258,7 @@ function thdKpi(k,lab,pct){if(!k)return '';const f=v=>v===''||v==null?'—':type
   return `<div class="tk ${num?(bad?'bad':'good'):''}"><div class="l">${lab}</div><div class="v">${f(k.wtd)}</div>${num?`<div class="tkst">${bad?'Below goal':'Meeting goal'}</div>`:''}<div class="s">Goal ${f(k.goal)} · last week ${f(k.prev)}</div></div>`}
 function thdSec(id,title,count,body){const open=T.fold[id]!=null?T.fold[id]:true;return `<details class="tsec" data-fold="${id}" ${open?'open':''}><summary><h2 class="thdh">${title}${count!=null?` <span class="pill">${count}</span>`:''}</h2></summary>${body}</details>`}
 function rThd(){
-  if(!canThd())return '<h1>THD Call</h1><p class="sub">This page isn\'t open yet.</p>';
+  if(!canThd())return '<h1>THD FDC Call</h1><p class="sub">This page isn\'t open yet.</p>';
   if(!PREVIEW&&!T.state&&!T.busy){T.state='loading';Object.assign(T.msgs,thdCache());setTimeout(()=>{thdNotesLoad();thdPull(false)},0)}
   const D=thdData(),F=thdFlags(D),C=F.C,CK=D.call&&D.call.data,TG='FDC';
   const tm=x=>x?new Date(x.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'';
@@ -266,7 +266,7 @@ function rThd(){
   const latest=k=>D.list.filter(x=>x.kind===k).sort((a,b)=>b.at-a.at)[0];
   const feed=THD_KINDS.map(([k,l,u])=>{const x=latest(k),fresh=x&&x.at>=(k==='eod'?+yest:+today);return `<div class="stat" style="border-left:4px solid ${fresh?'#1E6B33':'var(--red)'};padding:8px 12px"><div class="k" style="font-weight:700;color:var(--ink)">${l}</div><div style="font-size:13px">${fresh?'In '+tm(x):`<b style="color:var(--red)">Not in yet</b> · ${u}${x?'<br><span class="sub" style="font-size:12px">Last: '+tm(x)+'</span>':''}`}</div></div>`}).join('');
   const mode=`<span class="thdmode"><button class="${T.pres?'':'on'}" data-thd="mode0">Your view</button><button class="${T.pres?'on':''}" data-thd="mode1">Presentation mode</button></span>`;
-  const head=`<h1>THD Call · Dallas 640${mode}</h1><p class="sub">Week of ${mdL(D.wd[0])} – ${mdL(D.wd[6])}${CK?` · Irma's file ${esc(CK.file.replace(/\.xlsx$/i,''))}`:''}<span class="thdint">${CK?` came in ${esc(tm(D.call))}`:''}. ${thdOwner()?'Reports come from your Gmail and are kept in the "640 THD Data" sheet':'Reports load from the 640 THD Data sheet'}${T.storeErr?' <b style="color:var(--red)">(can\'t open it: '+esc(T.storeErr)+')</b>':''}. Add or Edit on a row saves to the THD Notes tab and goes into Irma's file.</span></p>`;
+  const head=`<h1>THD FDC Call · Dallas 640${mode}</h1><p class="sub">Week of ${mdL(D.wd[0])} – ${mdL(D.wd[6])}${CK?` · Irma's file ${esc(CK.file.replace(/\.xlsx$/i,''))}`:''}<span class="thdint">${CK?` came in ${esc(tm(D.call))}`:''}. ${thdOwner()?'Reports come from your Gmail and are kept in the "640 THD Data" sheet':'Reports load from the 640 THD Data sheet'}${T.storeErr?' <b style="color:var(--red)">(can\'t open it: '+esc(T.storeErr)+')</b>':''}. Add or Edit on a row saves to the THD Notes tab and goes into Irma's file.</span></p>`;
   const strip=`<div class="card thdint" style="padding:10px 12px;margin-bottom:12px;border-style:dashed"><div class="bar" style="margin-bottom:8px"><span class="sub" style="margin:0;font-weight:700">Reports for today${thdOwner()?' · only you see these buttons':''}</span><span style="flex:1"></span>
     ${!thdOwner()?`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Refresh'}</button>`:T.state==='needGmail'||(!gmailOn()&&String(me).toLowerCase()===THD_DEFAULT[0])?'<button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>':`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Check Gmail now'}</button>`}
     ${thdOwner()?`<a class="btn ghost sm" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center" href="${RESEND_URL}" target="_blank" rel="noopener" title="Opens the Resend Last Day flow. Click Run there, wait a minute, then Check Gmail now.">Resend from Outlook</a>`:''}</div>
@@ -422,7 +422,7 @@ function thdEmailHtml(){
     if(el.tagName==='P'||el.matches('.empty')||(el.children.length===0&&el.textContent.trim())){const h=txt(el);if(h.trim())out.push(`<p style="${F}font-size:13px;color:${el.matches('.sub')?mute:ink};margin:2px 0 6px">${h}</p>`);return}
     [...el.children].forEach(walk)};
   walk(src);
-  const D=thdData(),sub=`THD Call - Dallas 640 - week of ${mdL(D.wd[0])} to ${mdL(D.wd[6])}`+(T.day?` (${T.day})`:'');
+  const D=thdData(),sub=`THD FDC Call - Dallas 640 - week of ${mdL(D.wd[0])} to ${mdL(D.wd[6])}`+(T.day?` (${T.day})`:'');
   const csf=T.csf||'bad';
   const html=`<div style="${F}font-size:14px;color:${ink}">${out.join('')}<p style="${F}font-size:12px;color:${mute};margin:12px 0 0">CSAT table shows ${csf==='all'?'all scores':csf==='bad'?'low scores and driver back No':'good scores'} only.</p></div>`;
   const text=src.innerText||sub;

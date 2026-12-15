@@ -56,7 +56,7 @@ with sync_playwright() as p:
         eml=open(dl.value.path()).read()
         ok('<table' in h and '<button' not in h and 'Check Gmail' not in h and 'Fill Irma' not in h,'email copy has tables and no buttons or internal notes')
         ok('Space Grotesk' not in h and 'font-family:Calibri' in h,'email copy uses one Outlook-safe font')
-        ok('X-Unsent: 1' in eml and 'Subject: THD Call' in eml,'email copy downloads as an Outlook draft')
+        ok('X-Unsent: 1' in eml and 'Subject: THD FDC Call' in eml,'email copy downloads as an Outlook draft')
         open('/tmp/thd-email.html','w').write('<html><body>'+h+'</body></html>')
     else: print('SKIP email copy (no ESTES CALL file in sample data)')
     # weekly plan page (sample FW47 numbers)
