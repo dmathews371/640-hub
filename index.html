@@ -37,7 +37,7 @@ header{background:var(--ink);color:#fff;border-bottom:4px solid var(--gold);posi
 .logo b{width:30px;height:30px;background:var(--red);border-radius:6px;display:grid;place-items:center;font-size:13px}
 nav.tabs{display:flex;gap:2px;overflow-x:auto;margin-left:auto}
 nav.tabs button{flex:none;background:none;border:0;color:#D8D8D8;padding:20px 12px 17px;font-size:14px;white-space:nowrap;border-bottom:3px solid transparent}
-nav.tabs button.on{color:#fff;font-weight:600;border-bottom-color:var(--red)}
+nav.tabs button.on{color:#fff;font-weight:600;border-bottom-color:var(--gold)}
 .who{flex:none;font-size:13px;color:#D8D8D8;display:flex;gap:10px;align-items:center}
 .who button{background:var(--red);border:0;color:#fff;border-radius:6px;padding:7px 12px;font-weight:600}
 .upd{position:sticky;top:0;z-index:60;background:var(--red);color:#fff;padding:10px 20px;font-weight:600;display:flex;gap:12px;align-items:center;justify-content:center}.upd .btn{background:#fff;color:var(--red);min-height:34px}
@@ -49,23 +49,56 @@ body{padding-left:228px}
 header{position:fixed;left:0;top:0;bottom:0;width:228px;border-bottom:0;border-right:4px solid var(--gold);overflow-y:auto}
 .hrow{flex-direction:column;align-items:stretch;gap:0;padding:0;min-height:100%;flex-wrap:nowrap}
 .logo{padding:22px 20px;border-bottom:1px solid #444}
-nav.tabs{flex-direction:column;margin:12px 0 0;overflow:visible;gap:2px}
-nav.tabs button{text-align:left;padding:13px 20px;font-size:15px;border-bottom:0;border-left:4px solid transparent}
+nav.tabs{flex-direction:column;margin:4px 0 0;overflow:visible;gap:1px}
+nav.tabs button{text-align:left;padding:9px 20px;font-size:15px;border-bottom:0;border-left:4px solid transparent}
 nav.tabs button:hover{background:#383838;color:#fff}
-nav.tabs button.on{border-left-color:var(--red);background:#3A3A3A}
+nav.tabs button.on{border-left-color:var(--gold);background:#3A3A3A}
 .who{margin-top:auto;padding:18px 20px;border-top:1px solid #444;flex-direction:column;align-items:flex-start;gap:8px;word-break:break-all}
 #banner{position:sticky;top:0;z-index:15}
 }
 h1{font:700 26px/1.15 'Space Grotesk',sans-serif;margin:0}
+/* sidebar: grouped menu + shared filters */
+nav.tabs .ng{font-size:11px;color:#9C978F;font-weight:600;padding:12px 20px 4px}
+nav.tabs button .ct{float:right;background:var(--red);color:#fff;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px;margin-left:8px}
+.flt{padding:12px 16px 14px;border-top:1px solid #444;margin-top:10px;font-size:13px}
+.flt .fh{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#9C978F;font-weight:600;margin-bottom:6px}
+.flt .fh button{background:none;border:0;color:var(--gold);font-size:12px;font-weight:600;padding:2px 0}
+.flt .fl{display:block;font-size:12px;color:#BDB8B0;margin:10px 0 5px}
+.flt .seg{display:flex;flex-wrap:wrap;gap:5px}
+.flt .seg button{background:#333;border:1px solid #4A4A4A;color:#DDD;border-radius:999px;padding:4px 11px;min-height:32px;font-size:13px}
+.flt .seg button.on{background:var(--gold);border-color:var(--gold);color:var(--ink);font-weight:600}
+.flt .fsel{width:100%;background:#333;color:#EEE;border:1px solid #4A4A4A;border-radius:8px;padding:6px 8px;min-height:36px;font-size:13px}
+.flt .fn{font-size:11px;color:#8E8981;margin-top:10px;line-height:1.4}
+.fbtn{display:none;background:#3A3A3A;border:1px solid #555;color:#fff;border-radius:8px;padding:6px 12px;font-size:13px}
+@media (max-width:860px){.fbtn{display:block}.flt{display:none;width:100%;order:4}header.fopen .flt{display:block}nav.tabs .ng{display:none}}
+/* slim page head, one attention line */
+.phead{display:flex!important;align-items:baseline;gap:12px;flex-wrap:wrap;background:none!important;border:0!important;padding:0 0 4px!important;margin:0 0 12px!important}
+.phead h1{font-size:24px}.phead .sub{margin:0!important;font-size:13px}
+.attn{display:flex;gap:10px 14px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--line);border-left:4px solid #9C978F;border-radius:10px;padding:8px 14px;margin-bottom:12px;font-size:14px;color:var(--mute)}
+.attn.bad{border-left-color:var(--red)}.attn b{color:var(--red)}.attn .ok{color:#1E6B33;font-weight:600}.attn .sp{flex:1}
+.attn .chip{min-height:32px;padding:4px 12px;font-size:13px}
+/* attendance sections */
+.asec{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 14px;margin-top:6px}
+.asec .t{font-weight:700;font-size:15px}.asec .c{color:var(--mute);font-size:13px}.asec .stodo{color:var(--red);font-weight:600;font-size:13px}.asec .done{color:#1E6B33;font-weight:600;font-size:13px}.asec .chev{margin-left:auto;color:var(--mute)}
+.asec[aria-expanded=false] .chev{transform:rotate(-90deg)}
+/* export menu */
+.xmenu{position:relative}.xmenu .xdd{display:none;position:absolute;right:0;top:44px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);min-width:240px;z-index:30;padding:6px}
+.xmenu.open .xdd{display:block}.xdd button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:9px 10px;font-size:14px}.xdd button:hover{background:var(--bg)}
+/* sticky tables */
+.card.scroll.tall{max-height:calc(100vh - 230px)}
+.t.sticky th{position:sticky!important;top:0;z-index:2}
+.t.sticky td:first-child,.t.sticky th:first-child{position:sticky;left:0;z-index:1}.t.sticky th:first-child{z-index:3}
+.t.sticky tbody td:first-child{background:#fff}.t.sticky tbody tr:nth-child(even) td:first-child{background:#FBFAF8}
+.t.sticky tfoot td{position:sticky;bottom:0;z-index:1}
 .sub{color:var(--mute);font-size:14px;margin:4px 0 16px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
 .chip{border:1px solid #D5D1CA;background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px}
-.chip.on{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
 .chip .n{opacity:.75;margin-left:4px}
 .spacer{flex:1}
 .in{border:1px solid #D5D1CA;background:#fff;border-radius:8px;padding:8px 10px;min-height:40px;font-size:15px}
 .btn{border:0;border-radius:8px;padding:9px 14px;font-weight:600;min-height:40px}
-.btn.red{background:var(--red);color:#fff}.btn.dark{background:var(--ink);color:#fff}.btn.ghost{background:#fff;border:1px solid #D5D1CA}
+.btn.red{background:var(--ink);color:#fff}.btn.dark{background:var(--ink);color:#fff}.btn.ghost{background:#fff;border:1px solid #D5D1CA}
 .card{background:var(--card);border-radius:12px;border:1px solid var(--line)}
 .list{display:flex;flex-direction:column;gap:8px}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;z-index:50}
@@ -84,7 +117,9 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 <header>
 <div class="hrow">
 <div class="logo"><b>640</b>Operations</div>
+<button class="fbtn" data-act="fToggle" aria-label="Filters">Filters</button>
 <nav class="tabs" id="tabs"></nav>
+<div class="flt" id="flt"></div>
 <div class="who" id="who"></div>
 </div>
 </header>
@@ -115,7 +150,7 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 .stat.lvl-Final,.stat.lvl-Written,.stat.lvl-Verbal{border-top-color:var(--red)}.stat.lvl-OK{border-top-color:#1E6B33}
 .btn.sm{min-height:32px;padding:5px 10px;font-size:13px}
 .arow{border-left:6px solid #B9B4AC}
-.arow.g-FDC{border-left-color:var(--red)}.arow.g-DFS{border-left-color:#2A4A7F}.arow.g-ProHub{border-left-color:var(--gold)}
+.arow.g-FDC{border-left-color:#6B6B6B}.arow.g-DFS{border-left-color:#2A4A7F}.arow.g-ProHub{border-left-color:var(--gold)}
 .pips{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:-4px 0 14px}
 .drawer h2{padding-bottom:8px;border-bottom:3px solid var(--gold)}
 /* attendance rows */
@@ -227,7 +262,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-31';
+const VERSION = 'v2026-12-15-32';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -434,8 +469,23 @@ function rateFor(p){const o=(S.overrides||{})[String(p.name||'').trim().toLowerC
 const money=v=>'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 
 /* ===== Render ===== */
-function renderTabs(){
-document.getElementById('tabs').innerHTML=TABS.filter(([k])=>k!=='settings'||isAdmin()).map(([k,l])=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${l}</button>`).join('');
+const NAVG=[['Daily',['att','routes']],['People',['people','lookup','issues','points']],['Pay',['pay']],['Admin',['settings']]];
+function loadF(){try{const o=JSON.parse(localStorage.getItem('hubFilt')||'{}');view.fg=o.g||'';view.fv=o.v||'';view.fp=o.p||''}catch(e){view.fg=view.fv=view.fp=''}}
+function saveF(){try{localStorage.setItem('hubFilt',JSON.stringify({g:view.fg,v:view.fv,p:view.fp}))}catch(e){}}
+function syncF(){if(view.fg===undefined)loadF();view.show=view.fg||'All';view.pg=view.fg;view.pvia=view.fv;view.pos=view.fp;view.ppos=view.fp}
+function attTodo(){if(!S.att||!S.att.length)return 0;const d=todayStr(),pv=prevDay(d);return S.att.filter(a=>{const p=person(a.name);return p&&(isNight(p)?a.date===pv:a.date===d)&&!a.code}).length}
+function fltHtml(){if(!S.people||!S.people.length)return '';const g=view.fg,act=S.people.filter(p=>p.status!=='Terminated'&&(!g||p.group===g));
+const vias=[...new Set(act.map(p=>p.via).filter(Boolean))].sort(),ord=g?(POSORDER[g]||[]):[...new Set(Object.values(POSORDER).flat())];
+const pc=[...new Set(act.filter(p=>!view.fv||p.via===view.fv).map(p=>posKey(p)).filter(Boolean))],pos=[...ord.filter(k=>pc.includes(k)),...pc.filter(k=>!ord.includes(k)).sort()];
+if(view.fp&&!pos.includes(view.fp))pos.push(view.fp);if(view.fv&&!vias.includes(view.fv))vias.push(view.fv);
+return `<div class="fh"><span>Filters</span>${g||view.fv||view.fp?'<button data-flt="clear">Clear</button>':''}</div>
+<span class="fl">Group</span><div class="seg" role="group" aria-label="Group">${['','FDC','DFS','ProHub'].map(k=>`<button data-fg="${k}" class="${g===k?'on':''}" aria-pressed="${g===k}">${k||'All'}</button>`).join('')}</div>
+<label class="fl" for="fv">Hired through</label><select id="fv" class="fsel">${['',...vias].map(v=>`<option value="${esc(v)}" ${v===view.fv?'selected':''}>${esc(v||'All')}</option>`).join('')}</select>
+<label class="fl" for="fp">Position</label><select id="fp" class="fsel">${['',...pos].map(v=>`<option value="${esc(v)}" ${v===view.fp?'selected':''}>${esc(v?(POSLABEL[v]||v):'All')}</option>`).join('')}</select>
+<div class="fn">Applies on every page until you clear it.</div>`}
+function renderTabs(){const lab=Object.fromEntries(TABS),n=attTodo();
+document.getElementById('tabs').innerHTML=NAVG.map(([g,ks])=>{ks=ks.filter(k=>k!=='settings'||isAdmin());return ks.length?`<div class="ng">${g}</div>`+ks.map(k=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${lab[k]}${k==='att'&&n?`<span class="ct" title="${n} still need a code today">${n}</span>`:''}</button>`).join(''):''}).join('');
+const f=document.getElementById('flt');if(f)f.innerHTML=fltHtml();
 }
 function renderWho(){
 const w=document.getElementById('who');
@@ -444,7 +494,7 @@ w.innerHTML=token?`<span>${esc(me)}</span><button class="btn ghost" style="color
 if(!token)document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">Sign in with your Google account to open attendance and the roster.</p><button class="btn red" data-act="signin">Sign in with Google</button></div>';
 }
 function render(){
-renderTabs();
+syncF();renderTabs();
 if(view.tab==='settings'&&!isAdmin())view.tab='att';
 const f={settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
 document.getElementById('app').innerHTML=f().replace(/^\s*<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>/,'<div class="phead"><h1>$1</h1><p class="sub">$2</p></div>');
@@ -462,7 +512,7 @@ function prevDay(d){const x=pd(d);if(!x)return d;x.setDate(x.getDate()-1);return
 const attDateFor=(name,d)=>{const p=person(name);return p&&isNight(p)?prevDay(d):d};
 function attRows(){
 const d=view.date, pv=prevDay(d), day=S.att.filter(a=>{const p=person(a.name);return p&&isNight(p)?a.date===pv:a.date===d}).map(a=>({...a,p:person(a.name)||{}}));
-const inGroup=day.filter(a=>view.show==='All'||a.p.group===view.show);
+const inGroup=day.filter(a=>(view.show==='All'||a.p.group===view.show)&&(!view.fv||a.p.via===view.fv));
 let rows=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&(!view.pos||posKey(a.p)===view.pos));
 const leftCount=rows.filter(a=>!a.code).length;
 if(view.left)rows=rows.filter(a=>!a.code);
@@ -479,55 +529,47 @@ ${list.map(k=>`<button class="pip ${!view.pos||view.pos===k?'on':''}" data-pos="
 ${view.pos?`<button class="pipall" data-pos="*">All positions</button>`:''}</div>`}
 function rAtt(){
 const L=S.lists, d=view.date, {day,inGroup,rows,leftCount}=attRows(), dt=pd(d);
-const cnt=k=>k==='All'?day.length:day.filter(a=>a.p.group===k).length;
 const names={};day.forEach(a=>names[a.name]=(names[a.name]||0)+1);
 const isToday=d===todayStr(), pastDue=dt<pd(todayStr())||(isToday&&new Date().getHours()>=L.due);
-const blank=day.filter(a=>!a.code).length, dups=Object.values(names).filter(n=>n>1).length;
-const times={};inGroup.forEach(a=>{const k=String(a.p.start||'');times[k]=times[k]||{n:0,todo:0,night:isNight(a.p)};times[k].n++;if(!a.code)times[k].todo++});
-const tk=Object.keys(times).sort((x,y)=>mins(x)-mins(y));
-const leftHere=rows.filter(a=>!a.code).length;
+const blank=inGroup.filter(a=>!a.code).length, dups=Object.values(names).filter(n=>n>1).length;
+const out=inGroup.filter(a=>['Call Out','Sick','No Call / No Show'].includes(a.code)).length, late=inGroup.filter(a=>a.code==='Late').length;
+if(!view.col)view.col=new Set();
+const vis=rows.filter(a=>!(view.sort==='start'&&view.col.has(String(a.p.start||''))));
+const leftHere=vis.filter(a=>!a.code).length;
 const opts=['',...CODES].map(c=>`<option value="${c}">${c||'Pick a code'}</option>`).join('');
-const w=dt.getDay(), pvn=pd(prevDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+`Shuttle rows on this page are last night's shift (${pvn} night). Code them here the morning after.`+(w===0?' Saturday night shuttles are off, so they show Scheduled Off.':'');
-return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}. Tap a code for each person. Changes save as you go.</p>
-${note?`<div class="dayrule">${note}</div>`:''}
-<div class="summary">
-<div class="stat"><div class="k">On the list</div><div class="v">${day.length}</div></div>
-<div class="stat ${blank?(pastDue?'bad':'warn'):''}"><div class="k">Still to do</div><div class="v">${blank}</div></div>
-<div class="stat"><div class="k">Routed or available</div><div class="v">${day.filter(a=>a.code==='Routed'||a.code==='Available').length}</div></div>
-<div class="stat"><div class="k">Out (call out, sick, NCNS)</div><div class="v">${day.filter(a=>['Call Out','Sick','No Call / No Show'].includes(a.code)).length}</div></div>
-<div class="stat ${dups?'bad':''}"><div class="k">Entered twice</div><div class="v">${dups}</div></div>
-</div>
-<div class="bar">
-${['All','FDC','DFS','ProHub'].map(k=>`<button class="chip ${view.show===k?'on':''}" data-show="${k}">${k}<span class="n">${cnt(k)}</span></button>`).join('')}
-<button class="chip ${view.left?'on':''}" data-act="toggleLeft" aria-pressed="${view.left}" title="Hide everyone who already has a code">Only ones left<span class="n">${leftCount}</span></button>
-<span class="spacer"></span>
-<button class="chip ${view.sort==='start'?'on':''}" data-sort="start">Start time, A–Z</button>
-<button class="chip ${view.sort==='name'?'on':''}" data-sort="name">A–Z</button>
-<input class="in" type="date" id="attDate" value="${isoOf(d)}" aria-label="Date">
-<input class="in" type="search" id="attQ" placeholder="Find a name" value="${esc(view.q)}" style="width:160px">
-<button class="btn dark" data-act="addAtt">Add a person</button>
-<button class="btn red" data-act="copyEmail" title="Copies this view by start time: who is in, who is out or late, and who is available. Ready to paste into Outlook">Copy for email</button>
-</div>
-${posRow(inGroup)}
-${tk.length>1?`<div class="pips" role="group" aria-label="Start times">
-<span class="pl">Start times</span>
-${tk.map(k=>`<button class="pip ${view.off.has(k)?'':'on'}" data-pip="${esc(k)}" aria-pressed="${!view.off.has(k)}"><i></i>${times[k].night?'Shuttle ':''}${esc(k||'No time')}<span class="n">${times[k].todo?times[k].todo+' left':'done'}</span></button>`).join('')}
-${view.off.size?`<button class="pipall" data-pip="*">Show all times</button>`:''}
-</div>`:''}
-${leftHere?`<div class="bulk"><span>${leftHere} in this view still need a code.</span><button class="btn ghost" data-act="bulkRouted">Mark these ${leftHere} Routed</button></div>`:''}
-${rows.length?'<div class="ahead"><span>Start</span><span>Position</span><span>Name</span><span>Code</span><span>Min late</span><span>Excused / Dr note</span><span>Note</span><span></span></div>':''}
-<div class="list">${rows.length?rows.map(a=>{
-const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
+const w=dt.getDay(), pvn=pd(prevDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+`Shuttle rows are last night's shift (${pvn} night), coded the morning after.`+(w===0?' Saturday night shuttles are off.':'');
+const OUTC=['Late','Call Out','No Call / No Show','Sick','Appointment','Vacation','FMLA'];
+const row=a=>{const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
 return `<div class="arow ${cls} g-${esc(a.p.group||'x')}" data-row="${a.row}">
 ${isNight(a.p)?`<div class="c0s sh">Shuttle<small>${esc(pd(a.date).toLocaleDateString('en-US',{weekday:'short'}))} night</small></div>`:`<div class="c0s">${esc(a.p.start||'—')}</div>`}<div class="c0p">${esc(POSLABEL[posKey(a.p)]||posKey(a.p)||'—')}</div>
 <div class="c1"><div class="nm">${esc(a.name)}</div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?' · <b style="color:var(--red)">entered twice</b>':''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&['Routed','Available','Late'].includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
 <div class="c3 codes">${QUICK.map(c=>`<button class="q ${a.code===c?'on '+CODECLS[c]:''}" data-q="${c}">${c==='No Call / No Show'?'NCNS':c}</button>`).join('')}
 <select class="in more ${a.code&&!QUICK.includes(a.code)?'on '+(CODECLS[a.code]||''):''}" data-f="code" aria-label="Code for ${esc(a.name)}">${(QUICK.includes(a.code)?opts:opts.replace(`value="${a.code}"`,`value="${a.code}" selected`)).replace('>Pick a code<','>More…<')}</select></div>
-<div class="c4"><input class="in" data-f="min" inputmode="numeric" placeholder="min late" value="${esc(a.min)}" ${a.code==='Late'?'':'disabled'} style="width:84px" aria-label="Minutes late"></div>
-<div class="c5 ck"><label><input type="checkbox" data-f="exc" ${a.exc?'checked':''}>Excused</label><label><input type="checkbox" data-f="doc" ${a.doc?'checked':''}>Dr note</label></div>
+<div class="c4">${a.code==='Late'?`<input class="in" data-f="min" inputmode="numeric" placeholder="min late" value="${esc(a.min)}" style="width:84px" aria-label="Minutes late">`:''}</div>
+<div class="c5 ck">${OUTC.includes(a.code)||a.exc||a.doc?`<label><input type="checkbox" data-f="exc" ${a.exc?'checked':''}>Excused</label><label><input type="checkbox" data-f="doc" ${a.doc?'checked':''}>Dr note</label>`:''}</div>
 <div class="c6"><input class="in" data-f="note" placeholder="Note" value="${esc(a.note)}" style="width:100%" aria-label="Note"><div class="by">${a.by?'By '+esc(a.by):''}</div></div>
 <div class="c7 st" data-st></div>
-</div>`}).join(''):'<div class="empty">Nobody here for this view.</div>'}</div>`;
+</div>`};
+let list='';
+if(!rows.length)list='<div class="empty">Nobody here for this view.</div>';
+else if(view.sort!=='start')list=rows.map(row).join('');
+else{const grp={};rows.forEach(a=>{const k=String(a.p.start||'');(grp[k]=grp[k]||[]).push(a)});
+list=Object.keys(grp).sort((x,y)=>mins(x)-mins(y)).map(k=>{const g=grp[k],night=g.some(a=>isNight(a.p)),inN=g.filter(a=>['Routed','Late','Training'].includes(a.code)).length,todo=g.filter(a=>!a.code).length,open=!view.col.has(k);
+const lbl=night?`Shuttle · ${pd(prevDay(d)).toLocaleDateString('en-US',{weekday:'short'})} night`:(k||'No start time');
+return `<button class="asec" data-sec="${esc(k)}" aria-expanded="${open}"><span class="t">${esc(lbl)}</span><span class="c">${inN} of ${g.length} in</span>${todo?`<span class="stodo">${todo} need a code</span>`:'<span class="done">Done</span>'}<span class="chev">▾</span></button>${open?g.map(row).join(''):''}`}).join('')}
+return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}${view.fg||view.fv||view.fp?' · '+esc([view.fg,view.fv,view.fp&&(POSLABEL[view.fp]||view.fp)].filter(Boolean).join(' · ')):''}</p>
+<div class="bar">
+<input class="in" type="date" id="attDate" value="${isoOf(d)}" aria-label="Date">
+<input class="in" type="search" id="attQ" placeholder="Find a name" value="${esc(view.q)}" style="width:170px">
+<span class="spacer"></span>
+<button class="btn ghost" data-act="addAtt">Add a person</button>
+<button class="btn red" data-act="copyEmail" title="Copies this view by start time: who is in, who is out or late, and who is available. Ready to paste into Outlook">Copy for email</button>
+</div>
+<div class="attn ${blank&&pastDue||dups?'bad':''}">${blank?`<b>${blank} still need a code</b>`:'<span class="ok">Everyone coded</span>'}<span>· ${out} out</span><span>· ${late} late</span>${dups?`<b>· ${dups} entered twice</b>`:''}<span>· ${esc(note)}</span>
+<span class="sp"></span><button class="chip ${view.left?'on':''}" data-act="toggleLeft" aria-pressed="${view.left}" title="Hide everyone who already has a code">Only ones left ${leftCount}</button><button class="chip ${view.sort==='start'?'on':''}" data-sort="start">By start time</button><button class="chip ${view.sort==='name'?'on':''}" data-sort="name">A–Z</button></div>
+${leftHere?`<div class="bulk"><span>${leftHere} showing still need a code.</span><button class="btn ghost" data-act="bulkRouted">Mark these ${leftHere} Routed</button></div>`:''}
+${rows.length?'<div class="ahead"><span>Start</span><span>Position</span><span>Name</span><span>Code</span><span>Min late</span><span>Excused / Dr note</span><span>Note</span><span></span></div>':''}
+<div class="list">${list}</div>`;
 }
 
 const INC_READY=['Start date set','Started'],INC_PROC=['Applied','Background','Safety approved','Paperwork sent'];
@@ -790,13 +832,8 @@ ${show.map(x=>`<tr class="click" data-look="${esc(x.p.name)}"><td><b>${esc(x.p.n
 }
 
 function grpFilter(base){
-let list=base;if(view.pg)list=list.filter(p=>p.group===view.pg);const pgList=list;
-if(view.ppos)list=list.filter(p=>(posKey(p)||'No position')===view.ppos);
-let html=`<div class="pips" role="group" aria-label="Group"><span class="pl">Group</span>${['FDC','ProHub','DFS'].map(g=>`<button class="pip ${!view.pg||view.pg===g?'on':''}" data-pg="${g}" aria-pressed="${view.pg===g}"><i></i>${g}<span class="n">${base.filter(p=>p.group===g).length}</span></button>`).join('')}${view.pg?'<button class="pipall" data-pg="*">All groups</button>':''}</div>`;
-if(view.pg&&POSORDER[view.pg]){const c={};pgList.forEach(p=>{const k=posKey(p)||'No position';c[k]=(c[k]||0)+1});
-const keys=[...POSORDER[view.pg].filter(k=>c[k]),...Object.keys(c).filter(k=>!POSORDER[view.pg].includes(k)).sort()];
-if(keys.length>1||view.ppos)html+=`<div class="pips" role="group" aria-label="Positions"><span class="pl">Positions</span>${keys.map(k=>`<button class="pip ${!view.ppos||view.ppos===k?'on':''}" data-ppos="${esc(k)}" aria-pressed="${view.ppos===k}"><i></i>${esc(POSLABEL[k]||k)}<span class="n">${c[k]||0}</span></button>`).join('')}${view.ppos?'<button class="pipall" data-ppos="*">All positions</button>':''}</div>`}
-return {list,html}}
+let list=base;if(view.fg)list=list.filter(p=>p.group===view.fg);if(view.fv)list=list.filter(p=>p.via===view.fv);if(view.fp)list=list.filter(p=>(posKey(p)||'No position')===view.fp);
+return {list,html:''}}
 function payFilter(base){
 let list=base;if(view.pg)list=list.filter(p=>p.group===view.pg);const gL=list;
 if(view.pvia)list=list.filter(p=>(p.via||'Not set')===view.pvia);const vL=list;
@@ -807,7 +844,7 @@ html+=`<div class="pips" role="group" aria-label="Hired through"><span class="pl
 const c={};vL.forEach(p=>{const k=posKey(p)||'No position';c[k]=(c[k]||0)+1});const ord=view.pg?(POSORDER[view.pg]||[]):[...new Set(Object.values(POSORDER).flat())];
 const keys=[...ord.filter(k=>c[k]),...Object.keys(c).filter(k=>!ord.includes(k)).sort()];if(view.ppos&&!keys.includes(view.ppos))keys.push(view.ppos);
 html+=`<div class="pips" role="group" aria-label="Positions"><span class="pl">Positions</span>${keys.map(k=>`<button class="pip ${!view.ppos||view.ppos===k?'on':''}" data-ppos="${esc(k)}" aria-pressed="${view.ppos===k}"><i></i>${esc(POSLABEL[k]||k)}<span class="n">${c[k]||0}</span></button>`).join('')}${view.ppos?'<button class="pipall" data-ppos="*">All positions</button>':''}</div>`;
-return {list,html}}
+return {list,html:''}}
 const COMPWHY=['Delivered early to a premium / 10-2 window','Late to work','Phone use while driving','Unauthorized parking','Refused to help / not available','Left early / ended route early','Did not complete route or stop','Did not notify management','No pre-trip','Product left at wrong place / on the yard','Other'];
 function compOn(name,d){return S.issues.filter(i=>i.name===name&&i.type==='Compliance'&&fd(pd(i.date))===fd(pd(d)))}
 function weekEndOf(d){const x=pd(d);if(!x)return '';x.setDate(x.getDate()+(6-x.getDay()));return fd(x)}
@@ -869,7 +906,7 @@ return {...r,by,late:n('Late'),co:n('Call Out'),nc:n('No Call / No Show')}});
 return {days,rows:out}}
 function rWeek(rows){const {days,rows:wr}=weekRows(rows);const sum=k=>wr.reduce((s,r)=>s+(r[k]||0),0);
 const perDay=days.map((d,i)=>wr.filter(r=>r.by[i]&&['Routed','Available','Late'].includes(r.by[i].code)).length);
-return `<div class="card scroll wk"><table class="t wk"><thead><tr><th>Name</th><th>Group</th><th>Position</th><th>Hired through</th>${days.map(d=>`<th class="d">${pd(d).toLocaleDateString('en-US',{weekday:'short'})}<small>${d.replace(/\/\d{4}$/,'')}</small></th>`).join('')}<th class="tl">Days worked</th><th>Training days</th><th>Compliance lost</th><th>Late</th><th>Call outs</th><th>NCNS</th><th>Blank</th></tr></thead><tbody>
+return `<div class="card scroll tall wk"><table class="t wk sticky"><thead><tr><th>Name</th><th>Group</th><th>Position</th><th>Hired through</th>${days.map(d=>`<th class="d">${pd(d).toLocaleDateString('en-US',{weekday:'short'})}<small>${d.replace(/\/\d{4}$/,'')}</small></th>`).join('')}<th class="tl">Days worked</th><th>Training days</th><th>Compliance lost</th><th>Late</th><th>Call outs</th><th>NCNS</th><th>Blank</th></tr></thead><tbody>
 ${wr.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><span class="pill ${esc(r.group)}">${esc(r.group||'')}</span></td><td>${esc(r.position)}</td><td>${esc(r.via||'')}</td>${r.by.map((a,di)=>{const hc=compOn(r.name,days[di]).length,ow=a&&WORKC.includes(a.code)&&isOffDay(r.name,days[di]);return `<td class="c ${wkCls(a)}${hc?' hc':''}${ow?' ow':''}" tabindex="0" role="button" data-wkc="${esc(r.name)}|${days[di]}" title="${esc([a?a.code||'Blank':'Not on the schedule',a&&a.note,hc?'Compliance taken':'',ow?'Coded as worked on a scheduled day off - check this':''].filter(Boolean).join(' - '))}. Click to change.">${a?esc(WKSHORT[a.code]||a.code||(notStarted(a)?'Not yet':'Blank')):'–'}</td>`}).join('')}<td class="n tl"><b>${r.worked}</b></td><td class="n">${r.train}</td><td class="n">${r.lost}</td><td class="n">${r.late||''}</td><td class="n">${r.co||''}</td><td class="n">${r.nc||''}</td><td class="n" style="color:var(--red);font-weight:700">${r.blank||''}</td></tr>`).join('')}</tbody>
 <tfoot><tr><td>Worked each day</td><td></td><td></td><td></td>${perDay.map(n=>`<td class="n">${n}</td>`).join('')}<td class="n tl">${sum('worked')}</td><td class="n">${sum('train')}</td><td class="n">${sum('lost')}</td><td class="n">${sum('late')}</td><td class="n">${sum('co')}</td><td class="n">${sum('nc')}</td><td class="n">${sum('blank')}</td></tr></tfoot></table></div>
 <div class="wkkey wk"><span class="k-ok">Routed / Available</span><span class="k-tr">Training</span><span class="k-late">Late</span><span class="k-bad">Call Out / NCNS</span><span class="k-sick">Sick</span><span class="k-off">Off / Vacation / FMLA</span><span class="k-blank">Blank – fix</span><span class="k-none">– not on schedule</span><span class="hc">Compliance taken</span><span class="ow">Worked on a day off – check</span></div><p class="sub" style="margin:6px 0 0">Click any day to change the code or take compliance.</p>`}
@@ -882,11 +919,11 @@ return `<h1>Weekly Pay</h1><p class="sub">Worked out from Attendance and Driver 
 ${paidWeeks().includes(view.week)?`<div class="mwarn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Payroll for this week was exported. It's locked for managers${isAdmin()?'':': ask Dave, Erik or D\'Andrea to change anything'}.${isAdmin()?'<span style="flex:1"></span><button class="btn ghost sm" data-act="unlockWeek">Unlock for managers</button>':''}</div>`:''}
 <div class="subtabs" role="tablist"><button role="tab" class="${wk?'':'on'}" aria-selected="${!wk}" data-ptab="pay">Pay</button><button role="tab" class="${wk?'on':''}" aria-selected="${wk}" data-ptab="week">Week at a glance</button></div>
 <div class="bar"><label style="font-size:13px;color:var(--mute)">Week ending (Saturday) <input class="in" type="date" id="payWeek" value="${isoOf(view.week)}"></label><span class="spacer"></span>
-${blank?`<span style="font-size:13px;color:var(--red2);font-weight:600">Fix the ${blank} blank codes before you send this.</span>`:''}${wk?'<button class="btn red" data-act="exportWeek" title="Saves this grid with your filters">Export week (Excel)</button>':'<button class="btn dark" data-act="weekSummary" title="One-page summary of this week to save as PDF and forward">Weekly summary (PDF)</button><button class="btn red" data-act="exportPay">Export for payroll (Excel)</button>'}</div>
-${gf.html}${wk?rWeek(rows):`
+<div class="xmenu"><button class="btn red" data-act="xmenu" aria-haspopup="true">Export ▾</button><div class="xdd"><button data-act="exportPay">Payroll (Excel) – everyone</button><button data-act="weekSummary">Weekly summary (PDF)</button><button data-act="exportWeek">Week at a glance (Excel) – as filtered</button></div></div></div>
+<div class="attn ${blank?'bad':''}">${blank?`<b>${blank} blank code${blank>1?'s':''}</b><span>Fix before export</span>`:'<span class="ok">No blank codes</span>'}<span>· ${paidWeeks().includes(view.week)?'Exported and locked':'Not exported yet'}</span>${view.fg||view.fv||view.fp?`<span>· Showing ${esc([view.fg,view.fv,view.fp&&(POSLABEL[view.fp]||view.fp)].filter(Boolean).join(' · '))}</span>`:''}</div>${wk?rWeek(rows):`
 <div class="summary"><div class="stat"><div class="k">Estes pay total</div><div class="v">${money(tot)}</div></div><div class="stat"><div class="k">People paid by Estes</div><div class="v">${est.length}</div></div>
 <div class="stat"><div class="k">People Source counted</div><div class="v">${rows.filter(r=>r.via==='People Source').length}</div></div><div class="stat ${blank?'bad':''}"><div class="k">Blank codes to fix first</div><div class="v">${blank}</div></div></div>
-<div class="card scroll"><table class="t pay"><thead><tr><th>Name</th><th>Position</th><th>Group</th><th>Hired through</th><th>Days worked</th><th>Training days</th><th>Compliance lost</th><th>Flat</th><th>Compliance</th><th>Training</th><th>Total</th><th>Blank codes</th></tr></thead><tbody>
+<div class="card scroll tall"><table class="t pay sticky"><thead><tr><th>Name</th><th>Position</th><th>Group</th><th>Hired through</th><th>Days worked</th><th>Training days</th><th>Compliance lost</th><th>Flat</th><th>Compliance</th><th>Training</th><th>Total</th><th>Blank codes</th></tr></thead><tbody>
 ${rows.map(r=>`<tr class="${r.blank?'flag':''}"><td><b>${esc(r.name)}</b></td><td>${esc(r.position)}</td><td><span class="pill ${esc(r.group)}">${esc(r.group)}</span></td><td>${esc(r.via)}</td><td>${r.worked}</td><td>${r.train}</td><td>${r.lost}</td>
 ${r.via==='Estes'?`<td>${money(r.flat)}</td><td>${money(r.comp)}</td><td>${money(r.tr)}</td><td><b>${money(r.total)}</b></td>`:`<td colspan="4" style="color:var(--mute)">${r.via==='People Source'?'Counted here, paid by People Source':'Not on Estes pay'}</td>`}<td>${r.blank?`<span class="tag bad">${r.blank}</span>`:''}</td></tr>`).join('')}</tbody>
 <tfoot><tr><td>Total</td><td></td><td></td><td></td><td>${rows.reduce((x,r)=>x+r.worked,0)}</td><td>${rows.reduce((x,r)=>x+r.train,0)}</td><td>${rows.reduce((x,r)=>x+r.lost,0)}</td><td>${money(est.reduce((x,r)=>x+r.flat,0))}</td><td>${money(est.reduce((x,r)=>x+r.comp,0))}</td><td>${money(est.reduce((x,r)=>x+r.tr,0))}</td><td>${money(tot)}</td><td>${blank||''}</td></tr></tfoot></table></div>`}`;
@@ -1699,7 +1736,8 @@ document.addEventListener('drop',e=>{if(e.target.closest&&e.target.closest('#rDr
 document.addEventListener('change',e=>{if(e.target.id==='rFile')takeRouteFiles(e.target.files)});
 
 document.addEventListener('click',e=>{
-const t=e.target.closest('[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel]');
+if(!e.target.closest('.xmenu'))document.querySelectorAll('.xmenu.open').forEach(x=>x.classList.remove('open'));else if(e.target.closest('.xdd'))setTimeout(()=>document.querySelectorAll('.xmenu.open').forEach(x=>x.classList.remove('open')),0);
+const t=e.target.closest('[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel],[data-fg],[data-flt],[data-sec]');
 if(!t)return;
 if(t.dataset.act==='closeDim'&&e.target.closest('[data-stop]')&&!e.target.closest('button'))return;
 if(t.dataset.incf){view.inc=t.dataset.incf;render();return}
@@ -1708,6 +1746,9 @@ if(t.dataset.incdone){incDecide(+t.dataset.incdone,t.dataset.incdec);return}
 if(t.dataset.incadd){const x=S.inc.find(y=>y.row===+t.dataset.incadd);incAdding=x.row;const sd=pd(x.start),started=x.status==='Started'||(sd&&sd<=new Date());openDim(personForm({name:x.name,status:started?'Active':'Offered',group:x.group,position:x.pos,via:x.via,hire:x.start,review:'Added from hiring email - finish their info'}));return}
 if(t.dataset.pg){const g=t.dataset.pg;view.pg=(g==='*'||view.pg===g)?'':g;view.ppos='';render();return}
 if(t.dataset.pvia!==undefined){const k=t.dataset.pvia;view.pvia=(k==='*'||view.pvia===k)?'':k;view.ppos='';render();return}
+if(t.dataset.fg!==undefined){view.fg=t.dataset.fg;view.fv='';view.fp='';saveF();render();return}
+if(t.dataset.flt==='clear'){view.fg=view.fv=view.fp='';saveF();render();return}
+if(t.dataset.sec!==undefined){if(!view.col)view.col=new Set();const k=t.dataset.sec;view.col.has(k)?view.col.delete(k):view.col.add(k);render();return}
 if(t.dataset.wkc){openWkc(t.dataset.wkc);return}
 if(t.dataset.idel){if(!isAdmin())return;const i=S.issues.find(x=>x.row===+t.dataset.idel);if(!i||!confirm(`Remove this ${i.type.toLowerCase()} for ${i.name} on ${i.date}?\n\n${i.what}\n\nIt stays in the Change Log.`))return;
 write([{range:`'Driver Issues'!A${i.row}:B${i.row}`,values:[['','']]},{range:`'Driver Issues'!D${i.row}:I${i.row}`,values:[['','','','','','']]}]).then(()=>{S.issues=S.issues.filter(x=>x!==i);toast('Removed');render()}).catch(e=>toast('Not removed: '+e.message));return}
@@ -1731,7 +1772,7 @@ else if(t.dataset.issue){openDim(issueForm(S.issues.find(x=>x.row===+t.dataset.i
 else if(t.dataset.clearrev){const p=S.people.find(x=>x.row===+t.dataset.clearrev);p.review='';write([{range:`People!AA${p.row}`,values:[['']]}]).then(()=>toast('Marked reviewed: '+p.name)).catch(er=>toast('Not saved: '+er.message));render()}
 else if(t.dataset.look){view.who=t.dataset.look;view.tab='lookup';render();window.scrollTo(0,0)}
 else {const a=t.dataset.act;
-if(a==='signin')signIn(); else if(a==='reload')loadAll(); else if(a==='closeDim')closeDim(); else if(a==='doCopyMail')doCopyMail(); else if(a==='lkAll'){view.lkAll=!view.lkAll;render()} else if(a==='lkAddDay'){const v=document.getElementById('lkDate').value;if(!v)return toast('Pick a date first');openWkc(view.who+'|'+fromIso(v))} else if(a==='lkIssue'){openDim(issueForm({name:view.who}))} else if(a==='saveWkc')saveWkc();
+if(a==='signin')signIn(); else if(a==='reload')loadAll(); else if(a==='closeDim')closeDim(); else if(a==='fToggle'){document.querySelector('header').classList.toggle('fopen')} else if(a==='xmenu'){t.closest('.xmenu').classList.toggle('open')} else if(a==='doCopyMail')doCopyMail(); else if(a==='lkAll'){view.lkAll=!view.lkAll;render()} else if(a==='lkAddDay'){const v=document.getElementById('lkDate').value;if(!v)return toast('Pick a date first');openWkc(view.who+'|'+fromIso(v))} else if(a==='lkIssue'){openDim(issueForm({name:view.who}))} else if(a==='saveWkc')saveWkc();
 else if(a==='newPerson'){incAdding=0;openDim(personForm({}))} else if(a==='savePerson')savePerson(+t.dataset.prow||0);
 else if(a==='newIssue')openDim(issueForm()); else if(a==='saveIssue')saveIssue(+t.dataset.irow||0);
 else if(a==='addAtt'){const on=new Set(attRows().day.map(x=>x.name));
@@ -1750,9 +1791,9 @@ else if(a==='unlockWeek'){if(!isAdmin())return;setPaid(view.week,false).then(()=
 else if(a==='exportWeek')exportWeek();
 else if(a==='clearRoutes'){R.routes=[];R.files=[];R.date='';R.by='';saveRoutesLocal();render()}
 else if(a==='copyEmail')copyEmail();
-else if(a==='bulkRouted'){const left=attRows().rows.filter(x=>!x.code&&!(isDrug(x.p)&&isCont(x.p)));
+else if(a==='bulkRouted'){const left=attRows().rows.filter(x=>!x.code&&!(isDrug(x.p)&&isCont(x.p))&&!(view.sort==='start'&&view.col&&view.col.has(String(x.p.start||''))));
 openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>Mark ${left.length} Routed?</h2><p class="sub">Everyone still blank in this view gets Routed for ${esc(view.date)}. Fix anyone who was late or out first.</p><div style="font-size:14px;line-height:1.8">${left.map(x=>esc(x.name)).join('<br>')}</div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="doBulk">Mark ${left.length} Routed</button></div></div></div>`)}
-else if(a==='doBulk'){const left=attRows().rows.filter(x=>!x.code&&!(isDrug(x.p)&&isCont(x.p))),by=me.split('@')[0];closeDim();
+else if(a==='doBulk'){const left=attRows().rows.filter(x=>!x.code&&!(isDrug(x.p)&&isCont(x.p))&&!(view.sort==='start'&&view.col&&view.col.has(String(x.p.start||'')))),by=me.split('@')[0];closeDim();
 left.forEach(x=>{const r=S.att.find(y=>y.row===x.row);r.code='Routed';r.by=by});
 write(left.map(x=>({range:`Attendance!E${x.row}:J${x.row}`,values:[['Routed','',x.exc,x.doc,x.note,by]]}))).then(()=>toast(left.length+' marked Routed')).catch(e=>toast('Not saved: '+e.message));render()}
 else if(a==='doAddNew')addNewPerson();
@@ -1761,6 +1802,8 @@ else if(a==='doAddAtt'){const n=document.getElementById('addWho').value;closeDim
 });
 document.addEventListener('change',e=>{
 const t=e.target, row=t.closest('.arow');
+if(t.id==='fv'){view.fv=t.value;view.fp='';saveF();render();return}
+if(t.id==='fp'){view.fp=t.value;saveF();render();return}
 if(row&&t.dataset.f){const a=S.att.find(x=>x.row===+row.dataset.row);
 if(t.dataset.f==='code'&&!offOk(a,t.value)){render();return}
 if(t.dataset.f==='exc'||t.dataset.f==='doc')a[t.dataset.f]=t.checked; else a[t.dataset.f]=t.value;
