@@ -50,12 +50,13 @@ with sync_playwright() as p:
     # email a copy of the THD presentation
     pg.click('[data-tab="thd"]');pg.wait_for_timeout(300)
     if pg.locator('[data-thd="email"]').count():
-        pg.context.grant_permissions(['clipboard-read','clipboard-write'])
-        with pg.expect_download() as dl: h=pg.evaluate("__thd.thdEmail()")
+        h=pg.evaluate("__thd.thdEmail()");pg.wait_for_timeout(200)
+        ok(pg.locator('[data-thd="emailCopy"]').count()==1,'email preview opens before copying')
+        with pg.expect_download() as dl: pg.click('[data-thd="emailEml"]')
         eml=open(dl.value.path()).read()
         ok('<table' in h and '<button' not in h and 'Check Gmail' not in h and 'Fill Irma' not in h,'email copy has tables and no buttons or internal notes')
+        ok('Space Grotesk' not in h and 'font-family:Calibri' in h,'email copy uses one Outlook-safe font')
         ok('X-Unsent: 1' in eml and 'Subject: THD Call' in eml,'email copy downloads as an Outlook draft')
-        ok(not pg.evaluate("document.body.classList.contains('thdpres')") or True,'page restored after email copy')
         open('/tmp/thd-email.html','w').write('<html><body>'+h+'</body></html>')
     else: print('SKIP email copy (no ESTES CALL file in sample data)')
     # presentation mode
