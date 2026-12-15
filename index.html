@@ -227,7 +227,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-29';
+const VERSION = 'v2026-12-15-30';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -291,8 +291,28 @@ const q=ranges.map(r=>'ranges='+encodeURIComponent(r)).join('&');
 return (await api('/values:batchGet?'+q+'&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING')).valueRanges.map(v=>v.values||[]);
 }
 const LOGSKIP=/^'?(Routes|Change Log|Incoming)'?!/;
+/* Row guard: the sheet can be re-sorted while a page is open, so every save checks the row still holds the same record before writing */
+const RG={Attendance:{key:'A',to:'B',list:()=>S.att,id:x=>[x.date,x.name],col:"Attendance!A3:B",start:3},'Driver Issues':{key:'A',to:'B',list:()=>S.issues,id:x=>[x.date,x.name],col:"'Driver Issues'!A2:B",start:2},People:{key:'B',to:'B',list:()=>S.people,id:x=>[x.name],col:'People!B2:B',start:2}};
+const normK=v=>String(v??'').trim().toLowerCase();
+async function guardRows(data){
+const items=data.map(d=>({d,...parseRange(d.range)})).filter(x=>RG[x.sheet]);if(!items.length)return data;
+const chk=[];items.forEach(x=>{const rec=RG[x.sheet].list().find(y=>y.row===x.r);if(rec&&!chk.some(c=>c.sheet===x.sheet&&c.r===x.r))chk.push({sheet:x.sheet,r:x.r,rec})});
+if(!chk.length)return data;
+const g=RG,got=await batchGet(chk.map(c=>`${c.sheet==='Attendance'?'Attendance':c.sheet==='People'?'People':"'Driver Issues'"}!${g[c.sheet].key}${c.r}:${g[c.sheet].to}${c.r}`));
+const bad=chk.filter((c,i)=>{const have=(got[i]||[])[0]||[],want=g[c.sheet].id(c.rec);if(!have.some(v=>normK(v)))return false;return want.some((w,k)=>normK(have[k])!==normK(w))});
+if(!bad.length)return data;
+const moved={};
+for(const sh of [...new Set(bad.map(b=>b.sheet))]){const [col]=await batchGet([g[sh].col]);
+bad.filter(b=>b.sheet===sh).forEach(b=>{const want=g[sh].id(b.rec).map(normK),hits=[];col.forEach((row,i)=>{if(want.every((w,k)=>normK(row[k])===w))hits.push(i+g[sh].start)});
+if(hits.length!==1){S._stale=true;throw new Error(`The sheet was re-sorted, so ${b.rec.name||'that row'} couldn't be saved safely. The page is reloading. Enter it again.`)}
+moved[sh+'|'+b.r]=hits[0];b.rec.row=hits[0]})}
+S._stale=true;
+return data.map(d=>{const x=parseRange(d.range),nr=moved[x.sheet+'|'+x.r];if(!nr)return d;return {...d,range:d.range.replace(/(\d+)(:[A-Z]+)(\d+)$/,(m,a,b,c)=>nr+b+nr).replace(/^(.*![A-Z]+)(\d+)$/,(m,a)=>a+nr)}});
+}
 async function write(data,opt={}){
 if(PREVIEW)return;
+try{data=await guardRows(data)}catch(e){setTimeout(()=>loadAll(),300);throw e}
+if(S._stale){S._stale=false;setTimeout(()=>{toast('The sheet was re-sorted. Refreshing so every row lines up.');loadAll()},1500)}
 const rs=opt.log===false?[]:data.filter(d=>!LOGSKIP.test(d.range));
 let before=null;
 if(rs.length){try{const sh=[...new Set(rs.map(d=>parseRange(d.range).sheet))];
@@ -789,9 +809,12 @@ return {list,html}}
 const COMPWHY=['Delivered early to a premium / 10-2 window','Late to work','Phone use while driving','Unauthorized parking','Refused to help / not available','Left early / ended route early','Did not complete route or stop','Did not notify management','No pre-trip','Product left at wrong place / on the yard','Other'];
 function compOn(name,d){return S.issues.filter(i=>i.name===name&&i.type==='Compliance'&&fd(pd(i.date))===fd(pd(d)))}
 function weekEndOf(d){const x=pd(d);if(!x)return '';x.setDate(x.getDate()+(6-x.getDay()));return fd(x)}
+async function setPaid(week,on){const list=paidWeeks().filter(w=>w!==week);if(on)list.push(week);const v=list.slice(-30).join(', ');
+const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
+await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Payroll exported',v]]}]);S.cfg['payroll exported']=v}
 function paidWeeks(){return String((S.cfg&&S.cfg['payroll exported'])||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean)}
 function canEditPaid(){if(isAdmin())return true;const l=String((S.cfg&&S.cfg['can change paid weeks'])||'').split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return l.includes(String(me||'').toLowerCase())}
-async function markPaid(week){if(PREVIEW||paidWeeks().includes(week))return;const list=[...paidWeeks(),week].slice(-30).join(', ');
+async function markPaid(week){if(PREVIEW||paidWeeks().includes(week))return;try{await setPaid(week,true);return}catch(e){}const list=[...paidWeeks(),week].slice(-30).join(', ');
 try{const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;if(ix>18)return}
 await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Payroll exported',list]]}]);S.cfg['payroll exported']=list}catch(e){}}
 function openWkc(key){const [name,d]=key.split('|'),p=person(name)||{},a=S.att.find(x=>x.name===name&&x.date===d)||null,paid=paidWeeks().includes(weekEndOf(d));
@@ -853,6 +876,7 @@ const names=[...new Set(S.att.filter(a=>{const d=pd(a.date);return d&&d>=start&&
 const allRows=names.map(n=>payFor(n,view.week));const gf=payFilter(allRows),rows=gf.list,wk=view.ptab==='week';
 const est=rows.filter(r=>r.via==='Estes'),tot=est.reduce((s,r)=>s+r.total,0),blank=rows.reduce((s,r)=>s+r.blank,0);
 return `<h1>Weekly Pay</h1><p class="sub">Worked out from Attendance and Driver Issues. Nobody types pay in.</p>
+${paidWeeks().includes(view.week)?`<div class="mwarn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Payroll for this week was exported. It's locked for managers${isAdmin()?'':': ask Dave, Erik or D\'Andrea to change anything'}.${isAdmin()?'<span style="flex:1"></span><button class="btn ghost sm" data-act="unlockWeek">Unlock for managers</button>':''}</div>`:''}
 <div class="subtabs" role="tablist"><button role="tab" class="${wk?'':'on'}" aria-selected="${!wk}" data-ptab="pay">Pay</button><button role="tab" class="${wk?'on':''}" aria-selected="${wk}" data-ptab="week">Week at a glance</button></div>
 <div class="bar"><label style="font-size:13px;color:var(--mute)">Week ending (Saturday) <input class="in" type="date" id="payWeek" value="${isoOf(view.week)}"></label><span class="spacer"></span>
 ${blank?`<span style="font-size:13px;color:var(--red2);font-weight:600">Fix the ${blank} blank codes before you send this.</span>`:''}${wk?'<button class="btn red" data-act="exportWeek" title="Saves this grid with your filters">Export week (Excel)</button>':'<button class="btn dark" data-act="weekSummary" title="One-page summary of this week to save as PDF and forward">Weekly summary (PDF)</button><button class="btn red" data-act="exportPay">Export for payroll (Excel)</button>'}</div>
@@ -1718,7 +1742,8 @@ openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>
 <label>Start time<select class="in" id="nwStart">${S.lists.start.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label>
 <label>Hired through<select class="in" id="nwVia">${S.lists.via.map(g=>`<option>${esc(g)}</option>`).join('')}</select></label></div>
 <div class="err" id="nwErr"></div><div class="actions"><button class="btn red" data-act="doAddNew">Add new person</button></div></div></div>`)}
-else if(a==='exportPay')exportPay();
+else if(a==='exportPay'){const end=pd(view.week);end.setHours(23,59);if(new Date()<end&&!confirm('This week isn\'t over yet (it ends Saturday '+view.week+'). Exporting now locks it for managers. Dave or Erik can unlock it on this page. Export anyway?'))return;exportPay()}
+else if(a==='unlockWeek'){if(!isAdmin())return;setPaid(view.week,false).then(()=>{toast('Unlocked. Managers can edit '+view.week+' again. Exporting again re-locks it.');render()}).catch(e=>toast('Not saved: '+e.message))}
 else if(a==='exportWeek')exportWeek();
 else if(a==='clearRoutes'){R.routes=[];R.files=[];R.date='';R.by='';saveRoutesLocal();render()}
 else if(a==='copyEmail')copyEmail();
