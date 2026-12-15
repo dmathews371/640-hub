@@ -103,8 +103,8 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 .t tbody tr:hover td{background:#FFF6DF}
 .subtabs{display:flex;border-bottom:2px solid #D5D1CA;margin:0 0 14px}.subtabs button{font:inherit;font-weight:600;background:none;border:0;border-bottom:4px solid transparent;margin-bottom:-2px;padding:10px 18px;min-height:44px;color:var(--mute)}.subtabs button.on{color:var(--ink);border-bottom-color:var(--red)}
 .t.wk{min-width:1250px}.t.wk td,.t.wk th{white-space:nowrap}.t.wk th.d{text-align:center}.t.wk th small{display:block;font-weight:400;font-size:11px}.t.wk td.c{text-align:center;font-size:12px;font-weight:600}.t.wk td.n{text-align:center}.t.wk .tl{border-left:2px solid var(--ink)}
-.t.wk tbody tr td.k-ok{background:#E3F1E6}.t.wk tbody tr td.k-tr{background:#E7EEF0}.t.wk tbody tr td.k-late{background:#FFB81C}.t.wk tbody tr td.k-bad{background:#C8102E;color:#fff}.t.wk tbody tr td.k-sick{background:#FBE3E6}.t.wk tbody tr td.k-off{background:#ECEAE6;color:#6B6B6B}.t.wk tbody tr td.k-blank{outline:2px dashed #C8102E;outline-offset:-4px;color:#C8102E}.t.wk tbody tr td.k-none{color:#B9B4AC}.t.wk td.c[data-wkc]{cursor:pointer}.t.wk td.c[data-wkc]:hover,.t.wk td.c[data-wkc]:focus{box-shadow:inset 0 0 0 2px var(--ink);outline:none}.t.wk tbody tr td.c.hc{background-image:linear-gradient(225deg,#C8102E 0 9px,transparent 9px)}
-.wkkey{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;font-size:12px}.wkkey span{padding:2px 8px;border-radius:6px}.wkkey .k-ok{background:#E3F1E6}.wkkey .k-tr{background:#E7EEF0}.wkkey .k-late{background:#FFB81C}.wkkey .k-bad{background:#C8102E;color:#fff}.wkkey .k-sick{background:#FBE3E6}.wkkey .k-off{background:#ECEAE6;color:#6B6B6B}.wkkey .k-blank{outline:2px dashed #C8102E;outline-offset:-2px;color:#C8102E}.wkkey .k-none{color:#8A857D}.wkkey .hc{background:#fff linear-gradient(225deg,#C8102E 0 7px,transparent 7px);border:1px solid var(--line)}
+.t.wk tbody tr td.k-ok{background:#E3F1E6}.t.wk tbody tr td.k-tr{background:#E7EEF0}.t.wk tbody tr td.k-late{background:#FFB81C}.t.wk tbody tr td.k-bad{background:#C8102E;color:#fff}.t.wk tbody tr td.k-sick{background:#FBE3E6}.t.wk tbody tr td.k-off{background:#ECEAE6;color:#6B6B6B}.t.wk tbody tr td.k-blank{outline:2px dashed #C8102E;outline-offset:-4px;color:#C8102E}.t.wk tbody tr td.k-none{color:#B9B4AC}.t.wk td.c[data-wkc]{cursor:pointer}.t.wk td.c[data-wkc]:hover,.t.wk td.c[data-wkc]:focus{box-shadow:inset 0 0 0 2px var(--ink);outline:none}.t.wk tbody tr td.c.ow{outline:3px solid #2B2B2B;outline-offset:-3px}.t.wk tbody tr td.c.hc{background-image:linear-gradient(225deg,#C8102E 0 9px,transparent 9px)}
+.wkkey{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;font-size:12px}.wkkey span{padding:2px 8px;border-radius:6px}.wkkey .k-ok{background:#E3F1E6}.wkkey .k-tr{background:#E7EEF0}.wkkey .k-late{background:#FFB81C}.wkkey .k-bad{background:#C8102E;color:#fff}.wkkey .k-sick{background:#FBE3E6}.wkkey .k-off{background:#ECEAE6;color:#6B6B6B}.wkkey .k-blank{outline:2px dashed #C8102E;outline-offset:-2px;color:#C8102E}.wkkey .k-none{color:#8A857D}.wkkey .ow{outline:2px solid #2B2B2B;outline-offset:-2px}.wkkey .hc{background:#fff linear-gradient(225deg,#C8102E 0 7px,transparent 7px);border:1px solid var(--line)}
 .t.pay{min-width:1100px}.t.pay td,.t.pay th{white-space:nowrap}
 .t.pay td:nth-child(n+4),.t.pay th:nth-child(n+4){text-align:right}
 .t tr.flag td{background:var(--pink)!important}
@@ -166,6 +166,7 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 /* drawer */
 .dim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:40;display:flex;justify-content:flex-end}
 .drawer{background:#fff;width:min(560px,100%);height:100%;overflow:auto;padding:20px 22px 30px}
+.lkadm{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--yel);border:1px solid var(--gold);border-radius:10px;padding:8px 12px;margin:0 0 10px}.lkadm .cb{display:flex;gap:6px;align-items:center;font-size:14px}.lkadm .spacer{flex:1}
 .dim.ctr{justify-content:center;align-items:center;padding:16px}.modal{background:#fff;border-radius:14px;width:min(860px,100%);max-height:92vh;overflow:auto;padding:20px 22px}.modal.sm{width:min(520px,100%)}.modal h2{font:700 22px 'Space Grotesk',sans-serif;margin:0 0 4px}
 .mprev{border:1px solid var(--line);border-radius:10px;padding:14px 16px;max-height:58vh;overflow:auto;background:#fff}
 .mwarn{background:var(--yel);border:1px solid var(--gold);border-radius:8px;padding:8px 12px;margin:0 0 10px;font-size:14px;font-weight:600}.mwarn.bad{background:var(--pink);border-color:var(--red)}
@@ -226,7 +227,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-28';
+const VERSION = 'v2026-12-15-29';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -364,6 +365,9 @@ flat:+set['Daily flat pay']||1000/6,comp:+set['Daily compliance pay']||500/6,tra
 /* Daily rows: every Active person gets a row for each day from the launch date (last 7 days at most).
 Day shift is off on Sunday; shuttles / night shift are off on Saturday (their row is the night that starts on that date). */
 function dayList(){const out=[],t=pd(todayStr()),l=pd(LAUNCH);for(let i=6;i>=0;i--){const d=new Date(t);d.setDate(d.getDate()-i);if(d>=l)out.push(d)}return out}
+const WORKC=['Routed','Available','Late','Training'];
+function isOffDay(name,date){const p=person(name),d=pd(date);return !!(p&&d&&(offByRule(p,d)||offByPerson(p,d)))}
+function offOk(a,code){if(!WORKC.includes(code)||!isOffDay(a.name,a.date))return true;return confirm(`${a.name} is scheduled off on ${pd(a.date).toLocaleDateString('en-US',{weekday:'long'})} ${a.date}. Mark ${code} anyway?`)}
 function rowFor(p,d){const off=offByRule(p,d)||offByPerson(p,d),leave=p.status==='On leave';
 const code=off?'Scheduled Off':(leave?'FMLA':'');return {code,note:leave&&!off?'On leave':'',by:code?'Schedule':''}}
 async function ensureToday(){
@@ -676,7 +680,7 @@ const names=S.people.slice().sort((a,b)=>a.name.localeCompare(b.name));
 if(!view.who)view.who=(names[0]||{}).name||'';
 const p=person(view.who)||{}, pts=pointsFor(view.who), lv=levelFor(pts);
 const from=new Date();from.setDate(from.getDate()-S.lists.lookback);
-const mine=S.att.filter(a=>a.name===view.who);
+const mine=S.att.filter(a=>a.name===view.who),adm=isAdmin();
 const ex=mine.filter(a=>a.code&&!['Routed','Available','Scheduled Off','Training'].includes(a.code)&&pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date));
 const iss=S.issues.filter(i=>i.name===view.who).sort((a,b)=>pd(b.date)-pd(a.date));
 const days=pd(p.hire)?Math.round(((pd(p.term)||new Date())-pd(p.hire))/864e5):'';
@@ -719,12 +723,14 @@ ${p.notes||p.review?`<section class="card blk"><h3>Notes</h3>${p.notes?`<p class
 <div class="cnts">${[['Late',c('Late')],['Call out',c('Call Out')],['No call / no show',c('No Call / No Show')],['Sick',c('Sick')],['Other days out',ex.length-c('Late')-c('Call Out')-c('No Call / No Show')-c('Sick')]].map(([k,v])=>`<div class="cnt ${v?'has':''}"><b>${v}</b><span>${k}</span></div>`).join('')}</div>
 <div class="meter" style="margin:14px 0 4px"><i style="width:${Math.min(100,pts/6*100)}%"></i></div>
 <div class="scale"><span>0 OK</span><span>1.5 Watch</span><span>3 Coaching</span><span>4 Verbal</span><span>5 Written</span><span>6 Final</span></div>
-<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Code</th><th>Excused</th><th>Points</th><th>Note</th></tr></thead><tbody>
-${ex.map(a=>`<tr><td>${esc(a.date)}</td><td><span class="tag ${CODECLS[a.code]||''}">${esc(a.code)}</span></td><td>${a.exc?'Yes':''}</td><td>${a.exc?0:((S.lists.codes[a.code]||{}).pts||0)}</td><td class="nt">${esc(a.note)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Nothing out of the ordinary this year</td></tr>'}</tbody></table></div></section>
+${adm?`<div class="lkadm"><b>Fix records</b> <span class="sub" style="margin:0">Only Dave and Erik see this.</span><span class="spacer"></span><label class="cb"><input type="checkbox" data-act="lkAll" ${view.lkAll?'checked':''}> Show every day</label><input class="in" type="date" id="lkDate" max="${isoOf(todayStr())}" aria-label="Date to fix"><button class="btn ghost sm" data-act="lkAddDay">Open that day</button></div>`:''}
+<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Code</th><th>Excused</th><th>Points</th><th>Note</th>${adm?'<th></th>':''}</tr></thead><tbody>
+${(adm&&view.lkAll?mine.filter(a=>pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date)):ex).map(a=>`<tr><td>${esc(a.date)}${isOffDay(a.name,a.date)?' <span class="sub" style="margin:0">day off</span>':''}</td><td><span class="tag ${CODECLS[a.code]||''}">${esc(a.code||'Blank')}</span>${compOn(a.name,a.date).length?' <span class="tag bad">Comp taken</span>':''}</td><td>${a.exc?'Yes':''}</td><td>${a.exc?0:((S.lists.codes[a.code]||{}).pts||0)}</td><td class="nt">${esc(a.note)}</td>${adm?`<td><button class="btn ghost sm" data-wkc="${esc(a.name)}|${esc(a.date)}">Edit</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${adm?6:5}" class="empty">Nothing out of the ordinary this year</td></tr>`}</tbody></table></div></section>
 <section class="card blk"><h3>Change history</h3>${S.log?logTable(S.log.filter(x=>x.rec===p.name||x.rec.startsWith(p.name+' (')).slice().reverse().slice(0,100),false):`<p class="sub" style="margin:0 0 8px">Who changed this person's record, attendance codes and issues, and when.</p><button class="btn ghost" data-act="showHist">Show changes</button>`}</section>
 <section class="card blk"><h3>Driver issues and compliance</h3>
-<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Type</th><th>What happened</th><th>Action</th><th>Status</th></tr></thead><tbody>
-${iss.map(i=>`<tr><td>${esc(i.date)}</td><td>${esc(i.type)}</td><td class="nt">${esc(i.what)}</td><td>${esc(i.action)}</td><td>${i.open==='Open'?'<span class="tag warn">Open</span>':'<span class="tag">Closed</span>'}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No issues logged</td></tr>'}</tbody></table></div></section>`}`;
+${adm?`<div class="lkadm"><span class="sub" style="margin:0">Edit or remove a wrong entry, or log a new one.</span><span class="spacer"></span><button class="btn ghost sm" data-act="lkIssue">Log issue or compliance</button></div>`:''}
+<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Type</th><th>What happened</th><th>Action</th><th>Status</th>${adm?'<th></th>':''}</tr></thead><tbody>
+${iss.map(i=>`<tr><td>${esc(i.date)}</td><td>${esc(i.type)}</td><td class="nt">${esc(i.what)}</td><td>${esc(i.action)}</td><td>${i.open==='Open'?'<span class="tag warn">Open</span>':'<span class="tag">Closed</span>'}</td>${adm?`<td style="white-space:nowrap"><button class="btn ghost sm" data-issue="${i.row}">Edit</button> <button class="btn ghost sm" data-idel="${i.row}">Remove</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${adm?6:5}" class="empty">No issues logged</td></tr>`}</tbody></table></div></section>`}`;
 }
 
 function rIssues(){
@@ -794,6 +800,7 @@ const cs=compOn(name,d),day=pd(d).toLocaleDateString('en-US',{weekday:'long',mon
 window.__wkc={name,d,row:a?a.row:0};
 openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal sm" data-stop role="dialog" aria-label="Change attendance"><h2>${esc(name)}</h2><p class="sub" style="margin:0 0 12px">${esc([p.position,p.group,p.via].filter(Boolean).join(' · '))}<br><b>${esc(day)}</b> · now: ${a?esc(a.code||'Blank'):'not on the schedule'}</p>
 ${paid?'<div class="mwarn">Payroll for this week was already exported. If you change pay, tell payroll.</div>':''}
+${isOffDay(name,d)?`<div class="mwarn">${esc(d)} is ${esc(name.split(' ')[0])}'s scheduled day off. A worked code here needs a second click to save.</div>`:''}
 ${!a?'<div class="mwarn">No attendance row for this day. Saving adds one.</div>':''}
 ${isDrug(p)&&isCont(p)?'<div class="mwarn bad">Pending drug test: can\'t be Routed, Available or Late. Use Training.</div>':''}
 <div class="form"><label>Code<select class="in" id="wkCode">${['',...CODES].map(c=>`<option ${a&&a.code===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
@@ -809,6 +816,7 @@ const code=v('wkCode'),min=v('wkMin'),exc=!!v('wkExc'),note=v('wkNote'),why=v('w
 if(isDrug(p)&&isCont(p)&&['Routed','Available','Late'].includes(code))return err.textContent='Pending drug test: use Training.';
 if(code==='Late'&&!/^\d+$/.test(min))return err.textContent='Enter how many minutes late.';
 if(why&&!what)return err.textContent='Say what happened before taking compliance.';
+const wa=w.row?S.att.find(x=>x.row===w.row):null;if(WORKC.includes(code)&&(!wa||wa.code!==code)&&isOffDay(w.name,w.d)&&w.okOff!==code){w.okOff=code;return err.textContent=`This is their scheduled day off. Click Save again if they really worked.`}
 const by=(me||'').split('@')[0],data=[];let a=w.row?S.att.find(x=>x.row===w.row):null,r=w.row,isNew=false;
 const changed=!a||a.code!==code||String(a.min||'')!==(code==='Late'?min:'')||!!a.exc!==exc||(a.note||'')!==note;
 try{
@@ -836,9 +844,9 @@ return {days,rows:out}}
 function rWeek(rows){const {days,rows:wr}=weekRows(rows);const sum=k=>wr.reduce((s,r)=>s+(r[k]||0),0);
 const perDay=days.map((d,i)=>wr.filter(r=>r.by[i]&&['Routed','Available','Late'].includes(r.by[i].code)).length);
 return `<div class="card scroll wk"><table class="t wk"><thead><tr><th>Name</th><th>Group</th><th>Position</th><th>Hired through</th>${days.map(d=>`<th class="d">${pd(d).toLocaleDateString('en-US',{weekday:'short'})}<small>${d.replace(/\/\d{4}$/,'')}</small></th>`).join('')}<th class="tl">Days worked</th><th>Training days</th><th>Compliance lost</th><th>Late</th><th>Call outs</th><th>NCNS</th><th>Blank</th></tr></thead><tbody>
-${wr.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><span class="pill ${esc(r.group)}">${esc(r.group||'')}</span></td><td>${esc(r.position)}</td><td>${esc(r.via||'')}</td>${r.by.map((a,di)=>{const hc=compOn(r.name,days[di]).length;return `<td class="c ${wkCls(a)}${hc?' hc':''}" tabindex="0" role="button" data-wkc="${esc(r.name)}|${days[di]}" title="${esc([a?a.code||'Blank':'Not on the schedule',a&&a.note,hc?'Compliance taken':''].filter(Boolean).join(' - '))}. Click to change.">${a?esc(WKSHORT[a.code]||a.code||'Blank'):'–'}</td>`}).join('')}<td class="n tl"><b>${r.worked}</b></td><td class="n">${r.train}</td><td class="n">${r.lost}</td><td class="n">${r.late||''}</td><td class="n">${r.co||''}</td><td class="n">${r.nc||''}</td><td class="n" style="color:var(--red);font-weight:700">${r.blank||''}</td></tr>`).join('')}</tbody>
+${wr.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><span class="pill ${esc(r.group)}">${esc(r.group||'')}</span></td><td>${esc(r.position)}</td><td>${esc(r.via||'')}</td>${r.by.map((a,di)=>{const hc=compOn(r.name,days[di]).length,ow=a&&WORKC.includes(a.code)&&isOffDay(r.name,days[di]);return `<td class="c ${wkCls(a)}${hc?' hc':''}${ow?' ow':''}" tabindex="0" role="button" data-wkc="${esc(r.name)}|${days[di]}" title="${esc([a?a.code||'Blank':'Not on the schedule',a&&a.note,hc?'Compliance taken':'',ow?'Coded as worked on a scheduled day off - check this':''].filter(Boolean).join(' - '))}. Click to change.">${a?esc(WKSHORT[a.code]||a.code||'Blank'):'–'}</td>`}).join('')}<td class="n tl"><b>${r.worked}</b></td><td class="n">${r.train}</td><td class="n">${r.lost}</td><td class="n">${r.late||''}</td><td class="n">${r.co||''}</td><td class="n">${r.nc||''}</td><td class="n" style="color:var(--red);font-weight:700">${r.blank||''}</td></tr>`).join('')}</tbody>
 <tfoot><tr><td>Worked each day</td><td></td><td></td><td></td>${perDay.map(n=>`<td class="n">${n}</td>`).join('')}<td class="n tl">${sum('worked')}</td><td class="n">${sum('train')}</td><td class="n">${sum('lost')}</td><td class="n">${sum('late')}</td><td class="n">${sum('co')}</td><td class="n">${sum('nc')}</td><td class="n">${sum('blank')}</td></tr></tfoot></table></div>
-<div class="wkkey wk"><span class="k-ok">Routed / Available</span><span class="k-tr">Training</span><span class="k-late">Late</span><span class="k-bad">Call Out / NCNS</span><span class="k-sick">Sick</span><span class="k-off">Off / Vacation / FMLA</span><span class="k-blank">Blank – fix</span><span class="k-none">– not on schedule</span><span class="hc">Compliance taken</span></div><p class="sub" style="margin:6px 0 0">Click any day to change the code or take compliance.</p>`}
+<div class="wkkey wk"><span class="k-ok">Routed / Available</span><span class="k-tr">Training</span><span class="k-late">Late</span><span class="k-bad">Call Out / NCNS</span><span class="k-sick">Sick</span><span class="k-off">Off / Vacation / FMLA</span><span class="k-blank">Blank – fix</span><span class="k-none">– not on schedule</span><span class="hc">Compliance taken</span><span class="ow">Worked on a day off – check</span></div><p class="sub" style="margin:6px 0 0">Click any day to change the code or take compliance.</p>`}
 function rPay(){
 const end=pd(view.week), start=new Date(end);start.setDate(start.getDate()-6);
 const names=[...new Set(S.att.filter(a=>{const d=pd(a.date);return d&&d>=start&&d<=end}).map(a=>a.name))].sort();
@@ -1664,7 +1672,7 @@ document.addEventListener('drop',e=>{if(e.target.closest&&e.target.closest('#rDr
 document.addEventListener('change',e=>{if(e.target.id==='rFile')takeRouteFiles(e.target.files)});
 
 document.addEventListener('click',e=>{
-const t=e.target.closest('[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue]');
+const t=e.target.closest('[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel]');
 if(!t)return;
 if(t.dataset.act==='closeDim'&&e.target.closest('[data-stop]')&&!e.target.closest('button'))return;
 if(t.dataset.incf){view.inc=t.dataset.incf;render();return}
@@ -1674,6 +1682,8 @@ if(t.dataset.incadd){const x=S.inc.find(y=>y.row===+t.dataset.incadd);incAdding=
 if(t.dataset.pg){const g=t.dataset.pg;view.pg=(g==='*'||view.pg===g)?'':g;view.ppos='';render();return}
 if(t.dataset.pvia!==undefined){const k=t.dataset.pvia;view.pvia=(k==='*'||view.pvia===k)?'':k;view.ppos='';render();return}
 if(t.dataset.wkc){openWkc(t.dataset.wkc);return}
+if(t.dataset.idel){if(!isAdmin())return;const i=S.issues.find(x=>x.row===+t.dataset.idel);if(!i||!confirm(`Remove this ${i.type.toLowerCase()} for ${i.name} on ${i.date}?\n\n${i.what}\n\nIt stays in the Change Log.`))return;
+write([{range:`'Driver Issues'!A${i.row}:B${i.row}`,values:[['','']]},{range:`'Driver Issues'!D${i.row}:I${i.row}`,values:[['','','','','','']]}]).then(()=>{S.issues=S.issues.filter(x=>x!==i);toast('Removed');render()}).catch(e=>toast('Not removed: '+e.message));return}
 if(t.dataset.ptab){view.ptab=t.dataset.ptab;render();return}
 if(t.dataset.ppos!==undefined){const k=t.dataset.ppos;view.ppos=(k==='*'||view.ppos===k)?'':k;render();return}
 if(t.dataset.rg){view.rg=t.dataset.rg;view.rpos='';render();return}
@@ -1681,7 +1691,7 @@ if(t.dataset.rday!==undefined){showRouteDay(t.dataset.rday);return}
 if(t.dataset.rpos!==undefined){const k=t.dataset.rpos;view.rpos=(k==='*'||view.rpos===k)?'':k;render();return}
 if(t.dataset.pos!==undefined){const k=t.dataset.pos;view.pos=(k==='*'||view.pos===k)?'':k;render();return}
 if(t.dataset.pip!==undefined){const k=t.dataset.pip;if(k==='*')view.off.clear();else view.off.has(k)?view.off.delete(k):view.off.add(k);render()}
-else if(t.dataset.q){const row=t.closest('.arow'),a=S.att.find(x=>x.row===+row.dataset.row);a.code=a.code===t.dataset.q?'':t.dataset.q;if(a.code!=='Late')a.min='';saveAtt(a.row);render()}
+else if(t.dataset.q){const row=t.closest('.arow'),a=S.att.find(x=>x.row===+row.dataset.row);if(a.code!==t.dataset.q&&!offOk(a,t.dataset.q))return;a.code=a.code===t.dataset.q?'':t.dataset.q;if(a.code!=='Late')a.min='';saveAtt(a.row);render()}
 else if(t.dataset.tab){view.tab=t.dataset.tab;view.q='';render();window.scrollTo(0,0)}
 else if(t.dataset.show){view.show=t.dataset.show;view.off.clear();view.pos='';render()}
 else if(t.dataset.sort){view.sort=t.dataset.sort;render()}
@@ -1694,7 +1704,7 @@ else if(t.dataset.issue){openDim(issueForm(S.issues.find(x=>x.row===+t.dataset.i
 else if(t.dataset.clearrev){const p=S.people.find(x=>x.row===+t.dataset.clearrev);p.review='';write([{range:`People!AA${p.row}`,values:[['']]}]).then(()=>toast('Marked reviewed: '+p.name)).catch(er=>toast('Not saved: '+er.message));render()}
 else if(t.dataset.look){view.who=t.dataset.look;view.tab='lookup';render();window.scrollTo(0,0)}
 else {const a=t.dataset.act;
-if(a==='signin')signIn(); else if(a==='reload')loadAll(); else if(a==='closeDim')closeDim(); else if(a==='doCopyMail')doCopyMail(); else if(a==='saveWkc')saveWkc();
+if(a==='signin')signIn(); else if(a==='reload')loadAll(); else if(a==='closeDim')closeDim(); else if(a==='doCopyMail')doCopyMail(); else if(a==='lkAll'){view.lkAll=!view.lkAll;render()} else if(a==='lkAddDay'){const v=document.getElementById('lkDate').value;if(!v)return toast('Pick a date first');openWkc(view.who+'|'+fromIso(v))} else if(a==='lkIssue'){openDim(issueForm({name:view.who}))} else if(a==='saveWkc')saveWkc();
 else if(a==='newPerson'){incAdding=0;openDim(personForm({}))} else if(a==='savePerson')savePerson(+t.dataset.prow||0);
 else if(a==='newIssue')openDim(issueForm()); else if(a==='saveIssue')saveIssue(+t.dataset.irow||0);
 else if(a==='addAtt'){const on=new Set(attRows().day.map(x=>x.name));
@@ -1724,6 +1734,7 @@ else if(a==='doAddAtt'){const n=document.getElementById('addWho').value;closeDim
 document.addEventListener('change',e=>{
 const t=e.target, row=t.closest('.arow');
 if(row&&t.dataset.f){const a=S.att.find(x=>x.row===+row.dataset.row);
+if(t.dataset.f==='code'&&!offOk(a,t.value)){render();return}
 if(t.dataset.f==='exc'||t.dataset.f==='doc')a[t.dataset.f]=t.checked; else a[t.dataset.f]=t.value;
 if(t.dataset.f==='code'){if(a.code!=='Late')a.min='';saveAtt(a.row);if(a.code==='Terminated')termFromAtt(a);render();return}
 saveAtt(a.row); return}
