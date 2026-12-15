@@ -271,7 +271,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-42';
+const VERSION = 'v2026-12-15-43';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['thd','THD Call'],['settings','Settings']];
@@ -1682,7 +1682,11 @@ const y=new Date();y.setDate(y.getDate()-1);T.wk=satOf(ds[0]||y)}
 const wd=wkDates(T.wk),wk=wd.map(mdL),days=T.day?[T.day]:wk;
 const inWeek=d=>days.includes(d);
 /* Irma's file for this week: the newest one with rows in it (her file is week to date) */
-const call=calls.filter(x=>datesOf(x).some(d=>wk.includes(d))).sort((a,b)=>datesOf(b).length-datesOf(a).length||b.at-a.at)[0]||null;
+const inWk=x=>[...x.data.lates,...x.data.misses].filter(r=>wk.includes(r.d)).length;
+const callsW=calls.filter(x=>datesOf(x).some(d=>wk.includes(d)));
+const call=callsW.slice().sort((a,b)=>inWk(b)-inWk(a)||b.at-a.at)[0]||null;
+/* every file of hers that week, newest first; a row seen in two files is kept once */
+const merged={lates:[],misses:[],csat:[]};const seenR=new Set();callsW.forEach(x=>['lates','misses','csat'].forEach(k=>x.data[k].forEach(r=>{if(!wk.includes(r.d))return;const key=k+'|'+r.d+'|'+(r.wo||'')+'|'+r.ord;if(seenR.has(key))return;seenR.add(key);merged[k].push(r)})));
 const eods=list.filter(x=>x.kind==='eod').sort((a,b)=>b.at-a.at),dlms=list.filter(x=>x.kind==='dlm').sort((a,b)=>b.at-a.at);
 const dfsW=list.filter(x=>x.kind==='dfs'&&x.rd&&thdNeed('dfs',new Date(x.rd),T.wk)).sort((a,b)=>b.rd-a.rd),dfs=dfsW[0]||null;
 const lt={};dfsW.slice().reverse().forEach(x=>Object.assign(lt,x.data.lt||{}));
@@ -1690,7 +1694,7 @@ const eodBy={};eods.filter(x=>inWeek(x.data.day)).forEach(x=>['prem','gen','miss
 const stops=[];const seenDay=new Set();dlms.forEach(x=>{if(seenDay.has(x.data.day))return;seenDay.add(x.data.day);if(inWeek(x.data.day))stops.push(...x.data.stops)});
 const stopBy={};stops.forEach(s=>{(stopBy[s.ord]=stopBy[s.ord]||[]).push(s)});
 const eodW=eods.filter(x=>inWeek(x.data.day));
-return {list,calls,call,wd,wk,days,eods,eodLast:eodW[0]||eods[0]||null,eodDays:[...new Set(eodW.map(x=>x.data.day))],dlmDays:[...seenDay].filter(inWeek).sort((a,b)=>mdNum(a)-mdNum(b)),dfs,lt,eodBy,stops,stopBy,inWeek}}
+return {list,calls,call,merged,wd,wk,days,eods,eodLast:eodW[0]||eods[0]||null,eodDays:[...new Set(eodW.map(x=>x.data.day))],dlmDays:[...seenDay].filter(inWeek).sort((a,b)=>mdNum(a)-mdNum(b)),dfs,lt,eodBy,stops,stopBy,inWeek}}
 function myNote(kind,ord){const n=T.notes&&T.notes[kind+'|'+ord];if(!n)return '';const ks=Object.entries(n.f||{}).filter(([k,v])=>v).length;
 return `<div style="margin-top:6px;padding:6px 8px;background:#FFF8E5;border-left:3px solid var(--gold);border-radius:4px;font-size:13px;color:var(--ink)"><b>Your note:</b> ${esc(n.note)||'<span class="sub">—</span>'}${ks?` <span class="sub">· ${ks} field${ks>1?'s':''} set</span>`:''}</div>`}
 function edBtn(kind,ord,d){const has=T.notes&&T.notes[kind+'|'+ord];return `<button class="btn ghost sm" data-thd="edit" data-k="${kind}" data-o="${esc(ord)}" data-d="${esc(d)}" title="Add or change notes for Irma's file">${has?'Edit':'Add'}</button>`}
@@ -1701,7 +1705,7 @@ const pre=s.pre==='1'?'<span class="tag ok">Yes</span>':s.pre==='0'?'<span class
 const disp=s.pod==='0'&&/signature/i.test(s.podc)&&/^The delivery is compliant/i.test(s.dc);
 const pod=s.pod==='1'?'<span class="tag ok">Pass</span>':s.pod==='0'?`<span class="tag ${disp?'warn':'bad'}" title="${esc(s.podc)}">${disp?'Fail, dispute':'Fail'}</span>`:'<span class="sub">—</span>';
 return `<td>${pre}</td><td>${pod}</td>`}
-function thdFlags(D){const C0=D.call?D.call.data:{lates:[],misses:[],csat:[]},C={lates:C0.lates.filter(x=>D.inWeek(x.d)),misses:C0.misses.filter(x=>D.inWeek(x.d)),csat:C0.csat.filter(x=>D.inWeek(x.d))};
+function thdFlags(D){const C0=D.merged,C={lates:C0.lates.filter(x=>D.inWeek(x.d)),misses:C0.misses.filter(x=>D.inWeek(x.d)),csat:C0.csat.filter(x=>D.inWeek(x.d))};
 const lates=C.lates.map(l=>{const e=D.eodBy[l.wo]||D.eodBy[l.ord];const t=e?(e.rc+' '+e.nt):'';const f=[];
 if(!e){if(D.eodDays.includes(l.d))f.push(['warn','Not in end of day'])}else{if(/^driver error/i.test(e.rc)||/driver error/i.test(e.nt))f.push(['bad','Ours']);if(/breakdown|mechanical/i.test(t))f.push(['warn','Equipment']);if(isOnTime(e.nt))f.push(['ok','Note says on time: ask THD to remove'])}
 const a=String(l.exc).match(/Arrived:\s*([\d:]+).*Window:\s*([\d:]+)/i);return {...l,e,f,aw:a?a[1]+' / '+a[2]:l.exc}});
