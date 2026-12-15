@@ -262,12 +262,12 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-32';
+const VERSION = 'v2026-12-15-33';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
 
-let token = null, me = '', S = {people:[], att:[], issues:[], lists:null}, view = {tab:'att', show:'All', sort:'start', date:todayStr(), q:'', pstat:'current', istat:'Open', who:'', week:lastSat(),off:new Set(),pos:'',rg:'FDC',rpos:'',pg:'',ppos:'',pvia:'',ptab:'pay',left:false};
+let token = null, me = '', S = {people:[], att:[], issues:[], lists:null}, view = {tab:'att', show:'All', sort:'start', date:todayStr(), q:'', pstat:'current', istat:'Open', who:'', week:thisSat(),off:new Set(),pos:'',rg:'FDC',rpos:'',pg:'',ppos:'',pvia:'',ptab:'pay',left:false};
 const LAUNCH='12/13/2026'; // auto rows start on this day; older days stay as transferred
 
 /* ===== Helpers ===== */
@@ -275,6 +275,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function pd(s){if(s instanceof Date)return s; const m=String(s||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m?new Date(+m[3],m[1]-1,+m[2]):null}
 function fd(d){return d?(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear():''}
 function todayStr(){return fd(new Date())}
+function thisSat(){const d=new Date();d.setDate(d.getDate()+(6-d.getDay()));return fd(d)}
 function lastSat(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+1)%7));return fd(d)}
 function isoOf(s){const d=pd(s);return d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):''}
 function fromIso(v){const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?(+m[2])+'/'+(+m[3])+'/'+m[1]:''}
@@ -1813,7 +1814,7 @@ if(t.dataset.offb){offbToggle(+t.dataset.offb,t.dataset.k,t.checked);return}
 if(t.id==='rDay'){showRouteDay(t.value);return}
 if(t.id==='attDate'){view.date=fromIso(t.value)||todayStr();render()}
 if(t.id==='whoSel'&&person(t.value)){view.who=t.value;render()}
-if(t.id==='payWeek'){view.week=fromIso(t.value)||lastSat();render()}
+if(t.id==='payWeek'){view.week=fromIso(t.value)||thisSat();render()}
 });
 document.addEventListener('input',e=>{
 const t=e.target;
