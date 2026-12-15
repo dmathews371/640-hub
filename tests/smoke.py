@@ -66,6 +66,7 @@ with sync_playwright() as p:
     ok("FDC 47' trucks" in t and 'should be 36ft' in t,'plan flags the 47ft mismatch on the resource sheet')
     ok('On two tabs' in t,'plan flags a driver on two resource tabs')
     ok('FDC weekday forecast' in t,'plan checks the FDC forecast')
+    pg.click('[data-pl="resref"]');pg.wait_for_timeout(400);ok('FDC weekday forecast' in pg.inner_text('#app'),'refresh resource sheet re-reads it')
     m=pg.evaluate("__plan.planEmail()")
     ok('font-family:Calibri' in m['html'] and '<button' not in m['html'] and 'FDC · next 4 weeks' in m['html'],'plan email copy is Outlook-safe')
     # presentation mode

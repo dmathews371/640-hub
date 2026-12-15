@@ -102,8 +102,12 @@ async function planResLoad(mon){if(PL.res[mon]!==undefined||PL.resBusy[mon])retu
       if(!r.ok)throw new Error(r.status===403||r.status===404?'Your Google account can\'t open '+f.name:'Google said '+r.status);
       const vr=(await r.json()).valueRanges||[];PL.res[mon]={title:f.name,id:f.id,changed:f.modifiedTime,fdc:resTab(vr[0]&&vr[0].values||[]),dfs:resTab(vr[1]&&vr[1].values||[])}}}
   catch(e){PL.res[mon]={err:e.message}}
-  PL.resBusy[mon]=false;render()}
+  PL.resAt=PL.resAt||{};PL.resAt[mon]=Date.now();PL.resBusy[mon]=false;render()}
 
+function planResRefresh(){PL.res={};PL.resBusy={};PL.files=null;PL.filesErr='';render()}
+function planResStale(){return view.tab==='plan'&&PL.wk&&PL.resAt&&PL.resAt[PL.wk]&&Date.now()-PL.resAt[PL.wk]>120e3&&!Object.values(PL.resBusy).some(Boolean)}
+setInterval(()=>{if(planResStale()&&!document.hidden)planResRefresh()},30e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&planResStale())planResRefresh()});
 /* --- what the plan says, per group (Estes only) --- */
 function planWeeks(plan){const rs=planRows(plan).filter(r=>/ESTES/i.test(r.carrier));const fws=[...new Set(rs.map(r=>+r.fw))].sort((a,b)=>a-b);
   return fws.map(fw=>({fw,mon:(rs.find(r=>+r.fw===fw)||{}).mon,FDC:rs.find(r=>+r.fw===fw&&r.type==='FDC'),DFS:rs.find(r=>+r.fw===fw&&r.type==='DFS')}))}
@@ -178,7 +182,8 @@ function rPlan(){
     <button class="btn dark sm" data-pl="copy">Copy for email</button>${admin}</div>`;
   const changes=`<div class="card plchg"><h2>What changes</h2><ul>${ch.map(c=>`<li${c.bad?' class="bad"':''}>${c.h}</li>`).join('')}</ul></div>`;
   const icon={ok:'<span class="plok">✓</span>',bad:'<span class="plbad">✗</span>',wait:'<span class="plwait">…</span>',info:'<span class="plinfo">i</span>'};
-  const resHead=R&&!R.err?`<a href="https://docs.google.com/spreadsheets/d/${R.id}/edit" target="_blank" rel="noopener">${esc(R.title)}</a>${R.changed?' · last changed '+esc(new Date(R.changed).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})):''}`:'';
+  const ago=PL.resAt&&PL.resAt[PL.wk]?Math.round((Date.now()-PL.resAt[PL.wk])/60e3):null;
+  const resHead=R&&!R.err?`<a href="https://docs.google.com/spreadsheets/d/${R.id}/edit" target="_blank" rel="noopener">${esc(R.title)}</a>${R.changed?' · last changed '+esc(new Date(R.changed).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})):''} · read ${ago?ago+' min ago':'just now'}`:'';
   const wkChips=`<div class="plwk">${wkList.map(x=>`<button class="chip ${x.mon===PL.wk?'on':''}" data-plw="${esc(x.mon)}">${fwLabel(x.fw)} · ${plWeekSpan(x.mon)}${PL.res[x.mon]===null?' · no sheet yet':''}</button>`).join('')}</div>`;
   let resBody;
   if(PL.filesErr==='needDrive')resBody=`<div class="card" style="padding:14px">The hub needs permission to see the file names in the resource folder. <button class="btn ghost sm" data-act="driveGrant">Allow folder access</button></div>`;
@@ -188,8 +193,8 @@ function rPlan(){
   else resBody=`${rest.length?`<div class="card scroll"><table class="t plchk"><thead><tr><th></th><th>Check</th><th>Plan says</th><th>Resource sheet says</th><th>What to do</th></tr></thead><tbody>
       ${rest.map(c=>`<tr><td>${icon[c.st]}</td><td><b>${esc(c.what)}</b></td><td>${esc(c.plan)}</td><td>${c.sheet}</td><td class="${c.st==='bad'?'':'sub'}">${esc(c.todo)}</td></tr>`).join('')}</tbody></table></div>`:''}
     ${okc.length?`<details class="plmatch"><summary>${icon.ok} ${okc.length} check${okc.length>1?'s':''} OK: ${okc.map(c=>esc(c.what)).join(', ')} <span style="text-decoration:underline">show</span></summary><div class="card scroll"><table class="t plchk"><tbody>${okc.map(c=>`<tr><td>${icon[c.st]}</td><td><b>${esc(c.what)}</b></td><td>${esc(c.plan)}</td><td>${c.sheet}</td><td class="sub">${esc(c.todo)}</td></tr>`).join('')}</tbody></table></div></details>`:''}`;
-  const res=`<h2 class="plh">Resource sheet vs plan <span class="sub">${resHead}</span></h2>${wkChips}${resBody}
-    <p class="sub plnote">Read straight from the resource folder in Drive. The hub only reads it; nothing is written to the resource sheet.</p>`;
+  const res=`<h2 class="plh">Resource sheet vs plan <span class="sub">${resHead}</span> <button class="btn ghost sm" data-pl="resref" ${Object.values(PL.resBusy).some(Boolean)?'disabled':''}>Refresh resource sheet</button></h2>${wkChips}${resBody}
+    <p class="sub plnote">Read straight from the resource folder in Drive. It re-reads on its own every 2 minutes while this page is open, and when you come back to it. The hub only reads it; nothing is written to the resource sheet.</p>`;
   const P=planPeople(),cell=(v,b)=>`<td class="n">${b?'<b>'+v+'</b>':v}</td>`,diff=(a,b)=>{const d=a-b;return `<span class="${d<0?'plbad':'plok'}">${d>0?'+':''}${d}</span>`};
   const nowTag=x=>cur&&x.mon===cur.mon?' <span class="tag off">this week</span>':'';
   const prevOf=(x,k)=>{const i=W.indexOf(x);return i>0?W[i-1][k]:null};
@@ -236,6 +241,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-pl],[data-
   if(t.dataset.plw!==undefined){PL.wk=t.dataset.plw;render();return}
   const a=t.dataset.pl;
   if(a==='pull')planPull(true);
+  else if(a==='resref')planResRefresh();
   else if(a==='copy'){const m=planEmail();copyHtml(m.html,m.text).then(()=>toast('Copied. Paste into your email.'))}});
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.pl==='file'){planFromFile(t.files&&t.files[0]);t.value=''}});
 
