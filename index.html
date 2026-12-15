@@ -69,7 +69,7 @@ nav.tabs button .ct{float:right;background:var(--red);color:#fff;border-radius:9
 .flt .seg button.on{background:var(--gold);border-color:var(--gold);color:var(--ink);font-weight:600}
 .flt .fsel{width:100%;background:#333;color:#EEE;border:1px solid #4A4A4A;border-radius:8px;padding:6px 8px;min-height:36px;font-size:13px}
 .fdd{background:#333;border:1px solid #4A4A4A;border-radius:8px}.fdd summary{cursor:pointer;padding:7px 10px;min-height:36px;color:#EEE;list-style:none;display:flex;justify-content:space-between;align-items:center}.fdd summary::after{content:'▾';color:#9C978F}.fdd[open] summary::after{content:'▴'}.fdd summary::-webkit-details-marker{display:none}
-.fdl{border-top:1px solid #4A4A4A;padding:6px 8px;max-height:260px;overflow:auto}.fdl label{display:flex;gap:8px;align-items:center;padding:5px 2px;color:#DDD;font-size:13px;cursor:pointer}.fdl input{width:16px;height:16px;accent-color:#FFB81C}.fall{background:none;border:0;color:var(--gold);font-size:12px;font-weight:600;padding:6px 2px}
+.fdl{border-top:1px solid #4A4A4A;padding:6px 8px;max-height:260px;overflow:auto}.fdl label{display:flex;gap:8px;align-items:center;padding:5px 2px;color:#DDD;font-size:13px;cursor:pointer}.fdl input{width:16px;height:16px;accent-color:#FFB81C}.fct{font-size:11px;opacity:.7;margin-left:2px}.fall{background:none;border:0;color:var(--gold);font-size:12px;font-weight:600;padding:6px 2px}
 .flt .fn{font-size:11px;color:#8E8981;margin-top:10px;line-height:1.4}
 .fbtn{display:none;background:#3A3A3A;border:1px solid #555;color:#fff;border-radius:8px;padding:6px 12px;font-size:13px}
 @media (max-width:860px){.fbtn{display:block}.flt{display:none;width:100%;order:4}header.fopen .flt{display:block}nav.tabs .ng{display:none}}
@@ -264,7 +264,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-34';
+const VERSION = 'v2026-12-15-35';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -486,7 +486,7 @@ view.fp.forEach(k=>{if(!pos.includes(k))pos.push(k)});view.fv.forEach(k=>{if(!vi
 const sum=(a,lab)=>!a.length?'All':a.length>2?a.length+' selected':a.map(lab).join(', ');
 const box=(key,attr,list,sel,lab)=>`<details class="fdd" data-fdk="${key}" ${view.fdo===key?'open':''}><summary>${esc(sum(sel,lab))}</summary><div class="fdl">${list.map(v=>`<label><input type="checkbox" ${attr}="${esc(v)}" ${sel.includes(v)?'checked':''}> ${esc(lab(v))}</label>`).join('')}${sel.length?`<button class="fall" data-fclr="${key}">Select all</button>`:''}</div></details>`;
 return `<div class="fh"><span>Filters</span>${g||view.fv.length||view.fp.length?'<button data-flt="clear">Clear</button>':''}</div>
-<span class="fl">Group</span><div class="seg" role="group" aria-label="Group">${['','FDC','DFS','ProHub'].map(k=>`<button data-fg="${k}" class="${g===k?'on':''}" aria-pressed="${g===k}">${k||'All'}</button>`).join('')}</div>
+<span class="fl">Group</span><div class="seg" role="group" aria-label="Group">${['','FDC','DFS','ProHub'].map(k=>{const n=S.people.filter(p=>p.status==='Active'&&(!k||p.group===k)&&fvOk(p)&&fpOk(p)).length;return `<button data-fg="${k}" class="${g===k?'on':''}" aria-pressed="${g===k}">${k||'All'} <span class="fct">${n}</span></button>`}).join('')}</div>
 <span class="fl">Hired through</span>${box('v','data-fvv',vias,view.fv,v=>v)}
 <span class="fl">Position</span>${box('p','data-fpv',pos,view.fp,v=>POSLABEL[v]||v)}
 <div class="fn">Applies on every page until you clear it.</div>`}
