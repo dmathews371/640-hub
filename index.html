@@ -271,7 +271,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-40';
+const VERSION = 'v2026-12-15-41';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['thd','THD Call'],['settings','Settings']];
@@ -1524,9 +1524,22 @@ if(loud||before!==R.date+'|'+R.files.join())toast('Routes for '+R.date+' pulled 
 const THD_DEFAULT=['admin.signin@example.com'];
 const RESEND_URL='https://make.powerautomate.com/environments/Default-c942162c-9620-4dc1-b829-7bc1fd0b0d04/flows/f7cf370f-3f44-4c99-8c8a-09b78c88f038/details';
 const TRACKER_ID='1Ha7fGoX7xP_zNZx11V-v1mgIDh56PV15jjARI5pZgzo';
+/* your own sheet that keeps every report once it's read, so no device has to read Gmail for it again */
+const THD_DATA_DEFAULT='1e3np8t6VDxlpEfeeN6mH_0WC0Gi5z5d692cyV3qA964';
+function thdDataId(){return (S.cfg&&S.cfg['thd data sheet'])||THD_DATA_DEFAULT}
+async function dapi(path,opt={}){const r=await gfetch('https://sheets.googleapis.com/v4/spreadsheets/'+thdDataId()+path,{...opt,headers:{'Content-Type':'application/json'}});if(!r.ok)throw new Error('data sheet '+r.status);return r.json()}
+async function thdStoreLoad(H){try{const j=await dapi('/values:batchGet?ranges='+encodeURIComponent('Data!A2:E5000')+'&ranges='+encodeURIComponent('Heads!A2:C20000'));
+const [d,h]=j.valueRanges.map(v=>v.values||[]);T.store={};d.forEach((r,i)=>{if(r[0])T.store[r[0]]={row:i+2,kind:r[1],rd:r[2],subj:r[3],at:+r[4]||0}});
+T.storeHeads=new Set();h.forEach(r=>{if(r[0]){T.storeHeads.add(r[0]);if(!H[r[0]])H[r[0]]={s:r[1]||'',ts:+r[2]||0}}})}
+catch(e){T.store=T.store||{};T.storeHeads=T.storeHeads||new Set();T.storeErr=e.message}}
+async function thdStoreGet(ids){const rows=ids.map(id=>T.store[id].row),out={};if(!rows.length)return out;
+for(let i=0;i<rows.length;i+=40){const part=rows.slice(i,i+40);const j=await dapi('/values:batchGet?'+part.map(r=>'ranges='+encodeURIComponent(`Data!F${r}:AD${r}`)).join('&'));
+j.valueRanges.forEach((v,k)=>{const id=ids[i+k];try{out[id]=JSON.parse(((v.values||[])[0]||[]).join(''))}catch(e){}})}return out}
+function thdStoreRow(id,m){const js=JSON.stringify(m.data),ch=[];for(let i=0;i<js.length;i+=45000)ch.push(js.slice(i,i+45000));const d=new Date(m.rd);
+return [id,m.kind,d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),m.subj,String(m.at),...ch]}
 function thdUsers(){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return l.length?l:THD_DEFAULT}
 function canThd(){return PREVIEW||thdUsers().includes(String(me||'').toLowerCase())}
-const T={msgs:{},state:'',busy:'',last:0,trk:null,trkErr:'',wk:'',day:'',sec:'all',notes:null};
+const T={msgs:{},state:'',busy:'',last:0,trk:null,trkErr:'',wk:'',day:'',sec:'all',notes:null,store:null,storeHeads:null};
 const mdL=d=>(d.getMonth()+1)+'/'+d.getDate();
 function wkDates(sat){const e=pd(sat);if(!e)return [];return [6,5,4,3,2,1,0].map(i=>{const d=new Date(e);d.setDate(d.getDate()-i);return d})}
 function satOf(d){const x=new Date(d);x.setDate(x.getDate()+(6-x.getDay()));return fd(x)}
@@ -1600,27 +1613,36 @@ if(kind==='call')return t>=+w[1]+day&&t<=+w[6]+3*day;
 if(kind==='dfs')return t>=+w[1]+day&&t<=+w[6]+4*day;return false}
 async function thdPull(loud){if(PREVIEW||T.busy)return;T.busy='Checking Gmail…';render();
 try{Object.assign(T.msgs,thdCache());const H=thdHeads(),q=encodeURIComponent('subject:"640 THD |"');let ids=[],pt='';
-do{const r=await gfetch(`${GM}/messages?q=${q}&maxResults=500${pt?'&pageToken='+pt:''}`);
+if(!T.store){T.busy='Opening your THD data sheet…';render();await thdStoreLoad(H)}
+const useGm=gmailOn();
+if(useGm)do{const r=await gfetch(`${GM}/messages?q=${q}&maxResults=500${pt?'&pageToken='+pt:''}`);
 if(r.status===403||r.status===401){try{localStorage.removeItem('hubGmail')}catch(e){}T.state='needGmail';return}
 const j=await r.json();ids.push(...(j.messages||[]).map(m=>m.id));pt=j.nextPageToken||''}while(pt&&ids.length<3000);
+if(!useGm){ids=Object.keys(T.store||{});ids.forEach(id=>{const x=T.store[id];if(!H[id])H[id]={s:x.subj||'',ts:x.at||0}})}
 const fresh=ids.filter(id=>!H[id]);let i=0;
 for(const id of fresh){i++;if(i%10===1){T.busy=`Listing reports (${i} of ${fresh.length})…`;render()}
 const m=await (await gfetch(`${GM}/messages/${id}?format=metadata&metadataHeaders=Subject`)).json();
 const sj=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name));H[id]={s:sj?sj.value:'',ts:+m.internalDate}}
 const live=new Set(ids);Object.keys(H).forEach(k=>{if(!live.has(k))delete H[k]});try{localStorage.setItem('thdH',JSON.stringify(H))}catch(e){}
+const newH=useGm?ids.filter(id=>H[id]&&!T.storeHeads.has(id)):[];if(newH.length&&!T.storeErr){try{await dapi('/values/'+encodeURIComponent('Heads!A:C')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:newH.map(id=>[id,H[id].s,String(H[id].ts)])})});newH.forEach(id=>T.storeHeads.add(id))}catch(e){}}
 if(!T.wk){const y=new Date();y.setDate(y.getDate()-1);T.wk=satOf(y)}
-const heads=ids.map(id=>{const h=H[id],kind=thdKind(h.s);return {id,subj:h.s,ts:h.ts,kind,rd:kind?repDate(h.s,kind,h.ts):null}}).filter(h=>h.kind);
+const heads=ids.map(id=>{const h=H[id],kind=thdKind(h.s),sd=!useGm&&T.store[id]&&String(T.store[id].rd||'').match(/(\d{4})-(\d{2})-(\d{2})/);return {id,subj:h.s,ts:h.ts,kind,rd:sd?new Date(+sd[1],sd[2]-1,+sd[3]):kind?repDate(h.s,kind,h.ts):null}}).filter(h=>h.kind);
 /* newest copy per kind + report day, only what this week needs */
 const pick={};heads.filter(h=>thdNeed(h.kind,h.rd,T.wk)).forEach(h=>{const k=h.kind+'|'+(+h.rd);const cur=pick[k];
 if(!cur||(!T.msgs[cur.id]&&T.msgs[h.id])||(!!T.msgs[cur.id]===!!T.msgs[h.id]&&h.ts>cur.ts))pick[k]=h});
 Object.values(pick).forEach(h=>{if(T.msgs[h.id])T.msgs[h.id].rd=+h.rd});
-let n=0;const todo=Object.values(pick).filter(h=>!T.msgs[h.id]);
+const fromSheet=Object.values(pick).filter(h=>!T.msgs[h.id]&&T.store[h.id]);
+if(fromSheet.length){T.busy=`Loading ${fromSheet.length} saved report${fromSheet.length>1?'s':''}…`;render();try{const got=await thdStoreGet(fromSheet.map(h=>h.id));
+fromSheet.forEach(h=>{if(got[h.id])T.msgs[h.id]={subj:h.subj,ts:h.ts,at:T.store[h.id].at||h.ts,rd:+h.rd,kind:h.kind,data:got[h.id]}})}catch(e){}}
+let n=0;const todo=Object.values(pick).filter(h=>!T.msgs[h.id]);const toStore=Object.values(pick).filter(h=>T.msgs[h.id]&&T.msgs[h.id].data&&!T.store[h.id]).map(h=>h.id);
 for(const h of todo){n++;T.busy=`Reading ${h.kind==='eod'?'end of day':h.kind==='dlm'?'Driver Level Metrics':h.kind==='call'?"Irma's file":'DFS Combined'} (${n} of ${todo.length})…`;render();
 try{const m=await (await gfetch(`${GM}/messages/${h.id}?format=full`)).json();const e=await gmAttach(m);if(!e)continue;
 const data=h.kind==='call'?await parseCall(e):h.kind==='dfs'?await parseDfs(e):h.kind==='dlm'?await parseDlm(e):parseEod(e);
-T.msgs[h.id]={subj:h.subj,ts:h.ts,at:Date.parse(e.date)||h.ts,rd:+h.rd,kind:h.kind,data}}catch(er){console.warn('THD read',h.subj,er);toast('Could not read: '+h.subj.slice(0,60))}}
+T.msgs[h.id]={subj:h.subj,ts:h.ts,at:Date.parse(e.date)||h.ts,rd:+h.rd,kind:h.kind,data};if(!T.store[h.id])toStore.push(h.id)}catch(er){console.warn('THD read',h.subj,er);toast('Could not read: '+h.subj.slice(0,60))}}
 /* drop other copies of the same report */
 const keep=new Set(Object.values(pick).map(h=>h.id));heads.forEach(h=>{if(T.msgs[h.id]&&!keep.has(h.id)&&thdNeed(h.kind,h.rd,T.wk))delete T.msgs[h.id]});
+if(toStore.length&&!T.storeErr){try{const r=await dapi('/values/'+encodeURIComponent('Data!A:AD')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:toStore.map(id=>thdStoreRow(id,T.msgs[id]))})});
+const m=String(r.updates&&r.updates.updatedRange||'').match(/!A(\d+)/),r0=m?+m[1]:0;toStore.forEach((id,i)=>{const x=T.msgs[id];T.store[id]={row:r0+i,kind:x.kind,subj:x.subj,at:x.at}})}catch(e){toast('Read from Gmail, but not saved to your data sheet: '+e.message)}}
 thdSave();T.state='ok';if(loud)toast(n?`Loaded ${n} report${n>1?'s':''}`:'Nothing new in Gmail');
 }catch(e){toast('Gmail: '+e.message)}finally{T.busy='';T.last=Date.now();render()}
 if(!T.trk&&!T.trkErr)thdTracker();if(!T.notes)thdNotesLoad()}
@@ -1699,15 +1721,15 @@ const bad=pct&&typeof k.wtd==='number'&&typeof k.goal==='number'&&k.wtd<k.goal;
 return `<div class="stat ${bad?'bad':''}"><div class="k">${lab}</div><div class="v">${pct?f(k.wtd):f(k.wtdc)}</div><div class="sub" style="margin:2px 0 0;font-size:12px">${pct?`Goal ${f(k.goal)} · was ${f(k.prev)}`:`Yesterday ${f(k.day)}`}</div></div>`}
 function rThd(){
 if(!canThd())return '<h1>THD Call</h1><p class="sub">This page isn\'t open yet.</p>';
-if(!PREVIEW&&!T.state&&!T.busy){T.state='loading';Object.assign(T.msgs,thdCache());setTimeout(()=>{thdNotesLoad();gmailOn()?thdPull(false):(T.state='needGmail',render())},0)}
+if(!PREVIEW&&!T.state&&!T.busy){T.state='loading';Object.assign(T.msgs,thdCache());setTimeout(()=>{thdNotesLoad();thdPull(false)},0)}
 const D=thdData(),F=thdFlags(D),C=F.C,CK=D.call&&D.call.data;
 const tm=x=>x?new Date(x.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'';
 const today=new Date();today.setHours(0,0,0,0);const yest=new Date(today);yest.setDate(yest.getDate()-1);yest.setHours(15);
 const latest=k=>D.list.filter(x=>x.kind===k).sort((a,b)=>b.at-a.at)[0];
 const feed=THD_KINDS.map(([k,l,u])=>{const x=latest(k),fresh=x&&x.at>=(k==='eod'?+yest:+today);return `<div class="stat" style="border-left:4px solid ${fresh?'#1E6B33':'var(--red)'};padding:8px 12px"><div class="k" style="font-weight:700;color:var(--ink)">${l}</div><div style="font-size:13px">${fresh?'In '+tm(x):`<b style="color:var(--red)">Not in yet</b> · ${u}${x?'<br><span class="sub" style="font-size:12px">Last: '+tm(x)+'</span>':''}`}</div></div>`}).join('');
-const head=`<h1>THD Call</h1><p class="sub">${CK?`Irma's file ${esc(CK.file)} came in ${esc(tm(D.call))}. `:''}Reports come from your Gmail (Power Automate forwards them as "640 THD |"). Use Add or Edit on a row to put in what you know; it goes into Irma's file.</p>`;
+const head=`<h1>THD Call</h1><p class="sub">${CK?`Irma's file ${esc(CK.file)} came in ${esc(tm(D.call))}. `:''}Reports come from your Gmail (Power Automate forwards them as "640 THD |"). Each report is read from Gmail once, then kept in your own "640 THD Data" sheet${T.storeErr?' <b style="color:var(--red)">(can\'t open it: '+esc(T.storeErr)+')</b>':''}. Use Add or Edit on a row to put in what you know; it goes into Irma's file.</p>`;
 const strip=`<div class="card" style="padding:10px 12px;margin-bottom:12px;border-style:dashed"><div class="bar" style="margin-bottom:8px"><span class="sub" style="margin:0;font-weight:700">Reports for today · only you see this page</span><span style="flex:1"></span>
-${T.state==='needGmail'?'<button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>':`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Check Gmail now'}</button>`}
+${T.state==='needGmail'||(!gmailOn()&&String(me).toLowerCase()===THD_DEFAULT[0])?'<button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>':`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Check Gmail now'}</button>`}
 <a class="btn ghost sm" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center" href="${RESEND_URL}" target="_blank" rel="noopener" title="Opens the Resend Last Day flow. Click Run there, wait a minute, then Check Gmail now.">Resend from Outlook</a></div>
 <div class="summary" style="margin:0;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${feed}</div></div>`;
 const dn=d=>d.toLocaleDateString('en-US',{weekday:'short'});
