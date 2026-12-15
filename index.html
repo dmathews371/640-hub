@@ -218,7 +218,7 @@ const SHEET_ID  = '1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
-const VERSION = 'v2026-12-15-25';
+const VERSION = 'v2026-12-15-26';
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
 const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['settings','Settings']];
@@ -821,8 +821,10 @@ if(!PREVIEW&&!R.res&&R.resState!=='loading'){toast('Getting the resource sheet�
 const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&(!view.pos||posKey(a.p)===view.pos)&&a.code!=='Scheduled Off');
 const nowD=new Date(), now=nowD.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
 const isToday=view.date===todayStr(), nowM=nowD.getHours()*60+nowD.getMinutes();
-const HERE=['Routed','Late','Training'], IN=['Routed','Available','Training'];
-const plan=sc=>{const d=sc.n?prevDay(view.date):view.date,day=R.res&&R.res.map[d];if(!day)return null;const n=day.filter(x=>tabGroup(x.tab)===sc.g&&(()=>{const t=normTime(x.val);if(!t)return false;return sc.n?isNight({start:t}):mins(t)===mins(sc.start)})()).length;return n||null};let noRes=false;
+const HERE=['Routed','Late'], IN=['Routed','Available','Training'];
+const isTr=a=>a.code==='Training'||(/trainee/i.test(a.p.position||'')&&['Routed','Available'].includes(a.code));
+const plan=sc=>{if(!sc.n){const pp=R.res&&R.res.plan&&R.res.plan[view.date],v=pp&&pp[sc.g]&&pp[sc.g][normTime(sc.start)];if(v)return v}
+const d=sc.n?prevDay(view.date):view.date,day=R.res&&R.res.map[d];if(!day)return null;const n=day.filter(x=>tabGroup(x.tab)===sc.g&&(()=>{const t=normTime(x.val);if(!t)return false;return sc.n?isNight({start:t}):mins(t)===mins(sc.start)})()).length;return n||null};let noRes=false;
 const multi=view.show==='All', gOrd=['FDC','DFS','ProHub'];
 const secs={};base.forEach(a=>{const n=isNight(a.p),k=(multi?(a.p.group||''):'')+'|'+(n?'night':String(a.p.start||''));
 (secs[k]=secs[k]||{g:a.p.group||'',n,start:a.p.start||'',rows:[]}).rows.push(a)});
@@ -838,17 +840,17 @@ list.forEach(sc=>{
 const started=sc.n||!isToday||mins(sc.start)<=nowM, coded=sc.rows.filter(a=>a.code);
 if(!started&&!coded.length)return;
 const rows=started?sc.rows:coded;
-const here=sc.rows.filter(a=>HERE.includes(a.code)).length, av=sc.rows.filter(a=>a.code==='Available');
-const out=rows.filter(a=>!IN.includes(a.code)).sort((x,y)=>x.name.localeCompare(y.name));
+const here=sc.rows.filter(a=>HERE.includes(a.code)&&!isTr(a)).length, av=sc.rows.filter(a=>a.code==='Available'||isTr(a)), nTr=av.filter(isTr).length;
+const out=rows.filter(a=>!IN.includes(a.code)&&!isTr(a)).sort((x,y)=>x.name.localeCompare(y.name));
 tot.out+=out.length;
-const pl=plan(sc);if(pl==null)noRes=true;const need=pl==null?sc.rows.filter(a=>a.code!=='Available').length:pl;
-const head=`${grpName(sc.g)} ${here} of ${need} @ ${sc.n?'Shuttle ('+wd+' night)':sc.start}${av.length?' – '+av.length+' available':''}`;
+const pl=plan(sc);if(pl==null)noRes=true;const need=pl==null?sc.rows.filter(a=>a.code!=='Available'&&!isTr(a)).length:pl;
+const head=`${grpName(sc.g)} ${here} of ${need} @ ${sc.n?'Shuttle ('+wd+' night)':sc.start}${av.length?' – '+av.length+' available'+(nTr?' ('+nTr+' trainee'+(nTr>1?'s':'')+')':''):''}`;
 html+=`<p style="font-size:15px;margin:14px 0 6px"><b>${esc(head)}</b></p>`+(started?'':'<p style="font-size:12px;color:#6B6B6B;margin:0 0 6px">Start time not here yet. Showing only what is already coded.</p>');
 html+=out.length?`<table style="border-collapse:collapse"><tr><th style="${th}">Position</th><th style="${th}">Name</th><th style="${th}">Code</th><th style="${th}">Excused</th><th style="${th}">Note</th></tr>${out.map((a,i)=>{const c=a.code||'No code yet',bg=col[a.code]||(a.code?'#E6E4E0':'#FBE3E6'),fg=(a.code==='Call Out'||a.code==='No Call / No Show')?'#fff':'#2B2B2B',note=[a.code==='Late'&&a.min?a.min+' min late':'',a.note].filter(Boolean).join(' - ');
 return `<tr style="background:${i%2?'#F7F5F1':'#fff'}"><td style="${td}">${esc(POSLABEL[posKey(a.p)]||posKey(a.p))}</td><td style="${td}"><b>${esc(a.name)}</b></td><td style="${td}background:${bg};color:${fg};font-weight:bold;">${esc(c)}</td><td style="${td}">${a.exc?'Yes':a.code?'No':''}${a.doc?' (Dr note)':''}</td><td style="${td}">${esc(note)}</td></tr>`}).join('')}</table>`
 :(started?'<p style="color:#1E6B33;margin:0 0 4px">Everyone is in.</p>':'');
-if(av.length)html+=`<p style="font-size:13px;margin:8px 0 4px"><b>Available</b></p><table style="border-collapse:collapse"><tr><th style="${thg}">Position</th><th style="${thg}">Name</th><th style="${thg}">Note</th></tr>${av.sort((x,y)=>x.name.localeCompare(y.name)).map((a,i)=>`<tr style="background:${i%2?'#F7F5F1':'#fff'}"><td style="${td}">${esc(POSLABEL[posKey(a.p)]||posKey(a.p))}</td><td style="${td}"><b>${esc(a.name)}</b></td><td style="${td}">${esc(a.note||'')}</td></tr>`).join('')}</table>`;
-text+='\n'+head+'\n'+out.map(a=>`${POSLABEL[posKey(a.p)]||posKey(a.p)}\t${a.name}\t${a.code||'No code yet'}\t${a.exc?'Excused':''}\t${a.note||''}`).join('\n')+(av.length?'\nAvailable\n'+av.map(a=>`${POSLABEL[posKey(a.p)]||posKey(a.p)}\t${a.name}\t${a.note||''}`).join('\n'):'')+'\n';
+if(av.length)html+=`<p style="font-size:13px;margin:8px 0 4px"><b>Available</b></p><table style="border-collapse:collapse"><tr><th style="${thg}">Position</th><th style="${thg}">Name</th><th style="${thg}">Note</th></tr>${av.sort((x,y)=>x.name.localeCompare(y.name)).map((a,i)=>`<tr style="background:${i%2?'#F7F5F1':'#fff'}"><td style="${td}">${esc(POSLABEL[posKey(a.p)]||posKey(a.p))}</td><td style="${td}"><b>${esc(a.name)}</b></td><td style="${td}">${esc([isTr(a)?'Trainee':'',a.note].filter(Boolean).join(' - '))}</td></tr>`).join('')}</table>`;
+text+='\n'+head+'\n'+out.map(a=>`${POSLABEL[posKey(a.p)]||posKey(a.p)}\t${a.name}\t${a.code||'No code yet'}\t${a.exc?'Excused':''}\t${a.note||''}`).join('\n')+(av.length?'\nAvailable\n'+av.map(a=>`${POSLABEL[posKey(a.p)]||posKey(a.p)}\t${a.name}\t${[isTr(a)?'Trainee':'',a.note].filter(Boolean).join(' - ')}`).join('\n'):'')+'\n';
 });
 const top=`${multi?'640':view.show} attendance · copied ${now} ${pd(view.date).toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'})}`;
 html=`<div style="font:14px Calibri,Arial,sans-serif;color:#2B2B2B"><p style="font-size:13px;color:#6B6B6B;margin:0 0 4px">${esc(top)}${noRes?' · resource sheet not found, counts are from attendance':''}</p>${html||'<p>No one scheduled yet for this view.</p>'}</div>`;
@@ -1397,14 +1399,15 @@ const m={};out.forEach(r=>{const k=r.id+'|'+r.name;if(!m[k]||r.stops>m[k].stops)
 async function loadRes(){
 R.resState='loading';let id;
 try{id=await pickResourceFile()}catch(e){R.res=null;R.resState='err';R.resMsg=e.message;return}
-if(!id){R.res=null;return}const map={};let dates=[],title='';
+if(!id){R.res=null;return}const map={},plan={};let dates=[],title='';
 try{const meta=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=properties.title,sheets.properties.title`).then(r=>{if(!r.ok)throw new Error(r.status===403||r.status===404?'Your Google account can\'t open that resource sheet. Ask its owner to share it with you.':r.status===401?'Sign-in expired. Click Sign in, then try again.':'Resource sheet error '+r.status);return r.json()});
 title=meta.properties.title;const tabs=meta.sheets.map(s=>s.properties.title).filter(t=>/^640 /.test(t));
 const q=tabs.map(t=>'ranges='+encodeURIComponent(`'${t}'!A1:N200`)).join('&');
 const vr=(await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?${q}`).then(r=>r.json())).valueRanges||[];
 vr.forEach((v,ti)=>{const rows=v.values||[];const hi=rows.findIndex(r=>String(r[0]).trim()==='Driver Name');if(hi<0)return;const ds=rows[hi].slice(4,10);dates=ds;
+rows.slice(0,hi).forEach(r=>{const t=normTime(r[3]);if(!t)return;ds.forEach((d,j)=>{const k=fd(pd(d)),n=parseInt(r[4+j],10);if(!k||isNaN(n))return;const g=tabGroup(tabs[ti]);((plan[k]=plan[k]||{})[g]=plan[k][g]||{})[t]=n})});
 rows.slice(hi+1).forEach(r=>{if(!String(r[0]||'').includes(','))return;ds.forEach((d,j)=>{const k=fd(pd(d));if(!k)return;(map[k]=map[k]||[]).push({name:String(r[0]).trim(),tab:tabs[ti],val:String(r[4+j]||'').trim(),note:r[12]||''})})})});
-R.res={title,map,dates};R.resState='ok';R.resMsg=''}
+R.res={title,map,dates,plan};R.resState='ok';R.resMsg=''}
 catch(e){R.res=null;R.resState='err';R.resMsg=e.message}
 }
 function resFor(p,name,date){const day=R.res&&R.res.map[date];if(!day)return null;return day.find(x=>p?nameMatch(x.name,p.name):nameMatch(x.name,name))||'none'}
