@@ -244,10 +244,12 @@ function thdFlags(D){const nm=r=>{if(r.drv)return r;const s0=stopOf(D,r.ord,r.d)
   const misses=C.misses.map(m=>{const e=D.eodBy[m.wo]||D.eodBy[m.ord];const mm=String(m.exc).match(/^Miss-(STORE\/4-WALLS|JOBSITE PICKUP|[^-]+)-(.*)$/i)||[];const grp=(mm[1]||'Other').replace('STORE/4-WALLS','Store / 4 walls').trim(),why=(mm[2]||m.exc).trim();
     return {...m,e,grp,why,carrier:/^CARRIER$/i.test(grp)}}).sort((a,b)=>(b.carrier-a.carrier)||mdNum(a.d)-mdNum(b.d));
   /* CSAT compare */
-  const dms=D.dfs?D.dfs.data.csat.filter(x=>D.inWeek(x.d)):[],dBy={};dms.forEach(x=>dBy[x.ord]=x);
-  const irmaOrd=new Set(C.csat.map(x=>x.ord));
-  const both=C.csat.filter(x=>dBy[x.ord]),onlyI=C.csat.filter(x=>!dBy[x.ord]),onlyD=dms.filter(x=>!irmaOrd.has(x.ord)&&x.floc==='FDC'),dfsOnly=dms.filter(x=>!irmaOrd.has(x.ord)&&x.floc!=='FDC');
-  const diff=both.filter(x=>{const d=dBy[x.ord];return (x.cs>=5)!==(d.v>=100)||(/^y/i.test(x.db))!==(/^y/i.test(d.db))});
+  const on=o=>String(o||'').toUpperCase().replace(/[^A-Z0-9]/g,''),isFdc=x=>x.floc==='FDC'||String(x.store).trim()==='5824';
+  const dms=D.dfs?D.dfs.data.csat.filter(x=>D.inWeek(x.d)):[],dBy={};dms.forEach(x=>{dBy[x.ord]=x;dBy[on(x.ord)]=x});
+  const irmaOrd=new Set(C.csat.map(x=>on(x.ord)));
+  const both=C.csat.filter(x=>dBy[on(x.ord)]),onlyI=C.csat.filter(x=>!dBy[on(x.ord)]),onlyD=dms.filter(x=>!irmaOrd.has(on(x.ord))&&isFdc(x)),dfsOnly=dms.filter(x=>!irmaOrd.has(on(x.ord))&&!isFdc(x));
+  both.forEach(x=>{dBy[x.ord]=dBy[on(x.ord)]});
+  const diff=both.filter(x=>{const d=dBy[on(x.ord)];return (x.cs>=5)!==(d.v>=100)||(/^y/i.test(x.db))!==(/^y/i.test(d.db))});
   const lowC=C.csat.filter(x=>x.cs<5||/^n/i.test(x.db)).map(x=>({...x,note:(x.cs>=5&&/^n/i.test(x.db))?'5 stars but driver back No: ask THD':(x.cs<=2&&/great|on time|courteous|perfect|friendly|excellent/i.test(x.cm))?"Comment doesn't match the score: ask THD":''}));
   const podDisp=D.stops.filter(s=>s.pod==='0'&&/signature/i.test(s.podc)&&/^The delivery is compliant/i.test(s.dc));
   const trk=T.trk||[];const pend=trk.filter(r=>/pend|wait/i.test(r['THD Approval']+' '+r['Repair Status'])&&/approv|pending/i.test(r['THD Approval']+' '+r['Repair Status']));
