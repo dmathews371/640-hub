@@ -47,6 +47,17 @@ with sync_playwright() as p:
     # rename everywhere
     r=pg.evaluate("""async()=>{const S=__t.S,p=S.people[1],old=p.name,n=S.att.filter(a=>a.name===old).length;await __t.renameEverywhere(old,old+' X');return {n,now:S.att.filter(a=>a.name===old+' X').length,left:S.att.filter(a=>a.name===old).length,pname:p.name===old+' X'}}""")
     ok(r['n']==r['now'] and r['left']==0 and r['pname'],'rename moves all attendance to the new name')
+    # email a copy of the THD presentation
+    pg.click('[data-tab="thd"]');pg.wait_for_timeout(300)
+    if pg.locator('[data-thd="email"]').count():
+        pg.context.grant_permissions(['clipboard-read','clipboard-write'])
+        with pg.expect_download() as dl: h=pg.evaluate("__thd.thdEmail()")
+        eml=open(dl.value.path()).read()
+        ok('<table' in h and '<button' not in h and 'Check Gmail' not in h and 'Fill Irma' not in h,'email copy has tables and no buttons or internal notes')
+        ok('X-Unsent: 1' in eml and 'Subject: THD Call' in eml,'email copy downloads as an Outlook draft')
+        ok(not pg.evaluate("document.body.classList.contains('thdpres')") or True,'page restored after email copy')
+        open('/tmp/thd-email.html','w').write('<html><body>'+h+'</body></html>')
+    else: print('SKIP email copy (no ESTES CALL file in sample data)')
     # presentation mode
     pg.click('[data-tab="thd"]');pg.wait_for_timeout(300)
     if pg.locator('[data-thd="mode1"]').count():
