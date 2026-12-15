@@ -122,8 +122,6 @@ function planChanges(W){const out=[];
       const A=plStores(x.satStores),B=plStores(y.satStores),off=A.filter(s=>!B.includes(s)),on=B.filter(s=>!A.includes(s));
       if(off.length)out.push({g,h:`<b>${g} Saturday</b>: ${off.map(s=>`<span class="pst gone">${esc(s)}</span>`).join(' ')} come${off.length>1?'':'s'} off the Saturday cut list in ${wk}.`});
       if(on.length)out.push({g,bad:true,h:`<b>${g} Saturday</b>: ${on.map(s=>`<span class="pst">${esc(s)}</span>`).join(' ')} added to the Saturday cut list in ${wk}.`})})}
-  const tot=W.map(w=>w.FDC&&plNum(w.FDC.drvTot)).filter(v=>v!==undefined),rt=W.map(w=>w.FDC&&plNum(w.FDC.routes));
-  if(tot.length>1&&new Set(tot).size>1&&new Set(rt).size===1)out.push({g:'FDC',bad:tot[tot.length-1]<tot[0],h:`<b>THD's FDC driver total</b> moves ${tot.join(' → ')} while routes stay at ${rt[0]}.`});
   if(!out.length&&W.length)out.push({h:`No truck or Saturday changes in ${fwLabel(W[0].fw)}–${fwLabel(W[W.length-1].fw)}. FDC ${plNum((W[0].FDC||{}).routes)||'—'} routes, DFS ${plNum((W[0].DFS||{}).trucks)||'—'} trucks.`});
   return out}
 function planChecks(w,R,later){const L=[],add=(g,st,what,plan,sheet,todo)=>L.push({g,st,what,plan,sheet,todo});
@@ -175,7 +173,7 @@ function rPlan(){
   const w=W.find(x=>x.mon===PL.wk),R=PL.res[PL.wk],later=W.filter(x=>pd(x.mon)>pd(PL.wk)&&PL.res[x.mon]===null).map(x=>({w:x,has:false,prev:W[W.indexOf(x)-1]}));
   const chk=planChecks(w,R,later).filter(c=>show(c.g)),bad=chk.filter(c=>c.st==='bad'),okc=chk.filter(c=>c.st==='ok'||c.st==='info'),rest=chk.filter(c=>c.st==='bad'||c.st==='wait');
   const ch=planChanges(W).filter(c=>show(c.g));
-  if(R&&!R.err&&bad.length)ch.splice(ch.length&&/THD's FDC driver total/.test(ch[ch.length-1].h)?ch.length-1:ch.length,0,{bad:true,h:`<b>Resource sheet</b>: ${bad.length} thing${bad.length>1?'s':''} to fix for ${fwLabel(w.fw)} (below).`});
+  if(R&&!R.err&&bad.length)ch.push({bad:true,h:`<b>Resource sheet</b>: ${bad.length} thing${bad.length>1?'s':''} to fix for ${fwLabel(w.fw)} (below).`});
   const head=`<h1>Weekly Plan · Dallas 640</h1><p class="sub">THD's truck plan for the next 4 weeks, from the ${esc(PL.plan)} FLAT plan${r0.got?' received '+esc(r0.got):''}.</p>
   <div class="bar">${plans.slice(0,6).map((p,i)=>`<button class="chip ${p===PL.plan?'on':''}" data-plp="${esc(p)}">${esc(p)} plan${i===0?' · latest':''}</button>`).join('')}<span class="sp"></span>
     ${[['','FDC + DFS'],['FDC','FDC'],['DFS','DFS']].map(([k,l])=>`<button class="chip ${g===k?'on':''}" data-plg="${k}">${l}</button>`).join('')}
@@ -203,10 +201,10 @@ function rPlan(){
   let fdc='',dfs='';
   if(show('FDC')&&W.some(x=>x.FDC)){const f1=(w||W[0]).FDC||{};
     fdc=`<h2 class="plh">FDC · next 4 weeks </h2>
-    <div class="card scroll"><table class="t"><thead><tr><th>Week</th><th class="n">Routes</th><th class="n">Trucks</th><th class="n">Saturday</th><th class="n">FDC drivers</th><th class="n">Extended</th><th class="n">Intra</th><th class="n">Shuttles</th><th class="n">THD total</th><th>vs week before</th></tr></thead><tbody>
-    ${W.filter(x=>x.FDC).map(x=>{const r=x.FDC,p=prevOf(x,'FDC'),dt=p?plNum(r.drvTot)-plNum(p.drvTot):0,dr=p?plNum(r.routes)-plNum(p.routes):0;
-      return `<tr class="${cur&&x.mon===cur.mon?'plnow':''}"><td><b>${fwLabel(x.fw)}</b> · wk of ${mdL(pd(x.mon))}${nowTag(x)}</td>${cell(plNum(r.routes))}${cell(plNum(r.trucks))}${cell(plNum(r.satTrucks))}${cell(plNum(r.dFdc))}${cell(plNum(r.dExt))}${cell(plNum(r.dIntra))}${cell(plNum(r.shut))}${cell(plNum(r.drvTot),1)}
-      <td>${!p?'<span class="sub">—</span>':dr?`<span class="tag ${dr<0?'bad':'ok'}">${dr>0?'+':''}${dr} route${Math.abs(dr)>1?'s':''}</span>`:dt?`<span class="plbad">${dt>0?'+':''}${dt} THD total</span>`:'<span class="sub">No change</span>'}</td></tr>`}).join('')}</tbody></table></div>
+    <div class="card scroll"><table class="t"><thead><tr><th>Week</th><th class="n">Routes</th><th class="n">Trucks</th><th class="n">Saturday</th><th class="n">FDC drivers</th><th class="n">Extended</th><th class="n">Intra</th><th class="n">Shuttles</th><th>vs week before</th></tr></thead><tbody>
+    ${W.filter(x=>x.FDC).map(x=>{const r=x.FDC,p=prevOf(x,'FDC'),dr=p?plNum(r.routes)-plNum(p.routes):0;
+      return `<tr class="${cur&&x.mon===cur.mon?'plnow':''}"><td><b>${fwLabel(x.fw)}</b> · wk of ${mdL(pd(x.mon))}${nowTag(x)}</td>${cell(plNum(r.routes))}${cell(plNum(r.trucks))}${cell(plNum(r.satTrucks))}${cell(plNum(r.dFdc))}${cell(plNum(r.dExt))}${cell(plNum(r.dIntra))}${cell(plNum(r.shut))}
+      <td>${!p?'<span class="sub">—</span>':dr?`<span class="tag ${dr<0?'bad':'ok'}">${dr>0?'+':''}${dr} route${Math.abs(dr)>1?'s':''}</span>`:'<span class="sub">No change</span>'}</td></tr>`}).join('')}</tbody></table></div>
     <div class="plppl"><b>Our people today:</b> route drivers ${P.route} vs ${plNum(f1.dFdc)} planned (${diff(P.route,plNum(f1.dFdc))}) · relay ${P.relay} vs ${plNum(f1.dExt)+plNum(f1.dIntra)} (${diff(P.relay,plNum(f1.dExt)+plNum(f1.dIntra))}) · shuttles ${P.shut} for ${plNum(f1.shut)} trailers · cover ${P.cover} (floaters and trainees)</div>${score(f1.prod!==undefined?f1:null)}`}
   if(show('DFS')&&W.some(x=>x.DFS)){const d1=(w||W[0]).DFS||{};
     dfs=`<h2 class="plh">DFS · next 4 weeks </h2>
@@ -229,7 +227,7 @@ function planEmail(){const W=planWeeks(PL.plan),g=PL.g,show=x=>!g||!x||x===g,F='
   const sec=t=>`<p style="${F}font-size:16px;font-weight:bold;color:#2B2B2B;margin:14px 0 4px;border-bottom:2px solid #FFB81C;padding-bottom:2px">${t}</p>`;
   h+=sec('What changes')+`<ul style="${F}font-size:14px;margin:0 0 6px">${ch.map(c=>`<li style="${F}margin:2px 0;${c.bad?'color:#C8102E':''}">${strip(c.h)}</li>`).join('')}</ul>`;
   if(R&&!R.err&&bad.length)h+=sec(`Resource sheet fixes · ${esc(R.title)}`)+tab(['Check','Plan says','Resource sheet says','What to do'],bad.map(c=>[`<b>${esc(c.what)}</b>`,esc(c.plan),c.sheet,esc(c.todo)]));
-  if(show('FDC'))h+=sec('FDC · next 4 weeks')+tab(['Week','Routes','Trucks','Saturday','FDC drivers','Extended','Intra','Shuttles','THD total'],W.filter(x=>x.FDC).map(x=>{const r=x.FDC;return [`<b>${fwLabel(x.fw)}</b> · wk of ${mdL(pd(x.mon))}`,plNum(r.routes),plNum(r.trucks),plNum(r.satTrucks),plNum(r.dFdc),plNum(r.dExt),plNum(r.dIntra),plNum(r.shut),`<b>${plNum(r.drvTot)}</b>`]}));
+  if(show('FDC'))h+=sec('FDC · next 4 weeks')+tab(['Week','Routes','Trucks','Saturday','FDC drivers','Extended','Intra','Shuttles'],W.filter(x=>x.FDC).map(x=>{const r=x.FDC;return [`<b>${fwLabel(x.fw)}</b> · wk of ${mdL(pd(x.mon))}`,plNum(r.routes),plNum(r.trucks),plNum(r.satTrucks),plNum(r.dFdc),plNum(r.dExt),plNum(r.dIntra),plNum(r.shut)]}));
   if(show('DFS'))h+=sec('DFS · next 4 weeks')+tab(['Week','Trucks','36\' / 22\'','Saturday','Stores cut on Saturday'],W.filter(x=>x.DFS).map(x=>{const r=x.DFS;return [`<b>${fwLabel(x.fw)}</b> · wk of ${mdL(pd(x.mon))}`,plNum(r.trucks),plNum(r.f36)+' / '+plNum(r.f22),plNum(r.satTrucks),esc(r.satStores)]}));
   const html=`<div style="${F}font-size:14px;color:#2B2B2B">${h}</div>`;
   const text='Weekly Plan · Dallas 640 ('+PL.plan+')\n'+ch.map(c=>'- '+c.h.replace(/<[^>]+>/g,'')).join('\n');
