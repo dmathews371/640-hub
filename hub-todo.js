@@ -1,0 +1,73 @@
+/* ===== To-do popup: Dave and Erik only. Opens when the hub loads; the To-do button in the header reopens it. ===== */
+const TD={busy:{},allEq:false};
+const tdOn=()=>{try{return localStorage.getItem('tdAuto')!=='0'}catch(e){return true}};
+const tdDays=d=>{const x=pd(d);return x?Math.floor((new Date().setHours(0,0,0,0)-x.setHours(0,0,0,0))/864e5):0};
+function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,0,0,0);
+  const act=n=>{const p=person(n);return p&&p.status==='Active'};
+  /* approvals */
+  const ap=(S.appr||[]).filter(x=>x.status==='Pending');
+  if(ap.length)L.push({k:'appr',t:'Approvals',n:ap.length,bad:true,go:['tab','settings','Open Settings'],items:ap.map(x=>({b:x.type==='rename'?x.from.name:x.type==='step'?(x.to||{}).name:x.key.split('|').slice(1).join('|'),m:(x.type==='att'?'Attendance '+x.key.split('|')[0]+': '+((x.from||{}).code||'blank')+' → '+((x.to||{}).code||'blank'):x.type==='step'?'Step already done: '+((x.to||{}).steps||[]).join(' + ')+' on '+(x.to||{}).date:'Name change → '+(x.to||{}).name)+' · by '+String(x.by).split('@')[0],go:['tab','settings']}))});
+  /* attendance not coded */
+  const lc=pd(LAUNCH),wk=new Date(cut);wk.setDate(wk.getDate()-7),blank=S.att.filter(a=>!a.arch&&!a.code&&act(a.name)&&!isOffDay(a.name,a.date)&&pd(a.date)&&pd(a.date)>=lc&&pd(a.date)>=wk&&(a.date!==today||!notStarted(a)));
+  const byD={};blank.forEach(a=>{(byD[a.date]=byD[a.date]||[]).push(a)});const ds=Object.keys(byD).sort((a,b)=>pd(b)-pd(a));
+  if(ds.length)L.push({k:'att',t:'Attendance not coded',n:blank.length,bad:ds.some(d=>d!==today),go:['tab','att','Open Attendance'],items:ds.map(d=>{const g={};byD[d].forEach(a=>{const k=(person(a.name)||{}).group||'Other';g[k]=(g[k]||0)+1});
+    return {b:(d===today?'Today ':tdDays(d)===1?'Yesterday ':'')+d,m:`${byD[d].length} blank: ${Object.entries(g).map(([k,v])=>k+' '+v).join(', ')}${d!==today?(Date.now()>attDue(d)?' · locked for managers':' · locks at '+((S.lists&&S.lists.due)||10)+' AM'):''}`,go:['att',d]}})});
+  /* steps */
+  const due=S.people.filter(p=>p.status==='Active'||p.status==='On leave').map(p=>({p,s:stepState(p.name)})).filter(x=>x.s.due.length).sort((a,b)=>b.s.pts-a.s.pts);
+  if(due.length)L.push({k:'steps',t:'Write-up steps due',n:due.length,bad:true,go:['pts','due','Open Points'],items:due.map(x=>({b:x.p.name,m:`${x.s.pts.toFixed(1)} pts · ${x.s.due.join(' + ')} due${x.s.behind?' · behind':''}`,go:['who',x.p.name]}))});
+  /* old open issues */
+  const old=S.issues.filter(i=>i.open==='Open'&&tdDays(i.date)>14).sort((a,b)=>pd(a.date)-pd(b.date));
+  if(old.length)L.push({k:'iss',t:'Driver Issues open 14+ days',n:old.length,go:['tab','issues','Open Driver Issues'],items:old.map(i=>({b:i.name,m:`${i.type}: ${i.what} · open since ${i.date} (${tdDays(i.date)} days)`,go:['who',i.name]}))});
+  /* resource sheet */
+  if(R.res){const its=syncBuild();if(its.length)L.push({k:'res',t:'Resource sheet',n:its.length,go:['sync','','Sync with resource sheet'],items:its.map(x=>({b:x.name,m:x.what+(x.kind==='chg'?`: People ${x.ppl}, resource sheet ${x.res}`:''),go:['sync']}))})}
+  else if(TD.busy.res)L.push({k:'res',t:'Resource sheet',n:'…',items:[],wait:'Loading the resource sheet…'});
+  else if(R.resState==='needDrive'||R.resState==='err')L.push({k:'res',t:'Resource sheet',n:'?',items:[],wait:R.resState==='needDrive'?'The hub needs folder access to read the resource sheet. Use Sync with resource sheet on People once.':'Could not read the resource sheet: '+(R.resMsg||'')});
+  /* equipment */
+  if(T.trk){const dd=s=>tdDays(s),pend=r=>/pend|wait/i.test(r['THD Approval']+' '+r['Repair Status'])&&/approv|pending/i.test(r['THD Approval']+' '+r['Repair Status']);
+    const all=T.trk.slice().sort((a,b)=>dd(b['Date Down'])-dd(a['Date Down'])),hot=all.filter(r=>dd(r['Date Down'])>2),show=TD.allEq?all:hot;
+    if(all.length)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:hot.length,bad:hot.length>0,go:['tab','thd','Open THD FDC Call'],toggle:`<button class="btn ghost sm" data-td="alleq">${TD.allEq?'Show down 3+ days only':'Show all '+all.length+' down'}</button>`,
+      items:show.map(r=>({b:'Unit '+r['Unit #'],m:`Down ${dd(r['Date Down'])} day${dd(r['Date Down'])===1?'':'s'}${r['Repair Category']?' · '+r['Repair Category']:''}${r['Repair Status']?' · '+r['Repair Status']:''}${pd(r['ETC Date'])?' · ETC '+r['ETC Date']:' · no ETC'}${pend(r)?' · waiting on THD':''}`,go:['tab','thd']})),note:`${hot.length} down more than 2 days · ${all.length} down in all`})}
+  else if(T.trkErr)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:'?',items:[],wait:'Loves tracker: '+T.trkErr});
+  else if(TD.busy.eq)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:'…',items:[],wait:'Loading the Loves tracker…'});
+  /* THD reports */
+  if(new Date().getHours()>=11){const c={...thdCache(),...(T.msgs||{})},t0=new Date().setHours(0,0,0,0);
+    if(!Object.values(c).some(v=>v&&v.kind==='dlm'&&+(v.at||v.ts||0)>=t0))L.push({k:'thd',t:'THD reports',n:1,go:['tab','thd','Open THD FDC Call'],items:[{b:'Driver Level Metrics',m:"Today's report isn't loaded yet (usually ~9:50 AM). Opening THD FDC Call checks Gmail.",go:['tab','thd']}]})}
+  /* people */
+  const pp=[],soon=new Date(cut);soon.setDate(soon.getDate()+30);
+  S.people.filter(p=>p.status==='Active').forEach(p=>{[['CDL',p.cdl],['DOT medical card',p.dot]].forEach(([k,v])=>{const d=pd(v);if(d&&d<=soon)pp.push({b:p.name,m:d<cut?`${k} expired ${v}`:`${k} expires ${v} (${Math.round((d-cut)/864e5)} days)`,go:['who',p.name],o:+d})});
+    if(isCont(p))pp.push({b:p.name,m:`On contingency: ${p.cont} not cleared${p.hire?' · hired '+p.hire:''}`,go:['who',p.name],o:9e15})});
+  if(pp.length)L.push({k:'ppl',t:'People',n:pp.length,go:['tab','people','Open People'],items:pp.sort((a,b)=>a.o-b.o)});
+  /* staff */
+  if(ST.loaded){const y=new Date(cut);const items=[];for(let i=1;i<=7;i++){const d=new Date(cut);d.setDate(d.getDate()-i);const ds=fd(d),n=ST.staff.filter(p=>p.status==='Active'&&!stOffDay(p,ds)&&(!p.since||pd(p.since)<=d)&&!(stRow(p.name,ds)||{}).code).length;
+      if(n&&d>=pd('12/13/2026'))items.push({b:ds,m:`${n} not coded`,go:['stday',ds]})}
+    ST.staff.filter(p=>p.status!=='Gone').forEach(p=>{const s=stepState(p.name,ST_CTX);if(s.due.length)items.push({b:p.name,m:`${s.pts.toFixed(1)} pts · ${s.due.join(' + ')} due`,go:['stwho',p.name]})});
+    if(items.length)L.push({k:'staff',t:'Staff Attendance',n:items.length,go:['tab','staff','Open Staff Attendance'],items})}
+  else if(ST.err)L.push({k:'staff',t:'Staff Attendance',n:'?',items:[],wait:ST.err});
+  return L}
+function tdCount(){try{return tdSections().reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
+function tdBody(){const L=tdSections(),name=String(me||'').split('@')[0].replace(/[._\d]+/g,' ').trim().split(' ')[0]||'';
+  const h=new Date().getHours(),hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+  const sec=x=>`<section class="tds"><h3>${esc(x.t)} <span class="tdn ${x.bad?'':'g'}">${esc(x.n)}</span>${x.toggle||''}${x.go?`<button class="btn ghost sm" data-td="go" data-g="${esc(JSON.stringify(x.go))}">${esc(x.go[2])}</button>`:''}</h3>
+    ${x.wait?`<p class="sub" style="margin:0">${esc(x.wait)}</p>`:''}<ul>${x.items.slice(0,x.k==='eq'&&TD.allEq?99:8).map(i=>`<li data-td="go" data-g="${esc(JSON.stringify(i.go))}"><b>${esc(i.b)}</b><span>${esc(i.m)}</span></li>`).join('')}</ul>
+    ${x.items.length>(x.k==='eq'&&TD.allEq?99:8)?`<div class="sub" style="margin:4px 0 0">+${x.items.length-8} more</div>`:''}${x.note?`<div class="sub" style="margin:4px 0 0">${esc(x.note)}</div>`:''}</section>`;
+  return `<div class="tdtop"><div><h2>${hi}${name?', '+esc(name[0].toUpperCase()+name.slice(1)):''}</h2><p class="sub" style="margin:0">What needs you or a manager. Click a line to go to it. Only you and Erik see this.</p></div><button class="btn ghost sm" data-act="closeDim" aria-label="Close">✕</button></div>
+  <div class="tdsum">${L.map(x=>`<span><b>${esc(x.n)}</b> ${esc(x.t)}</span>`).join('')||'<span class="ok">Nothing waiting on you.</span>'}</div>
+  ${L.map(sec).join('')}
+  <div class="tdfoot"><label class="cb"><input type="checkbox" data-td="auto" ${tdOn()?'checked':''}> Show this when I open the hub</label><span class="spacer"></span><button class="btn red" data-act="closeDim">Got it</button></div>`}
+function tdRedraw(){const b=document.getElementById('tdBox');if(b)b.innerHTML=tdBody();const c=document.getElementById('tdCt');if(c)c.textContent=tdCount()||''}
+function tdOpen(){if(!isAdmin())return;closeDim();openDim(`<div class="dim" data-tdbg="1"><div class="tdbox" id="tdBox">${tdBody()}</div></div>`);tdFetch()}
+/* the slower sources load in the background and the popup redraws as each arrives */
+function tdFetch(){if(PREVIEW)return;
+  if(!R.res&&!TD.busy.res&&R.resState!=='needDrive'&&R.resState!=='loading'){TD.busy.res=1;loadRes().catch(()=>{}).finally(()=>{TD.busy.res=0;tdRedraw()})}
+  if(!T.trk&&!T.trkErr&&!TD.busy.eq){TD.busy.eq=1;thdTracker().catch(()=>{}).finally(()=>{TD.busy.eq=0;tdRedraw()})}
+  if(!ST.loaded&&!ST.busy&&!ST.err){stLoad().finally(()=>tdRedraw())}
+  tdRedraw()}
+function tdAuto(){if(!isAdmin()||!tdOn())return;let d='';try{d=sessionStorage.getItem('tdShown')||''}catch(e){}if(d===todayStr())return;try{sessionStorage.setItem('tdShown',todayStr())}catch(e){}setTimeout(tdOpen,400)}
+function tdGo(g){closeDim();const [k,v]=g;
+  if(k==='tab'){view.tab=v;render()}else if(k==='att'){view.tab='att';view.date=v;render()}else if(k==='pts'){view.tab='points';view.pts=v;render()}
+  else if(k==='who'){view.who=v;view.tab='lookup';render()}else if(k==='sync'){view.tab='people';render();syncOpen()}
+  else if(k==='stday'){view.tab='staff';ST.v='day';ST.who='';ST.date=v;render()}else if(k==='stwho'){view.tab='staff';ST.who=v;render()}scrollTo(0,0)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-td],[data-tdbg]');if(!b)return;
+  if(b.dataset.tdbg){if(e.target===b)closeDim();return}e.stopPropagation();const a=b.dataset.td;
+  if(a==='open')tdOpen();else if(a==='go'){try{tdGo(JSON.parse(b.dataset.g))}catch(er){}}else if(a==='alleq'){TD.allEq=!TD.allEq;tdRedraw()}
+  else if(a==='auto'){try{localStorage.setItem('tdAuto',b.checked?'1':'0')}catch(er){}}},true);

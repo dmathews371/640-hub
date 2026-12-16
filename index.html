@@ -36,6 +36,15 @@ details.plmatch{margin:8px 0 0}details.plmatch>summary{cursor:pointer;font-size:
 tr.plnow td{background:#FFF8E6}.bar .sp{flex:1}.plppl{font-size:14px;margin:8px 2px 0}
 .sdoc{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap}.sdoc.ok{background:#DCEFE0;color:#1E6B33}.sdoc.no{background:var(--pink);color:#A50D26;border:1px solid #F1B9C1}.sdoc.warn{background:#FFF3D6;color:var(--ink)}.sdoc button{border:0;background:var(--red);color:#fff;border-radius:999px;font:600 11px system-ui,sans-serif;padding:3px 9px;cursor:pointer;min-height:0}
 .stepgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.stepgrid .k{font-size:12px;color:var(--mute);margin-bottom:4px}@media(max-width:700px){.stepgrid{grid-template-columns:1fr}}
+.tdbtn{background:var(--gold);color:var(--ink);border:0;font-weight:700;border-radius:999px;padding:5px 12px;min-height:32px}.tdbtn span{background:var(--ink);color:#fff;border-radius:999px;padding:0 7px;margin-left:4px;font-size:12px}.tdbtn span:empty{display:none}
+.tdbox{background:#fff;width:min(780px,94vw);max-height:88vh;overflow:auto;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:5vh auto;align-self:flex-start}
+.dim[data-tdbg]{display:flex;justify-content:center}
+.tdtop{display:flex;gap:12px;align-items:flex-start;padding:18px 22px 12px;border-bottom:3px solid var(--gold)}.tdtop h2{margin:0;font:700 22px 'Space Grotesk',sans-serif}.tdtop .btn{margin-left:auto}
+.tdsum{display:flex;gap:8px;flex-wrap:wrap;padding:12px 22px;border-bottom:1px solid var(--line)}.tdsum span{background:#F3F2EF;border-radius:999px;padding:4px 11px;font-size:13px}.tdsum span b{color:var(--red)}
+.tds{padding:12px 22px;border-bottom:1px solid var(--line)}.tds h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tds h3 .btn{margin-left:auto}.tds h3 .btn+.btn{margin-left:0}
+.tdn{background:var(--red);color:#fff;border-radius:999px;font-size:12px;padding:1px 8px}.tdn.g{background:var(--gold);color:var(--ink)}
+.tds ul{list-style:none;margin:0;padding:0}.tds li{display:flex;gap:12px;padding:6px 4px;border-top:1px dashed #EEE9E2;cursor:pointer;border-radius:6px}.tds li:first-child{border-top:0}.tds li:hover{background:#FFF8E6}.tds li b{min-width:180px}.tds li span{color:var(--mute)}
+.tdfoot{display:flex;gap:10px;align-items:center;padding:14px 22px}
 </style>
 </head>
 <body>
@@ -301,19 +310,20 @@ td.nt{font-size:13px;color:#444}
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-const VERSION = 'v2026-12-16-71';
+const VERSION = 'v2026-12-16-72';
 </script>
-<script src="hub-core.js?v=2026-12-16-71"></script>
-<script src="hub-pages.js?v=2026-12-16-71"></script>
-<script src="hub-reports.js?v=2026-12-16-71"></script>
-<script src="hub-saving.js?v=2026-12-16-71"></script>
-<script src="hub-settings.js?v=2026-12-16-71"></script>
-<script src="hub-thd.js?v=2026-12-16-71"></script>
-<script src="hub-plan.js?v=2026-12-16-71"></script>
-<script src="hub-routes.js?v=2026-12-16-71"></script>
-<script src="hub-staff.js?v=2026-12-16-71"></script>
-<script src="hub-steps.js?v=2026-12-16-71"></script>
-<script src="hub-events.js?v=2026-12-16-71"></script>
-<script src="hub-start.js?v=2026-12-16-71"></script>
+<script src="hub-core.js?v=2026-12-16-72"></script>
+<script src="hub-pages.js?v=2026-12-16-72"></script>
+<script src="hub-reports.js?v=2026-12-16-72"></script>
+<script src="hub-saving.js?v=2026-12-16-72"></script>
+<script src="hub-settings.js?v=2026-12-16-72"></script>
+<script src="hub-thd.js?v=2026-12-16-72"></script>
+<script src="hub-plan.js?v=2026-12-16-72"></script>
+<script src="hub-routes.js?v=2026-12-16-72"></script>
+<script src="hub-staff.js?v=2026-12-16-72"></script>
+<script src="hub-steps.js?v=2026-12-16-72"></script>
+<script src="hub-todo.js?v=2026-12-16-72"></script>
+<script src="hub-events.js?v=2026-12-16-72"></script>
+<script src="hub-start.js?v=2026-12-16-72"></script>
 </body>
 </html>

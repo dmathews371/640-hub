@@ -220,7 +220,7 @@ async function loadAll(){
     if(view.tab==='settings'&&!isAdmin())view.tab='att';
     banner('');
     if(ROSTER_PG.some(canTab))await ensureToday();
-    render();
+    render();renderWho();tdAuto();
   }catch(e){banner('Could not load the sheet: '+e.message,true)}
 }
 function rowToPerson(r,row){
