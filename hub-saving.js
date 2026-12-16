@@ -7,11 +7,13 @@ function saveAtt(rowNum){
   if(attLocked(a.date)){pending[rowNum]=setTimeout(async()=>{try{const first=!pendFor('att',a.date+'|'+a.name);await askAppr('att',a.date+'|'+a.name,a._o||snap(a),snap(a));
       if(el){el.textContent='⏳';el.className='c7 st';el.title='Waiting for Dave or Erik to approve'}if(first)toast('This day is closed. Your change went to Dave or Erik for approval.')}catch(e){if(el){el.textContent='!';el.className='c7 st bad'};toast('Not sent: '+e.message)}},1500);return}
   pending[rowNum]=setTimeout(async()=>{
+    if(a._busy)await a._busy.catch(()=>{});let done;a._busy=new Promise(r=>done=r);
     try{if(!PREVIEW&&a._o){const sh=attSheet(a),[cv]=await batchGet([`${sh}!A${rowNum}:I${rowNum}`]),c=(cv||[])[0]||[];
         if(normK(c[0])===normK(a.date)&&normK(c[1])===normK(a.name)){const now=snap({code:c[4]||'',min:c[5]??'',exc:b(c[6]),doc:b(c[7]),note:c[8]||''});
           if(JSON.stringify(now)!==JSON.stringify(a._o)){Object.assign(a,now,{_o:now});if(el){el.textContent='!';el.className='c7 st bad'};toast(`${a.name} (${a.date}) was changed since this page loaded. It now shows what's saved. Make your change again if needed.`);render();return}}}
       a.by=me.split('@')[0]; await write([{range:`${attSheet(a)}!E${rowNum}:J${rowNum}`,values:[[a.code,a.code==='Late'?a.min:'',a.exc,a.doc,a.note,a.by]]}]);a._o=snap(a);
       if(el){el.textContent='✓';el.className='c7 st ok'}}catch(e){if(el){el.textContent='!';el.className='c7 st bad'};toast('Not saved: '+e.message)}
+    finally{done();a._busy=null}
   },500);
 }
 /* Marking someone Terminated in attendance also closes them out on People, so they drop off future days */
@@ -93,7 +95,7 @@ async function copyHtml(html,text){
   catch(e){const box=document.createElement('div');box.contentEditable='true';box.style.cssText='position:fixed;left:-9999px';box.innerHTML=html;document.body.appendChild(box);const r=document.createRange();r.selectNodeContents(box);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);document.execCommand('copy');sel.removeAllRanges();box.remove()}
 }
 async function copyDriver(){
-  const p=person(view.who);if(!p)return;
+  const p=person(view.who);if(!p)return;if(!S.archLoaded){await loadArchive();if(!S.archLoaded)return toast('Older attendance did not load, so points would be wrong. Refresh and try again.')}
   const pts=pointsFor(p.name),lv=levelFor(pts),from=new Date();from.setDate(from.getDate()-S.lists.lookback);
   const ex=S.att.filter(a=>a.name===p.name&&a.code&&!['Routed','Available','Scheduled Off','Training'].includes(a.code)&&pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date));
   const iss=S.issues.filter(i=>i.name===p.name&&String(i.open).toLowerCase()!=='closed').sort((a,b)=>pd(b.date)-pd(a.date));
