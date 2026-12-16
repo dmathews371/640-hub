@@ -57,6 +57,42 @@ with sync_playwright() as p:
     ok(pg.evaluate("stRow('Sample Manager Three',ST.date).code")=='Late' and pg.locator('[data-stf="min"][data-k="Sample Manager Three"]').count()==1,'code a staff day as Late shows minutes')
     pg.screenshot(path='/tmp/smoke-staff-day.png')
     ok(pg.evaluate("S.people.every(p=>!ST.staff.some(s=>s.name===p.name))"),'staff are not in People')
+    # attendance steps: in order, Coaching+Verbal together only, new occurrence needed, rolling 365, Attendance type only
+    r=pg.evaluate("""()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return (x.getMonth()+1)+'/'+x.getDate()+'/'+x.getFullYear()};
+      const A=(name,days)=>days.map(([n,c])=>({name,date:d(n),code:c,exc:false})),P=a=>n=>a.filter(x=>x.name===n).reduce((s,x)=>s+((S.lists.codes[x.code]||{}).pts||0),0);
+      const I=(name,n,act,type='Attendance')=>({name,date:d(n),type,action:act,note:''});
+      const out={};
+      let att=A('X',[[50,'Call Out'],[40,'Call Out'],[30,'Call Out'],[20,'Call Out'],[10,'Call Out'],[5,'No Call / No Show']]);
+      let s=stepState('X',{att,iss:[],pts:P(att)});out.none=[s.due.join('+'),s.behind];
+      s=stepState('X',{att,iss:[I('X',45,'Coaching',),I('X',45,'Verbal')],pts:P(att)});out.afterV=[s.due.join('+'),s.behind];
+      s=stepState('X',{att,iss:[I('X',45,'Coaching'),I('X',45,'Verbal'),I('X',4,'Written')],pts:P(att)});out.waitF=[s.due.join('+'),s.wait];
+      s=stepState('X',{att,iss:[I('X',400,'Coaching'),I('X',400,'Verbal'),I('X',390,'Written')],pts:P(att)});out.old=s.due.join('+');
+      s=stepState('X',{att,iss:[I('X',45,'Verbal','Driver issue')],pts:P(att)});out.type=s.due.join('+');
+      let a3=A('Y',[[20,'Call Out'],[10,'Call Out'],[5,'Call Out']]);s=stepState('Y',{att:a3,iss:[],pts:P(a3)});out.coach=s.due.join('+');
+      s=stepState('Y',{att:a3,iss:[I('Y',3,'Coaching')],pts:P(a3)});out.coachWait=[s.due.length,s.wait];
+      return out}""")
+    ok(r['none']==['Coaching+Verbal',True],'nothing documented at 6 pts: Coaching + Verbal due, behind')
+    ok(r['afterV']==['Written',True],'after Verbal at 6 pts: Written due (no skipping to Final), behind')
+    ok(r['waitF'][0]=='' and 'Final on next occurrence' in r['waitF'][1],'after Written with no new occurrence: Final waits for next occurrence')
+    ok(r['old']=='Coaching+Verbal','steps older than 365 days stop counting')
+    ok(r['type']=='Coaching+Verbal','only Attendance-type entries count as steps')
+    ok(r['coach']=='Coaching','3 pts with nothing documented: Coaching only')
+    ok(r['coachWait'][0]==0 and 'Verbal at 4' in r['coachWait'][1],'after Coaching under 4 pts: Verbal waits')
+    # manager back-dated step goes to approval, approve writes it
+    r=pg.evaluate("""async()=>{const t=__t,S=t.S;t.setAdmin(false);const name=S.people[4].name;
+      stepForm(name,'drv','past');document.querySelector('.drawer [data-sp="date"]').value='2026-12-01';document.querySelector('.drawer [data-sp="mgr"]').value='Manager One';
+      const before=S.issues.length;await saveStep('drv','past',name);const req=(S.appr||[]).find(x=>x.type==='step'&&x.status==='Pending');
+      const esc=document.querySelector('[data-stp="esc"]');t.setAdmin(true);const n1=S.issues.length;await t.decideAppr(req&&req.id,true);
+      return {queued:!!req&&n1===before,written:S.issues.length>n1,steps:S.issues.filter(i=>i.name===name&&i.type==='Attendance').map(i=>i.action)}}""")
+    ok(r['queued'],'manager back-dated step goes to Approvals, not saved yet')
+    ok(r['written'] and 'Coaching' in r['steps'],'approving it saves the step')
+    r=pg.evaluate("""async()=>{const t=__t,S=t.S;t.setAdmin(false);t.render();openDim(issueForm({name:S.people[0].name}));
+      document.querySelector('[data-if="type"]').innerHTML+='<option>Attendance</option>';document.querySelector('[data-if="type"]').value='Attendance';document.querySelector('[data-if="action"]').value='Written';document.querySelector('[data-if="what"]').value='x';
+      const n=S.issues.length;await saveIssue(0);const blocked=S.issues.length===n&&/Log it/.test(document.getElementById('iErr').textContent);closeDim();t.setAdmin(true);return blocked}""")
+    ok(r,'managers cannot log a step through the plain issue form')
+    pg.click('[data-tab="points"]');pg.wait_for_timeout(300);pg.click('[data-pts="all"]');pg.wait_for_timeout(200);pg.screenshot(path='/tmp/smoke-steps-points.png',full_page=True)
+    pg.evaluate("__t.view.who=__t.S.people[4].name;__t.view.tab='lookup';__t.render()");pg.wait_for_timeout(300)
+    ok(pg.locator('text=Attendance steps').count()>0,'Driver Lookup shows attendance steps');pg.screenshot(path='/tmp/smoke-steps-lookup.png',full_page=True)
     # text-safe saves
     ok(pg.evaluate("__t.safeV('- left early')")=="'- left early",'note starting with - saved as text')
     ok(pg.evaluate("__t.safeV('+1 214 555 0000')")=="'+1 214 555 0000",'phone starting with + saved as text')

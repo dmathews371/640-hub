@@ -309,6 +309,7 @@ function rLookup(){
     <div class="hp"><div class="k">Points, last ${S.lists.lookback} days</div><div class="big">${pts.toFixed(1)}</div><span class="lv ${esc(lv.level)}">${esc(lv.level)}</span></div>
   </section>
   ${lv.todo&&pts>=1.5?`<div class="todo"><b>Next step:</b> ${esc(lv.todo)}</div>`:''}
+  ${stepsCard(p.name)}
   <div class="grid3">
     <section class="card blk"><h3>Contact</h3><dl>
       ${row('Personal phone',tel(p.phone))}${row('Work phone',tel(p.work))}${row('Email',p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`:'<span class="no">Not on file</span>')}
@@ -367,13 +368,14 @@ function rPoints(){
   const act=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&pOk(p.name)).map(p=>{const pts=pointsFor(p.name),lv=levelFor(pts);
     const last=S.att.filter(a=>a.name===p.name&&!a.exc&&(S.lists.codes[a.code]||{}).pts>0).map(a=>pd(a.date)).sort((a,b)=>b-a)[0];
     return {p,pts,lv,last}}).sort((a,b)=>b.pts-a.pts||a.p.name.localeCompare(b.p.name));
-  const show=view.pts==='all'?act:act.filter(x=>x.pts>=3);
+  act.forEach(x=>x.st=stepState(x.p.name));const nDue=act.filter(x=>x.st.due.length).length,nBeh=act.filter(x=>x.st.behind).length;
+  const show=view.pts==='all'?act:view.pts==='due'?act.filter(x=>x.st.due.length):view.pts==='behind'?act.filter(x=>x.st.behind):act.filter(x=>x.pts>=3);
   return `<h1>Points</h1><p class="sub">Last ${S.lists.lookback} days${fLabel()?' · '+esc(fLabel()):''}. Only unexcused Late (0.5), Call Out (1) and No Call / No Show (1) count.</p>${S.archLoaded?'':`<div class="mwarn">${S.archErr?'Older attendance did not load ('+esc(S.archErr)+'), so these points are too low. Refresh the page.':'Loading older attendance. Points can read low until it finishes.'}</div>`}
-  ${(()=>{const n=act.filter(x=>x.pts>=3).length;return `<div class="attn ${n?'bad':''}">${n?`<b>${n} need action</b><span>Coaching or higher. Click a name to open their record.</span>`:'<span class="ok">No one at Coaching or higher</span>'}</div>`})()}
+  ${(()=>{const n=act.filter(x=>x.pts>=3).length;return `<div class="attn ${n||nDue?'bad':''}">${n?`<b>${n} need action</b><span>Coaching or higher. Click a name to open their record.</span>`:'<span class="ok">No one at Coaching or higher</span>'}${nDue?`<span class="sp"></span><b>${nDue} have a step due</b><span>Not logged in Driver Issues yet.</span>`:''}</div>`})()}
   <div class="summary">${S.lists.levels.slice().reverse().map(l=>{const n=act.filter(x=>levelFor(x.pts).level===l.level).length;return `<div class="stat lvl-${esc(l.level)} ${n?'':'zero'}"><div class="k">${esc(l.level)}${l.from?' ('+l.from+'+)':''}</div><div class="v">${n}</div></div>`}).join('')}</div>
-  <div class="bar"><button class="chip ${view.pts!=='all'?'on':''}" data-pts="need">Needs action (Coaching or higher)<span class="n">${act.filter(x=>x.pts>=3).length}</span></button><button class="chip ${view.pts==='all'?'on':''}" data-pts="all">Everyone<span class="n">${act.length}</span></button></div>
-  <div class="card scroll tall"><table class="t sticky"><thead><tr><th>Name</th><th>Group</th><th>Points</th><th>Level</th><th>What to do</th><th>Last occurrence</th></tr></thead><tbody>
-  ${show.map(x=>`<tr class="click" data-look="${esc(x.p.name)}"><td><b>${esc(x.p.name)}</b></td><td><span class="pill ${esc(x.p.group)}">${esc(x.p.group)}</span></td><td><b>${x.pts.toFixed(1)}</b></td><td><span class="lv ${esc(x.lv.level)}">${esc(x.lv.level)}</span></td><td>${esc(x.lv.todo)}</td><td>${x.last?fd(x.last):''}</td></tr>`).join('')}</tbody></table></div>`;
+  <div class="bar"><button class="chip ${view.pts!=='all'?'on':''}" data-pts="need">Needs action (Coaching or higher)<span class="n">${act.filter(x=>x.pts>=3).length}</span></button><button class="chip ${view.pts==='due'?'on':''}" data-pts="due">Step due<span class="n">${nDue}</span></button><button class="chip ${view.pts==='behind'?'on':''}" data-pts="behind">Behind<span class="n">${nBeh}</span></button><button class="chip ${view.pts==='all'?'on':''}" data-pts="all">Everyone<span class="n">${act.length}</span></button></div>
+  <div class="card scroll tall"><table class="t sticky"><thead><tr><th>Name</th><th>Group</th><th>Points</th><th>Level</th><th>Last step done</th><th>Step due now</th><th>What to do</th><th>Last occurrence</th></tr></thead><tbody>
+  ${show.map(x=>`<tr class="click" data-look="${esc(x.p.name)}"><td><b>${esc(x.p.name)}</b></td><td><span class="pill ${esc(x.p.group)}">${esc(x.p.group)}</span></td><td><b>${x.pts.toFixed(1)}</b></td><td><span class="lv ${esc(x.lv.level)}">${esc(x.lv.level)}</span></td><td>${stepLast(x.st)}</td><td>${stepNow(x.p.name,'drv',x.st)}</td><td>${esc(x.lv.todo)}</td><td>${x.last?fd(x.last):''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 const pOk=name=>{const p=person(name);if(!p)return !view.fg&&!view.fv.length&&!view.fp.length;return (!view.fg||p.group===view.fg)&&fvOk(p)&&fpOk(p)};

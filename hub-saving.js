@@ -71,6 +71,7 @@ async function saveIssue(editRow){
   const i={date:g('date'),name:g('name'),type:g('type'),what:g('what'),action:g('action'),mgr:g('mgr'),open:g('open')};
   if(!i.date||!i.name||!i.type||!i.what)return document.getElementById('iErr').textContent='Date, name, type and what happened are required.';
   const old=editRow?S.issues.find(x=>x.row===editRow):null;
+  if(!isAdmin()&&i.type==='Attendance'&&STEPS.includes(i.action)&&!(old&&old.type==='Attendance'&&old.action===i.action&&old.date===i.date))return document.getElementById('iErr').textContent='Attendance steps are logged from Points or Driver Lookup (Log it), so they stay in order.';
   let row=editRow;
   const closed=i.open==='Closed'?((old&&old.closed)||i.date):'';
   try{const data=[{range:`'Driver Issues'!D${row}:I${row}`,values:[[i.type,i.what,i.action,i.mgr,i.open,closed]]}];
