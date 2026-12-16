@@ -8,6 +8,7 @@ const ST_CODES=['Worked','Late','Call Out','No Call / No Show','Sick','Vacation'
 const ST_ROLES=['Manager','Clerk'],ST_STAT=['Active','On leave','Gone'],ST_LOC=['FDC','DFS','ProHub','Office'],ST_ITYPE=['Performance','Attendance','Conduct','Compliance','Other'];
 const ST_DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const stCls=c=>c==='Worked'?'ok':(CODECLS[c]||'off');
+const ST_CTX={get att(){return ST.att},get iss(){return ST.iss},pts:n=>stPts(n)};
 const stBool=v=>v===true||String(v).toUpperCase()==='TRUE';
 
 /* ---- sheet access ---- */
@@ -28,10 +29,10 @@ async function sWrite(data,checks=[]){if(PREVIEW)return;
 function sLog(tab,rec,change){if(PREVIEW)return;sAppend("'Change Log'!A:E",[[new Date().toLocaleString('en-US'),me,tab,rec,change]]).catch(()=>{})}
 
 async function stLoad(){if(ST.busy)return;ST.busy=true;ST.err='';
-  try{if(PREVIEW)stSample();else{const [s,a,i]=await sGet(['Staff!A2:I200','Attendance!A2:H5000','Issues!A2:H2000']);
+  try{if(PREVIEW)stSample();else{const [s,a,i]=await sGet(['Staff!A2:I200','Attendance!A2:H5000','Issues!A2:I2000']);
       ST.staff=s.map((r,ix)=>({row:ix+2,name:String(r[0]||'').trim(),role:r[1]||'',title:r[2]||'',loc:r[3]||'',start:String(r[4]||''),off:String(r[5]||''),status:r[6]||'Active',since:String(r[7]||''),notes:r[8]||''})).filter(x=>x.name);
       ST.att=a.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:String(r[1]||'').trim(),code:r[2]||'',min:r[3]??'',exc:stBool(r[4]),doc:stBool(r[5]),note:r[6]||'',by:r[7]||''})).filter(x=>x.name&&x.date);
-      ST.iss=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:String(r[1]||'').trim(),type:r[2]||'',what:r[3]||'',action:r[4]||'',by:r[5]||'',open:r[6]||'Open',closed:String(r[7]||'')})).filter(x=>x.name)}
+      ST.iss=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:String(r[1]||'').trim(),type:r[2]||'',what:r[3]||'',action:r[4]||'',by:r[5]||'',open:r[6]||'Open',closed:String(r[7]||''),note:String(r[8]||'')})).filter(x=>x.name)}
     ST.loaded=true}
   catch(e){ST.err=e.message}
   ST.busy=false;if(view.tab==='staff')render()}
@@ -99,8 +100,8 @@ function stWeek(){const end=pd(weekEndOf(ST.date)),days=[];for(let i=6;i>=0;i--)
 function stPoints(){const L=S.lists;const rows=stActive().map(p=>{const pts=stPts(p.name),lv=levelFor(pts),last=ST.att.filter(a=>a.name===p.name&&!a.exc&&(L.codes[a.code]||{}).pts>0).map(a=>pd(a.date)).sort((a,b)=>b-a)[0];return {p,pts,lv,last}}).sort((a,b)=>b.pts-a.pts||a.p.name.localeCompare(b.p.name));
   const n=rows.filter(x=>x.pts>=3).length;
   return `<div class="attn ${n?'bad':''}">${n?`<b>${n} need action</b><span>Coaching or higher.</span>`:'<span class="ok">No one at Coaching or higher</span>'}<span class="sub" style="margin:0">Last ${L.lookback} days. Unexcused Late 0.5, Call Out 1, No Call / No Show 1.</span></div>
-  <div class="card scroll"><table class="t sticky"><thead><tr><th>Name</th><th>Role</th><th>Points</th><th>Level</th><th>What to do</th><th>Last occurrence</th></tr></thead><tbody>
-  ${rows.map(x=>`<tr class="click" data-st="who" data-k="${esc(x.p.name)}"><td><b>${esc(x.p.name)}</b></td><td>${esc(x.p.role)}</td><td><b>${x.pts.toFixed(1)}</b></td><td><span class="lv ${esc(x.lv.level)}">${esc(x.lv.level)}</span></td><td>${esc(x.lv.todo)}</td><td>${x.last?fd(x.last):''}</td></tr>`).join('')}</tbody></table></div>`}
+  <div class="card scroll"><table class="t sticky"><thead><tr><th>Name</th><th>Role</th><th>Points</th><th>Level</th><th>Last step done</th><th>Step due now</th><th>What to do</th><th>Last occurrence</th></tr></thead><tbody>
+  ${rows.map(x=>{const s=stepState(x.p.name,ST_CTX);return `<tr class="click" data-st="who" data-k="${esc(x.p.name)}"><td><b>${esc(x.p.name)}</b></td><td>${esc(x.p.role)}</td><td><b>${x.pts.toFixed(1)}</b></td><td><span class="lv ${esc(x.lv.level)}">${esc(x.lv.level)}</span></td><td>${stepLast(s)}</td><td>${stepNow(x.p.name,'staff',s)}</td><td>${esc(x.lv.todo)}</td><td>${x.last?fd(x.last):''}</td></tr>`}).join('')}</tbody></table></div>`}
 
 function stIssueRows(list,showName){return list.map(i=>`<tr>${showName?`<td><button class="lnk" data-st="who" data-k="${esc(i.name)}"><b>${esc(i.name)}</b></button></td>`:''}<td>${esc(i.date)}</td><td>${esc(i.type)}</td><td class="nt">${esc(i.what)}</td><td>${esc(i.action)}</td>
   <td>${i.open==='Open'?`<span class="tag warn">Open</span> <button class="btn ghost sm" data-st="iclose" data-k="${i.row}">Close it</button>`:'<span class="tag">Closed</span>'}</td><td><button class="btn ghost sm" data-st="iedit" data-k="${i.row}">Edit</button></td></tr>`).join('')}
@@ -128,6 +129,7 @@ function stPerson(){const p=ST.staff.find(x=>x.name===ST.who);if(!p){ST.who='';r
     <div class="stat"><div class="k">Points (365 days)</div><div class="v">${pts.toFixed(1)} <span class="lv ${esc(lv.level)}">${esc(lv.level)}</span></div></div></div>
   <div class="summary">${['Worked','Late','Call Out','No Call / No Show','Sick','Vacation'].map(k=>`<div class="stat ${c(k)?'':'zero'}"><div class="k">${k}</div><div class="v">${c(k)}</div></div>`).join('')}</div>
   ${p.notes?`<p class="sub">Notes: ${esc(p.notes)}</p>`:''}
+  ${stepsCard(p.name,'staff')}
   <section class="card blk"><h3>Attendance</h3><div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Code</th><th>Min late</th><th>Excused</th><th>Note</th><th>Entered by</th></tr></thead><tbody>
   ${rows.slice(0,ST.all?9999:60).map(a=>`<tr class="click" data-st="goday" data-k="${esc(a.date)}"><td>${esc(a.date)}</td><td><span class="tag ${stCls(a.code)}">${esc(a.code)}</span></td><td>${a.code==='Late'?esc(a.min):''}</td><td>${a.exc?'Yes':''}</td><td class="nt">${esc(a.note)}</td><td class="sub">${esc(String(a.by).split('@')[0])}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No attendance yet</td></tr>'}</tbody></table></div>
   ${rows.length>60&&!ST.all?`<button class="btn ghost sm" data-st="all">Show all ${rows.length}</button>`:''}</section>
@@ -169,6 +171,7 @@ async function stSavePerson(oldName){const err=document.getElementById('stErr');
 async function stSaveIssue(row){const err=document.getElementById('stErr');
   const i={date:sfv('date')?fromIso(sfv('date')):'',name:sfv('name'),type:sfv('type'),action:sfv('action'),what:sfv('what'),open:sfv('open')};
   if(!i.date||!i.name||!i.what)return err.textContent='Date, name and what happened are needed.';
+  const ex0=row?ST.iss.find(x=>x.row===row):null;if(i.type==='Attendance'&&STEPS.includes(i.action)&&!(ex0&&ex0.action===i.action&&ex0.date===i.date))return err.textContent='Attendance steps are logged from the person\'s record (Log it, Add one already done, or Escalate), so they stay in order.';
   const ex=row?ST.iss.find(x=>x.row===row):null;i.closed=i.open==='Closed'?(ex&&ex.closed||todayStr()):'';i.by=ex?ex.by:me;
   const vals=[[i.date,i.name,i.type,i.what,i.action,i.by,i.open,i.closed]];
   try{if(ex){await sWrite([{range:`Issues!A${ex.row}:H${ex.row}`,values:vals}],[{range:`Issues!A${ex.row}:B${ex.row}`,want:[ex.date,ex.name]}]);Object.assign(ex,i);sLog('Issues',`${i.name} (${i.date})`,'edited: '+i.type+', '+i.open)}
