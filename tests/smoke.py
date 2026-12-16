@@ -93,6 +93,20 @@ with sync_playwright() as p:
     pg.click('[data-tab="points"]');pg.wait_for_timeout(300);pg.click('[data-pts="all"]');pg.wait_for_timeout(200);pg.screenshot(path='/tmp/smoke-steps-points.png',full_page=True)
     pg.evaluate("__t.view.who=__t.S.people[4].name;__t.view.tab='lookup';__t.render()");pg.wait_for_timeout(300)
     ok(pg.locator('text=Attendance steps').count()>0,'Driver Lookup shows attendance steps');pg.screenshot(path='/tmp/smoke-steps-lookup.png',full_page=True)
+    # to-do popup (Dave and Erik)
+    r=pg.evaluate("""()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return (x.getMonth()+1)+'/'+x.getDate()+'/'+x.getFullYear()};
+      __t.T.trk=[{'Unit #':'A1','Date Down':d(9),'ETC Date':'','THD Approval':'Pending approval','Repair Status':''},{'Unit #':'B2','Date Down':d(1),'ETC Date':d(-2),'THD Approval':'','Repair Status':'In shop'}];
+      tdOpen();const t=document.getElementById('tdBox').innerText;return {t,eq:/Unit A1/.test(t)&&!/Unit B2/.test(t)}}""")
+    ok('Equipment down' in r['t'] and r['eq'],'to-do: equipment shows units down more than 2 days only')
+    pg.click('[data-td="alleq"]');pg.wait_for_timeout(150)
+    ok('Unit B2' in pg.locator('#tdBox').inner_text(),'to-do: show all units down')
+    ok('Write-up steps due' in r['t'] or 'Attendance not coded' in r['t'] or 'Driver Issues open' in r['t'],'to-do: lists sections')
+    pg.screenshot(path='/tmp/smoke-todo.png',full_page=False)
+    ok(pg.evaluate("__t.setAdmin(false);const v=document.querySelector('.tdbox')&&(closeDim(),tdOpen(),!!document.querySelector('.tdbox'));__t.setAdmin(true);closeDim();v")==False,'to-do: hidden from managers')
+    pg.evaluate("tdOpen()");pg.wait_for_timeout(150)
+    if pg.locator('#tdBox li').count():
+        pg.locator('#tdBox li').first.click();pg.wait_for_timeout(250)
+        ok(pg.locator('.tdbox').count()==0,'to-do: clicking a line goes to it and closes')
     # text-safe saves
     ok(pg.evaluate("__t.safeV('- left early')")=="'- left early",'note starting with - saved as text')
     ok(pg.evaluate("__t.safeV('+1 214 555 0000')")=="'+1 214 555 0000",'phone starting with + saved as text')

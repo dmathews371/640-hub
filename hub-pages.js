@@ -24,7 +24,7 @@ function renderTabs(){const lab=Object.fromEntries(TABS),n=attTodo();
 function renderWho(){
   const w=document.getElementById('who');
   if(PREVIEW){w.innerHTML='<span>Preview mode</span>';return}
-  w.innerHTML=token?`<span>${esc(me)}</span><button class="btn ghost" style="color:var(--ink)" data-act="reload">Refresh</button>`:`<button data-act="signin">Sign in with Google</button>`;
+  w.innerHTML=token?`${isAdmin()&&S.lists?`<button class="btn tdbtn" data-td="open">To-do <span id="tdCt">${tdCount()||''}</span></button>`:''}<span>${esc(me)}</span><button class="btn ghost" style="color:var(--ink)" data-act="reload">Refresh</button>`:`<button data-act="signin">Sign in with Google</button>`;
   if(!token)document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">Sign in with your Google account to open attendance and the roster.</p><button class="btn red" data-act="signin">Sign in with Google</button></div>';
 }
 function render(){
