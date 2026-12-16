@@ -107,6 +107,17 @@ with sync_playwright() as p:
     if pg.locator('#tdBox li').count():
         pg.locator('#tdBox li').first.click();pg.wait_for_timeout(250)
         ok(pg.locator('.tdbox').count()==0,'to-do: clicking a line goes to it and closes')
+    # weekly plan "since you looked"
+    r=pg.evaluate("""async()=>{closeDim();await planLoad();const plans=planList(),lat=plans[0];
+      const old=planRows(lat).map(r=>({...r,plan:'FW00'}));const f=old.find(r=>/ESTES/i.test(r.carrier)&&r.type==='FDC');if(f)f.trucks=String(plNum(f.trucks)+3);PL.rows=PL.rows.concat(old);
+      const d=planDiff('FW00',lat);S.cfg=S.cfg||{};S.cfg['plan reviewed']=JSON.stringify({});TD.planDone=1;tdOpen();const t=document.getElementById('tdBox').innerText;
+      S.cfg['plan reviewed']=JSON.stringify({[String(me).toLowerCase()]:'FW00'});tdRedraw();const t2=document.getElementById('tdBox').innerText;
+      S.cfg['plan reviewed']=JSON.stringify({[String(me).toLowerCase()]:lat});tdRedraw();const t3=document.getElementById('tdBox').innerText;closeDim();
+      return {d:d.map(x=>x.t),t:/Weekly Plan: .* not looked at yet/.test(t),t2:/Changed since FW00/.test(t2),t3:!/Weekly Plan:/.test(t3)}}""")
+    ok(any('trucks' in x for x in r['d']),'plan diff finds truck changes between plans')
+    ok(r['t'],'to-do: new plan not looked at shows')
+    ok(r['t2'],'to-do: shows what changed since the plan you last opened')
+    ok(r['t3'],'to-do: plan section clears once you open the latest plan')
     # text-safe saves
     ok(pg.evaluate("__t.safeV('- left early')")=="'- left early",'note starting with - saved as text')
     ok(pg.evaluate("__t.safeV('+1 214 555 0000')")=="'+1 214 555 0000",'phone starting with + saved as text')

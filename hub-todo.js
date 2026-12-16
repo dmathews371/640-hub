@@ -32,6 +32,14 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* THD reports */
   if(new Date().getHours()>=11){const c={...thdCache(),...(T.msgs||{})},t0=new Date().setHours(0,0,0,0);
     if(!Object.values(c).some(v=>v&&v.kind==='dlm'&&+(v.at||v.ts||0)>=t0))L.push({k:'thd',t:'THD reports',n:1,go:['tab','thd','Open THD FDC Call'],items:[{b:'Driver Level Metrics',m:"Today's report isn't loaded yet (usually ~9:50 AM). Opening THD FDC Call checks Gmail.",go:['tab','thd']}]})}
+  /* weekly plan */
+  if(PL.rows&&PL.rows.length){const plans=planList(),lat=plans[0],seen=mySeen();
+    if(lat&&seen!==lat){const r0=planRows(lat)[0]||{},items=[],strip=h=>String(h).replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
+      if(seen&&plans.includes(seen))planDiff(seen,lat).forEach(x=>items.push({b:'Changed since '+seen,m:x.t,go:['tab','plan'],bad:x.bad}));
+      planChanges(planWeeks(lat)).forEach(c=>items.push({b:c.g?c.g+' coming up':'Coming weeks',m:strip(c.h),go:['tab','plan'],bad:c.bad}));
+      items.sort((a,b)=>(b.bad?1:0)-(a.bad?1:0));
+      L.push({k:'plan',t:`Weekly Plan: ${lat} not looked at yet`,n:items.filter(i=>i.bad).length||1,bad:true,go:['tab','plan','Open Weekly Plan'],items,note:`Received ${r0.got||'recently'}${seen?' · you last opened the '+seen+' plan':''}. Opening the plan clears this.`})}}
+  else if(PL.state==='loading'||TD.busy.plan)L.push({k:'plan',t:'Weekly Plan',n:'…',items:[],wait:'Checking for a new plan…'});
   /* people */
   const pp=[],soon=new Date(cut);soon.setDate(soon.getDate()+30);
   S.people.filter(p=>p.status==='Active').forEach(p=>{[['CDL',p.cdl],['DOT medical card',p.dot]].forEach(([k,v])=>{const d=pd(v);if(d&&d<=soon)pp.push({b:p.name,m:d<cut?`${k} expired ${v}`:`${k} expires ${v} (${Math.round((d-cut)/864e5)} days)`,go:['who',p.name],o:+d})});
@@ -43,6 +51,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
     ST.staff.filter(p=>p.status!=='Gone').forEach(p=>{const s=stepState(p.name,ST_CTX);if(s.due.length)items.push({b:p.name,m:`${s.pts.toFixed(1)} pts · ${s.due.join(' + ')} due`,go:['stwho',p.name]})});
     if(items.length)L.push({k:'staff',t:'Staff Attendance',n:items.length,go:['tab','staff','Open Staff Attendance'],items})}
   else if(ST.err)L.push({k:'staff',t:'Staff Attendance',n:'?',items:[],wait:ST.err});
+  const ord=['appr','plan','att','steps','eq','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));
   return L}
 function tdCount(){try{return tdSections().reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
 function tdBody(){const L=tdSections(),name=String(me||'').split('@')[0].replace(/[._\d]+/g,' ').trim().split(' ')[0]||'';
@@ -61,6 +70,8 @@ function tdFetch(){if(PREVIEW)return;
   if(!R.res&&!TD.busy.res&&R.resState!=='needDrive'&&R.resState!=='loading'){TD.busy.res=1;loadRes().catch(()=>{}).finally(()=>{TD.busy.res=0;tdRedraw()})}
   if(!T.trk&&!T.trkErr&&!TD.busy.eq){TD.busy.eq=1;thdTracker().catch(()=>{}).finally(()=>{TD.busy.eq=0;tdRedraw()})}
   if(!ST.loaded&&!ST.busy&&!ST.err){stLoad().finally(()=>tdRedraw())}
+  if(!TD.busy.plan&&!TD.planDone){TD.busy.plan=1;TD.planDone=1;(async()=>{try{await planLoad(true);let last=0;try{last=+localStorage.getItem('planChecked')||0}catch(e){}
+    if(gmailOn()&&Date.now()-last>3*3600e3){await planPull(false);await planLoad(true)}}catch(e){}TD.busy.plan=0;tdRedraw()})()}
   tdRedraw()}
 function tdAuto(){if(!isAdmin()||!tdOn())return;let d='';try{d=sessionStorage.getItem('tdShown')||''}catch(e){}if(d===todayStr())return;try{sessionStorage.setItem('tdShown',todayStr())}catch(e){}setTimeout(tdOpen,400)}
 function tdGo(g){closeDim();const [k,v]=g;
