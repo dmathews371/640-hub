@@ -6,7 +6,7 @@ const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
 
 const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Terminated'];
-const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['thd','THD FDC Call'],['plan','Weekly Plan'],['settings','Settings']];
+const TABS = [['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['thd','THD FDC Call'],['plan','Weekly Plan'],['staff','Staff Attendance'],['settings','Settings']];
 
 let token = null, me = '', S = {people:[], att:[], issues:[], lists:null}, view = {tab:'att', show:'All', sort:'start', date:todayStr(), q:'', pstat:'current', istat:'Open', who:'', week:thisSat(),off:new Set(),pos:'',rg:'FDC',rpos:'',pg:'',ppos:'',pvia:'',ptab:'pay',left:false};
 const LAUNCH='12/13/2026'; // auto rows start on this day; older days stay as transferred
