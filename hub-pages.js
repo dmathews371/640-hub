@@ -368,7 +368,7 @@ function rPoints(){
     const last=S.att.filter(a=>a.name===p.name&&!a.exc&&(S.lists.codes[a.code]||{}).pts>0).map(a=>pd(a.date)).sort((a,b)=>b-a)[0];
     return {p,pts,lv,last}}).sort((a,b)=>b.pts-a.pts||a.p.name.localeCompare(b.p.name));
   const show=view.pts==='all'?act:act.filter(x=>x.pts>=3);
-  return `<h1>Points</h1><p class="sub">Last ${S.lists.lookback} days${fLabel()?' · '+esc(fLabel()):''}. Only unexcused Late (0.5), Call Out (1) and No Call / No Show (1) count.</p>
+  return `<h1>Points</h1><p class="sub">Last ${S.lists.lookback} days${fLabel()?' · '+esc(fLabel()):''}. Only unexcused Late (0.5), Call Out (1) and No Call / No Show (1) count.</p>${S.archLoaded?'':`<div class="mwarn">${S.archErr?'Older attendance did not load ('+esc(S.archErr)+'), so these points are too low. Refresh the page.':'Loading older attendance. Points can read low until it finishes.'}</div>`}
   ${(()=>{const n=act.filter(x=>x.pts>=3).length;return `<div class="attn ${n?'bad':''}">${n?`<b>${n} need action</b><span>Coaching or higher. Click a name to open their record.</span>`:'<span class="ok">No one at Coaching or higher</span>'}</div>`})()}
   <div class="summary">${S.lists.levels.slice().reverse().map(l=>{const n=act.filter(x=>levelFor(x.pts).level===l.level).length;return `<div class="stat lvl-${esc(l.level)} ${n?'':'zero'}"><div class="k">${esc(l.level)}${l.from?' ('+l.from+'+)':''}</div><div class="v">${n}</div></div>`}).join('')}</div>
   <div class="bar"><button class="chip ${view.pts!=='all'?'on':''}" data-pts="need">Needs action (Coaching or higher)<span class="n">${act.filter(x=>x.pts>=3).length}</span></button><button class="chip ${view.pts==='all'?'on':''}" data-pts="all">Everyone<span class="n">${act.length}</span></button></div>
