@@ -46,7 +46,7 @@ setInterval(()=>{if(!document.hidden)checkVersion()},10*60*1000);
 /* Pages left open: roll to the new day after midnight, and switch shuttles to tonight at 9 PM */
 let _dayKey=todayStr()+'|'+(new Date().getHours()>=21);
 setInterval(()=>{const k=todayStr()+'|'+(new Date().getHours()>=21);if(k===_dayKey)return;const was=_dayKey.split('|')[0];_dayKey=k;
-  if(view.date===was)view.date=todayStr();const f=document.activeElement;if(f&&/INPUT|SELECT|TEXTAREA/.test(f.tagName))return;if(typeof render==='function'&&S.lists)render()},60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();if(token&&tokenClient&&Date.now()-tokenAt>45*60*1000)freshToken()}});
+  if(view.date===was)view.date=todayStr();const f=document.activeElement;if(f&&/INPUT|SELECT|TEXTAREA/.test(f.tagName))return;if(typeof render==='function'&&S.lists)render()},60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();if(token&&S.lists&&Date.now()-(S._loadedAt||0)>10*60*1000){const f=document.activeElement;if(!(f&&/INPUT|SELECT|TEXTAREA/.test(f.tagName)))loadAll()}if(token&&tokenClient&&Date.now()-tokenAt>45*60*1000)freshToken()}});
 setInterval(()=>{if(token&&tokenClient&&!document.hidden&&Date.now()-tokenAt>45*60*1000)freshToken()},5*60*1000);
 function initAuth(){
   if(PREVIEW){me='preview';loadPreview();return}
@@ -212,7 +212,7 @@ async function loadAll(){
     S.rates={};(pr||[]).forEach(r=>{if(r[0])S.rates[String(r[0]).trim().toLowerCase()]={label:String(r[0]).trim(),base:num(r[1]),comp:num(r[2])}});
     S.overrides={};(ov||[]).forEach(r=>{if(r[0])S.overrides[String(r[0]).trim().toLowerCase()]={name:String(r[0]).trim(),base:num(r[1]),comp:num(r[2]),note:r[3]||''}});
     S.people=p.filter(r=>r[1]).map((r,ix)=>rowToPerson(r,ix+2));
-    S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},1500);
+    S._loadedAt=Date.now();S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},1500);
     S.issues=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||'')})).filter(x=>x.name);
     S.lists=parseLists(l);S.lists.raw=l;
     if(view.tab==='settings'&&!isAdmin())view.tab='att';
