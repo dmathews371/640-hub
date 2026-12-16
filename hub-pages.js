@@ -5,7 +5,7 @@ const fvOk=p=>!view.fv.length||view.fv.includes((p&&p.via)||'Not set'), fpOk=p=>
 function fLabel(){const j=a=>a.length>2?a.length+' selected':a.join(' / ');return [view.fg,j(view.fv),j(view.fp.map(k=>POSLABEL[k]||k))].filter(Boolean).join(' · ')}
 function saveF(){try{localStorage.setItem('hubFilt',JSON.stringify({g:view.fg,v:view.fv,p:view.fp}))}catch(e){}}
 function syncF(){if(view.fg===undefined)loadF();view.show=view.fg||'All';if(view.fg)view.rg=view.fg;view.pg=view.fg;view.pvia='';view.pos='';view.ppos=''}
-function attTodo(){if(!S.att||!S.att.length)return 0;const d=todayStr(),pv=prevDay(d);return S.att.filter(a=>{const p=person(a.name);return p&&(isNight(p)?a.date===pv:a.date===d)&&!a.code}).length}
+function attTodo(){if(!S.att||!S.att.length)return 0;const d=todayStr(),pv=nightDay(d);return S.att.filter(a=>{const p=person(a.name);return p&&(isNight(p)?a.date===pv:a.date===d)&&!a.code}).length}
 function fltHtml(){if(!S.people||!S.people.length)return '';const g=view.fg,act=S.people.filter(p=>p.status!=='Terminated'&&(!g||p.group===g));
   const vias=[...new Set(act.map(p=>p.via).filter(Boolean))].sort(),ord=g?(POSORDER[g]||[]):[...new Set(Object.values(POSORDER).flat())];
   const pc=[...new Set(act.filter(fvOk).map(p=>posKey(p)).filter(Boolean))],pos=[...ord.filter(k=>pc.includes(k)),...pc.filter(k=>!ord.includes(k)).sort()];
@@ -44,9 +44,11 @@ function posKey(p){const x=String(p&&p.position||'');return x==='PRR Flat'?'PRR'
 /* Shuttles / night shift: the Attendance page for a day shows LAST NIGHT's shift (the row dated the day before),
    because managers code the night after it ends. */
 function prevDay(d){const x=pd(d);if(!x)return d;x.setDate(x.getDate()-1);return fd(x)}
-const attDateFor=(name,d)=>{const p=person(name);return p&&isNight(p)?prevDay(d):d};
+/* Shuttle night for a page date: from 9 PM on today it is tonight's shift; otherwise the night that just ran */
+function nightDay(d){return d===todayStr()&&new Date().getHours()>=21?d:prevDay(d)}
+const attDateFor=(name,d)=>{const p=person(name);return p&&isNight(p)?nightDay(d):d};
 function attRows(){
-  const d=view.date, pv=prevDay(d), day=S.att.filter(a=>{const p=person(a.name);return p&&isNight(p)?a.date===pv:a.date===d}).map(a=>({...a,p:person(a.name)||{}}));
+  const d=view.date, pv=nightDay(d), day=S.att.filter(a=>{const p=person(a.name);return p&&isNight(p)?a.date===pv:a.date===d}).map(a=>({...a,p:person(a.name)||{}}));
   const inGroup=day.filter(a=>(view.show==='All'||a.p.group===view.show)&&fvOk(a.p));
   let rows=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p));
   const leftCount=rows.filter(a=>!a.code).length;
@@ -72,17 +74,17 @@ function rAtt(){
   const vis=rows.filter(a=>!(view.sort==='start'&&view.col.has(String(a.p.start||''))));
   const leftHere=vis.filter(a=>!a.code).length;
   const opts=['',...CODES].map(c=>`<option value="${c}">${c||'Pick a code'}</option>`).join('');
-  const w=dt.getDay(), pvn=pd(prevDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+`Shuttle rows are last night's shift (${pvn} night), coded the morning after.`+(w===0?' Saturday night shuttles are off.':'');
+  const w=dt.getDay(), pvn=pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+(nightDay(d)===d?`Shuttle rows are tonight's shift (${pvn} night). It switched over at 9 PM.`:`Shuttle rows are last night's shift (${pvn} night), coded the morning after.`)+(w===0?' Saturday night shuttles are off.':'');
   const OUTC=['Late','Call Out','No Call / No Show','Sick','Appointment','Vacation','FMLA'];
   const row=a=>{const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
     return `<div class="arow ${cls} g-${esc(a.p.group||'x')}" data-row="${a.row}">
-      ${isNight(a.p)?`<div class="c0s sh">Shuttle<small>${esc(pd(a.date).toLocaleDateString('en-US',{weekday:'short'}))} night</small></div>`:`<div class="c0s">${esc(a.p.start||'—')}</div>`}<div class="c0p">${esc(POSLABEL[posKey(a.p)]||posKey(a.p)||'—')}</div>
+      ${isNight(a.p)?`<div class="c0s sh">Shuttle<small>${esc(pd(a.date).toLocaleDateString('en-US',{weekday:'short'}))} night ${esc(String(a.date).replace(/\/\d{4}$/,''))}</small></div>`:`<div class="c0s">${esc(a.p.start||'—')}</div>`}<div class="c0p">${esc(POSLABEL[posKey(a.p)]||posKey(a.p)||'—')}</div>
       <div class="c1"><div class="nm">${esc(a.name)}</div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?' · <b style="color:var(--red)">entered twice</b>':''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&['Routed','Available','Late'].includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
       <div class="c3 codes">${QUICK.map(c=>`<button class="q ${a.code===c?'on '+CODECLS[c]:''}" data-q="${c}">${c==='No Call / No Show'?'NCNS':c}</button>`).join('')}
         <select class="in more ${a.code&&!QUICK.includes(a.code)?'on '+(CODECLS[a.code]||''):''}" data-f="code" aria-label="Code for ${esc(a.name)}">${(QUICK.includes(a.code)?opts:opts.replace(`value="${a.code}"`,`value="${a.code}" selected`)).replace('>Pick a code<','>More…<')}</select></div>
       <div class="c4">${a.code==='Late'?`<input class="in" data-f="min" inputmode="numeric" placeholder="min late" value="${esc(a.min)}" style="width:84px" aria-label="Minutes late">`:''}</div>
       <div class="c5 ck">${OUTC.includes(a.code)||a.exc||a.doc?`<label><input type="checkbox" data-f="exc" ${a.exc?'checked':''}>Excused</label><label><input type="checkbox" data-f="doc" ${a.doc?'checked':''}>Dr note</label>`:''}</div>
-      <div class="c6"><input class="in" data-f="note" placeholder="Note" value="${esc(a.note)}" style="width:100%" aria-label="Note"><div class="by">${a.by?'By '+esc(a.by):''}</div></div>
+      <div class="c6"><input class="in" data-f="note" placeholder="Note" value="${esc(a.note)}" style="width:100%" aria-label="Note"><div class="by">${a.by?'By '+esc(a.by):''}${a.code||a.note||a.min||a.exc||a.doc?` <button class="btn ghost sm" data-act="clrAtt" title="Wipe the code, minutes, excused, Dr note and note">Clear</button>`:''}</div></div>
       <div class="c7 st" data-st ${pendFor('att',a.date+'|'+a.name)?'title="Waiting for Dave or Erik to approve"':''}>${pendFor('att',a.date+'|'+a.name)?'⏳':''}</div>
     </div>`};
   let list='';
@@ -90,10 +92,10 @@ function rAtt(){
   else if(view.sort!=='start')list=rows.map(row).join('');
   else{const grp={};rows.forEach(a=>{const k=String(a.p.start||'');(grp[k]=grp[k]||[]).push(a)});
     list=Object.keys(grp).sort((x,y)=>mins(x)-mins(y)).map(k=>{const g=grp[k],night=g.some(a=>isNight(a.p)),inN=g.filter(a=>['Routed','Late','Training'].includes(a.code)).length,todo=g.filter(a=>!a.code).length,open=!view.col.has(k);
-      const lbl=night?`Shuttle · ${pd(prevDay(d)).toLocaleDateString('en-US',{weekday:'short'})} night`:(k||'No start time');
+      const lbl=night?`Shuttle · ${pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'short'})} night ${esc(nightDay(d).replace(/\/\d{4}$/,''))}`:(k||'No start time');
       return `<button class="asec" data-sec="${esc(k)}" aria-expanded="${open}"><span class="t">${esc(lbl)}</span><span class="c">${inN} of ${g.length} in</span>${todo?`<span class="stodo">${todo} need a code</span>`:'<span class="done">Done</span>'}<span class="chev">▾</span></button>${open?g.map(row).join(''):''}`}).join('')}
   if(dt<archCut()&&!S.archLoaded)loadArchive();
-  const lockedDay=attLocked(d)||attLocked(prevDay(d));
+  const lockedDay=attLocked(d)||attLocked(nightDay(d));
   return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}${fLabel()?' · '+esc(fLabel()):''}</p>
   ${apprCard()}${lockedDay?`<div class="mwarn">This day is closed (it locks at ${(S.lists.due||10)%12||12} ${(S.lists.due||10)>=12?'PM':'AM'} the next day). Changes you make here go to Dave or Erik for approval. Rows marked ⏳ are waiting.</div>`:''}${dt<archCut()&&!S.archLoaded?'<div class="mwarn">Loading older attendance…</div>':''}
   <div class="bar">

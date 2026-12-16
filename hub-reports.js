@@ -43,12 +43,12 @@ async function copyEmail(){
   const HERE=['Routed','Late'], IN=['Routed','Available','Training'];
   const isTr=a=>a.code==='Training'||(/trainee/i.test(a.p.position||'')&&['Routed','Available'].includes(a.code));
   const plan=sc=>{if(!sc.n){const pp=R.res&&R.res.plan&&R.res.plan[view.date],v=pp&&pp[sc.g]&&pp[sc.g][normTime(sc.start)];if(v)return v}
-    const d=sc.n?prevDay(view.date):view.date,day=R.res&&R.res.map[d];if(!day)return null;const n=day.filter(x=>tabGroup(x.tab)===sc.g&&(()=>{const t=normTime(x.val);if(!t)return false;return sc.n?isNight({start:t}):mins(t)===mins(sc.start)})()).length;return n||null};let noRes=false;
+    const d=sc.n?nightDay(view.date):view.date,day=R.res&&R.res.map[d];if(!day)return null;const n=day.filter(x=>tabGroup(x.tab)===sc.g&&(()=>{const t=normTime(x.val);if(!t)return false;return sc.n?isNight({start:t}):mins(t)===mins(sc.start)})()).length;return n||null};let noRes=false;
   const multi=view.show==='All', gOrd=['FDC','DFS','ProHub'];
   const secs={};base.forEach(a=>{const n=isNight(a.p),k=(multi?(a.p.group||''):'')+'|'+(n?'night':String(a.p.start||''));
     (secs[k]=secs[k]||{g:a.p.group||'',n,start:a.p.start||'',rows:[]}).rows.push(a)});
   const list=Object.values(secs).sort((x,y)=>(multi?((gOrd.indexOf(x.g)+9)%9)-((gOrd.indexOf(y.g)+9)%9):0)||(y.n-x.n)||(mins(x.start)-mins(y.start)));
-  const wd=pd(prevDay(view.date)).toLocaleDateString('en-US',{weekday:'short'});
+  const wd=pd(nightDay(view.date)).toLocaleDateString('en-US',{weekday:'short'});
   const td='padding:5px 10px;border:1px solid #D5D1CA;font:13px Calibri,Arial,sans-serif;';
   const th=td+'background:#FFB81C;color:#2B2B2B;font-weight:bold;border-bottom:2px solid #2B2B2B;text-align:left;';
   const thg=td+'background:#DCEFE0;color:#2B2B2B;font-weight:bold;border-bottom:2px solid #2B2B2B;text-align:left;';

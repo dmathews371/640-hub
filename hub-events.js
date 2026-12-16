@@ -36,6 +36,9 @@ document.addEventListener('click',e=>{
   else if(t.dataset.issue){openDim(issueForm(S.issues.find(x=>x.row===+t.dataset.issue)))}
   else if(t.dataset.clearrev){const p=S.people.find(x=>x.row===+t.dataset.clearrev);p.review='';write([{range:`People!AA${p.row}`,values:[['']]}]).then(()=>toast('Marked reviewed: '+p.name)).catch(er=>toast('Not saved: '+er.message));render()}
   else if(t.dataset.look){view.who=t.dataset.look;view.tab='lookup';render();window.scrollTo(0,0)}
+  else if(t.dataset.act==='clrAtt'){const row=t.closest('.arow'),a=row&&S.att.find(x=>x.row===+row.dataset.row);if(!a)return;
+    if(a.note&&!confirm(`Clear ${a.name}'s ${a.code||'entry'} and the note "${a.note}"?`))return;
+    a.code='';a.min='';a.exc=false;a.doc=false;a.note='';saveAtt(a.row);render()}
   else {const a=t.dataset.act;
     if(a==='signin')signIn(); else if(a==='reload')loadAll(); else if(a==='closeDim')closeDim(); else if(a==='fToggle'){document.querySelector('header').classList.toggle('fopen')} else if(a==='xmenu'){t.closest('.xmenu').classList.toggle('open')} else if(a==='doCopyMail')doCopyMail(); else if(a==='lkAll'){view.lkAll=!view.lkAll;render()} else if(a==='lkAddDay'){const v=document.getElementById('lkDate').value;if(!v)return toast('Pick a date first');openWkc(view.who+'|'+fromIso(v))} else if(a==='lkIssue'){openDim(issueForm({name:view.who}))} else if(a==='saveWkc')saveWkc();
     else if(a==='newPerson'){incAdding=0;openDim(personForm({}))} else if(a==='savePerson')savePerson(+t.dataset.prow||0);

@@ -42,7 +42,11 @@ function checkVersion(){
     if(!t.includes("'"+VERSION+"'")&&!document.getElementById('upd')){
       document.body.insertAdjacentHTML('afterbegin','<div id="upd" class="upd">A newer version of the hub is ready. <button class="btn" onclick="location.replace(location.pathname+\'?v=\'+Date.now())">Reload now</button></div>')}}).catch(()=>{});
 }
-setInterval(()=>{if(!document.hidden)checkVersion()},10*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();if(token&&tokenClient&&Date.now()-tokenAt>45*60*1000)freshToken()}});
+setInterval(()=>{if(!document.hidden)checkVersion()},10*60*1000);
+/* Pages left open: roll to the new day after midnight, and switch shuttles to tonight at 9 PM */
+let _dayKey=todayStr()+'|'+(new Date().getHours()>=21);
+setInterval(()=>{const k=todayStr()+'|'+(new Date().getHours()>=21);if(k===_dayKey)return;const was=_dayKey.split('|')[0];_dayKey=k;
+  if(view.date===was)view.date=todayStr();const f=document.activeElement;if(f&&/INPUT|SELECT|TEXTAREA/.test(f.tagName))return;if(typeof render==='function'&&S.lists)render()},60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();if(token&&tokenClient&&Date.now()-tokenAt>45*60*1000)freshToken()}});
 setInterval(()=>{if(token&&tokenClient&&!document.hidden&&Date.now()-tokenAt>45*60*1000)freshToken()},5*60*1000);
 function initAuth(){
   if(PREVIEW){me='preview';loadPreview();return}
