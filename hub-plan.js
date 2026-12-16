@@ -164,6 +164,7 @@ function rPlan(){
   if(PL.state!=='ok'&&PL.state!=='err'){if(PL.state!=='loading')setTimeout(planLoad,0);return '<h1>Weekly Plan · Dallas 640</h1><p class="sub">Loading the plan…</p>'}
   if(isAdmin()&&!PREVIEW&&gmailOn()&&!PL.busy&&!PL.tried){PL.tried=true;let last=0;try{last=+localStorage.getItem('planChecked')||0}catch(e){}if(Date.now()-last>6*3600e3)setTimeout(()=>planPull(false),300)}
   const plans=planList();if(!PL.plan||!plans.includes(PL.plan))PL.plan=plans[0]||'';
+  const unseen=isAdmin()&&plans[0]&&mySeen()!==plans[0]?mySeen():null;if(isAdmin()&&plans[0]&&PL.plan===plans[0])setTimeout(()=>planMarkSeen(plans[0]),1500);
   const admin=isAdmin()?`${gmailOn()?`<button class="btn ghost sm" data-pl="pull" ${PL.busy?'disabled':''}>${PL.busy?esc(PL.busy):'Check Gmail now'}</button>`:''}<label class="btn ghost sm" style="cursor:pointer">Load plan file<input type="file" accept=".xlsb,.eml" data-pl="file" hidden></label>`:'';
   if(!PL.plan)return `<h1>Weekly Plan · Dallas 640</h1><p class="sub">THD's truck plan for the next 4 weeks.</p><div class="bar">${admin}</div><div class="card empty" style="padding:24px">${PL.err?esc(PL.err):'No plan saved yet. It shows up here after THD\'s Tuesday plan email comes in.'}</div>`;
   const W=planWeeks(PL.plan),r0=planRows(PL.plan)[0]||{},g=PL.g,show=x=>!g||!x||x===g;
@@ -173,6 +174,7 @@ function rPlan(){
   const w=W.find(x=>x.mon===PL.wk),R=PL.res[PL.wk],later=W.filter(x=>pd(x.mon)>pd(PL.wk)&&PL.res[x.mon]===null).map(x=>({w:x,has:false,prev:W[W.indexOf(x)-1]}));
   const chk=planChecks(w,R,later).filter(c=>show(c.g)),bad=chk.filter(c=>c.st==='bad'),okc=chk.filter(c=>c.st==='ok'||c.st==='info'),rest=chk.filter(c=>c.st==='bad'||c.st==='wait');
   const ch=planChanges(W).filter(c=>show(c.g));
+  if(unseen&&planList().includes(unseen)&&PL.plan===plans[0]){const df=planDiff(unseen,PL.plan).filter(c=>show(c.g));ch.unshift({bad:df.some(x=>x.bad),h:df.length?`<b>Since you last looked (${esc(unseen)} plan):</b> ${df.map(x=>esc(x.t)).join(' · ')}`:`<b>Since you last looked (${esc(unseen)} plan):</b> no truck, route or Saturday changes.`})}
   if(R&&!R.err&&bad.length)ch.push({bad:true,h:`<b>Resource sheet</b>: ${bad.length} thing${bad.length>1?'s':''} to fix for ${fwLabel(w.fw)} (below).`});
   const head=`<h1>Weekly Plan · Dallas 640</h1><p class="sub">THD's truck plan for the next 4 weeks, from the ${esc(PL.plan)} FLAT plan${r0.got?' received '+esc(r0.got):''}.</p>
   <div class="bar">${plans.slice(0,6).map((p,i)=>`<button class="chip ${p===PL.plan?'on':''}" data-plp="${esc(p)}">${esc(p)} plan${i===0?' · latest':''}</button>`).join('')}<span class="sp"></span>
@@ -256,3 +258,20 @@ function planSampleRes(mon){const m=pd(mon),now=plMonday(new Date());if(m-now>8*
   const fdc={fc:[30,30,30,30,0,22],act:[0,0,0,0,0,0],under:[-30,-30,-30,-30,0,-22],note:'21 / 11 / 11(8 Flat / 3 Box)',drivers:[drv('Driver, Sample A','5824','47ft','FDC/RELAY INCLUDED'),drv('Driver, Sample B','5824','47ft','FDC/RELAY INCLUDED'),drv('Driver, Sample C','5824','47ft','FDC/RELAY INCLUDED'),drv('Both, Sample X','5824','36ft','FDC/RELAY INCLUDED'),drv('Shuttle, Sample S','5824','36ft','SHUTTLE')]};
   const dfs={fc:[26,26,26,26,0,20],act:[0,0,0,0,0,0],under:[-26,-26,-26,-26,0,-20],note:'',drivers:[drv('Store, Sample 529','529','36ft',''),drv('Store, Sample 542','542','22ft',''),drv('Blank, Sample N','','36ft',''),drv('Both, Sample X','6502','36ft','')]};
   return {title:'RESOURCES (sample)',id:'',changed:new Date().toISOString(),fdc,dfs}}
+/* --- "since you looked": which plan Dave and Erik each last opened, kept in Settings so it follows them across devices --- */
+function planSeen(){try{return JSON.parse((S.cfg&&S.cfg['plan reviewed'])||'{}')}catch(e){return {}}}
+const mySeen=()=>planSeen()[String(me||'').toLowerCase()]||'';
+async function planMarkSeen(plan){if(PREVIEW||!isAdmin()||!plan||mySeen()===plan||PL.marking)return;PL.marking=1;
+  try{const [rows]=await batchGet(['Settings!A2:B20']);const cur=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='plan reviewed');
+    let o={};try{o=JSON.parse(cur>=0?(rows[cur][1]||'{}'):'{}')}catch(e){}o[String(me).toLowerCase()]=plan;const v=JSON.stringify(o);
+    let ix=cur;if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
+    await write([cur<0?{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Plan reviewed',v]]}:{range:`Settings!B${ix+2}`,values:[[v]]}],{log:false});S.cfg['plan reviewed']=v;
+    const c=document.getElementById('tdCt');if(c)c.textContent=tdCount()||''}catch(e){}PL.marking=0}
+/* what changed between the plan you last opened and the latest one, week by week */
+function planDiff(oldP,newP){const A=planWeeks(oldP),B=planWeeks(newP),out=[];
+  B.forEach(b=>{const a=A.find(x=>x.fw===b.fw);if(!a)return;['FDC','DFS'].forEach(g=>{const x=a[g],y=b[g];if(!x||!y)return;
+    [['trucks','trucks'],['routes','routes'],['satTrucks','Saturday trucks']].forEach(([k,l])=>{const p=plNum(x[k]),q=plNum(y[k]);if(p!==q)out.push({g,bad:q<p||k==='satTrucks'&&q>p,t:`${fwLabel(b.fw)} ${g} ${l}: ${p} → ${q}`})});
+    const s0=plStores(x.satStores),s1=plStores(y.satStores),on=s1.filter(s=>!s0.includes(s)),off=s0.filter(s=>!s1.includes(s));
+    if(on.length)out.push({g,bad:true,t:`${fwLabel(b.fw)} ${g} Saturday stores added: ${on.join(', ')}`});if(off.length)out.push({g,t:`${fwLabel(b.fw)} ${g} Saturday stores dropped: ${off.join(', ')}`})})});
+  B.filter(b=>!A.some(x=>x.fw===b.fw)).forEach(b=>out.push({t:`${fwLabel(b.fw)} is new in this plan: FDC ${plNum((b.FDC||{}).trucks)||'—'} trucks, DFS ${plNum((b.DFS||{}).trucks)||'—'} trucks`}));
+  return out}
