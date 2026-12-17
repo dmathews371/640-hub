@@ -32,6 +32,10 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
       items:show.map(r=>({b:'Unit '+r['Unit #'],m:`Down ${dd(r['Date Down'])} day${dd(r['Date Down'])===1?'':'s'}${r['Repair Category']?' · '+r['Repair Category']:''}${r['Repair Status']?' · '+r['Repair Status']:''}${pd(r['ETC Date'])?' · ETC '+r['ETC Date']:' · no ETC'}${pend(r)?' · waiting on THD':''}`,go:['tab','thd']})),note:`${hot.length} down more than 2 days · ${all.length} down in all`})}
   else if(T.trkErr)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:'?',items:[],wait:'Loves tracker: '+T.trkErr});
   else if(TD.busy.eq)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:'…',items:[],wait:'Loading the Loves tracker…'});
+  /* trailers swapped off on Routing (last 7 days) */
+  {const sw=rcSwaps();if(sw.L.length){const rep=Object.keys(sw.n).filter(k=>sw.n[k]>1);
+    L.push({k:'swap',t:'Equipment: trailers swapped off',n:sw.L.length,bad:rep.length>0,go:['tab','routes','Open Routing'],note:rep.length?`${rep.length} trailer${rep.length===1?'':'s'} swapped off more than once this week`:'Last 7 days, from Change on Routing',
+      items:sw.L.map(c=>({b:'Trailer '+c.thd+(sw.n[c.thd]>1?' (×'+sw.n[c.thd]+')':''),m:`Swapped off ${c.route?shortRoute(c.route):c.rid} on ${c.date}${c.why?' · '+c.why:''} · now ${c.trailer} · ${c.by} ${c.at}`,go:['tab','routes']}))})}}
   /* THD reports */
   if(new Date().getHours()>=11){const c={...thdCache(),...(T.msgs||{})},t0=new Date().setHours(0,0,0,0);
     if(!Object.values(c).some(v=>v&&v.kind==='dlm'&&+(v.at||v.ts||0)>=t0))L.push({k:'thd',t:'THD reports',n:1,go:['tab','thd','Open THD FDC Call'],items:[{b:'Driver Level Metrics',m:"Today's report isn't loaded yet (usually ~9:50 AM). Opening THD FDC Call checks Gmail.",go:['tab','thd']}]})}
@@ -73,6 +77,7 @@ function tdRedraw(){const b=document.getElementById('tdBox');if(b)b.innerHTML=td
 function tdOpen(){if(!isAdmin())return;closeDim();openDim(`<div class="dim" data-tdbg="1"><div class="tdbox" id="tdBox">${tdBody()}</div></div>`);tdFetch()}
 /* the slower sources load in the background and the popup redraws as each arrives */
 function tdFetch(){if(PREVIEW)return;
+  if(!TR.rows&&!TD.busy.tr){TD.busy.tr=1;trLoad().finally(()=>{TD.busy.tr=0;tdRedraw()})}
   if(!R.res&&!TD.busy.res&&R.resState!=='needDrive'&&R.resState!=='loading'){TD.busy.res=1;loadRes().catch(()=>{}).finally(()=>{TD.busy.res=0;tdRedraw()})}
   if(!T.trk&&!T.trkErr&&!TD.busy.eq){TD.busy.eq=1;thdTracker().catch(()=>{}).finally(()=>{TD.busy.eq=0;tdRedraw()})}
   if(!ST.loaded&&!ST.busy&&!ST.err){stLoad().finally(()=>tdRedraw())}

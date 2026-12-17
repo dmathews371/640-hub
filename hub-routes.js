@@ -205,11 +205,12 @@ function rRoutes(){
   const slots={};drivers.forEach(x=>(slots[slot(x)]=slots[slot(x)]||[]).push(x));
   const keys=Object.keys(slots).sort((a,b)=>(a==='Relays')-(b==='Relays')||mins(a)-mins(b));
   const nBad=drivers.filter(x=>x.flags.some(f=>f[0]==='bad')).length,nWarn=drivers.filter(x=>x.flags.length&&!x.flags.some(f=>f[0]==='bad')).length,nExp=notRouted.filter(x=>x.expected).length;
-  const row=x=>`<tr class="${x.flags.some(f=>f[0]==='bad')?'rbad':x.flags.length?'rwarn':''}"><td><b>${x.p?`<span class="lnk" data-look="${esc(x.p.name)}">${esc(x.name)}</span>`:esc(x.name)}</b><div class="sub" style="margin:0">${esc(x.p?[x.p.group,x.p.position].join(' · '):'')}</div></td>
+  const row=x=>`<tr class="${x.flags.some(f=>f[0]==='bad')||rcCheck(x).includes('tag bad')?'rbad':x.flags.length?'rwarn':''}"><td><b>${x.p?`<span class="lnk" data-look="${esc(x.p.name)}">${esc(x.name)}</span>`:esc(x.name)}</b><div class="sub" style="margin:0">${esc(x.p?[x.p.group,x.p.position].join(' · '):'')}</div></td>
     <td>${x.routes.map(r=>`<div>${esc(r.src==='CSV'?shortRoute(r.truck)||r.id:(isRelay(r)?'Relay':'Route'))}${r.src==='CSV'&&r.stops!=null?` <span class="sub" style="margin:0">· ${r.stops} stop${r.stops===1?'':'s'}</span>`:''}${trOn(R.date,r.id)}</div>`).join('')}</td>
     <td>${esc(x.when)}</td><td>${x.att?`<span class="tag ${CODECLS[x.att]||''}">${esc(x.att)}</span>`:'<span class="sub" style="margin:0">—</span>'}</td>
     <td>${R.res?esc(x.res||'—'):'<span class="sub" style="margin:0">—</span>'}</td>
-    <td>${x.flags.map(f=>`<span class="tag ${f[0]}">${esc(f[1])}</span>`).join(' ')||'<span class="tag ok">OK</span>'}</td></tr>`;
+    <td>${x.flags.map(f=>`<span class="tag ${f[0]}">${esc(f[1])}</span>`).join(' ')||'<span class="tag ok">OK</span>'}${rcCheck(x)}</td>
+    <td style="white-space:nowrap">${x.routes.filter(r=>r.id).map(r=>`<div><button class="btn ghost sm" data-rc="${esc(r.id)}">Change${x.routes.length>1?' '+esc(shortRoute(r.truck)):''}</button></div>`).join('')}</td></tr>`;
   return head+chips+dayBar()+gm+trc+drop+link+rPosRow(allDrivers.map(x=>x.p).concat(ck.notRouted.map(x=>x.p)))+`
   <div class="summary">
     <div class="stat"><div class="k">Routes for</div><div class="v" style="font-size:20px">${esc(dt?dt.toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}):R.date)}</div></div>
@@ -219,7 +220,7 @@ function rRoutes(){
     <div class="stat"><div class="k">To look at</div><div class="v">${nWarn}</div></div></div>
   <p class="sub">From: ${esc(R.files.join(' · '))} <button class="btn ghost sm" data-act="clearRoutes">Clear</button></p>
   ${keys.map(k=>`<h2 class="slot">${esc(k==='Relays'?'Relays (relay stop time)':k)} <span>${slots[k].length} driver${slots[k].length===1?'':'s'}</span></h2>
-  <div class="card scroll"><table class="t rt"><thead><tr><th>Driver</th><th>Route</th><th>Time</th><th>Attendance</th><th>Resource sheet</th><th>Check</th></tr></thead><tbody>
+  <div class="card scroll"><table class="t rt"><thead><tr><th>Driver</th><th>Route</th><th>Time</th><th>Attendance</th><th>Resource sheet</th><th>Check</th><th></th></tr></thead><tbody>
   ${slots[k].sort((a,b)=>(b.flags.length>0)-(a.flags.length>0)||a.name.localeCompare(b.name)).map(row).join('')}</tbody></table></div>`).join('')}
   <h2 class="slot">Not routed <span>${notRouted.length}${R.res?` · ${nExp} expected on the resource sheet`:''}</span></h2>
   <p class="sub">Active ${esc([...groups].join(' / '))} people with no route. Shuttles, ADL and ProHub are left out.</p>

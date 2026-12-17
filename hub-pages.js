@@ -410,7 +410,7 @@ async function setCfg(key,val){const [rows]=await batchGet(['Settings!A2:B20']);
   await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}]);S.cfg[key.toLowerCase()]=val}
 /* sheet tab locks that follow page access */
 const ROSTER_PG=['att','people','lookup','issues','points','pay'];
-const TAB_LOCKS=[['Attendance',ROSTER_PG],['Attendance Archive',ROSTER_PG],['Approvals',ROSTER_PG],['People',ROSTER_PG],['Driver Issues',ROSTER_PG],['Incoming',ROSTER_PG],['Routes',['routes']],['Trailers',['routes']],['THD Notes',['thd']]];
+const TAB_LOCKS=[['Attendance',ROSTER_PG],['Attendance Archive',ROSTER_PG],['Approvals',ROSTER_PG],['People',ROSTER_PG],['Driver Issues',ROSTER_PG],['Incoming',ROSTER_PG],['Routes',['routes']],['Trailers',['routes']],['Route changes',['routes']],['THD Notes',['thd']]];
 async function syncLocks(){if(PREVIEW)return 'preview';if(!ACC.list)return 'nolist';
   const adm=admins(),users=ACC.list.filter(x=>x.role!=='owner'&&x.emailAddress).map(x=>String(x.emailAddress).toLowerCase());
   const pg=em=>adm.includes(em)?[...PAGES.map(x=>x[0]).filter(k=>k!=='thd'),...(pagesFor(em).includes('thd')?['thd']:[])]:pagesFor(em);

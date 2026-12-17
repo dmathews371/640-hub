@@ -3,9 +3,11 @@
    date, route ID, driver (matched through tonight's routes, by route ID), THD's label, trailer, spot, bird box, coffin, cancelled.
    Saved to the "Trailers" tab so anyone can answer "who had trailer X". ===== */
 const TR={rows:null,busy:false,last:0,err:'',q:''};
-const TR_COLS=11; // A Date, B Route ID, C Driver, D THD label, E Turn, F Trailer, G Spot, H Bird box, I Coffin, J Note, K Gmail id
+const RC={rows:[]}; // 'Route changes' tab: covers and trailer swaps entered by managers on Routing
+const TR_COLS=11;
+const RC_COLS=13; // A Date, B Route ID, C Route, D Turn, E Routed driver, F Driver who ran it, G Not in People, H THD trailer, I Trailer used, J Why, K Note, L By, M At // A Date, B Route ID, C Driver, D THD label, E Turn, F Trailer, G Spot, H Bird box, I Coffin, J Note, K Gmail id
 async function trLoad(force){if(PREVIEW){TR.rows=TR.rows||[];return}if(TR.rows&&!force)return;
-  try{const [v]=await batchGet(['Trailers!A2:K']);TR.rows=(v||[]).map((r,i)=>({row:i+2,date:String(r[0]||''),rid:String(r[1]||''),name:r[2]||'',label:r[3]||'',turn:+r[4]||1,trailer:String(r[5]||''),spot:String(r[6]||''),bird:String(r[7]||''),coffin:String(r[8]||''),note:r[9]||'',mid:String(r[10]||'')})).filter(x=>x.date)}
+  try{const [v,c]=await batchGet(['Trailers!A2:K',"'Route changes'!A2:M"]);RC.rows=(c||[]).map((r,i)=>({row:i+2,date:String(r[0]||''),rid:String(r[1]||''),route:r[2]||'',turn:String(r[3]||'Both'),orig:r[4]||'',driver:r[5]||'',typed:/yes/i.test(r[6]||''),thd:String(r[7]||''),trailer:String(r[8]||''),why:r[9]||'',note:r[10]||'',by:r[11]||'',at:r[12]||''})).filter(x=>x.date&&x.rid);TR.rows=(v||[]).map((r,i)=>({row:i+2,date:String(r[0]||''),rid:String(r[1]||''),name:r[2]||'',label:r[3]||'',turn:+r[4]||1,trailer:String(r[5]||''),spot:String(r[6]||''),bird:String(r[7]||''),coffin:String(r[8]||''),note:r[9]||'',mid:String(r[10]||'')})).filter(x=>x.date)}
   catch(e){TR.rows=[];TR.err=e.message}}
 /* who drove a route: by route ID in the routes the hub saved, then by the name THD typed */
 function trWho(rid,label){for(const h of Object.values(R.hist||{}).concat(R.routes&&R.routes.length?[{routes:R.routes}]:[])){const r=(h.routes||[]).find(x=>String(x.id)===String(rid));if(r){const p=byKey(r.key)||byName(r.name);return p?p.name:r.name}}
@@ -40,7 +42,18 @@ async function trPull(loud){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;T
 /* ---- views ---- */
 /* rows saved before that day's routes were in the hub have no driver: try again now */
 const trName=x=>x.name||(x._n!==undefined?x._n:(x._n=trWho(x.rid,x.label)));
-function trFor(name,days){if(!TR.rows)return [];const cut=new Date();cut.setDate(cut.getDate()-(days||99999));return TR.rows.filter(x=>trName(x)===name&&pd(x.date)>=cut&&x.trailer).sort((a,b)=>pd(b.date)-pd(a.date)||a.turn-b.turn)}
+/* the last change entered for that route, day and turn wins */
+function rcFor(date,rid,turn){let hit=null;RC.rows.forEach(c=>{if(c.date===date&&c.rid===String(rid)&&(c.turn==='Both'||+c.turn===+turn))hit=c});return hit}
+/* THD's rows plus a change entered on a route THD's sheet doesn't have yet, each with the driver and trailer after changes */
+function trAll(){const out=(TR.rows||[]).map(x=>{const c=rcFor(x.date,x.rid,x.turn),thdName=trName(x);
+    return {...x,thdName,thdTrailer:x.trailer,name:c&&c.driver||thdName,trailer:c&&c.trailer||x.trailer,chg:c,cover:!!(c&&c.driver&&c.driver!==(c.orig||thdName)),swap:!!(c&&c.trailer&&x.trailer&&c.trailer!==x.trailer)}});
+  const have=new Set((TR.rows||[]).map(x=>x.date+'|'+x.rid));
+  RC.rows.forEach(c=>{const k=c.date+'|'+c.rid;if(have.has(k)||!c.trailer)return;const turn=c.turn==='Both'?1:+c.turn;
+    if(out.some(o=>o.virt&&o.date===c.date&&o.rid===c.rid&&o.turn===turn)){const o=out.find(o=>o.virt&&o.date===c.date&&o.rid===c.rid&&o.turn===turn);Object.assign(o,{name:c.driver,trailer:c.trailer,chg:c});return}
+    out.push({virt:true,date:c.date,rid:c.rid,label:c.route,turn,thdName:c.orig,thdTrailer:c.thd,name:c.driver||c.orig,trailer:c.trailer,spot:'',bird:'',coffin:'',note:'',chg:c,cover:!!(c.driver&&c.driver!==c.orig),swap:!!(c.thd&&c.trailer!==c.thd)})});
+  return out}
+function trFor(name,days){if(!TR.rows)return [];const cut=new Date();cut.setDate(cut.getDate()-(days||99999));return trAll().filter(x=>x.name===name&&pd(x.date)>=cut&&x.trailer).sort((a,b)=>pd(b.date)-pd(a.date)||a.turn-b.turn)}
+const rcTag=x=>(x.swap?` <span class="tag warn" title="THD's sheet had ${esc(x.thdTrailer)}">Swapped from ${esc(x.thdTrailer)}${x.chg.why?' · '+esc(x.chg.why):''}</span>`:'')+(x.cover?` <span class="tag warn">Covered for ${esc(x.thdName||x.chg.orig)}</span>`:'');
 function lkTabs(name){const n=TR.rows?trFor(name).length:'';const on=view.lkt==='trl';
   return `<div class="subtabs" role="tablist" style="margin:4px 0 12px"><button role="tab" class="${on?'':'on'}" aria-selected="${!on}" data-lkt="">Details</button><button role="tab" class="${on?'on':''}" aria-selected="${on}" data-lkt="trl">Trailers${n?` <span class="fct">${n}</span>`:''}</button></div>`}
 function trCard(name){if(!TR.rows){trLoad().then(()=>{if(view.tab==='lookup')render()});return '<div class="empty">Loading trailers…</div>'}
@@ -48,16 +61,16 @@ function trCard(name){if(!TR.rows){trLoad().then(()=>{if(view.tab==='lookup')ren
   return `<section class="card blk"><h3>Trailers</h3><p class="sub" style="margin:0 0 8px">From THD's morning check-in sheet. Changes made later in the system (rescues, turn 2s, trailer swaps) may not show here.</p>
   <div class="bar"><div class="seg" role="group" aria-label="Range">${[[30,'Last 30 days'],[90,'Last 90 days'],['all','All']].map(([k,t])=>`<button class="btn ${rng===k?'dark':'ghost'} sm" data-trr="${k}">${t}</button>`).join(' ')}</div><span class="sub" style="margin:0">${L.length} of ${tot}</span></div>
   ${L.length?`<div class="scroll" style="max-height:520px"><table class="t sticky"><thead><tr><th>Date</th><th>Route</th><th>Turn</th><th>Trailer</th><th>Spot</th><th>Bird box</th><th>Coffin</th></tr></thead><tbody>
-  ${L.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.label||x.rid)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b></td><td>${esc(x.spot)}</td><td>${esc(x.bird)}</td><td>${esc(x.coffin)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub" style="margin:0">None on THD\'s check-in sheet for this range.</p>'}</section>`}
+  ${L.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.label||x.rid)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b>${rcTag(x)}</td><td>${esc(x.spot)}</td><td>${esc(x.bird)}</td><td>${esc(x.coffin)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub" style="margin:0">None on THD\'s check-in sheet for this range.</p>'}</section>`}
 function trRoutesCard(){if(!TR.rows){trLoad().then(()=>{if(view.tab==='routes')render()});return ''}
   if(mailOn()&&!PREVIEW&&!TR.busy&&Date.now()-TR.last>15*60000)setTimeout(()=>trPull(false),0);
-  const q=TR.q.trim(),hits=q?TR.rows.filter(x=>x.trailer&&x.trailer.includes(q)).sort((a,b)=>pd(b.date)-pd(a.date)).slice(0,40):[];
-  const d=rDate(),day=TR.rows.filter(x=>x.date===d),nd=TR.rows.length?TR.rows.map(x=>x.date).sort((a,b)=>pd(b)-pd(a))[0]:'';
+  const q=TR.q.trim(),hits=q?trAll().filter(x=>x.trailer&&x.trailer.includes(q)).sort((a,b)=>pd(b.date)-pd(a.date)).slice(0,40):[];
+  const d=rDate(),day=trAll().filter(x=>x.date===d),nd=TR.rows.length?TR.rows.map(x=>x.date).sort((a,b)=>pd(b)-pd(a))[0]:'';
   return `<section class="card blk"><h3>Trailers (THD check-in)</h3><p class="sub" style="margin:0 0 8px">From THD's morning check-in sheet. Changes made later in the system (rescues, turn 2s, trailer swaps) may not show here.</p>
   <div class="bar"><input class="in" id="trQ" placeholder="Who had trailer… (type a number)" value="${esc(TR.q)}" style="max-width:260px"><span class="sub" style="margin:0">${TR.rows.length?`Latest check-in sheet: ${esc(nd)}`:'No check-in sheets read yet.'}</span><span class="spacer" style="flex:1"></span>${mailOn()?`<button class="btn ghost sm" data-tr="pull">${TR.busy?'Checking…':'Check now'}</button>`:''}${mailOn()&&isAdmin()?(TR.bf?`<span class="sub" style="margin:0">${esc(TR.bf)}</span>`:`<button class="btn ghost sm" data-tr="bf" title="Only Dave and Erik see this">Fill in past days</button>`):''}</div>
-  ${q?(hits.length?`<table class="t"><thead><tr><th>Date</th><th>Driver</th><th>Route</th><th>Turn</th><th>Trailer</th></tr></thead><tbody>${hits.map(x=>`<tr><td>${esc(x.date)}</td><td>${trName(x)?`<button class="lnk" data-look="${esc(trName(x))}"><b>${esc(trName(x))}</b></button>`:'<span class="sub" style="margin:0">not matched</span>'}</td><td>${esc(x.label||x.rid)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b></td></tr>`).join('')}</tbody></table>`:'<p class="sub" style="margin:0">No matches.</p>')
+  ${q?(hits.length?`<table class="t"><thead><tr><th>Date</th><th>Driver</th><th>Route</th><th>Turn</th><th>Trailer</th></tr></thead><tbody>${hits.map(x=>`<tr><td>${esc(x.date)}</td><td>${x.name?`<button class="lnk" data-look="${esc(x.name)}"><b>${esc(x.name)}</b></button>`:'<span class="sub" style="margin:0">not matched</span>'}</td><td>${esc(x.label||x.rid)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b>${rcTag(x)}</td></tr>`).join('')}</tbody></table>`:'<p class="sub" style="margin:0">No matches.</p>')
    :day.length?`<details><summary>${esc(d)}: ${day.filter(x=>x.trailer).length} trailers on ${new Set(day.map(x=>x.rid)).size} routes${day.some(x=>x.note)?` · ${day.filter(x=>x.note).length} cancelled`:''}</summary><table class="t"><thead><tr><th>Driver</th><th>Route</th><th>Turn</th><th>Trailer</th><th>Bird box</th><th>Coffin</th><th></th></tr></thead><tbody>
-   ${day.sort((a,b)=>String(trName(a)||a.label).localeCompare(String(trName(b)||b.label))||a.turn-b.turn).map(x=>`<tr><td>${esc(trName(x)||'—')}</td><td>${esc(x.label)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b></td><td>${esc(x.bird)}</td><td>${esc(x.coffin)}</td><td>${x.note?`<span class="tag warn">${esc(x.note)}</span>`:''}</td></tr>`).join('')}</tbody></table></details>`:''}</section>`}
+   ${day.sort((a,b)=>String(a.name||a.label).localeCompare(String(b.name||b.label))||a.turn-b.turn).map(x=>`<tr><td>${esc(x.name||'—')}</td><td>${esc(x.label)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b>${rcTag(x)}</td><td>${esc(x.bird)}</td><td>${esc(x.coffin)}</td><td>${x.note?`<span class="tag warn">${esc(x.note)}</span>`:''}</td></tr>`).join('')}</tbody></table></details>`:''}</section>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b||b.dataset.tr==='bf')return;e.stopPropagation();if(b.dataset.tr==='pull'){trPull(true).then(render);render()}},true);
 document.addEventListener('input',e=>{if(e.target.id!=='trQ')return;TR.q=e.target.value;clearTimeout(TR.t);TR.t=setTimeout(()=>{const pos=e.target.selectionStart;render();const i=document.getElementById('trQ');if(i){i.focus();i.setSelectionRange(pos,pos)}},250)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-lkt],[data-trr]');if(!b)return;e.stopPropagation();
@@ -83,6 +96,76 @@ async function trBackfill(){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;T
     await trLoad(true);TR.bf='';toast(days.length?`Filled in ${days.length} past days`:'Past days were already filled in')}
   catch(e){TR.bf='';toast('Fill in past days: '+e.message)}TR.busy=false;render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tr="bf"]');if(!b)return;e.stopPropagation();trBackfill()},true);
-/* trailer(s) for one route on one day, shown on the Routing list once that day's check-in sheet is in */
-function trOn(date,rid){if(!TR.rows||!rid)return '';const L=TR.rows.filter(x=>x.date===date&&x.rid===String(rid)).sort((a,b)=>a.turn-b.turn);if(!L.length)return '';
-  const two=L.length>1;return L.map(x=>x.note?' <span class="tag warn">Cancelled</span>':` <span class="tag" title="From THD's check-in sheet">${two?'T'+x.turn+' ':''}Trailer ${esc(x.trailer)}</span>`).join('')}
+/* trailer(s) and changes for one route on one day, shown on the Routing list */
+function trOn(date,rid){if(!TR.rows||!rid)return '';const L=trAll().filter(x=>x.date===date&&x.rid===String(rid)).sort((a,b)=>a.turn-b.turn);
+  const lone=!L.length?rcFor(date,rid,1):null;
+  if(!L.length)return lone&&lone.driver&&lone.driver!==lone.orig?` <span class="tag warn">Covered by ${esc(lone.driver)}</span><div class="sub" style="margin:0">${esc(lone.by)} ${esc(lone.at)}</div>`:'';
+  const two=L.length>1,last=L.map(x=>x.chg).filter(Boolean).pop();
+  return L.map(x=>x.note?' <span class="tag warn">Cancelled</span>':x.swap?` <span class="tag warn" title="THD's sheet had ${esc(x.thdTrailer)}">${two?'T'+x.turn+' ':''}Swapped ${esc(x.thdTrailer)} → ${esc(x.trailer)}</span>`:` <span class="tag" title="From THD's check-in sheet">${two?'T'+x.turn+' ':''}Trailer ${esc(x.trailer)}</span>`).join('')
+    +[...new Set(L.filter(x=>x.cover).map(x=>(two&&x.chg.turn!=='Both'?'T'+x.turn+' ':'')+'Covered by '+x.name))].map(t=>` <span class="tag warn">${esc(t)}</span>`).join('')
+    +(last?`<div class="sub" style="margin:0">${last.why?esc(last.why)+' · ':''}${esc(last.by)} ${esc(last.at)}${last.note?' · '+esc(last.note):''}</div>`:'')}
+/* ---- Change box (any manager): who ran the route, and the trailer actually used ---- */
+const RC_OUT=['Call Out','No Call / No Show','Sick'];
+const RC_WHY=['Flat tire','Lights','Brakes','Air leak','PM due','Damage','Other'];
+function rcCovered(date,rid){const L=trAll().filter(x=>x.date===date&&x.rid===String(rid)&&!x.note);if(L.length)return L.every(x=>x.cover);const c=rcFor(date,rid,1);return !!(c&&c.driver&&c.driver!==c.orig)}
+/* Routing "Check" column: called out and nobody entered as covering */
+function rcCheck(x){if(!RC_OUT.includes(x.att))return '';const ids=x.routes.map(r=>r.id).filter(Boolean);if(!ids.length)return '';
+  return ids.every(id=>rcCovered(R.date,id))?' <span class="tag ok">Covered</span>':' <span class="tag bad">Called out, no cover entered</span>'}
+function rcPeople(q){const ck=routeCheck(),nr=ck.notRouted,taken=new Set(nr.map(x=>x.p.name));q=String(q||'').toLowerCase().trim();
+  const okq=n=>!q||n.toLowerCase().includes(q),out=x=>x.att&&!WORKC.includes(x.att);
+  const avail=nr.filter(x=>!out(x)&&!(pd(R.date)&&(offByRule(x.p,pd(R.date))||offByPerson(x.p,pd(R.date))))&&okq(x.p.name)).sort((a,b)=>(/Floater/i.test(b.p.position))-(/Floater/i.test(a.p.position))||a.p.name.localeCompare(b.p.name));
+  const rest=nr.filter(x=>!avail.includes(x)&&okq(x.p.name));
+  const all=S.people.filter(p=>p.status==='Active'&&!taken.has(p.name)&&okq(p.name)).sort((a,b)=>a.name.localeCompare(b.name));
+  return {avail,rest,all}}
+function rcList(){const box=document.getElementById('rcList'),inp=document.getElementById('rcD');if(!box||!inp)return;const q=inp.value,{avail,rest,all}=rcPeople(q);
+  const opt=(n,m)=>`<button type="button" class="rcopt" data-rcpick="${esc(n)}"><b>${esc(n)}</b> <span class="sub" style="margin:0">${esc(m)}</span></button>`;
+  const exact=S.people.some(p=>p.name.toLowerCase()===q.trim().toLowerCase());
+  box.innerHTML=(avail.length?`<div class="rcg">Available now</div>${avail.slice(0,12).map(x=>opt(x.p.name,`· ${x.p.position} · not routed${x.att?' · '+x.att:''}`)).join('')}`:'')
+    +(rest.length?`<div class="rcg">Not routed today</div>${rest.slice(0,12).map(x=>opt(x.p.name,`· ${x.p.position}${x.att?' · '+x.att:' · day off'}`)).join('')}`:'')
+    +(RC.all||q?`<div class="rcg">Everyone else</div>${all.slice(0,RC.all?200:8).map(p=>opt(p.name,'· '+[p.group,p.position].join(' · '))).join('')}`:`<button type="button" class="rcopt sub" data-rcall="1">Show all drivers…</button>`)
+    +(q.trim()&&!exact?`<button type="button" class="rcopt rctyped" data-rcpick="${esc(q.trim())}">Use typed name: <b>${esc(q.trim())}</b> <span class="sub" style="margin:0">(not in People)</span></button>`:'');
+  const p=person(q.trim()),cb=document.getElementById('rcAttW');if(cb)cb.style.display=p&&p.name!==RC.f.orig?'':'none'}
+function rcForm(rid){if(!TR.rows){trLoad().then(()=>rcForm(rid));return}
+  const r=R.routes.find(x=>String(x.id)===String(rid));if(!r)return toast('Route not found');const ck=routeCheck(),drv=ck.drivers.find(x=>x.routes.includes(r));
+  const orig=drv?drv.name:r.name,date=R.date,L=trAll().filter(x=>x.date===date&&x.rid===String(rid)).sort((a,b)=>a.turn-b.turn),two=L.length>1;
+  const cur=rcFor(date,rid,1),label=shortRoute(r.truck)||rid;
+  RC.f={rid:String(rid),date,orig,label:r.truck||label,two,L};RC.all=false;
+  const thdTxt=L.length?L.map(x=>(two?'T'+x.turn+' ':'')+(x.note?'cancelled':'Trailer '+x.thdTrailer)).join(', '):'no check-in sheet yet';
+  openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" aria-label="Change route" style="max-width:460px;border-top:4px solid var(--gold)">
+  <h2>Change ${esc(label)} for ${esc(date)}</h2><p class="sub" style="margin:0 0 10px">Routed: ${esc(orig)} · THD's sheet: ${esc(thdTxt)}</p>
+  <div class="form" style="grid-template-columns:1fr">
+  <label>Driver who ran it<input class="in" id="rcD" autocomplete="off" value="${esc(cur&&cur.driver&&cur.driver!==orig?cur.driver:'')}" placeholder="Leave blank if ${esc(orig)} ran it"><span style="font-weight:400;font-size:12px;color:var(--mute)">Pick from the list or type any name.</span></label>
+  <div id="rcList" class="rclist"></div>
+  ${two?`<label>Turn<select class="in" id="rcT"><option>Both</option><option value="1">Turn 1</option><option value="2">Turn 2</option></select></label>`:''}
+  <label>Trailer actually used<input class="in" id="rcTr" inputmode="numeric" value="${esc(two?'':(L[0]&&L[0].trailer)||'')}" ${two?'placeholder="Pick turn 1 or 2 to change a trailer" disabled':'placeholder="Trailer number"'}></label>
+  <label>Why the trailer changed (only if it did)<select class="in" id="rcW"><option value="">—</option>${RC_WHY.map(w=>`<option>${w}</option>`).join('')}</select></label>
+  <label>Note<input class="in" id="rcN" placeholder="Called out at 3:50 AM"></label>
+  <label class="cb" id="rcAttW" style="display:none"><input type="checkbox" id="rcAtt" checked> Mark as Routed on Attendance for ${esc(date)}</label>
+  </div><div class="err" id="rcErr"></div>
+  <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-rcsave="1">Save change</button></div></div></div>`);
+  rcList()}
+async function rcSave(){const f=RC.f,err=document.getElementById('rcErr');if(!f)return;const v=id=>(document.getElementById(id)||{}).value||'';
+  const driver=v('rcD').trim()||f.orig,turn=f.two?(v('rcT')||'Both'):'Both',tsel=turn==='Both'?f.L[0]:f.L.find(x=>x.turn===+turn),thd=tsel?tsel.thdTrailer:'';
+  let trailer=trNum(v('rcTr').trim());if(f.two&&turn==='Both')trailer='';
+    const p=person(driver)||byName(driver),name=p?p.name:driver,why=v('rcW');
+  if(trailer&&thd&&trailer!==thd&&!why)return err.textContent='Pick why the trailer changed.';
+  if(name===f.orig&&(!trailer||trailer===(tsel&&tsel.trailer)))return err.textContent='Nothing changed.';
+  const at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}),by=String(me||'').split('@')[0]||'preview';
+  const row=[f.date,f.rid,f.label,turn,f.orig,name,p?'':'Yes',thd,trailer||'',trailer&&trailer!==thd?why:'',v('rcN'),by,at];
+  try{if(!PREVIEW)await appendRows("'Route changes'!A:M",[row]);RC.rows.push({row:0,date:f.date,rid:f.rid,route:f.label,turn,orig:f.orig,driver:name,typed:!p,thd,trailer:row[8],why:row[9],note:row[10],by,at});
+    const mark=document.getElementById('rcAtt');
+    if(p&&p.name!==f.orig&&mark&&mark.checked){const a=S.att.find(x=>x.name===p.name&&x.date===f.date),to={code:'Routed',min:'',exc:false,doc:false,note:`Covered ${f.label} for ${f.orig}`};
+      if(!(a&&a.code==='Routed')){if(attLocked(f.date))await askAppr('att',f.date+'|'+p.name,{code:a?a.code:''},to);else await applyAtt(p.name,f.date,to,me)}}
+    closeDim();toast('Change saved');render()}
+  catch(e){err.textContent='Not saved: '+e.message}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rc],[data-rcpick],[data-rcall],[data-rcsave]');if(!b)return;e.stopPropagation();
+  if(b.dataset.rc){rcForm(b.dataset.rc);return}
+  if(b.dataset.rcall){RC.all=true;rcList();return}
+  if(b.dataset.rcsave){rcSave();return}
+  const i=document.getElementById('rcD');if(i){i.value=b.dataset.rcpick;rcList()}},true);
+document.addEventListener('input',e=>{if(e.target.id==='rcD')rcList()});
+document.addEventListener('change',e=>{if(e.target.id!=='rcT')return;const f=RC.f,t=e.target.value,i=document.getElementById('rcTr');if(!i)return;
+  if(t==='Both'){i.value='';i.disabled=true;i.placeholder='Pick turn 1 or 2 to change a trailer'}else{const x=f.L.find(y=>y.turn===+t);i.disabled=false;i.placeholder='Trailer number';i.value=x?x.trailer:''}});
+/* to-do popup (Dave and Erik): trailers swapped off in the last 7 days; red when the same trailer came off twice */
+function rcSwaps(){const cut=new Date();cut.setHours(0,0,0,0);cut.setDate(cut.getDate()-7);
+  const L=RC.rows.filter(c=>c.thd&&c.trailer&&c.trailer!==c.thd&&pd(c.date)>=cut).sort((a,b)=>pd(b.date)-pd(a.date)),n={};L.forEach(c=>n[c.thd]=(n[c.thd]||0)+1);return {L,n}}
