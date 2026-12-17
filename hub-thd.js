@@ -195,10 +195,13 @@ function thdCsatAdd(ord){const n=ord&&T.notes&&T.notes['csat|'+ord],f=(n&&n.f)||
       <label style="font-size:13px;font-weight:600;grid-column:1/3">What the manager found<textarea class="in" id="ca_note" rows="3" style="width:100%">${esc((n&&n.note)||'')}</textarea></label></div>
     <p class="sub" id="ca_err" style="color:var(--red);margin:6px 0 0"></p>
     <div class="actions" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">${ord?'<button class="btn ghost" data-thd="csatDel" data-o="'+esc(ord)+'" style="margin-right:auto">Remove</button>':''}<button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-thd="csatSave" data-o="${esc(ord||'')}">Save</button></div></div></div>`)}
-async function thdTracker(){try{const r=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${TRACKER_ID}/values/${encodeURIComponent("'Repair Tracker'!A4:Y400")}`);
+async function thdTracker(){T.trkBusy=true;try{const r=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${TRACKER_ID}/values/${encodeURIComponent("'Repair Tracker'!A4:Y400")}`);
     if(!r.ok)throw new Error(r.status===403||r.status===404?'this Google account can\'t open the Loves repair tracker':'tracker '+r.status);
-    const v=(await r.json()).values||[],h=v[0]||[],ix=n=>h.indexOf(n);T.trk=v.slice(1).map(r=>{const o={};h.forEach((k,i)=>o[k]=String(r[i]||'').trim());return o}).filter(o=>o['Unit #']&&!o['Date Returned to Service'])}
-  catch(e){T.trkErr=e.message}render()}
+    const v=(await r.json()).values||[],h=v[0]||[],ix=n=>h.indexOf(n);T.trk=v.slice(1).map(r=>{const o={};h.forEach((k,i)=>o[k]=String(r[i]||'').trim());return o}).filter(o=>o['Unit #']&&!o['Date Returned to Service']);T.trkErr='';T.trkAt=Date.now()}
+  catch(e){T.trkErr=e.message}T.trkBusy=false;render()}
+/* the tracker gets edited during the call: reload it when you come back to this tab (at most every 20 seconds) and every 2 minutes while the page is open */
+function thdTrkAuto(){if(view.tab!=='thd'||T.trkBusy||PREVIEW||!token)return;if(T.trkAt&&Date.now()-T.trkAt<20000)return;thdTracker()}
+window.addEventListener('focus',thdTrkAuto);document.addEventListener('visibilitychange',()=>{if(!document.hidden)thdTrkAuto()});setInterval(()=>{if(T.trkAt&&Date.now()-T.trkAt>=120000)thdTrkAuto()},30000);
 /* --- build the week --- */
 function thdData(){const list=Object.entries(T.msgs).map(([id,v])=>({id,...v})).filter(x=>x.data);
   const calls=list.filter(x=>x.kind==='call').sort((a,b)=>b.at-a.at);
@@ -324,7 +327,8 @@ function rThd(){
    const tr=F.trk,days=tr.map(r=>+dd(r['Date Down'])||0),noEtc=tr.filter(r=>!pd(r['ETC Date'])).length,over7=days.filter(d=>d>7).length;
    const bk=[['0–2 days',d=>d<=2,0],['3–7 days',d=>d>=3&&d<=7,0],['8–14 days',d=>d>=8&&d<=14,1],['15+ days',d=>d>=15,1]].map(([l,f,r])=>[l,days.filter(f).length,r]),mx=Math.max(1,...bk.map(b=>b[1]));
    const tblOpen=T.fold.eqt!=null?T.fold.eqt:!T.pres;
-   const body=`${T.trkErr?`<p class="sub">Loves tracker: ${esc(T.trkErr)}.</p>`:!T.trk?'<p class="sub">Loading the Loves tracker…</p>':`<div class="teqs"><div class="tk ${tr.length?'bad':''}"><div class="l">Total down</div><div class="v">${tr.length}</div></div><div class="tk ${F.pend.length?'bad':''}"><div class="l">Waiting on THD</div><div class="v">${F.pend.length}</div></div><div class="tk"><div class="l">No ETC</div><div class="v">${noEtc}</div></div><div class="tk ${over7?'bad':''}"><div class="l">Over 7 days</div><div class="v">${over7}</div></div>
+   const trkBar=`<div class="bar" style="margin:0 0 8px"><span class="sub" style="margin:0">Loves tracker${T.trkAt?' · updated '+new Date(T.trkAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):''}</span><button class="btn ghost sm" data-thd="trkReload" ${T.trkBusy?'disabled':''}>${T.trkBusy?'Reloading…':'↻ Reload tracker'}</button></div>`;
+   const body=trkBar+`${T.trkErr?`<p class="sub">Loves tracker: ${esc(T.trkErr)}.</p>`:!T.trk?'<p class="sub">Loading the Loves tracker…</p>':`<div class="teqs"><div class="tk ${tr.length?'bad':''}"><div class="l">Total down</div><div class="v">${tr.length}</div></div><div class="tk ${F.pend.length?'bad':''}"><div class="l">Waiting on THD</div><div class="v">${F.pend.length}</div></div><div class="tk"><div class="l">No ETC</div><div class="v">${noEtc}</div></div><div class="tk ${over7?'bad':''}"><div class="l">Over 7 days</div><div class="v">${over7}</div></div>
      <div class="tage"><b style="font-size:13px">Days down</b>${bk.map(([l,n,r])=>`<div class="row"><span>${l}</span><div class="b ${r?'r':''}" style="width:${Math.round(n/mx*100)}%"></div><span>${n}</span></div>`).join('')}</div></div>
     ${D.eodLast?`<div class="card thdint" style="padding:10px 14px;margin-top:10px"><b>End of day ${esc(D.eodLast.data.day)}</b> · ${Object.entries(D.eodLast.data.eq).map(([a,b])=>`${esc(a)} <b>${esc(b)}</b>`).join(' · ')}${D.eodLast.data.eqNote?`<div class="sub" style="margin:6px 0 0">${esc(D.eodLast.data.eqNote)}</div>`:''}${notOn.length?`<div style="margin-top:6px"><span class="tag warn">Not on the tracker: ${notOn.map(esc).join(', ')}</span></div>`:''}</div>`:''}
     <details class="tsub" data-fold="eqt" ${tblOpen?'open':''}><summary>All ${tr.length} units</summary><div class="card scroll"><table class="t"><thead><tr><th>Unit</th><th>Type</th><th>Problem</th><th>Down since</th><th>Days</th><th>THD approval</th><th>Status</th><th>ETC</th><th class="thdint">Check</th></tr></thead><tbody>
@@ -370,6 +374,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-thd],[data
     t.disabled=true;thdNoteSave('csat|'+ord,'csat',ord,del?((ex&&ex.day)||day):day,del?((ex&&ex.note)||''):v('ca_note'),f).then(()=>{closeDim();toast(del?'Removed':'Saved');render()}).catch(er=>{t.disabled=false;toast('Not saved: '+er.message)})}
   else if(t.dataset.thdday!=null){T.day=t.dataset.thdday;render()}
   else if(t.dataset.thd==='pull')thdPull(true);
+  else if(t.dataset.thd==='trkReload'){T.trkErr='';thdTracker();render()}
   else if(t.dataset.thd==='fill')thdFill();
   else if(t.dataset.thd==='email')thdEmail();
   else if(t.dataset.thd==='emailCopy'){const m=window.__thdMail;if(m){copyHtml(m.html,m.text).then(()=>{closeDim();toast('Copied. Paste into your email.')})}}
