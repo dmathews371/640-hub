@@ -24,7 +24,7 @@ function venFor(d){if(!d||!d.type||!d.prob||!d.sev||d.sev==='Cosmetic')return ''
   if((d.type==='Trailer'||d.type==='Straight truck')&&d.prob!=='Tires'&&d.sev==='Out of service')return LOVES;return ''}
 const RP={sel:{},busy:''};
 /* managers = admins or anyone with a page besides Check-in; check-in-only staff can report and email, not close or reroute */
-const rpMgr=()=>isAdmin()||(typeof pagesFor==='function'&&pagesFor(String(me||'').toLowerCase()).some(k=>k!=='checkin'));
+const rpMgr=()=>isMgr(me);
 /* ---- the repairs view on the Check-in page ---- */
 function rRepairs(){rpLovesSync();if(typeof EQ!=='undefined'&&!EQ.fleet&&!EQ.busy&&!EQ.err)eqLoad().then(()=>{if(CI.view==='repairs')render()});if(!T.trk&&!T.trkBusy&&!T.trkErr)thdTracker().then(()=>{if(CI.view==='repairs')render()}).catch(()=>{});const D=(CI.defs||[]).filter(x=>x.status!=='Fixed'),V=vendors(),me1=String(me||'').split('@')[0];
   const loc=u=>{const f=typeof EQ!=='undefined'&&EQ.fleet&&EQ.fleet.find(x=>x.unit===u);return f&&f.loc||''};
@@ -109,7 +109,7 @@ async function rpSend(v,m,subj,copyOnly,mode){if(mode==='draft')return rpDraft(v
   location.href=u;toast('Email opened with everything filled in. Nothing sends until you click Send. Then mark it sent here.',9000)}
 async function rpMark(vn,id){const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');RP.busy=vn;render();
   const by=String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
-  try{for(const x of L)await defWrite(x.id,{K:'Sent',Q:by,R:at});
+  try{for(const x of L)await defWrite(x.id,{Q:by,R:at});
     L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Sent';y.sentBy=by;y.sentAt=at}});toast(`Marked ${L.length} sent`)}
   catch(e){toast('Not saved: '+e.message)}RP.busy='';render()}
 async function rpFixed(id,auto){if(!auto&&!rpMgr())return toast('Only managers can mark repairs fixed');const x=(CI.defs||[]).find(y=>y.id===id);if(!x)return;
@@ -187,7 +187,7 @@ async function rpAddSave(mail){const d=RP.add;if(!d||d.busy)return;d.unit=ciNum(
   d.busy=1;const by=String(me||'').split('@')[0],dt=todayStr(),id='DW-'+(([m,dd,y])=>y+m.padStart(2,'0')+dd.padStart(2,'0'))(dt.split('/'))+'-'+Math.random().toString(16).slice(2,6).toUpperCase();
   const row=[id,'Reported outside check-in',dt,d.type,d.unit,d.sev,String(d.what).trim(),'',by,'','Open','','','',d.prob,ven,'','',d.sev==='Out of service'?(d.tag==='Red tagged'?'Yes':'No'):'',String(d.loc||'').trim()||RP_FDC];
   try{if(ven===LOVES){try{await trkAddUnit(d.unit,d.cat,dt,row[6]+' (reported by '+by+')');row[11]='Added '+dt}catch(e){row[11]='Not added: '+e.message;toast('Loves tracker: '+e.message)}}
-    if(!PREVIEW)await appendRows("'Defects'!A:T",[row],{log:false});
+    if(!PREVIEW){const ir=await appendRows("'Defects'!A:L",[row.slice(0,12)],{log:false});await write([{range:`'Defects'!O${ir}:T${ir}`,values:[row.slice(14,20)]}],{log:false})}
     (CI.defs=CI.defs||[]).push({id,rec:row[1],date:dt,type:d.type,unit:d.unit,sev:d.sev,what:row[6],by,name:'',status:'Open',loves:row[11],prob:d.prob,vendor:ven,tag:row[18],loc:row[19]});
     RP.add=null;closeDim();toast(d.unit+' saved'+(ven?' for '+(ven===LOVES?'Loves':ven):''));render();
     if(mail&&ven){const b=document.createElement('button');b.dataset.rp='mail';b.dataset.v=ven;b.dataset.id=id;document.body.appendChild(b);b.click();b.remove()}}
