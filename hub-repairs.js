@@ -3,13 +3,16 @@
    Built-in last rule: trailers and straight trucks out of service, anything but tires = Loves tracker (added at check-in).
    Defects tab: K Status (Open / Sent / Fixed), M Closed by, N Closed at, O Problem, P Vendor, Q Sent by, R Sent at. */
 const CI_PROB=['Tires','Brakes','Lights','Air leak','Hydraulics / boom','Deck / body','Straps / chains','Other'];
-const VEN_DEF=[{name:'Tire vendor',to:'',cc:'',subject:'640 Dallas tire repair',kinds:['Tractor','Trailer','Box truck','Straight truck'],probs:['Tires'],minor:true},
-  {name:'Moffett / Palfinger vendor',to:'',cc:'',subject:'640 Dallas moffett repair',kinds:['Moffett'],probs:[],minor:true}];
+/* starting list only; the real names, emails and phones live in Settings › Repair vendors (the sheet), never in this public code */
+const VEN_DEF=[
+  {name:'Day cabs',to:'',cc:'',subject:'Estes 640 Dallas | Day cab repair',kinds:['Tractor'],probs:[],minor:true,phone:'',esc:''},
+  {name:'Moffetts',to:'',cc:'',subject:'Estes 640 Dallas | Lift repair',kinds:['Moffett'],probs:[],minor:true,phone:'',esc:''},
+  {name:'Tires',to:'',cc:'',subject:'Estes 640 Dallas | Tire repair',kinds:['Trailer','Box truck','Straight truck'],probs:['Tires'],minor:true,phone:'',esc:''}];
 const LOVES='Loves tracker';
 function venAll(){try{const v=JSON.parse((S.cfg&&S.cfg['repair vendors'])||'null');return Array.isArray(v)?v:VEN_DEF}catch(e){return VEN_DEF}}
 function vendors(){return venAll().filter(v=>!v.loves)}
 /* Loves gets an email too, on top of the tracker; its To/CC/subject live in the same Settings list */
-function venLoves(){return venAll().find(v=>v.loves)||{name:LOVES,loves:true,to:'',cc:'',subject:'640 Dallas Loves repair'}}
+function venLoves(){return venAll().find(v=>v.loves)||{name:LOVES,loves:true,to:'',cc:'',subject:'Estes 640 Dallas | Trailer repair',phone:'',esc:''}}
 const venByName=n=>n===LOVES?venLoves():vendors().find(x=>x.name===n);
 /* d = {type, prob, sev} */
 function venFor(d){if(!d||!d.type||!d.prob||!d.sev||d.sev==='Cosmetic')return '';
@@ -24,20 +27,43 @@ function rRepairs(){if(!T.trk&&!T.trkBusy&&!T.trkErr)thdTracker().then(()=>{if(C
     <td style="white-space:nowrap">${x.status==='Sent'?`<span class="tag warn">Sent ${esc(sd(x.sentAt))}${x.sentBy?' · '+esc(x.sentBy):''}</span> `:''}${x.vendor&&x.status==='Open'?`<button class="btn ghost sm" data-rp="mail" data-v="${esc(x.vendor)}" data-id="${esc(x.id)}" title="Email just this unit">Email</button> <button class="btn ghost sm" data-rp="sent" data-v="${esc(x.vendor)}" data-id="${esc(x.id)}">Sent</button> `:''}<button class="btn ghost sm" data-rp="fixed" data-id="${esc(x.id)}">${RP.arm===x.id?'Tap again: fixed':'Fixed'}</button></td></tr>`;
   const tbl=(rows,chk)=>`<div class="scroll"><table class="t"><thead><tr>${chk?'<th></th>':''}<th>Unit</th><th>Problem</th><th>Reported</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   let out=`<div class="cihead"><button class="btn ghost sm" data-rp="back">‹ Check-in</button><h1 style="margin:0;flex:1">Repairs to send</h1><button class="btn red sm" data-rp="add">+ Report a problem</button></div>
-  <p class="sub">Defects from check-ins, grouped by the vendor they go to. <b>Email checked</b> puts every checked unit in one email; <b>Email</b> on a row sends just that unit. Either one opens your own mail app with everything filled in; check it and send it yourself, then mark it sent. Found something on a walk, not at check-in? Use <b>Report a problem</b>. Vendors and their emails are set on Settings.</p>`;
+  <div class="card spad" style="padding:10px 14px"><div class="bar" style="margin:0"><span style="flex:1">Vendors reach you at: <b>${esc(rpPoc()||'not set')}</b></span><button class="btn ghost sm" data-rp="poc">${rpPoc()?'Change':'Add your name and phone'}</button></div><p class="sub" style="margin:4px 0 0">Goes at the bottom of every email you send, as THD asks. Saved on this computer only.</p></div>
+  <p class="sub">Every email lists THD's serial number (last 6 of the VIN) first, then our unit number, where it is, the problem, and the out-of-service date. <b>Email</b> opens your mail app and copies the table: click in the body and press Ctrl+V. Defects from check-ins, grouped by the vendor they go to. <b>Email checked</b> puts every checked unit in one email; <b>Email</b> on a row sends just that unit. Either one opens your own mail app with everything filled in; check it and send it yourself, then mark it sent. Found something on a walk, not at check-in? Use <b>Report a problem</b>. Vendors and their emails are set on Settings.</p>`;
   [...V,venLoves()].forEach(v=>{const open=D.filter(x=>x.vendor===v.name&&x.status==='Open'),sent=D.filter(x=>x.vendor===v.name&&x.status==='Sent');
     out+=`<div class="card spad"><div class="bar" style="margin:0 0 6px"><h2 class="sh" style="margin:0;flex:1">${esc(v.loves?'Loves':v.name)} <span class="tag ${open.length?'bad':'ok'}">${open.length} to send</span></h2>
       ${open.length?`<button class="btn red sm" data-rp="mail" data-v="${esc(v.name)}">Email checked</button><button class="btn ghost sm" data-rp="copy" data-v="${esc(v.name)}">Copy</button><button class="btn ghost sm" data-rp="sent" data-v="${esc(v.name)}">${RP.busy===v.name?'Saving…':'Mark checked sent'}</button>`:''}</div>
-      <p class="sub" style="margin:0 0 6px">${v.loves?'Already added to the Loves tracker; this is the email to go with it. ':''}To: ${esc(v.to||'not set')}${v.cc?' · CC: '+esc(v.cc):''}${!v.to?' · set it on Settings':''}</p>
+      <p class="sub" style="margin:0 0 6px">${v.loves?'Already added to the Loves tracker; this is the email to go with it. ':''}To: ${esc(v.to||'not set')}${v.cc?' · CC: '+esc(v.cc):''}${!v.to?' · set it on Settings':''}${v.phone?'<br>Call: '+esc(v.phone):''}${v.esc?'<br>Escalations: '+esc(v.esc):''}</p>
       ${open.length?tbl(open.map(x=>row(x,1)),1):'<p class="sub" style="margin:0">Nothing to send.</p>'}
       ${sent.length?`<p class="sub" style="margin:10px 0 4px"><b>Sent, waiting on the repair (${sent.length})</b></p>${tbl(sent.map(x=>row(x,0)),0)}`:''}${v.loves?rpTrkList():''}</div>`});
   const none=D.filter(x=>!x.vendor&&x.sev!=='Cosmetic');
   out+=`  <div class="card spad"><h2 class="sh">No vendor set <span class="tag">${none.length}</span></h2><p class="sub" style="margin:0 0 6px">Problems that don't match a vendor on Settings, or older check-ins from before vendors were set. Handle them the usual way and tap Fixed.</p>${none.length?tbl(none.map(x=>row(x,0)),0):'<p class="sub" style="margin:0">None.</p>'}</div>`;
   return out}
 function rpPicked(vn,id){return (CI.defs||[]).filter(x=>x.vendor===vn&&(id?x.id===id&&x.status!=='Fixed':x.status==='Open'&&RP.sel[x.id]!==false))}
-function rpBody(vn,id){const L=rpPicked(vn,id),who=(S.people.find(p=>p.email===me)||{}).name||'';
-  const loc=u=>{const f=typeof EQ!=='undefined'&&EQ.fleet&&EQ.fleet.find(x=>x.unit===u);return f&&f.loc||''};
-  return `Hello,\n\nPlease set up repairs for the following 640 Dallas equipment:\n\n${L.map((x,i)=>`${i+1}. ${x.type} ${x.unit}: ${x.prob?x.prob+', ':''}${x.sev.toLowerCase()}\n   ${x.what}\n   Reported ${x.date}${x.name||x.by?' by '+(x.name||x.by):''}${loc(x.unit)?'\n   Location: '+loc(x.unit):''}`).join('\n\n')}\n\nPlease reply with when it can be done.\n\nThank you${who?',\n'+who:''}`}
+function rpBody(vn,id){return rpMail(vn,rpPicked(vn,id).map(rpDefRow)).text}
+/* ---- the email itself: THD wants their serial (last 6 of the VIN), OOS date, a short description and a carrier contact ---- */
+const rpFleet=u=>typeof EQ!=='undefined'&&EQ.fleet&&EQ.fleet.find(x=>x.unit===String(u).toUpperCase())||null;
+const rpSN=u=>{const f=rpFleet(u);return f&&f.vin?f.vin.replace(/[^A-Z0-9]/g,'').slice(-6):''};
+const rpLoc=u=>{const f=rpFleet(u);const l=f&&f.loc||'';return !l||/5824|FDC|GRAND PRAI/i.test(l)?'FDC 5824, Grand Prairie':l};
+function rpPoc(){try{return localStorage.getItem('rpPoc')||''}catch(e){return ''}}
+function rpDefRow(x){const f=rpFleet(x.unit);return {sn:rpSN(x.unit)||'not in Fleetio',unit:x.unit,what:[f&&f.ymm,x.type].filter(Boolean).join(' '),loc:'THD FDC 5824, Grand Prairie',prob:x.prob||'',oos:x.sev==='Out of service'?'Yes, since '+x.date:'No ('+String(x.sev).toLowerCase()+')',desc:x.what,by:x.name||x.by||''}}
+function rpTrkRow(o){const u=String(o['Unit #']).toUpperCase(),f=rpFleet(u);return {sn:rpSN(u)||'not in Fleetio',unit:u,what:[f&&f.ymm,o['Unit Type']].filter(Boolean).join(' '),loc:'THD FDC 5824, Grand Prairie',prob:o['Repair Category']||'',oos:'Yes, since '+(o['Date Down']||'?'),desc:[o['Reason / Complaint'],o['Repair Status']?'Your status: '+o['Repair Status']:'',o['ETC Date']?'ETC: '+o['ETC Date']:''].filter(Boolean).join(' · '),by:''}}
+function rpMail(vn,R,follow){const poc=rpPoc(),n=R.length,oos=R.some(r=>/^Yes/.test(r.oos));
+  const intro=follow?`Please send an update and a ready date for the ${n>1?n+' units':'unit'} below. ${n>1?'They are':'It is'} already on the Loves tracker.`:`Please set up repair for the ${n>1?n+' units':'unit'} below.${oos?' Out-of-service units are red tagged.':''}`;
+  const cols=[['THD serial (last 6 of VIN)','sn'],['Estes unit','unit'],['Unit','what'],['Location','loc'],['Problem','prob'],['Out of service','oos'],['What\'s wrong','desc']];
+  const F='font-family:Arial,sans-serif;font-size:11pt;color:#222',cell='border:1px solid #BBBBBB;padding:6px 8px;vertical-align:top;'+F;
+  const html=`<div style="${F}"><p style="${F};margin:0 0 10px">Hello,</p><p style="${F};margin:0 0 10px">${esc(intro)}</p>
+<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;${F}"><tr>${cols.map(([h])=>`<th style="${cell};background:#2B2B2B;color:#FFFFFF;font-weight:bold;text-align:left">${esc(h)}</th>`).join('')}</tr>
+${R.map(r=>`<tr>${cols.map(([,k])=>`<td style="${cell}${k==='sn'?';font-weight:bold':''}">${esc(r[k]||'')}</td>`).join('')}</tr>`).join('\n')}</table>
+<p style="${F};margin:12px 0 0">Estes contact: ${esc(poc||'(add your name and phone on Repairs to send)')}</p><p style="${F};margin:10px 0 0">Thank you</p></div>`;
+  const text=`Hello,\n\n${intro}\n\n${R.map((r,i)=>`${i+1}. THD serial ${r.sn}${r.sn===r.unit?'':' (Estes unit '+r.unit+')'}\n   Unit: ${r.what}\n   Location: ${r.loc}\n   Problem: ${r.prob}\n   Out of service: ${r.oos}\n   What's wrong: ${r.desc}`).join('\n\n')}\n\nEstes contact: ${poc||''}\n\nThank you`;
+  return {html,text}}
+/* copy the formatted email; Outlook keeps the table when pasted */
+async function rpClip(m){try{if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([m.html],{type:'text/html'}),'text/plain':new Blob([m.text],{type:'text/plain'})})]);return 'html'}}catch(e){}
+  try{await navigator.clipboard.writeText(m.text);return 'text'}catch(e){return ''}}
+async function rpSend(v,m,subj,copyOnly){const got=await rpClip(m);if(copyOnly){toast(got?`Copied${got==='html'?' with the table':''}. To: ${v.to||'(not set)'} · Subject: ${subj}`:'Copy failed, select the text by hand');return}
+  const u=`mailto:${encodeURIComponent(v.to||'').replace(/%2C/gi,',').replace(/%20/g,'').replace(/%40/g,'@')}?${v.cc?'cc='+encodeURIComponent(v.cc).replace(/%40/g,'@')+'&':''}subject=${encodeURIComponent(subj)}${got==='html'?'':'&body='+encodeURIComponent(m.text)}`;
+  if(u.length>1900){toast('Too long to open directly. The email is copied; paste it into a new email.');return}
+  location.href=u;toast(got==='html'?'Email opened. Click in the body and press Ctrl+V to paste the table. Send it, then mark it sent.':'Email opened. Send it, then mark it sent.',9000)}
 async function rpMark(vn,id){const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');RP.busy=vn;render();
   const by=String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
   try{if(L.some(x=>!x.row))await ciLoad(true);const data=[];L.forEach(x=>{const r=(CI.defs.find(y=>y.id===x.id)||{}).row;if(r){data.push({range:`'Defects'!K${r}`,values:[['Sent']]},{range:`'Defects'!Q${r}:R${r}`,values:[[by,at]]})}});
@@ -48,13 +74,12 @@ async function rpFixed(id){const x=(CI.defs||[]).find(y=>y.id===id);if(!x)return
     (y||x).status='Fixed';toast(`${x.unit} marked fixed`)}catch(e){toast('Not saved: '+e.message)}render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rp]');if(!b)return;e.stopPropagation();const a=b.dataset.rp,vn=b.dataset.v;
   if(a==='back'){CI.view='';render()}else if(a==='open'){CI.view='repairs';CI.f=null;render();window.scrollTo(0,0)}
-  else if(a==='mail'){const v=venByName(vn),id=b.dataset.id;if(!v)return;if(!rpPicked(vn,id).length)return toast('Check at least one');
-    const one=id&&rpPicked(vn,id)[0],body=rpBody(vn,id),u=`mailto:${encodeURIComponent(v.to||'').replace(/%2C/gi,',').replace(/%40/g,'@')}?${v.cc?'cc='+encodeURIComponent(v.cc)+'&':''}subject=${encodeURIComponent((v.subject||'640 Dallas repair')+(one?' - '+one.type+' '+one.unit:'')+' '+todayStr())}&body=${encodeURIComponent(body)}`;
-    if(u.length>1900){navigator.clipboard&&navigator.clipboard.writeText(body);toast('Too long to open directly. The email is copied; paste it into a new email.');return}
-    location.href=u;toast(id?'Opening your mail app. Send it, then tap Sent on that unit.':'Opening your mail app. Send it, then tap Mark checked sent.')}
-  else if(a==='copy'){if(!rpPicked(vn).length)return toast('Check at least one');const v=venByName(vn)||{};const t=rpBody(vn);
-    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(`Copied. To: ${v.to||'(not set)'} · Subject: ${v.subject||''} ${todayStr()}`),()=>toast('Copy failed, select the text by hand'))}
+  else if(a==='mail'||a==='copy'){const v=venByName(vn),id=b.dataset.id;if(!v)return;const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');
+    if(!rpPoc()&&!rpAskPoc())return;
+    const subj=`${v.subject||'Estes 640 Dallas | Repair'}${L.length===1?' | '+L[0].type+' SN '+(rpSN(L[0].unit)||L[0].unit):' | '+L.length+' units'} | ${todayStr()}`;
+    rpSend(v,rpMail(vn,L.map(rpDefRow)),subj,a==='copy')}
   else if(a==='sent')rpMark(vn,b.dataset.id);
+  else if(a==='poc'){rpAskPoc();render()}
   else if(a==='add')rpAddOpen('');else if(a==='addu')rpAddOpen(b.dataset.u||'');
   else if(a==='fixed'){const id=b.dataset.id;if(RP.arm!==id){RP.arm=id;render();setTimeout(()=>{if(RP.arm===id){RP.arm='';render()}},5000)}else{RP.arm='';rpFixed(id)}}},true);
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.rpsel)RP.sel[t.dataset.rpsel]=t.checked});
@@ -64,18 +89,19 @@ function venCard(){if(!view.venEdit){view.venEdit=JSON.parse(JSON.stringify(vend
   return `<div class="card spad" id="sVen"><h2 class="sh">Repair vendors</h2><p class="sub" style="margin:0 0 10px">Where check-in defects go. The first vendor that matches the unit and the problem gets it. Anything left that's a trailer or straight truck out of service (not tires) goes on the Loves tracker. Cosmetic problems never go anywhere. Managers send the emails from their own mail from Check-in › Repairs to send.</p>
   ${V.map((v,i)=>`<div class="card" style="padding:10px 12px;margin:0 0 8px;background:#FBFAF7"><div class="bar" style="margin:0 0 6px"><b style="flex:1">${i+1}.</b>${i?`<button class="btn ghost sm" data-ven="up" data-i="${i}">Move up</button>`:''}<button class="btn ghost sm" data-ven="del" data-i="${i}">Remove</button></div>
     <div class="form" style="grid-template-columns:1fr 1fr"><label>Vendor name<input class="in" data-vf="${i}" data-f="name" value="${esc(v.name)}"></label><label>Subject<input class="in" data-vf="${i}" data-f="subject" value="${esc(v.subject||'')}"></label>
-    <label>To (emails, comma between)<input class="in" data-vf="${i}" data-f="to" value="${esc(v.to||'')}"></label><label>CC<input class="in" data-vf="${i}" data-f="cc" value="${esc(v.cc||'')}"></label></div>
+    <label>To (emails, comma between)<input class="in" data-vf="${i}" data-f="to" value="${esc(v.to||'')}"></label><label>CC<input class="in" data-vf="${i}" data-f="cc" value="${esc(v.cc||'')}"></label>
+    <label>Phone (shown to managers, not emailed)<input class="in" data-vf="${i}" data-f="phone" value="${esc(v.phone||'')}"></label><label>Escalations (shown to managers)<input class="in" data-vf="${i}" data-f="esc" value="${esc(v.esc||'')}"></label></div>
     <div style="margin:6px 0 0;font-size:13px"><b>Units:</b> ${K.map(o=>ck(i,'kinds',o,(v.kinds||[]).includes(o))).join('')}</div>
     <div style="font-size:13px"><b>Problems</b> (none checked = all): ${CI_PROB.map(o=>ck(i,'probs',o,(v.probs||[]).includes(o))).join('')}</div>
     <div style="font-size:13px">${ck(i,'minor','Send "Needs repair" too, not only out of service',v.minor)}</div></div>`).join('')}
   <div class="card" style="padding:10px 12px;margin:0 0 8px;background:#FBFAF7"><b>Loves</b><p class="sub" style="margin:2px 0 6px">Trailers and straight trucks out of service, anything but tires. They go on the Loves tracker automatically; this is the email that goes with them.</p>
-    <div class="form" style="grid-template-columns:1fr 1fr 1fr"><label>To<input class="in" data-vfl="to" value="${esc(LV.to||'')}"></label><label>CC<input class="in" data-vfl="cc" value="${esc(LV.cc||'')}"></label><label>Subject<input class="in" data-vfl="subject" value="${esc(LV.subject||'')}"></label></div></div>
+    <div class="form" style="grid-template-columns:1fr 1fr 1fr"><label>To<input class="in" data-vfl="to" value="${esc(LV.to||'')}"></label><label>CC<input class="in" data-vfl="cc" value="${esc(LV.cc||'')}"></label><label>Subject<input class="in" data-vfl="subject" value="${esc(LV.subject||'')}"></label><label>Phone<input class="in" data-vfl="phone" value="${esc(LV.phone||'')}"></label><label>Escalations<input class="in" data-vfl="esc" value="${esc(LV.esc||'')}"></label></div></div>
   <div class="bar" style="margin:6px 0 0"><button class="btn ghost sm" data-ven="add">+ Add a vendor</button><span style="flex:1"></span><span class="sub" style="margin:0">${esc(view.venMsg||'')}</span><button class="btn red" data-ven="save">Save vendors</button></div></div>`}
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.vf!==undefined&&view.venEdit)view.venEdit[+t.dataset.vf][t.dataset.f]=t.value;if(t.dataset&&t.dataset.vfl&&view.venLoves)view.venLoves[t.dataset.vfl]=t.value});
 document.addEventListener('change',e=>{const t=e.target;if(!(t.dataset&&t.dataset.vck!==undefined&&view.venEdit))return;const v=view.venEdit[+t.dataset.vck],f=t.dataset.f;
   if(f==='minor'){v.minor=t.checked;return}const L=new Set(v[f]||[]);t.checked?L.add(t.dataset.o):L.delete(t.dataset.o);v[f]=[...L]});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ven]');if(!b)return;e.stopPropagation();const a=b.dataset.ven,V=view.venEdit,i=+b.dataset.i;
-  if(a==='add')V.push({name:'New vendor',to:'',cc:'',subject:'640 Dallas repair',kinds:[],probs:[],minor:true});
+  if(a==='add')V.push({name:'New vendor',to:'',cc:'',subject:'Estes 640 Dallas | Repair',kinds:[],probs:[],minor:true,phone:'',esc:''});
   else if(a==='del')V.splice(i,1);else if(a==='up')[V[i-1],V[i]]=[V[i],V[i-1]];
   else if(a==='save'){const bad=V.find(v=>!String(v.name).trim()||!(v.kinds||[]).length||String(v.name).trim()===LOVES);if(bad){view.venMsg='Each vendor needs a name (not "Loves tracker") and at least one unit.';render();return}
     setCfg('Repair vendors',JSON.stringify([...V.map(v=>({...v,name:String(v.name).trim()})),{...view.venLoves,name:LOVES,loves:true}])).then(()=>{view.venMsg='Saved';view.venEdit=null;view.venLoves=null;render()},er=>{view.venMsg='Not saved: '+er.message;render()});view.venMsg='Saving…'}
@@ -126,8 +152,7 @@ function rpTrkList(){if(!T.trk)return `<p class="sub" style="margin:10px 0 0">${
   <div class="scroll"><table class="t"><thead><tr><th></th><th>Unit</th><th>Problem</th><th>Down since</th><th>Repair status</th><th></th></tr></thead><tbody>${L.map(o=>{const k=trkKey(o),em=rpTrkMailed(o);return `<tr><td><input type="checkbox" data-rptk="${esc(k)}" ${RP.tsel[k]?'checked':''}></td><td><b>${esc(o['Unit #'])}</b><div class="sub" style="margin:0">${esc(o['Unit Type']||'')}</div></td><td>${esc([o['Repair Category'],o['Reason / Complaint']].filter(Boolean).join(' · '))}</td><td>${esc(o['Date Down']||'')}</td><td>${esc(o['Repair Status']||'')}${o['ETC Date']?`<div class="sub" style="margin:0">ETC ${esc(o['ETC Date'])}</div>`:''}</td>
     <td style="white-space:nowrap">${em?`<span class="tag warn">Emailed ${esc(em)}</span> `:''}<button class="btn ghost sm" data-rp="tmail" data-k="${esc(k)}">Email</button> <button class="btn ghost sm" data-rp="tsent" data-k="${esc(k)}">Sent</button></td></tr>`}).join('')}</tbody></table></div>`}
 function rpTrkPicked(k){return rpTrk().filter(o=>k?trkKey(o)===k:(RP.tsel||{})[trkKey(o)])}
-function rpTrkBody(L){const who=(S.people.find(p=>p.email===me)||{}).name||'';
-  return `Hello,\n\nFollowing up on these 640 Dallas units on the Loves tracker:\n\n${L.map((o,i)=>`${i+1}. ${[o['Unit Type'],o['Unit #']].filter(Boolean).join(' ')}: ${[o['Repair Category'],o['Reason / Complaint']].filter(Boolean).join(', ')}\n   Down since ${o['Date Down']||'?'}${o['Repair Status']?'\n   Status on the tracker: '+o['Repair Status']:''}${o['ETC Date']?'\n   ETC: '+o['ETC Date']:''}`).join('\n\n')}\n\nPlease send an update and when each will be ready.\n\nThank you${who?',\n'+who:''}`}
+function rpTrkBody(L){return rpMail(LOVES,L.map(rpTrkRow),true).text}
 async function rpTrkMark(k){const L=rpTrkPicked(k);if(!L.length)return toast('Check at least one');RP.busy='trk';render();const by=String(me||'').split('@')[0],d=todayStr().replace(/\/\d{4}$/,'');
   try{const f=await trkFresh(),cu=f.h.indexOf('Estes Manager Update')+1;if(!cu)throw new Error('no Estes Manager Update column on the tracker');const data=[];
     L.forEach(o=>{const hit=f.rows.filter(x=>trkKey(x.o)===trkKey(o));if(hit.length===1){const old=String(hit[0].o['Estes Manager Update']||'').trim(),line=`${d} emailed Loves (${by})`;data.push({range:`'Repair Tracker'!${colL(cu)}${hit[0].row}`,values:[[old?old+'\n'+line:line]]});o['Estes Manager Update']=old?old+'\n'+line:line}});
@@ -135,8 +160,7 @@ async function rpTrkMark(k){const L=rpTrkPicked(k);if(!L.length)return toast('Ch
   catch(e){toast('Not saved: '+e.message)}RP.busy='';render()}
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.rptk){RP.tsel=RP.tsel||{};RP.tsel[t.dataset.rptk]=t.checked}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rp="tmail"],[data-rp="tcopy"],[data-rp="tsent"]');if(!b)return;e.stopPropagation();const a=b.dataset.rp,k=b.dataset.k||'';
-  if(a==='tsent')return rpTrkMark(k);const L=rpTrkPicked(k);if(!L.length)return toast('Check at least one');const v=venLoves(),body=rpTrkBody(L);
-  if(a==='tcopy'){(navigator.clipboard?navigator.clipboard.writeText(body):Promise.reject()).then(()=>toast(`Copied. To: ${v.to||'(not set)'} · Subject: ${v.subject||''} ${todayStr()}`),()=>toast('Copy failed, select the text by hand'));return}
-  const u=`mailto:${encodeURIComponent(v.to||'').replace(/%2C/gi,',').replace(/%40/g,'@')}?${v.cc?'cc='+encodeURIComponent(v.cc)+'&':''}subject=${encodeURIComponent((v.subject||'640 Dallas Loves repair')+(k?' - '+L[0]['Unit #']:'')+' '+todayStr())}&body=${encodeURIComponent(body)}`;
-  if(u.length>1900){navigator.clipboard&&navigator.clipboard.writeText(body);toast('Too long to open directly. The email is copied; paste it into a new email.');return}
-  location.href=u;toast('Opening your mail app. Send it, then tap Sent.')},true);
+  if(a==='tsent')return rpTrkMark(k);const L=rpTrkPicked(k);if(!L.length)return toast('Check at least one');if(!rpPoc()&&!rpAskPoc())return;const v=venLoves();
+  const subj=`${v.subject||'Estes 640 Dallas | Trailer repair'} | Follow-up${L.length===1?' | SN '+(rpSN(L[0]['Unit #'])||L[0]['Unit #']):' | '+L.length+' units'} | ${todayStr()}`;
+  rpSend(v,rpMail(LOVES,L.map(rpTrkRow),true),subj,a==='tcopy')},true);
+function rpAskPoc(){const v=prompt('Your name and phone number for the vendor to reach you (saved on this computer):',rpPoc());if(v===null)return false;try{localStorage.setItem('rpPoc',v.trim())}catch(e){}return true}

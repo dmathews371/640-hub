@@ -26,7 +26,7 @@ function shiftLabel(t){return t}
 function offByRule(p,d){const w=d.getDay();return isNight(p)?w===6:w===0}
 function offByPerson(p,d){const wd=d.toLocaleDateString('en-US',{weekday:'short'}).toLowerCase();return String(p.daysOff||'').toLowerCase().includes(wd)}
 function b(v){return v===true||String(v).toUpperCase()==='TRUE'}
-function toast(msg){const t=document.createElement('div');t.className='toast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
+function toast(msg,ms){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),ms||2400)}
 function banner(msg,err){document.getElementById('banner').innerHTML=msg?'<div class="banner'+(err?' err':'')+'">'+esc(msg)+'</div>':''}
 function person(name){return S.people.find(p=>p.name===name)}
 
