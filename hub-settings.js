@@ -64,16 +64,18 @@ function rSettings(){
   const rateRow=r=>`<tr class="srow"><td>${sel(r.pos?pos:['',...pos],r.pos,'s-pos')}</td><td><span class="cur">$</span><input class="in s-base" inputmode="decimal" value="${esc(r.base)}"></td><td><span class="cur">$</span><input class="in s-comp" inputmode="decimal" value="${esc(r.comp)}"></td><td class="pday">${money((+r.base||0)/6)} / ${money((+r.comp||0)/6)}</td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
   const ovRow=o=>`<tr class="orow"><td>${sel(['',...active],o.name,'o-name')}</td><td><span class="cur">$</span><input class="in o-base" inputmode="decimal" value="${esc(o.base)}"></td><td><span class="cur">$</span><input class="in o-comp" inputmode="decimal" value="${esc(o.comp)}"></td><td><input class="in o-note" value="${esc(o.note||'')}" placeholder="Why"></td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
   const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??'';
-  return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Pay changes apply to Weekly Pay and the export as soon as you save.</p>${inboxCard()}
-  <div class="jump">${[['sHire','Hiring emails'],['sAcc','Who has access'],['sPages','Page access'],['sVen','Repair vendors'],['sLog','Change log'],['sPay','Pay by position'],['sOv','Pay overrides'],['sOther','Other settings']].map(([i,t])=>`<a href="#${i}" data-jump="${i}">${t}</a>`).join('')}</div>
-  <div id="sHire">${hireCard()}</div>
-  <div id="sAcc">${accessCard()}</div>
-  <div id="sPages">${pageCard()}</div>
-  ${venCard()}
-  ${apprCard()}<div class="card spad" id="sArch"><h2 class="sh">Attendance archive</h2><p class="sub" style="margin:0 0 10px">The hub loads the last ${ARCH_DAYS} days first so it opens fast. Older days move to the Attendance Archive tab. They still count for pay, points and Driver Lookup, and can still be edited (closed days go through approval). Run this about once a week.</p><button class="btn ghost" data-act="archiveNow">Archive days older than ${fd(archCut())}</button></div>
+  return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Pay changes apply to Weekly Pay and the export as soon as you save.</p>
+  <div class="sgtabs">${[['access','Access'],['appr','Approvals & records',(S.appr||[]).filter(x=>x.status==='Pending').length],['inbox','Inbox & hiring'],['rep','Repair vendors'],['pay','Pay & other']].map(([k,t,n])=>`<button type="button" class="${(view.sg||'access')===k?'on':''}" data-sg="${k}">${t}${n?` <span class="n">${n}</span>`:''}</button>`).join('')}</div>
+  <div class="sgwrap sg-${view.sg||'access'}">
+  <div data-sgp="inbox">${inboxCard()}
+  <div id="sHire">${hireCard()}</div></div>
+  <div data-sgp="access"><div id="sAcc">${accessCard()}</div>
+  <div id="sPages">${pageCard()}</div></div>
+  <div data-sgp="rep">${venCard()}</div>
+  <div data-sgp="appr">${apprCard()}<div class="card spad" id="sArch"><h2 class="sh">Attendance archive</h2><p class="sub" style="margin:0 0 10px">The hub loads the last ${ARCH_DAYS} days first so it opens fast. Older days move to the Attendance Archive tab. They still count for pay, points and Driver Lookup, and can still be edited (closed days go through approval). Run this about once a week.</p><button class="btn ghost" data-act="archiveNow">Archive days older than ${fd(archCut())}</button></div>
   <div class="card spad" id="sLog"><h2 class="sh">Change log</h2><p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Newest first.</p>
     ${S.log&&!view.logHide?`<div class="bar" style="margin:0 0 8px"><input class="in" type="search" id="logQ" placeholder="Filter by name, manager or field" value="${esc(view.logq||'')}" style="width:280px"><button class="btn ghost sm" data-act="showHist">Refresh</button><button class="btn ghost sm" data-act="hideHist">Hide</button></div>${logTable(S.log.filter(x=>!view.logq||[x.who,x.rec,x.field,x.sheet,x.was,x.now].join(' ').toLowerCase().includes(view.logq.toLowerCase())).slice().reverse().slice(0,300),true)}`:'<button class="btn ghost" data-act="showHist">Show change log</button>'}</div>
-  <div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
+  </div><div data-sgp="pay"><div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
     <table class="t stab" id="rateTab"><thead><tr><th>Position</th><th>Weekly base</th><th>Weekly compliance</th><th>Per day</th><th></th></tr></thead><tbody>${rates.map(rateRow).join('')}</tbody></table>
     <button class="btn ghost sm" data-act="addRate">Add a position</button></div>
   <div class="card spad" id="sOv"><h2 class="sh">Driver pay override</h2><p class="sub" style="margin:0 0 10px">A different rate for one person. It replaces their position rate until you remove it.</p>
@@ -86,7 +88,7 @@ function rSettings(){
       <label>Points look back (days)<span><input class="in" id="setLook" inputmode="numeric" value="${esc(set('Points look back (days)')||365)}"></span></label>
       <label class="wide">Resource sheets folder<span><input class="in" id="setFolder" value="${esc((S.cfg&&S.cfg['resource folder'])||'')}" placeholder="Google Drive folder link"></span></label>
     </div></div>
-  <div class="bar" style="justify-content:flex-end"><button class="btn red" data-act="saveSettings">Save settings</button></div>
+  <div class="bar" style="justify-content:flex-end"><button class="btn red" data-act="saveSettings">Save settings</button></div></div></div>
   <template id="tplRate">${rateRow({pos:'',base:'',comp:''})}</template><template id="tplOv">${ovRow({name:'',base:'',comp:'',note:''})}</template>`;
 }
 async function saveSettings(){
@@ -267,3 +269,6 @@ async function shareRoutes(){if(PREVIEW||!R.routes.length)return;R.at=Date.now()
   R.hist[R.date]={date:R.date,files:R.files,routes:R.routes,at:R.at,by,row};
   try{await write([{range:'Routes!A'+row,values:[[js]]}].concat(newest?[{range:'Routes!A1',values:[[js]]}]:[]));if(newest&&!R.pin)saveRoutesLocal()}catch(e){toast('Routes loaded here, but not saved for the team: '+e.message)}}
 
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(!b)return;e.stopPropagation();view.sg=b.dataset.sg;try{localStorage.setItem('hubSg',view.sg)}catch(x){}render();window.scrollTo(0,0)},true);
+try{view.sg=localStorage.getItem('hubSg')||''}catch(e){}
