@@ -83,3 +83,6 @@ async function trBackfill(){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;T
     await trLoad(true);TR.bf='';toast(days.length?`Filled in ${days.length} past days`:'Past days were already filled in')}
   catch(e){TR.bf='';toast('Fill in past days: '+e.message)}TR.busy=false;render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tr="bf"]');if(!b)return;e.stopPropagation();trBackfill()},true);
+/* trailer(s) for one route on one day, shown on the Routing list once that day's check-in sheet is in */
+function trOn(date,rid){if(!TR.rows||!rid)return '';const L=TR.rows.filter(x=>x.date===date&&x.rid===String(rid)).sort((a,b)=>a.turn-b.turn);if(!L.length)return '';
+  const two=L.length>1;return L.map(x=>x.note?' <span class="tag warn">Cancelled</span>':` <span class="tag" title="From THD's check-in sheet">${two?'T'+x.turn+' ':''}Trailer ${esc(x.trailer)}</span>`).join('')}
