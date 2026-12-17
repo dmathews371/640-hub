@@ -427,7 +427,7 @@ async function setPaid(week,on){const list=paidWeeks().filter(w=>w!==week);if(on
 function paidWeeks(){return String((S.cfg&&S.cfg['payroll exported'])||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean)}
 const PAGES=[['att','Attendance'],['checkin','Check-in'],['routes','Routing'],['equip','Equipment'],['thd','THD FDC Call'],['plan','Weekly Plan'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay']];
 function pageAccess(){try{const o=JSON.parse((S.cfg&&S.cfg['page access'])||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
-function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return (l.length?l:THD_DEFAULT).includes(em)}
+function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return (l.length?l:thdDef()).includes(em)}
 /* managers: ticked on Who sees which pages (admins always). Until anyone is ticked, anyone with a page besides Check-in counts. */
 function isMgr(em){em=String(em||me||'').toLowerCase();if(admins().includes(em))return true;const pa=pageAccess(),any=Object.values(pa).some(v=>Array.isArray(v)&&v.includes('mgr'));
   const on=pagesFor(em);return any?on.includes('mgr'):on.some(k=>k!=='checkin'&&k!=='mgr')}

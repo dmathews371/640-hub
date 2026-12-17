@@ -29,7 +29,8 @@ async function pullGmail(loud){if(PREVIEW||gmPulling)return;gmPulling=true;R.bus
   }catch(e){toast('Gmail: '+e.message)}finally{gmPulling=false;gmLast=Date.now();R.busy='';render()}}
 
 /* ===== THD Call page (only the people in Settings "THD call page"; Dave by default) ===== */
-const THD_DEFAULT=['dmathews371.dm@gmail.com'];
+/* the hub owner (first admin email on Settings) runs the THD Call pulls; no address is kept in this public code */
+const thdDef=()=>[(typeof admins==='function'&&admins()[0])||''];
 const RESEND_URL='https://make.powerautomate.com/environments/Default-c942162c-9620-4dc1-b829-7bc1fd0b0d04/flows/f7cf370f-3f44-4c99-8c8a-09b78c88f038/details';
 const TRACKER_ID='1Ha7fGoX7xP_zNZx11V-v1mgIDh56PV15jjARI5pZgzo';
 /* your own sheet that keeps every report once it's read, so no device has to read Gmail for it again */
@@ -45,9 +46,9 @@ async function thdStoreGet(ids){const rows=ids.map(id=>T.store[id].row),out={};i
     j.valueRanges.forEach((v,k)=>{const id=ids[i+k];try{out[id]=JSON.parse(((v.values||[])[0]||[]).join(''))}catch(e){}})}return out}
 function thdStoreRow(id,m){const js=JSON.stringify(m.data),ch=[];for(let i=0;i<js.length;i+=45000)ch.push(js.slice(i,i+45000));const d=new Date(m.rd);
   return [id,m.kind,d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),m.subj,String(m.at),...ch]}
-function thdUsers(){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return l.length?l:THD_DEFAULT}
+function thdUsers(){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return l.length?l:thdDef()}
 function canThd(){return PREVIEW||canTab('thd')}
-function thdOwner(){return PREVIEW||String(me||'').toLowerCase()===THD_DEFAULT[0]}
+function thdOwner(){return PREVIEW||String(me||'').toLowerCase()===thdDef()[0]}
 const T={msgs:{},state:'',busy:'',last:0,trk:null,trkErr:'',wk:'',day:'',sec:'all',notes:null,store:null,storeHeads:null,pres:false,fold:{},csf:'bad'};
 const mdL=d=>(d.getMonth()+1)+'/'+d.getDate();
 function wkDates(sat){const e=pd(sat);if(!e)return [];return [6,5,4,3,2,1,0].map(i=>{const d=new Date(e);d.setDate(d.getDate()-i);return d})}
@@ -280,7 +281,7 @@ function rThd(){
   const mode=`<span class="thdmode"><button class="${T.pres?'':'on'}" data-thd="mode0">Your view</button><button class="${T.pres?'on':''}" data-thd="mode1">Presentation mode</button></span>`;
   const head=`<h1>THD FDC Call · Dallas 640${mode}</h1><p class="sub">Week of ${mdL(D.wd[0])} – ${mdL(D.wd[6])}${CK?` · Irma's file ${esc(CK.file.replace(/\.xlsx$/i,''))}`:''}<span class="thdint">${CK?` came in ${esc(tm(D.call))}`:''}. ${thdOwner()?'Reports come from your Gmail and are kept in the "640 THD Data" sheet':'Reports load from the 640 THD Data sheet'}${T.storeErr?' <b style="color:var(--red)">(can\'t open it: '+esc(T.storeErr)+')</b>':''}. Add or Edit on a row saves to the THD Notes tab and goes into Irma's file.</span></p>`;
   const strip=`<div class="card thdint" style="padding:10px 12px;margin-bottom:12px;border-style:dashed"><div class="bar" style="margin-bottom:8px"><span class="sub" style="margin:0;font-weight:700">Reports for today${thdOwner()?' · only you see these buttons':''}</span><span style="flex:1"></span>
-    ${!thdOwner()?`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Refresh'}</button>`:T.state==='needGmail'||(!gmailOn()&&String(me).toLowerCase()===THD_DEFAULT[0])?'<button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>':`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Check Gmail now'}</button>`}
+    ${!thdOwner()?`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Refresh'}</button>`:T.state==='needGmail'||(!gmailOn()&&String(me).toLowerCase()===thdDef()[0])?'<button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>':`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Check Gmail now'}</button>`}
     ${thdOwner()?`<a class="btn ghost sm" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center" href="${RESEND_URL}" target="_blank" rel="noopener" title="Opens the Resend Last Day flow. Click Run there, wait a minute, then Check Gmail now.">Resend from Outlook</a>`:''}</div>
     <div class="summary" style="margin:0;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${feed}</div></div>`;
   const dn=d=>d.toLocaleDateString('en-US',{weekday:'short'});
