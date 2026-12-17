@@ -13,7 +13,7 @@ async function eqLoad(force){if(EQ.busy||(EQ.fleet&&!force))return;EQ.busy=true;
     if(!mailOn())throw new Error('Gmail isn\'t connected on this hub');
     const r=await mfetch(`${GM}/messages?q=${encodeURIComponent('subject:"Vehicle Report" newer_than:30d')}&maxResults=5`);if(!r.ok)throw new Error('mail '+r.status);
     const id=(((await r.json()).messages)||[])[0]?.id;if(!id){EQ.err='none';return}
-    const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),e=await gmAttach(m),f=e&&e.files.find(x=>/\.csv$/i.test(x.name));if(!f)throw new Error('no CSV on the Fleetio email');
+    const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),e=await gmAttach(m),f=e&&(e.csv||[])[0];if(!f)throw new Error('no CSV on the Fleetio email');
     eqParse(new TextDecoder().decode(f.bytes));
     EQ.at=+m.internalDate||Date.now();EQ.err=''}
   catch(e){EQ.err=e.message}finally{EQ.busy=false}}
