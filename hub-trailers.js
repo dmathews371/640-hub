@@ -25,7 +25,7 @@ async function trRead(bytes,date,mid){await loadExcelJS();const wb=new ExcelJS.W
     const rows=[];ws.eachRow({includeEmpty:false},r=>{rows.push(r.values.slice(1).map(cv))});const out=trParse(rows,date,mid),mx=Math.max(0,...out.map(o=>+o[1]));if(mx>bestId){bestId=mx;best=out}});
   return best}
 async function trPull(loud){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;TR.last=Date.now();
-  try{await trLoad(true);const r=await mfetch(`${GM}/messages?q=${encodeURIComponent('subject:"DRIVER CHECK IN" newer_than:4d')}&maxResults=10`);if(!r.ok)throw new Error('mail '+r.status);
+  try{await trLoad(true);const r=await mfetch(`${GM}/messages?q=${encodeURIComponent('subject:"DRIVER CHECK IN" newer_than:30d')}&maxResults=40`);if(!r.ok)throw new Error('mail '+r.status);
     const ids=((await r.json()).messages||[]).map(m=>m.id),have=new Set(TR.rows.map(x=>x.mid));let added=0;
     for(const id of ids.reverse()){if(have.has(id))continue;
       const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),subj=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name))?.value||'';
