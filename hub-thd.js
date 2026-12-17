@@ -80,7 +80,12 @@ function emlOpen(raw,out){out=out||{files:[],html:'',subject:'',date:''};
     else if(p.type==='text/html'&&!out.html)out.html=new TextDecoder('utf-8').decode(p.bytes)});
   return out}
 async function gmAttach(m){const parts=[];(function walk(p){if(!p)return;if(p.filename&&p.body&&p.body.attachmentId)parts.push(p);(p.parts||[]).forEach(walk)})(m.payload);
-  const p=parts.find(x=>/\.eml$/i.test(x.filename));if(!p)return null;
+  const p=parts.find(x=>/\.eml$/i.test(x.filename));
+  if(!p){/* a hand-forwarded email read straight from Gmail: the files are attached directly, no .eml wrapper */
+    const out={files:[],html:'',subject:'',date:''};for(const x of parts){if(!/\.(xls[xb]|csv)$/i.test(x.filename))continue;
+      const a=await (await mfetch(`${GM}/messages/${m.id}/attachments/${x.body.attachmentId}`)).json(),f={name:x.filename,bytes:b64u(a.data)};
+      if(/\.csv$/i.test(x.filename))(out.csv=out.csv||[]).push(f);else out.files.push(f)}
+    return out.files.length||out.csv?out:null}
   const a=await (await mfetch(`${GM}/messages/${m.id}/attachments/${p.body.attachmentId}`)).json();return emlOpen(lat(b64u(a.data)))}
 /* --- parsers: keep Dallas only, keep it small --- */
 async function parseCall(e){const f=e.files.find(x=>/ESTES/i.test(x.name)&&/\.xlsx$/i.test(x.name))||e.files[0];if(!f)throw new Error("no file in Irma's email");
