@@ -101,7 +101,10 @@ function resFor(p,name,date){const day=R.res&&R.res.map[date];if(!day)return nul
 /* checks */
 const isRelay=r=>/RELAY/i.test(r.truck);
 const isShut=p=>p&&(/Shuttle/i.test(p.position||'')||isNight(p));
-function routeCheck(){
+/* routeCheck is used many times per draw; keep one result per draw (render() bumps RT_GEN) */
+let RT_GEN=0,RT_MEMO=null,RT_MK='';
+function routeCheck(){const mk=RT_GEN+'|'+R.date+'|'+R.routes.length+'|'+(S.att?S.att.length:0)+'|'+(S.people?S.people.length:0)+'|'+!!R.res;if(RT_MEMO&&RT_MK===mk)return RT_MEMO;RT_MK=mk;return RT_MEMO=routeCheck0()}
+function routeCheck0(){
   const d=pd(R.date),byP={};
   R.routes.forEach(r=>{const p=(r.pid&&S.people.find(x=>x.row===r.pid))||byKey(r.key)||byName(r.name)||null;const k=p?'p'+p.row:'n'+r.name;(byP[k]=byP[k]||{p,name:p?p.name:r.name,routes:[]}).routes.push(r)});
   const drivers=Object.values(byP).map(x=>{x.routes.sort((a,b)=>a.truck.localeCompare(b.truck));const r0=x.routes[0],p=x.p,flags=[];
