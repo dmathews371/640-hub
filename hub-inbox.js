@@ -29,11 +29,11 @@ async function mfetch(url){if(gmailOn()||!inboxOn())return gfetch(url);
 /* ask the script to run now (Dave and Erik). It checks every 5 minutes. */
 async function inboxRunNow(){const v=String(Date.now());await setCfg('Inbox run now',v);toast('Asked the inbox to fetch. It runs within 5 minutes.');
   const t0=Date.now(),was=(inboxStatus()||{}).at||0;
-  const poll=async()=>{if(Date.now()-t0>7*60000)return;try{const [x]=await batchGet(['Settings!A2:B20']);(x||[]).forEach(r=>{if(r[0])S.cfg[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()})}catch(e){}
+  const poll=async()=>{if(Date.now()-t0>7*60000)return;try{const [x]=await batchGet(['Settings!A2:B']);(x||[]).forEach(r=>{if(r[0])S.cfg[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()})}catch(e){}
     const st=inboxStatus()||{};if(st.at>was){IB.meta=null;toast(st.err?'Inbox fetch failed: '+st.err:`Inbox fetched ${st.n} new email${st.n===1?'':'s'}.`);gmLast=0;if(canTab('routes'))pullGmail(false);render();return}setTimeout(poll,20000)};setTimeout(poll,20000)}
 /* write one Settings row by name (A:B) */
-async function setCfg(key,val){if(PREVIEW){S.cfg[key.toLowerCase()]=val;return}const [rows]=await batchGet(['Settings!A2:B20']);
-  let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).findIndex(r=>!String(r[0]||'').trim());if(ix<0)ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
+async function setCfg(key,val){if(PREVIEW){S.cfg[key.toLowerCase()]=val;return}const [rows]=await batchGet(['Settings!A2:B']);
+  let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).findIndex(r=>!String(r[0]||'').trim());if(ix<0)ix=(rows||[]).length;}
   await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}],{log:false});S.cfg[key.toLowerCase()]=val}
 function inboxCard(){const st=inboxStatus(),ago=t=>{if(!t)return 'never';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
   const stale=st&&Date.now()-(st.ok||0)>2*3600e3;
