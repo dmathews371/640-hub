@@ -15,8 +15,12 @@ function vendors(){return venAll().filter(v=>!v.loves)}
 function venLoves(){return venAll().find(v=>v.loves)||{name:LOVES,loves:true,to:'',cc:'',subject:'Estes 640 Dallas | Trailer repair',phone:'',esc:''}}
 const venByName=n=>n===LOVES?venLoves():vendors().find(x=>x.name===n);
 /* d = {type, prob, sev} */
+const venUnits=v=>String(v.units||'').toUpperCase().split(/[\s,;]+/).filter(Boolean);
 function venFor(d){if(!d||!d.type||!d.prob||!d.sev||d.sev==='Cosmetic')return '';
-  const v=vendors().find(x=>(x.kinds||[]).includes(d.type)&&(!(x.probs||[]).length||x.probs.includes(d.prob))&&(x.minor||d.sev==='Out of service'));if(v)return v.name;
+  const f=typeof CI!=='undefined'&&CI.f,u=ciNum(d.unit||(f?({Tractor:f.tractor,Trailer:f.trailer,Moffett:f.moffett,'Box truck':f.box||f.tractor,'Straight truck':f.box||f.tractor})[d.type]:''));
+  const ok=x=>(!(x.probs||[]).length||x.probs.includes(d.prob))&&(x.minor||d.sev==='Out of service');
+  /* vendors set to certain unit numbers (Ryder, Penske leases) come first, then by kind of unit in list order */
+  const v=vendors().find(x=>venUnits(x).length&&u&&venUnits(x).includes(u)&&ok(x))||vendors().find(x=>!venUnits(x).length&&(x.kinds||[]).includes(d.type)&&ok(x));if(v)return v.name;
   if((d.type==='Trailer'||d.type==='Straight truck')&&d.prob!=='Tires'&&d.sev==='Out of service')return LOVES;return ''}
 const RP={sel:{},busy:''};
 /* ---- the repairs view on the Check-in page ---- */
@@ -91,6 +95,7 @@ function venCard(){if(!view.venEdit){view.venEdit=JSON.parse(JSON.stringify(vend
     <div class="form" style="grid-template-columns:1fr 1fr"><label>Vendor name<input class="in" data-vf="${i}" data-f="name" value="${esc(v.name)}"></label><label>Subject<input class="in" data-vf="${i}" data-f="subject" value="${esc(v.subject||'')}"></label>
     <label>To (emails, comma between)<input class="in" data-vf="${i}" data-f="to" value="${esc(v.to||'')}"></label><label>CC<input class="in" data-vf="${i}" data-f="cc" value="${esc(v.cc||'')}"></label>
     <label>Phone (shown to managers, not emailed)<input class="in" data-vf="${i}" data-f="phone" value="${esc(v.phone||'')}"></label><label>Escalations (shown to managers)<input class="in" data-vf="${i}" data-f="esc" value="${esc(v.esc||'')}"></label></div>
+    <label class="sub" style="display:block;margin:6px 0 0">Only these unit numbers (comma between). Leave blank to go by kind of unit below. Unit numbers win over kinds.<input class="in" data-vf="${i}" data-f="units" value="${esc(v.units||'')}" style="width:100%;margin-top:4px" placeholder="e.g. 757703, 771833, 772737"></label>
     <div style="margin:6px 0 0;font-size:13px"><b>Units:</b> ${K.map(o=>ck(i,'kinds',o,(v.kinds||[]).includes(o))).join('')}</div>
     <div style="font-size:13px"><b>Problems</b> (none checked = all): ${CI_PROB.map(o=>ck(i,'probs',o,(v.probs||[]).includes(o))).join('')}</div>
     <div style="font-size:13px">${ck(i,'minor','Send "Needs repair" too, not only out of service',v.minor)}</div></div>`).join('')}
@@ -103,7 +108,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!(t.dataset&&t.datase
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ven]');if(!b)return;e.stopPropagation();const a=b.dataset.ven,V=view.venEdit,i=+b.dataset.i;
   if(a==='add')V.push({name:'New vendor',to:'',cc:'',subject:'Estes 640 Dallas | Repair',kinds:[],probs:[],minor:true,phone:'',esc:''});
   else if(a==='del')V.splice(i,1);else if(a==='up')[V[i-1],V[i]]=[V[i],V[i-1]];
-  else if(a==='save'){const bad=V.find(v=>!String(v.name).trim()||!(v.kinds||[]).length||String(v.name).trim()===LOVES);if(bad){view.venMsg='Each vendor needs a name (not "Loves tracker") and at least one unit.';render();return}
+  else if(a==='save'){const bad=V.find(v=>!String(v.name).trim()||(!(v.kinds||[]).length&&!venUnits(v).length)||String(v.name).trim()===LOVES);if(bad){view.venMsg='Each vendor needs a name (not "Loves tracker") and at least one unit.';render();return}
     setCfg('Repair vendors',JSON.stringify([...V.map(v=>({...v,name:String(v.name).trim()})),{...view.venLoves,name:LOVES,loves:true}])).then(()=>{view.venMsg='Saved';view.venEdit=null;view.venLoves=null;render()},er=>{view.venMsg='Not saved: '+er.message;render()});view.venMsg='Saving…'}
   render()},true);
 
