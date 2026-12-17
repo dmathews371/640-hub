@@ -1,0 +1,63 @@
+/* ===== Settings › Access: one list of everyone, click a person to set their pages, manager rights and contact line ===== */
+/* Manager rights live here, in one list. Anything made manager-only later gets a line here and shows on the page. */
+const MGR_RIGHTS=['Mark repairs Fixed on Repairs to send (Loves repairs are also checked off the Loves tracker)','Change which vendor a repair goes to (Send to)','Close repairs on the sheet itself: the Defects tab\'s Closed by and Closed at columns are locked to managers'];
+const ACC_GROUPS=[['Today',['att','checkin','routes','plan']],['Drivers',['people','lookup','issues','points']],['Equipment',['equip']],['THD',['thd']],['Pay',['pay']]];
+const AX={sel:'',q:'',f:'all',ed:null,busy:false,msg:''};
+const pgLabel=k=>(PAGES.find(p=>p[0]===k)||[k,k])[1];
+function accPeople(){const pa=pageAccess(),adm=admins(),sh=new Map((ACC.list||[]).map(x=>[String(x.emailAddress||'').toLowerCase(),x]));
+  const ems=[...new Set([...adm,...sh.keys(),...Object.keys(pa)].map(x=>String(x).toLowerCase()).filter(Boolean))];
+  return ems.map(em=>{const s=sh.get(em),a=adm.includes(em),pages=(pagesFor(em)||[]).filter(k=>k!=='mgr'),flags=[];
+    if(!a&&!s&&ACC.list)flags.push('not shared on the sheet');if(!a&&s&&!pages.length&&s.role!=='owner')flags.push('has the sheet but no pages');if(s&&s.role==='reader'&&pages.length)flags.push('view-only on the sheet');
+    return {em,a,s,owner:s&&s.role==='owner',pages,mgr:isMgr(em),flags}}).sort((x,y)=>(y.a-x.a)||x.em.localeCompare(y.em))}
+function peopleCard(){if(!ACC.state){let had='';try{had=localStorage.getItem('hubAcc')||''}catch(e){}if(had||PREVIEW)setTimeout(loadAccess,0);else ACC.state='need'}
+  if(ACC.state==='need')return `<div class="card spad"><h2 class="sh">People with access</h2><p class="sub">The hub needs one more Google permission to see and change who has access. One time only, for you and Erik.</p><button class="btn red" data-act="accGrant">Allow managing access</button></div>`;
+  if(!ACC.list)return `<div class="card spad"><h2 class="sh">People with access</h2><p class="sub">${ACC.state==='err'?'Could not load the list: '+esc(ACC.msg):'Loading who has access…'}</p></div>`;
+  let ng=[];try{ng=JSON.parse((S.cfg&&S.cfg['check-in needs gmail'])||'[]')}catch(e){}
+  const P=accPeople(),q=AX.q.trim().toLowerCase(),att=P.filter(p=>p.flags.length).length+ng.length;
+  const L=P.filter(p=>(!q||p.em.includes(q))&&(AX.f==='all'||(AX.f==='mgr'&&p.mgr)||(AX.f==='att'&&p.flags.length)));
+  const row=p=>`<button type="button" class="axr ${AX.sel===p.em?'sel':''}" data-axsel="${esc(p.em)}"><span><b>${esc(p.em)}</b><span class="sm">${p.a?'Admin · every page':p.pages.length+' page'+(p.pages.length===1?'':'s')}${p.flags.length?' · <span style="color:var(--red)">'+esc(p.flags.join(' · '))+'</span>':''}</span></span><span>${p.a?'<span class="axt dk">Admin</span>':p.mgr?'<span class="axt gd">Manager</span>':''}</span></button>`;
+  const ngRow=n=>(AX.f!=='mgr'&&(!q||n.name.toLowerCase().includes(q)))?`<div class="axr" style="cursor:default"><span><b>${esc(n.name)}</b><span class="sm">${esc(n.note||'')}</span></span><span class="axt rd">Needs a Gmail</span></div>`:'';
+  return `<div class="card spad" style="${AX.sel?'margin-right:430px':''}"><div class="axbar" style="margin:0"><h2 class="sh" style="margin:0;flex:1">People with access <span style="font-size:13px;color:#777;font-weight:400">(${P.length})</span></h2><button class="btn red sm" data-axsel="__new">+ Add person</button></div>
+  <p class="sub" style="margin:4px 0 8px">Admins (Dave, Erik) see everything. Click a person to set their pages, manager rights and contact line, or to remove them.</p>
+  <div class="axbar" style="margin:0 0 8px"><input class="in" id="axQ" placeholder="Search email" value="${esc(AX.q)}" style="width:220px">${[['all','All'],['mgr','Managers'],['att','Needs attention'+(att?' '+att:'')]].map(([k,l])=>`<button class="chip ${AX.f===k?'on':''}" data-axf="${k}">${l}</button>`).join('')}</div>
+  <div class="axlist">${L.map(row).join('')}${ng.map(ngRow).join('')}${!L.length?'<p class="sub" style="padding:10px">Nobody matches.</p>':''}</div></div>${AX.sel?accPanel():''}`}
+function accPanel(){const isNew=AX.sel==='__new',P=accPeople(),p=isNew?null:P.find(x=>x.em===AX.sel);if(!isNew&&!p)return '';
+  if(!AX.ed||AX.ed.em!==AX.sel)AX.ed={em:AX.sel,email:'',pages:new Set(p?p.pages:[]),mgr:p?p.mgr&&!p.a:false,con:(rpContacts()[AX.sel]||''),arm:false};
+  const E=AX.ed,a=p&&p.a,cb=(k,dis)=>`<label class="axcb"><input type="checkbox" data-axpg="${k}" ${E.pages.has(k)||(a&&k!=='thd')?'checked':''} ${dis?'disabled':''}> ${esc(pgLabel(k))}</label>`;
+  return `<div class="axpanel" role="dialog" aria-label="Access"><div class="axbar" style="margin:0"><span class="sm" style="flex:1">${isNew?'New person':a?'Admin':''}</span><button class="btn ghost sm" data-axsel="">Close</button></div>
+  ${isNew?`<h2 style="margin:4px 0 2px">Add a person</h2><input class="in" id="axEmail" placeholder="their Gmail: name@gmail.com" value="${esc(E.email)}" style="width:100%">`:`<h2 style="margin:4px 0 2px;word-break:break-all">${esc(p.em)}</h2>${p.flags.length?`<p class="sub" style="margin:0;color:var(--red)">${esc(p.flags.join(' · '))}</p>`:''}`}
+  ${a?'<p class="note" style="margin-top:10px">Admins see every page and have manager rights. Only THD FDC Call is optional.</p>':`<label class="sub" style="display:block;margin:12px 0 0">Copy pages from<select class="in" id="axCopy" style="width:100%;margin-top:4px"><option value="">Pick someone…</option>${P.filter(x=>!x.a&&x.em!==AX.sel&&x.pages.length).map(x=>`<option value="${esc(x.em)}">${esc(x.em)} (${x.pages.length} page${x.pages.length===1?'':'s'}${x.mgr?', manager':''})</option>`).join('')}</select></label>`}
+  <div class="axlab">Pages</div>${ACC_GROUPS.map(([g,ks])=>`<div class="axgh">${g}</div>${ks.map(k=>cb(k,a&&k!=='thd')).join('')}`).join('')}
+  <div class="axlab">Manager</div>${a?'<p class="sub" style="margin:0">Always, as an admin.</p>':`<label class="axcb" style="font-weight:600"><input type="checkbox" id="axMgr" ${E.mgr?'checked':''}> Manager</label>`}
+  <div class="note" style="margin-top:6px"><b>Managers can:</b><ul style="margin:4px 0 0 18px;padding:0">${MGR_RIGHTS.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><div style="margin-top:4px">Manager doesn't add pages; pages come only from the boxes above.</div></div>
+  <div class="axlab">Estes contact on vendor emails</div><input class="in" id="axCon" value="${esc(E.con)}" placeholder="Name · phone · email (blank = their Outlook signature)" style="width:100%">
+  <div class="axbar" style="margin:16px 0 0">${isNew||(p&&(p.a||p.owner))?'':`<button class="btn ghost sm" data-axdo="remove" style="color:var(--red);border-color:var(--red)">${E.arm?'Tap again to remove':'Remove access'}</button>`}<span style="flex:1"></span><button class="btn red" data-axdo="save" ${AX.busy?'disabled':''}>${AX.busy?'Saving…':isNew?'Add':'Save'}</button></div>
+  <p class="sub" style="margin:8px 0 0">${esc(AX.msg||(isNew?'Adding shares the 640 – Operations sheet with them, emails them a link, and sets their pages.':'Save updates their pages, the sheet locks and their inbox view right away. Remove takes away their pages and their access to the sheet.'))}</p></div>`}
+function axGrab(){const E=AX.ed;if(!E)return;const g=id=>document.getElementById(id);if(g('axEmail'))E.email=g('axEmail').value.trim().toLowerCase();if(g('axCon'))E.con=g('axCon').value;if(g('axMgr'))E.mgr=g('axMgr').checked;
+  document.querySelectorAll('[data-axpg]').forEach(c=>{if(!c.disabled){c.checked?E.pages.add(c.dataset.axpg):E.pages.delete(c.dataset.axpg)}})}
+async function axSave(){axGrab();const E=AX.ed,isNew=AX.sel==='__new',em=isNew?E.email:AX.sel,adm=admins().includes(em);
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){AX.msg='Type their full email, like name@gmail.com.';return render()}
+  if(isNew&&accPeople().some(p=>p.em===em)){AX.sel=em;AX.ed=null;AX.msg='Already on the list. Set them up here.';return render()}
+  AX.busy=true;AX.msg='';render();
+  try{const sh=(ACC.list||[]).find(x=>String(x.emailAddress).toLowerCase()===em);
+    if(!sh&&!adm&&!PREVIEW){await accFetch('?sendNotificationEmail=true&emailMessage='+encodeURIComponent('You now have access to the 640 Operations hub: https://dmathews371.github.io/640-hub/ . Sign in with this email.'),{method:'POST',body:JSON.stringify({type:'user',role:'writer',emailAddress:em})});logAccess(em,'','Can use the hub');await loadAccess()}
+    const o=pageAccess();o[em]=adm?(E.pages.has('thd')?['thd']:[]):[...E.pages,...(E.mgr?['mgr']:[])].filter((k,i,A)=>A.indexOf(k)===i);await setCfg('Page access',JSON.stringify(o));
+    const C=rpContacts();if(String(E.con||'').trim())C[em]=String(E.con).trim();else delete C[em];await setCfg('Repair contacts',JSON.stringify(C));
+    let lk='';try{lk=await syncLocks()}catch(e){lk='err:'+e.message}
+    AX.busy=false;AX.sel=em;AX.ed=null;AX.msg=lk==='ok'||lk==='preview'?'Saved. They see the change the next time they load the hub.':lk.startsWith('err:')?'Saved, but the sheet locks didn\'t update: '+lk.slice(4):'Saved.';render()}
+  catch(e){AX.busy=false;AX.msg=e.message==='need'?'Allow managing access first.':'Not saved: '+e.message;render()}}
+async function axRemove(){const E=AX.ed;if(!E.arm){E.arm=true;render();setTimeout(()=>{if(AX.ed===E){E.arm=false;render()}},5000);return}
+  const em=AX.sel;AX.busy=true;render();
+  try{const sh=(ACC.list||[]).find(x=>String(x.emailAddress).toLowerCase()===em);if(sh&&!PREVIEW){await accFetch('/'+sh.id+'?supportsAllDrives=true',{method:'DELETE'});logAccess(em,sh.role==='writer'?'Can use the hub':'View only','Removed')}else if(sh&&PREVIEW)ACC.list=ACC.list.filter(x=>x!==sh);
+    const o=pageAccess();delete o[em];await setCfg('Page access',JSON.stringify(o));const C=rpContacts();if(C[em]){delete C[em];await setCfg('Repair contacts',JSON.stringify(C))}
+    if(!PREVIEW)await loadAccess();try{await syncLocks()}catch(e){}
+    AX.busy=false;AX.sel='';AX.ed=null;toast(em+' removed');render()}catch(e){AX.busy=false;AX.msg='Not removed: '+e.message;render()}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-axsel],[data-axf],[data-axdo]');if(!b)return;e.stopPropagation();e.preventDefault();
+  if(b.dataset.axsel!==undefined){AX.sel=b.dataset.axsel;AX.ed=null;AX.msg='';render();return}
+  if(b.dataset.axf){AX.f=b.dataset.axf;render();return}
+  if(b.dataset.axdo==='save')axSave();else if(b.dataset.axdo==='remove')axRemove()},true);
+document.addEventListener('change',e=>{const t=e.target;if(!AX.ed)return;
+  if(t.id==='axCopy'&&t.value){axGrab();AX.ed.pages=new Set(pagesFor(t.value).filter(k=>k!=='mgr'));AX.ed.mgr=isMgr(t.value);render()}
+  else if(t.dataset&&t.dataset.axpg||t.id==='axMgr')axGrab()});
+document.addEventListener('input',e=>{if(e.target.id==='axQ'){AX.q=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById('axQ');if(n){n.focus();n.setSelectionRange(pos,pos)}}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&AX.sel&&view.tab==='settings'){AX.sel='';AX.ed=null;render()}});

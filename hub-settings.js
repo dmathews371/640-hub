@@ -69,8 +69,7 @@ function rSettings(){
   <div class="sgwrap sg-${view.sg||'access'}">
   <div data-sgp="inbox">${inboxCard()}
   <div id="sHire">${hireCard()}</div></div>
-  <div data-sgp="access"><div id="sAcc">${accessCard()}</div>
-  <div id="sPages">${pageCard()}</div></div>
+  <div data-sgp="access"><div id="sAcc">${peopleCard()}</div></div>
   <div data-sgp="rep">${venCard()}</div>
   <div data-sgp="appr">${apprCard()}<div class="card spad" id="sArch"><h2 class="sh">Attendance archive</h2><p class="sub" style="margin:0 0 10px">The hub loads the last ${ARCH_DAYS} days first so it opens fast. Older days move to the Attendance Archive tab. They still count for pay, points and Driver Lookup, and can still be edited (closed days go through approval). Run this about once a week.</p><button class="btn ghost" data-act="archiveNow">Archive days older than ${fd(archCut())}</button></div>
   <div class="card spad" id="sLog"><h2 class="sh">Change log</h2><p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Newest first.</p>

@@ -210,7 +210,7 @@ with sync_playwright() as p:
     pg.click('[data-tab="thd"]');pg.wait_for_timeout(300)
     if pg.locator('[data-thd="mode1"]').count():
         pg.click('[data-thd="mode1"]');pg.wait_for_timeout(300);ok(pg.evaluate("document.body.classList.contains('thdpres')"),'THD presentation mode on');pg.click('[data-thd="mode0"]')
-    pg.click('[data-tab="settings"]');pg.wait_for_timeout(300);ok(pg.locator('#sArch').count()==1,'archive card on Settings');ok(pg.locator('#sPages').count()==1,'page access card on Settings')
+    pg.click('[data-tab="settings"]');pg.wait_for_timeout(300);ok(pg.locator('#sArch').count()==1,'archive card on Settings');ok(pg.locator('#sAcc .axlist').count()==1,'people with access list on Settings')
     ok(not errs,'no page errors '+json.dumps(errs[:5]))
     b.close()
 print('FAILED: %d'%len(fails) if fails else 'ALL PASSED');sys.exit(1 if fails else 0)
