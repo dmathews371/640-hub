@@ -26,7 +26,9 @@ function ciLast(name,field){const L=(CI.rows||[]).filter(x=>x.name===name&&x[fie
 function ciLastHolder(field,unit,notName){if(!unit)return null;const L=(CI.rows||[]).filter(x=>x[field]===unit).sort((a,b)=>pd(b.date)-pd(a.date)||String(b.time).localeCompare(String(a.time)));const x=L[0];return x&&x.name!==notName?x:null}
 function ciToday(){const d=todayStr();return (CI.rows||[]).filter(x=>x.date===d)}
 /* routed drivers with no check-in for a past day (or today after 5 PM): used by Routing and the to-do */
-function ciMissing(date){if(!CI.rows)return [];const d=pd(date),now=new Date();if(!d)return [];const today=pd(todayStr());if(d>today||(+d===+today&&now.getHours()<17))return [];
+/* only days since the hub took over check-in count (the old app missed most returns) */
+function ciStart(){const h=(CI.rows||[]).filter(x=>x.src==='Hub').map(x=>pd(x.date)).filter(Boolean);return h.length?new Date(Math.min(...h)):null}
+function ciMissing(date){if(!CI.rows)return [];const d=pd(date),now=new Date(),st=ciStart();if(!d||!st||d<st)return [];const today=pd(todayStr());if(d>today||(+d===+today&&now.getHours()<17))return [];
   const done=new Set(CI.rows.filter(x=>x.date===date).map(x=>x.name));return ciRouted(date).filter(x=>!done.has(x.name))}
 function rCheckin(){if(!CI.rows){ciLoad().then(()=>{if(view.tab==='checkin')render()});return '<h1>Check-in</h1><p class="sub">Loading…</p>'}
   if(CI.f)return ciForm();
