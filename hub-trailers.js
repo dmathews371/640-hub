@@ -43,11 +43,11 @@ async function trPull(loud){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;T
 /* rows saved before that day's routes were in the hub have no driver: try again now */
 const trName=x=>x.name||(x._n!==undefined?x._n:(x._n=trWho(x.rid,x.label)));
 /* the last change entered for that route, day and turn wins */
-function rcIdx(){if(RC.ix&&RC.ixv===RC.ver&&RC.ixn===RC.rows.length)return RC.ix;const m=new Map();RC.rows.forEach(c=>{const k=c.date+'|'+c.rid;(m.get(k)||m.set(k,[]).get(k)).push(c)});RC.ix=m;RC.ixv=RC.ver;RC.ixn=RC.rows.length;return m}
+function rcIdx(){if(RC.ix&&RC.ixv===RC.ver&&RC.ixn===RC.rows.length&&RC.ixr===RC.rows)return RC.ix;const m=new Map();RC.rows.forEach(c=>{const k=c.date+'|'+c.rid;(m.get(k)||m.set(k,[]).get(k)).push(c)});RC.ix=m;RC.ixv=RC.ver;RC.ixn=RC.rows.length;RC.ixr=RC.rows;return m}
 function rcFor(date,rid,turn){let hit=null;(rcIdx().get(date+'|'+rid)||[]).forEach(c=>{if(c.turn==='Both'||+c.turn===+turn)hit=c});return hit}
 /* THD's rows plus a change entered on a route THD's sheet doesn't have yet, each with the driver and trailer after changes */
 function trKey(){return TR.ver+'|'+(TR.rows?TR.rows.length:0)+'|'+RC.ver+'|'+RC.rows.length+'|'+Object.keys(R.hist||{}).length+'|'+(R.routes?R.routes.length:0)}
-function trAll(){const k=trKey();if(TR.allC&&TR.allK===k)return TR.allC;const out=trAll0();const ix=new Map();out.forEach(x=>{const kk=x.date+'|'+x.rid;(ix.get(kk)||ix.set(kk,[]).get(kk)).push(x)});TR.allC=out;TR.allK=k;TR.allIx=ix;return out}
+function trAll(){const k=trKey();if(TR.allC&&TR.allK===k&&TR.allR===TR.rows&&TR.allRC===RC.rows)return TR.allC;const out=trAll0();const ix=new Map();out.forEach(x=>{const kk=x.date+'|'+x.rid;(ix.get(kk)||ix.set(kk,[]).get(kk)).push(x)});TR.allC=out;TR.allK=k;TR.allR=TR.rows;TR.allRC=RC.rows;TR.allIx=ix;return out}
 function trAt(date,rid){trAll();return TR.allIx.get(date+'|'+String(rid))||[]}
 function trAll0(){const out=(TR.rows||[]).map(x=>{const c=rcFor(x.date,x.rid,x.turn),thdName=trName(x);
     return {...x,thdName,thdTrailer:x.trailer,name:c&&c.driver||thdName,trailer:c&&c.trailer||x.trailer,chg:c,cover:!!(c&&c.driver&&c.driver!==(c.orig||thdName)),swap:!!(c&&c.trailer&&x.trailer&&c.trailer!==x.trailer)}});
@@ -114,7 +114,7 @@ const RC_WHY=['Flat tire','Lights','Brakes','Air leak','PM due','Damage','Other'
 function rcCovered(date,rid){const L=trAt(date,rid).filter(x=>!x.note);if(L.length)return L.every(x=>x.cover);const c=rcFor(date,rid,1);return !!(c&&c.driver&&c.driver!==c.orig)}
 /* Routing "Check" column: called out and nobody entered as covering */
 /* who is on what tonight, after covers: name -> [{rid,label,turn,cover}] for R.date */
-function rcLoadMap(){const mk=trKey()+'|'+R.date+'|'+(S.att?S.att.length:0);if(RC.lm&&RC.lmk===mk&&RC.lmt===RT_GEN)return RC.lm;const M=rcLoadMap0();RC.lm=M;RC.lmk=mk;RC.lmt=RT_GEN;return M}
+function rcLoadMap(){const mk=trKey()+'|'+R.date+'|'+(S.att?S.att.length:0);if(RC.lm&&RC.lmk===mk&&RC.lmt===RT_GEN&&RC.lmr===RC.rows)return RC.lm;const M=rcLoadMap0();RC.lm=M;RC.lmk=mk;RC.lmt=RT_GEN;RC.lmr=RC.rows;return M}
 function rcLoadMap0(){const date=R.date,M={};if(!R.routes||!R.routes.length)return M;let ck;try{ck=routeCheck()}catch(e){return M}
   ck.drivers.forEach(x=>x.routes.forEach(r=>{if(!r.id)return;const rid=String(r.id),L=trAt(date,rid).filter(y=>!y.note),turns=L.length?[...new Set(L.map(y=>y.turn))]:[1];
     turns.forEach(t=>{const c=rcFor(date,rid,t),who=c&&c.driver||x.name;(M[who]=M[who]||[]).push({rid,label:shortRoute(r.truck)||rid,turn:t,cover:who!==x.name})})}));
