@@ -54,11 +54,12 @@ function rpTrkRow(o){const u=String(o['Unit #']).toUpperCase(),f=rpFleet(u);retu
 function rpMail(vn,R,follow){const poc=rpPoc(),n=R.length,oos=R.some(r=>/^Yes/.test(r.oos));
   const intro=follow?`Please send an update and a ready date for the ${n>1?n+' units':'unit'} below. ${n>1?'They are':'It is'} already on the Loves tracker.`:`Please set up repair for the ${n>1?n+' units':'unit'} below.${oos?' Out-of-service units are red tagged.':''}`;
   const cols=[['THD serial (last 6 of VIN)','sn'],['Estes unit','unit'],['Unit','what'],['Location','loc'],['Problem','prob'],['Out of service','oos'],['What\'s wrong','desc']];
-  const F='font-family:Arial,sans-serif;font-size:11pt;color:#222',cell='border:1px solid #BBBBBB;padding:6px 8px;vertical-align:top;'+F;
-  const html=`<div style="${F}"><p style="${F};margin:0 0 10px">Hello,</p><p style="${F};margin:0 0 10px">${esc(intro)}</p>
-<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;${F}"><tr>${cols.map(([h])=>`<th style="${cell};background:#2B2B2B;color:#FFFFFF;font-weight:bold;text-align:left">${esc(h)}</th>`).join('')}</tr>
-${R.map(r=>`<tr>${cols.map(([,k])=>`<td style="${cell}${k==='sn'?';font-weight:bold':''}">${esc(r[k]||'')}</td>`).join('')}</tr>`).join('\n')}</table>
-<p style="${F};margin:12px 0 0">Estes contact: ${esc(poc||'(add your name and phone on Repairs to send)')}</p><p style="${F};margin:10px 0 0">Thank you</p></div>`;
+  /* Outlook drops fonts on <th> and on text without its own span: every piece of text gets the same font in its own span, headers are plain cells */
+  const F="font-family:Arial,sans-serif;mso-ascii-font-family:Arial;mso-hansi-font-family:Arial;font-size:11pt;color:#222222",cell='border:1px solid #BBBBBB;padding:6px 8px;vertical-align:top;'+F,sp=(t,x)=>`<span style="${F}${x||''}">${t}</span>`;
+  const html=`<div style="${F}"><p style="${F};margin:0 0 10px">${sp('Hello,')}</p><p style="${F};margin:0 0 10px">${sp(esc(intro))}</p>
+<table cellpadding="0" cellspacing="0" border="1" style="border-collapse:collapse;border-color:#BBBBBB;${F}"><tr>${cols.map(([h])=>`<td style="${cell};background:#2B2B2B" bgcolor="#2B2B2B">${sp('<b>'+esc(h)+'</b>',';color:#FFFFFF;font-weight:bold')}</td>`).join('')}</tr>
+${R.map(r=>`<tr>${cols.map(([,k])=>`<td style="${cell}">${sp(k==='sn'?'<b>'+esc(r[k]||'')+'</b>':esc(r[k]||''),k==='sn'?';font-weight:bold':'')}</td>`).join('')}</tr>`).join('\n')}</table>
+<p style="${F};margin:12px 0 0">${sp('Estes contact: '+esc(poc||'(add your name and phone on Repairs to send)'))}</p><p style="${F};margin:10px 0 0">${sp('Thank you')}</p></div>`;
   const text=`Hello,\n\n${intro}\n\n${R.map((r,i)=>`${i+1}. THD serial ${r.sn}${r.sn===r.unit?'':' (Estes unit '+r.unit+')'}\n   Unit: ${r.what}\n   Location: ${r.loc}\n   Problem: ${r.prob}\n   Out of service: ${r.oos}\n   What's wrong: ${r.desc}`).join('\n\n')}\n\nEstes contact: ${poc||''}\n\nThank you`;
   return {html,text}}
 /* copy the formatted email; Outlook keeps the table when pasted */
