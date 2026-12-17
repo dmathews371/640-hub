@@ -56,6 +56,47 @@ tr.plnow td{background:#FFF8E6}.bar .sp{flex:1}.plppl{font-size:14px;margin:8px 
 .busy .spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:var(--gold);border-radius:50%;animation:bspin .8s linear infinite}
 @keyframes bspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.busy .spin{animation:none}}
+
+/* ===== top bar, collapsible sidebar groups, filters on the page ===== */
+.topbar{display:flex;align-items:center;gap:10px;padding:8px 20px;background:#fff;border-bottom:1px solid var(--line);min-height:56px;position:sticky;top:0;z-index:16}
+.topbar .tbl{color:var(--mute);font-size:14px}.topbar .sp{flex:1}
+.topbar .who{flex-direction:row!important;margin:0!important;padding:0!important;border:0!important;color:var(--ink);gap:8px;word-break:normal}
+.topbar .who .tdbtn{background:var(--red);color:#fff;border-radius:8px;padding:7px 13px;min-height:36px}.topbar .who .tdbtn span{background:#fff;color:var(--red)}
+.topbar .who .rbtn{background:#fff;color:var(--ink);border:1px solid #CFC9BF;border-radius:8px;padding:7px 12px;font-weight:600;min-height:36px}
+.acct{display:flex;align-items:center;gap:8px;border:1px solid #CFC9BF;border-radius:999px;padding:3px 12px 3px 3px;font-size:13px;color:var(--ink)}
+.acct i{width:28px;height:28px;border-radius:50%;background:var(--gold);color:var(--ink);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px}
+@media (min-width:861px){#banner{top:56px}}
+@media (max-width:860px){.topbar{position:static;padding:8px 12px}.topbar .tbl{display:none}.acct span{display:none}}
+nav.tabs button.ng{display:flex;justify-content:space-between;align-items:center;width:100%;background:none;border:0;border-left:0;cursor:pointer;text-align:left;font-size:11px;color:#9C978F;font-weight:600;padding:12px 20px 4px;letter-spacing:.3px}
+nav.tabs button.ng:hover{color:#fff;background:none!important}
+nav.tabs button.ng .car{font-size:10px;transition:transform .15s}
+nav.tabs button.ng .gs{background:var(--red);color:#fff;border-radius:999px;font-size:10px;padding:0 6px;margin-left:6px}
+nav.tabs button.ng .gs.g{background:#5A5A5A}
+nav.tabs button .ct.g{background:#5A5A5A}
+@media (min-width:861px){nav.tabs .ngrp.closed .ni{display:none}nav.tabs .ngrp.closed button.ng .car{transform:rotate(-90deg)}nav.tabs .ngrp{display:flex;flex-direction:column;gap:1px}}
+@media (max-width:860px){nav.tabs .ngrp{display:contents}}
+.phead .fspace{margin-left:auto}
+@media (min-width:861px){.phead:has(.ffb){flex-wrap:nowrap!important;align-items:center!important}.phead:has(.ffb) .sub{flex:1 1 auto;min-width:0}.phead:has(.ffb) .fspace{margin-left:0;flex:0 0 8px}}
+.ftag,.ffb{flex:none;white-space:nowrap}
+.ftag{display:inline-flex;align-items:center;gap:8px;background:#FFF1D6;color:#6B4300;border:1px solid #F3D08C;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.ftag:hover{border-color:#6B4300}
+.ffb{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #CFC9BF;border-radius:8px;padding:7px 13px;font-weight:600;font-size:14px;color:var(--ink);min-height:36px}
+.ffb.on{border-color:var(--ink)}
+.ffb b{background:var(--ink);color:#fff;border-radius:999px;font-size:11px;padding:0 6px}
+.fpanel{background:#fff;border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:10px;padding:14px 16px;margin:0 0 14px;display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;font-size:13px}
+.fpanel .fcol{min-width:180px}
+.fpanel .fl{display:block;font-size:12px;color:var(--mute);margin:0 0 6px}
+.fpanel .seg{display:flex;flex-wrap:wrap;gap:6px}
+.fpanel .seg button{background:#fff;border:1px solid #CFC9BF;color:var(--ink);border-radius:999px;padding:4px 12px;min-height:32px;font-size:13px}
+.fpanel .seg button.on{background:var(--gold);border-color:var(--gold);font-weight:600}
+.fpanel .fdd{background:#fff;border:1px solid #CFC9BF;min-width:200px;position:relative}
+.fpanel .fdd summary{color:var(--ink)}
+.fpanel .fdd[open] .fdl{position:absolute;left:-1px;right:-1px;top:100%;background:#fff;border:1px solid #CFC9BF;border-radius:0 0 8px 8px;z-index:12;box-shadow:0 8px 20px rgba(0,0,0,.12)}
+.fpanel .fdl label{color:var(--ink)}
+.fpanel .fn{font-size:12px;color:var(--mute);align-self:center;max-width:220px}
+.fpanel .fend{margin-left:auto;align-self:flex-end}
+.tdbox{position:fixed;top:0;right:0;height:100vh;max-height:none!important;width:min(620px,96vw)!important;margin:0!important;border-radius:0!important;border-top:4px solid var(--gold);animation:tdin .18s ease-out}
+@keyframes tdin{from{transform:translateX(40px);opacity:.6}to{transform:none;opacity:1}}
 </style>
 </head>
 <body>
@@ -104,7 +145,7 @@ nav.tabs button .ct{float:right;background:var(--red);color:#fff;border-radius:9
 .fct{font-size:11px;opacity:.7;margin-left:2px}.fall{background:none;border:0;color:var(--gold);font-size:12px;font-weight:600;padding:6px 2px}
 .flt .fn{font-size:11px;color:#8E8981;margin-top:10px;line-height:1.4}
 .fbtn{display:none;background:#3A3A3A;border:1px solid #555;color:#fff;border-radius:8px;padding:6px 12px;font-size:13px}
-@media (max-width:860px){.fbtn{display:block}.flt{display:none;width:100%;order:4}header.fopen .flt{display:block}nav.tabs .ng{display:none}}
+@media (max-width:860px){nav.tabs .ng{display:none!important}}
 /* slim page head, one attention line */
 .phead{display:flex!important;align-items:baseline;gap:12px;flex-wrap:wrap;background:none!important;border:0!important;padding:0 0 4px!important;margin:0 0 12px!important}
 .phead h1{font-size:24px}.phead .sub{margin:0!important;font-size:13px}
@@ -151,12 +192,10 @@ table.t{width:100%;border-collapse:collapse;font-size:14px}
 <header>
   <div class="hrow">
     <div class="logo"><b>640</b>Operations</div>
-    <button class="fbtn" data-act="fToggle" aria-label="Filters">Filters</button>
     <nav class="tabs" id="tabs"></nav>
-    <div class="flt" id="flt"></div>
-    <div class="who" id="who"></div>
   </div>
 </header>
+<div class="topbar" id="topbar"><span class="tbl">640 Dallas</span><span class="sp"></span><div class="who" id="who"></div></div>
 <div id="banner"></div>
 
 <style>
@@ -321,26 +360,26 @@ td.nt{font-size:13px;color:#444}
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-const VERSION = 'v2026-12-17-83';
+const VERSION = 'v2026-12-17-84';
 </script>
 <script>/* if a hub file fails to download (GitHub publishing), reload once instead of showing a broken page */
 addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='SCRIPT'||!/hub-/.test(t.src||''))return;let n=0;try{n=+sessionStorage.getItem('hubRetry')||0}catch(x){}if(n<2){try{sessionStorage.setItem('hubRetry',String(n+1))}catch(x){}setTimeout(()=>location.reload(),2500)}},true);
 addEventListener('load',()=>setTimeout(()=>{try{sessionStorage.removeItem('hubRetry')}catch(x){}},30000));</script>
-<script src="hub-core.js?v=2026-12-17-83"></script>
-<script src="hub-pages.js?v=2026-12-17-83"></script>
-<script src="hub-reports.js?v=2026-12-17-83"></script>
-<script src="hub-saving.js?v=2026-12-17-83"></script>
-<script src="hub-settings.js?v=2026-12-17-83"></script>
-<script src="hub-inbox.js?v=2026-12-17-83"></script>
-<script src="hub-thd.js?v=2026-12-17-83"></script>
-<script src="hub-plan.js?v=2026-12-17-83"></script>
-<script src="hub-routes.js?v=2026-12-17-83"></script>
-<script src="hub-staff.js?v=2026-12-17-83"></script>
-<script src="hub-steps.js?v=2026-12-17-83"></script>
-<script src="hub-trailers.js?v=2026-12-17-83"></script>
-<script src="hub-newstart.js?v=2026-12-17-83"></script>
-<script src="hub-todo.js?v=2026-12-17-83"></script>
-<script src="hub-events.js?v=2026-12-17-83"></script>
-<script src="hub-start.js?v=2026-12-17-83"></script>
+<script src="hub-core.js?v=2026-12-17-84"></script>
+<script src="hub-pages.js?v=2026-12-17-84"></script>
+<script src="hub-reports.js?v=2026-12-17-84"></script>
+<script src="hub-saving.js?v=2026-12-17-84"></script>
+<script src="hub-settings.js?v=2026-12-17-84"></script>
+<script src="hub-inbox.js?v=2026-12-17-84"></script>
+<script src="hub-thd.js?v=2026-12-17-84"></script>
+<script src="hub-plan.js?v=2026-12-17-84"></script>
+<script src="hub-routes.js?v=2026-12-17-84"></script>
+<script src="hub-staff.js?v=2026-12-17-84"></script>
+<script src="hub-steps.js?v=2026-12-17-84"></script>
+<script src="hub-trailers.js?v=2026-12-17-84"></script>
+<script src="hub-newstart.js?v=2026-12-17-84"></script>
+<script src="hub-todo.js?v=2026-12-17-84"></script>
+<script src="hub-events.js?v=2026-12-17-84"></script>
+<script src="hub-start.js?v=2026-12-17-84"></script>
 </body>
 </html>
