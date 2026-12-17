@@ -197,7 +197,7 @@ function thdCsatAdd(ord){const n=ord&&T.notes&&T.notes['csat|'+ord],f=(n&&n.f)||
     <div class="actions" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">${ord?'<button class="btn ghost" data-thd="csatDel" data-o="'+esc(ord)+'" style="margin-right:auto">Remove</button>':''}<button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-thd="csatSave" data-o="${esc(ord||'')}">Save</button></div></div></div>`)}
 async function thdTracker(){T.trkBusy=true;try{const r=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${TRACKER_ID}/values/${encodeURIComponent("'Repair Tracker'!A4:Y400")}`);
     if(!r.ok)throw new Error(r.status===403||r.status===404?'this Google account can\'t open the Loves repair tracker':'tracker '+r.status);
-    const v=(await r.json()).values||[],h=v[0]||[],ix=n=>h.indexOf(n);T.trk=v.slice(1).map(r=>{const o={};h.forEach((k,i)=>o[k]=String(r[i]||'').trim());return o}).filter(o=>o['Unit #']&&!o['Date Returned to Service']);T.trkErr='';T.trkAt=Date.now()}
+    const v=(await r.json()).values||[],h=v[0]||[],ix=n=>h.indexOf(n);T.trkHdr=h.map(x=>String(x||'').trim());T.trk=v.slice(1).map((r,i)=>{const o={_row:5+i};h.forEach((k,j)=>o[String(k||'').trim()]=String(r[j]||'').trim());return o}).filter(o=>o['Unit #']&&!o['Date Returned to Service']);if(T.trkArch)Object.keys(T.trkArch).forEach(k=>{if(!T.trk.some(o=>trkKey(o)===k)||Date.now()-T.trkArch[k]>15*60000)delete T.trkArch[k]});T.trkErr='';T.trkAt=Date.now()}
   catch(e){T.trkErr=e.message}T.trkBusy=false;render()}
 /* the tracker gets edited during the call: reload it when you come back to this tab (at most every 20 seconds) and every 2 minutes while the page is open */
 function thdTrkAuto(){if(view.tab!=='thd'||T.trkBusy||PREVIEW||!token)return;if(T.trkAt&&Date.now()-T.trkAt<20000)return;thdTracker()}
@@ -327,15 +327,15 @@ function rThd(){
    const tr=F.trk,days=tr.map(r=>+dd(r['Date Down'])||0),noEtc=tr.filter(r=>!pd(r['ETC Date'])).length,over7=days.filter(d=>d>7).length;
    const bk=[['0–2 days',d=>d<=2,0],['3–7 days',d=>d>=3&&d<=7,0],['8–14 days',d=>d>=8&&d<=14,1],['15+ days',d=>d>=15,1]].map(([l,f,r])=>[l,days.filter(f).length,r]),mx=Math.max(1,...bk.map(b=>b[1]));
    const tblOpen=T.fold.eqt!=null?T.fold.eqt:!T.pres;
-   const trkBar=`<div class="bar" style="margin:0 0 8px"><span class="sub" style="margin:0">Loves tracker${T.trkAt?' · updated '+new Date(T.trkAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):''}</span><button class="btn ghost sm" data-thd="trkReload" ${T.trkBusy?'disabled':''}>${T.trkBusy?'Reloading…':'↻ Reload tracker'}</button></div>`;
+   const trkBar=`<div class="bar" style="margin:0 0 8px"><span class="sub" style="margin:0">Loves tracker${T.trkAt?' · updated '+new Date(T.trkAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):''}</span><button class="btn ghost sm" data-thd="trkReload" ${T.trkBusy?'disabled':''}>${T.trkBusy?'Reloading…':'↻ Reload tracker'}</button><button class="btn ghost sm thdint" data-teq="add">+ Add a unit</button></div>`;
    const body=trkBar+`${T.trkErr?`<p class="sub">Loves tracker: ${esc(T.trkErr)}.</p>`:!T.trk?'<p class="sub">Loading the Loves tracker…</p>':`<div class="teqs"><div class="tk ${tr.length?'bad':''}"><div class="l">Total down</div><div class="v">${tr.length}</div></div><div class="tk ${F.pend.length?'bad':''}"><div class="l">Waiting on THD</div><div class="v">${F.pend.length}</div></div><div class="tk"><div class="l">No ETC</div><div class="v">${noEtc}</div></div><div class="tk ${over7?'bad':''}"><div class="l">Over 7 days</div><div class="v">${over7}</div></div>
      <div class="tage"><b style="font-size:13px">Days down</b>${bk.map(([l,n,r])=>`<div class="row"><span>${l}</span><div class="b ${r?'r':''}" style="width:${Math.round(n/mx*100)}%"></div><span>${n}</span></div>`).join('')}</div></div>
     ${D.eodLast?`<div class="card thdint" style="padding:10px 14px;margin-top:10px"><b>End of day ${esc(D.eodLast.data.day)}</b> · ${Object.entries(D.eodLast.data.eq).map(([a,b])=>`${esc(a)} <b>${esc(b)}</b>`).join(' · ')}${D.eodLast.data.eqNote?`<div class="sub" style="margin:6px 0 0">${esc(D.eodLast.data.eqNote)}</div>`:''}${notOn.length?`<div style="margin-top:6px"><span class="tag warn">Not on the tracker: ${notOn.map(esc).join(', ')}</span></div>`:''}</div>`:''}
-    <details class="tsub" data-fold="eqt" ${tblOpen?'open':''}><summary>All ${tr.length} units</summary><div class="card scroll"><table class="t"><thead><tr><th>Unit</th><th>Type</th><th>Problem</th><th>Down since</th><th>Days</th><th>THD approval</th><th>Status</th><th>ETC</th><th class="thdint">Check</th></tr></thead><tbody>
+    <details class="tsub" data-fold="eqt" ${tblOpen?'open':''}><summary>All ${tr.length} units</summary><div class="card scroll"><table class="t"><thead><tr><th>Unit</th><th>Type</th><th>Problem</th><th>Down since</th><th>Days</th><th>THD approval</th><th>Status</th><th>ETC</th><th class="thdint">Check</th><th class="thdint"></th></tr></thead><tbody>
     ${tr.slice().sort((a,b)=>(+dd(b['Date Down'])||0)-(+dd(a['Date Down'])||0)).map(r=>{const dy=dd(r['Date Down']),etc=pd(r['ETC Date']),past=etc&&etc<now,ch=[];
       if(/pend|wait/i.test(r['THD Approval']+' '+r['Repair Status'])&&/approv|pending/i.test(r['THD Approval']+' '+r['Repair Status']))ch.push(['bad','Ask THD to approve']);
       if(past)ch.push(['bad','ETC past due']);if(cnt[r['Unit #']]>1)ch.push(['','Listed '+cnt[r['Unit #']]+' times']);if(/ready|complete/i.test(r['Repair Status']))ch.push(['ok','Close it out']);if(r['Estes Manager Update'])ch.push(['warn',r['Estes Manager Update']]);
-      return `<tr><td><b>${esc(r['Unit #'])}</b></td><td>${esc(r['Unit Type'])}</td><td class="nt">${esc(r['Reason / Complaint']||r['Repair Category'])}</td><td>${esc(r['Date Down'])}</td><td>${dy>7?`<b style="color:var(--red)">${dy}</b>`:dy}</td><td>${/pend/i.test(r['THD Approval'])?`<span class="tag warn">${esc(r['THD Approval'])}</span>`:esc(r['THD Approval'])}</td><td>${esc(r['Repair Status'])}</td><td>${etc?esc(r['ETC Date']):'<span class="tag bad">No ETC</span>'}</td><td class="thdint">${ch.map(tag).join(' ')}</td></tr>`}).join('')}</tbody></table></div></details>`}`;
+      return `<tr style="${T.trkArch&&T.trkArch[trkKey(r)]?'opacity:.55':''}"><td><b>${esc(r['Unit #'])}</b></td><td>${esc(r['Unit Type'])}</td><td class="nt">${esc(r['Reason / Complaint']||r['Repair Category'])}</td><td>${esc(r['Date Down'])}</td><td>${dy>7?`<b style="color:var(--red)">${dy}</b>`:dy}</td><td>${/pend/i.test(r['THD Approval'])?`<span class="tag warn">${esc(r['THD Approval'])}</span>`:esc(r['THD Approval'])}</td><td>${esc(r['Repair Status'])}</td><td>${etc?esc(r['ETC Date']):'<span class="tag bad">No ETC</span>'}</td><td class="thdint">${ch.map(tag).join(' ')}</td><td class="thdint" style="white-space:nowrap">${T.trkArch&&T.trkArch[trkKey(r)]?'<span class="tag warn">Archiving…</span>':`<button class="btn ghost sm" data-teq="edit" data-k="${esc(trkKey(r))}">Edit</button>`}</td></tr>`}).join('')}</tbody></table></div></details>`}`;
    h+=thdSec('equip','Equipment down',T.trk?T.trk.length:'—',body)}
   return h}
 /* --- Fill Irma's file: Carrier Comments from the end of day --- */
@@ -446,3 +446,65 @@ function thdEmailEml(){const m=window.__thdMail;if(!m)return;
   const eml='To: \r\nSubject: '+m.sub+'\r\nX-Unsent: 1\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'+b64+'\r\n';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([eml],{type:'message/rfc822'}));a.download=m.sub.replace(/[^A-Za-z0-9 _.-]/g,'-')+'.eml';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
   closeDim();toast('Draft downloaded. Open it, add who it goes to, and send.')}
+
+/* ===== edit the Loves repair tracker from the call page (only the Estes columns) =====
+   Hub saves don't fire the tracker's edit trigger, so: Estes Manager Update and new units are written here directly;
+   Check-Off = Yes is saved here and the tracker's 1-minute archive sweep (runs as Dave) moves the row to Archive. */
+const trkKey=o=>String(o['Unit #'])+'|'+String(o['Date Down']||'');
+const TRK=`https://sheets.googleapis.com/v4/spreadsheets/${TRACKER_ID}`;
+function colL(n){let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s}
+async function trkFresh(){const r=await gfetch(`${TRK}/values/${encodeURIComponent("'Repair Tracker'!A4:Y400")}`);if(!r.ok)throw new Error(r.status===403?'your Google account can\'t edit the tracker':'tracker '+r.status);
+  const v=(await r.json()).values||[],h=(v[0]||[]).map(x=>String(x||'').trim());return {h,rows:v.slice(1).map((x,i)=>({row:5+i,o:Object.fromEntries(h.map((k,j)=>[k,String(x[j]||'').trim()]))}))}}
+async function trkPut(data){const r=await gfetch(`${TRK}/values:batchUpdate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({valueInputOption:'USER_ENTERED',data})});
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error(/protect/i.test(m)?'that part of the tracker is locked':r.status===403?'your Google account can\'t edit the tracker':m||'save failed '+r.status)}}
+function trkEditForm(k){const o=(T.trk||[]).find(x=>trkKey(x)===k);if(!o)return toast('That unit is no longer on the tracker');T.teq={k};
+  const ro=[['Problem',[o['Repair Category'],o['Reason / Complaint']].filter(Boolean).join(' · ')],['Repair status',o['Repair Status']],['ETC',o['ETC Date']||'No ETC'],['THD approval',o['THD Approval']],['Vendor notes',o['Vendor Notes']],['Last updated',o['Last Updated']]].filter(x=>x[1]);
+  const days=(()=>{const d=pd(o['Date Down']);return d?Math.round((Date.now()-d)/864e5):''})();
+  openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" aria-label="Edit unit" style="max-width:480px;border-top:4px solid var(--gold)">
+  <h2>Edit unit ${esc(o['Unit #'])}</h2><p class="sub" style="margin:0 0 10px">${esc(o['Unit Type']||'')} · down since ${esc(o['Date Down'])}${days!==''?` (${days} days)`:''}</p>
+  <div class="trkro">${ro.map(([a,b])=>`<span>${esc(a)}</span><span>${esc(b)}</span>`).join('')}</div>
+  <p class="sub" style="margin:4px 0 0">Loves fills in the gray part. Only the fields below save from here.</p>
+  <div class="form" style="grid-template-columns:1fr"><label>Estes manager update<textarea class="in" id="teU" rows="3">${esc(o['Estes Manager Update']||'')}</textarea></label>
+  <label>Estes Check-Off<span class="seg" style="display:flex;gap:6px;margin-top:4px"><button type="button" class="chip on" data-teco="">Not yet</button><button type="button" class="chip" data-teco="Yes">Yes, back in service</button></span><span style="font-weight:400;font-size:12px;color:var(--mute)">Yes moves the unit to the Archive tab within a minute.</span></label></div>
+  <div class="err" id="teErr"></div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-teq="save">Save</button></div></div></div>`)}
+async function trkEditSave(){const st=T.teq,err=document.getElementById('teErr');if(!st)return;const upd=(document.getElementById('teU')||{}).value||'',co=st.co||'';
+  try{const f=await trkFresh(),hit=f.rows.filter(x=>trkKey(x.o)===st.k);if(hit.length!==1)throw new Error(hit.length?'that unit is on the tracker twice for the same date, fix it in the sheet':'that unit is no longer on the tracker');
+    const cu=f.h.indexOf('Estes Manager Update')+1,cc=f.h.findIndex(x=>/^estes (check-?off|review)/i.test(x))+1,row=hit[0].row,data=[];
+    if(cu&&upd!==hit[0].o['Estes Manager Update'])data.push({range:`'Repair Tracker'!${colL(cu)}${row}`,values:[[upd]]});
+    if(co&&cc)data.push({range:`'Repair Tracker'!${colL(cc)}${row}`,values:[[co]]});
+    if(!data.length)throw new Error('nothing changed');
+    await trkPut(data);if(co){T.trkArch=T.trkArch||{};T.trkArch[st.k]=Date.now()}
+    const o=T.trk.find(x=>trkKey(x)===st.k);if(o)o['Estes Manager Update']=upd;
+    closeDim();toast(co?'Saved. Archiving shortly':'Saved to the tracker');render();setTimeout(()=>thdTracker(),co?70000:1500)}
+  catch(e){if(err)err.textContent='Not saved: '+e.message}}
+async function trkAddForm(){T.teq={add:1};openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" aria-label="Add a unit" style="max-width:480px;border-top:4px solid var(--gold)">
+  <h2>Add a unit that's down</h2><div class="form" style="grid-template-columns:1fr 1fr">
+  <label style="grid-column:1/3">Unit #<input class="in" id="taU" autocomplete="off" inputmode="numeric" placeholder="Type the unit number"></label><div id="taL" class="rclist" style="grid-column:1/3;margin-top:-6px">Loading the equipment list…</div>
+  <label>Repair category<select class="in" id="taC"><option value="">Loading…</option></select></label>
+  <label>Date down<input class="in" id="taD" type="date" value="${new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)}"></label>
+  <label style="grid-column:1/3">Reason / complaint<input class="in" id="taR" placeholder="What's wrong with it"></label></div>
+  <p class="sub" style="margin:4px 0 0">THD #, type, VIN, model and home location fill in on the tracker by themselves.</p>
+  <div class="err" id="taErr"></div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-teq="addsave">Add unit</button></div></div></div>`);
+  try{if(!T.eqList){const r=await gfetch(`${TRK}/values:batchGet?ranges=${encodeURIComponent("'Equipment List'!A2:F2000")}&ranges=${encodeURIComponent('Lists!A2:A200')}`);if(!r.ok)throw new Error('equipment list '+r.status);
+      const j=await r.json();T.eqList=(j.valueRanges[0].values||[]).filter(x=>x[0]).map(x=>({u:String(x[0]).trim(),type:x[2]||'',ymm:x[4]||'',home:x[5]||''}));T.eqCats=(j.valueRanges[1].values||[]).map(x=>String(x[0]||'').trim()).filter(Boolean)}
+    const c=document.getElementById('taC');if(c)c.innerHTML='<option value="">Pick one</option>'+T.eqCats.map(x=>`<option>${esc(x)}</option>`).join('');trkAddList()}
+  catch(e){const l=document.getElementById('taL');if(l)l.textContent='Could not load the equipment list: '+e.message}}
+function trkAddList(){const l=document.getElementById('taL'),i=document.getElementById('taU');if(!l||!i||!T.eqList)return;const q=i.value.trim();
+  if(!q){l.innerHTML='<div class="rcg">Type part of the unit number</div>';return}
+  const on=new Set((T.trk||[]).map(o=>o['Unit #'])),L=T.eqList.filter(x=>x.u.includes(q)).slice(0,8);
+  l.innerHTML=L.length?L.map(x=>`<button type="button" class="rcopt" data-tapick="${esc(x.u)}"><b>${esc(x.u)}</b> <span class="sub" style="margin:0">· ${esc([x.type,x.ymm,x.home].filter(Boolean).join(' · '))}</span>${on.has(x.u)?' <span class="tag bad">already on the tracker</span>':''}</button>`).join(''):'<div class="rcg">Not on the Equipment List. It can still be added; the auto-fill columns will say "Not in list".</div>'}
+async function trkAddSave(){const err=document.getElementById('taErr'),v=id=>((document.getElementById(id)||{}).value||'').trim();
+  const u=v('taU'),cat=v('taC'),dd=v('taD'),why=v('taR');
+  if(!u)return err.textContent='Enter the unit number.';if(!cat)return err.textContent='Pick a repair category.';if(!dd)return err.textContent='Pick the date it went down.';
+  const [y,m,d]=dd.split('-').map(Number),dTxt=`${m}/${d}/${y}`;
+  try{const f=await trkFresh();if(f.rows.some(x=>x.o['Unit #']===u&&!x.o['Date Returned to Service']))throw new Error(u+' is already on the tracker as down');
+    const blank=f.rows.find(x=>!x.o['Unit #']&&!x.o['Repair Category']&&!x.o['Reason / Complaint']&&!x.o['Date Down']);if(!blank)throw new Error('no empty row left on the tracker');
+    const c=n=>f.h.indexOf(n)+1,cu=c('Unit #'),cc=c('Repair Category'),cr=c('Reason / Complaint'),cd=c('Date Down');if(!cu||!cc||!cd)throw new Error('the tracker columns have moved');
+    await trkPut([{range:`'Repair Tracker'!${colL(cu)}${blank.row}`,values:[[u]]},{range:`'Repair Tracker'!${colL(cc)}${blank.row}`,values:[[cat]]},...(cr?[{range:`'Repair Tracker'!${colL(cr)}${blank.row}`,values:[[why]]}]:[]),{range:`'Repair Tracker'!${colL(cd)}${blank.row}`,values:[[dTxt]]}]);
+    closeDim();toast('Unit '+u+' added to the tracker');thdTracker()}
+  catch(e){if(err)err.textContent='Not added: '+e.message}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-teq],[data-teco],[data-tapick]');if(!b)return;e.stopPropagation();
+  if(b.dataset.tapick!==undefined){const i=document.getElementById('taU');if(i){i.value=b.dataset.tapick;trkAddList()}return}
+  if(b.dataset.teco!==undefined){T.teq.co=b.dataset.teco;b.parentElement.querySelectorAll('[data-teco]').forEach(x=>x.classList.toggle('on',x===b));return}
+  const a=b.dataset.teq;if(a==='edit')trkEditForm(b.dataset.k);else if(a==='save')trkEditSave();else if(a==='add')trkAddForm();else if(a==='addsave')trkAddSave()},true);
+document.addEventListener('input',e=>{if(e.target.id==='taU')trkAddList()});
