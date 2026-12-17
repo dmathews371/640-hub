@@ -120,7 +120,7 @@ async function rpFixed(id,auto){if(!auto&&!rpMgr())return toast('Only managers c
       if(cc&&hit.length){await trkPut(hit.map(r=>({range:`'Repair Tracker'!${colL(cc)}${r.row}`,values:[['Yes']]})));setTimeout(()=>thdTracker().catch(()=>{}),70000)}}catch(e){toast('Fixed here, but the Loves tracker didn\'t update: '+e.message,8000)}}
     if(!auto)toast(`${x.unit} marked fixed${x.vendor===LOVES?' and checked off on the Loves tracker':''}`)}catch(e){toast('Not saved: '+e.message)}render()}
 /* the other way: a Loves unit the hub added that's no longer on the tracker (checked off and archived) is fixed */
-function rpLovesSync(){if(!T.trk||T.trkErr||!T.trk.length||!CI.defs||RP.syncAt===T.trkAt)return;RP.syncAt=T.trkAt;
+function rpLovesSync(){if(!rpMgr()||!T.trk||T.trkErr||!T.trk.length||!CI.defs||RP.syncAt===T.trkAt)return;RP.syncAt=T.trkAt;
   const on=new Set(T.trk.map(o=>String(o['Unit #']||'').toUpperCase()).filter(Boolean));
   (CI.defs||[]).filter(x=>x.vendor===LOVES&&x.status!=='Fixed'&&/^Added/.test(x.loves||'')&&!on.has(x.unit)).forEach(x=>rpFixed(x.id,true))}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rp]');if(!b)return;e.stopPropagation();const a=b.dataset.rp,vn=b.dataset.v;

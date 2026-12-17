@@ -11,7 +11,7 @@ const CI_UNITS=['Tractor','Trailer','Moffett','Box truck','Straight truck'];
 const ciNum=v=>String(v||'').trim().toUpperCase();
 async function ciLoad(force){if(CI.rows&&!force)return;if(PREVIEW){CI.rows=CI.rows||[];CI.defs=CI.defs||[];return}
   try{const [a,d]=await batchGet(["'Check-ins'!A2:V","'Defects'!A2:T"]);
-    CI.rows=(a||[]).map((r,i)=>({row:i+2,id:r[0]||'',date:String(r[1]||''),time:String(r[2]||''),by:r[3]||'',byEm:r[4]||'',name:r[5]||'',key:r[6]||'',group:r[7]||'',rid:String(r[8]||''),route:r[9]||'',tractor:ciNum(r[10]),trailer:ciNum(r[11]),trailer2:ciNum(r[12]),moffett:ciNum(r[13]),box:ciNum(r[14]),paper:r[15]||'',checked:r[16]||'',defects:r[17]||'',mofFrom:r[18]||'',notes:r[19]||'',src:r[20]||'',edited:r[21]||''})).filter(x=>x.name&&x.date);
+    CI.rows=(a||[]).map((r,i)=>({row:i+2,id:r[0]||'',date:String(r[1]||''),time:String(r[2]||''),by:r[3]||'',byEm:r[4]||'',name:r[5]||'',key:r[6]||'',group:r[7]||'',rid:String(r[8]||''),route:r[9]||'',tractor:ciNum(r[10]),trailer:ciNum(r[11]),trailer2:ciNum(r[12]),moffett:ciNum(r[13]),box:ciNum(r[14]),paper:r[15]||'',checked:r[16]||'',defects:r[17]||'',mofFrom:r[18]||'',notes:r[19]||'',src:r[20]||'',edited:r[21]||''})).filter(x=>x.name&&x.date).filter((x,i,A)=>A.findIndex(y=>y.id===x.id)===i);  /* a record id counts once even if it was saved twice */
     CI.defs=(d||[]).map((r,i)=>({row:i+2,id:r[0]||'',rec:r[1]||'',date:String(r[2]||''),type:r[3]||'',unit:ciNum(r[4]),sev:r[5]||'',what:r[6]||'',by:r[8]||'',name:r[9]||'',status:r[13]?'Fixed':r[16]?'Sent':(r[10]==='Fixed'?'Fixed':'Open'),loves:r[11]||'',closedBy:r[12]||'',prob:r[14]||'',vendor:r[15]||'',sentBy:r[16]||'',sentAt:r[17]||'',tag:r[18]||'',loc:r[19]||''})).filter(x=>x.unit);
     CI.err=''}catch(e){CI.err=e.message;CI.rows=CI.rows||[];CI.defs=CI.defs||[]}}
 async function ciRowOf(id){const [a]=await batchGet(["'Check-ins'!A2:A"]);const i=(a||[]).findIndex(r=>r[0]===id);if(i<0)throw new Error('that check-in is no longer on the sheet');return i+2}
@@ -74,7 +74,8 @@ function ciDL(k){const F=(typeof EQ!=='undefined'&&EQ.fleet)||[],seen=new Set(),
   return `<datalist id="cidl-${k}">${o.join('')}</datalist>`}
 function ciUnitTag(u){u=ciNum(u);if(!u)return '';
   const tk=(T.trk||[]).find(o=>String(o['Unit #']).toUpperCase()===u);if(tk)return `<span class="tag bad">Down on the Loves tracker since ${esc(String(tk['Date Down']).replace(/\/\d{4}$/,''))}${tk['Reason / Complaint']?', '+esc(String(tk['Reason / Complaint']).slice(0,40)):''}. Don't send it.</span>`;
-  const df=(CI.defs||[]).filter(x=>x.unit===u&&x.sev==='Out of service'&&x.status!=='Fixed').pop();if(df)return `<span class="tag bad">Reported out of service ${esc(df.date.replace(/\/\d{4}$/,''))}: ${esc((df.prob||df.what).slice(0,40))}. Don't send it unless it's fixed.</span>`;
+  const offTrk=x=>x.vendor===LOVES&&T.trk&&!T.trkErr&&T.trk.length&&!T.trk.some(o=>String(o['Unit #']).toUpperCase()===x.unit);
+  const df=(CI.defs||[]).filter(x=>x.unit===u&&x.sev==='Out of service'&&x.status!=='Fixed'&&!offTrk(x)).pop();if(df)return `<span class="tag bad">Reported out of service ${esc(df.date.replace(/\/\d{4}$/,''))}: ${esc((df.prob||df.what).slice(0,40))}. Don't send it unless it's fixed.</span>`;
   const F=(typeof EQ!=='undefined'&&EQ.fleet)||null;if(!F)return '';const x=F.find(y=>y.unit===u);
   return !x?'<span class="tag off">not in Fleetio</span>':eqDown(x.status)?`<span class="tag bad">${esc(x.status)} in Fleetio</span>`:''}
 function ciForm(){const f=CI.f,mh=ciLastHolder('moffett',ciNum(f.moffett),f.name);
@@ -145,6 +146,7 @@ async function ciSave(){const f=CI.f,err=document.getElementById('ciErr');if(!f|
 const CI_OLD='1UIFV4smmtEOxWbGCnWnKoepGtI2uGOwhNt7LvYXS6_M';
 async function ciImport(){if(CI.imp)return;CI.imp='Reading the old app…';render();
   try{const r=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${CI_OLD}/values:batchGet?ranges=${encodeURIComponent('CheckIns!A2:W')}&ranges=${encodeURIComponent('Defects!A2:S')}`);if(!r.ok)throw new Error('old app sheet '+r.status);
+    await ciLoad(true);/* compare against the sheet as it is now, so a second click (or a second person) can't bring rows over twice */
     const j=await r.json(),rows=(j.valueRanges[0].values||[]).filter(x=>x[0]&&x[5]),have=new Set((CI.rows||[]).map(x=>x.id));
     const iso=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${+m[2]}/${+m[3]}/${m[1]}`:String(s||'')};
     const tm=s=>{const m=String(s||'').match(/(\d{1,2}):(\d{2})/);if(!m)return '';let h=+m[1];const ap=h>=12?'PM':'AM';h=h%12||12;return `${h}:${m[2]} ${ap}`};
