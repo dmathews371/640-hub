@@ -1,5 +1,7 @@
 /* ===== Render ===== */
-const NAVG=[['Daily',['att','routes']],['THD',['thd','plan']],['People',['people','lookup','issues','points']],['Pay',['pay']],['Admin',['staff','settings']]];
+const NAVG=[['Today',['att','routes','plan']],['Drivers',['people','lookup','issues','points']],['THD',['thd']],['Pay',['pay']],['Admin',['staff','settings']]];
+const FPAGES=['att','routes','people','lookup','issues','points','pay']; // pages the shared filters apply to
+const navClosed=()=>{try{const v=localStorage.getItem('navClosed');return v===null?[]:JSON.parse(v)}catch(e){return []}};
 function loadF(){const arr=x=>Array.isArray(x)?x:(x?[x]:[]);try{const o=JSON.parse(localStorage.getItem('hubFilt')||'{}');view.fg=o.g||'';view.fv=arr(o.v);view.fp=arr(o.p)}catch(e){view.fg='';view.fv=[];view.fp=[]}}
 const fvOk=p=>!view.fv.length||view.fv.includes((p&&p.via)||'Not set'), fpOk=p=>!view.fp.length||view.fp.includes(posKey(p)||'No position');
 function fLabel(){const j=a=>a.length>2?a.length+' selected':a.join(' / ');return [view.fg,j(view.fv),j(view.fp.map(k=>POSLABEL[k]||k))].filter(Boolean).join(' · ')}
@@ -12,19 +14,38 @@ function fltHtml(){if(!S.people||!S.people.length)return '';const g=view.fg,act=
   view.fp.forEach(k=>{if(!pos.includes(k))pos.push(k)});view.fv.forEach(k=>{if(!vias.includes(k))vias.push(k)});
   const sum=(a,lab)=>!a.length?'All':a.length>2?a.length+' selected':a.map(lab).join(', ');
   const box=(key,attr,list,sel,lab)=>`<details class="fdd" data-fdk="${key}" ${view.fdo===key?'open':''}><summary>${esc(sum(sel,lab))}</summary><div class="fdl">${list.map(v=>`<label><input type="checkbox" ${attr}="${esc(v)}" ${sel.includes(v)?'checked':''}> ${esc(lab(v))}</label>`).join('')}${sel.length?`<button class="fall" data-fclr="${key}">Select all</button>`:''}</div></details>`;
-  return `<div class="fh"><span>Filters</span>${g||view.fv.length||view.fp.length?'<button data-flt="clear">Clear</button>':''}</div>
-  <span class="fl">Group</span><div class="seg" role="group" aria-label="Group">${['','FDC','DFS','ProHub'].map(k=>{const n=S.people.filter(p=>p.status==='Active'&&(!k||p.group===k)&&fvOk(p)&&fpOk(p)).length;return `<button data-fg="${k}" class="${g===k?'on':''}" aria-pressed="${g===k}">${k||'All'} <span class="fct">${n}</span></button>`}).join('')}</div>
-  <span class="fl">Hired through</span>${box('v','data-fvv',vias,view.fv,v=>v)}
-  <span class="fl">Position</span>${box('p','data-fpv',pos,view.fp,v=>POSLABEL[v]||v)}
-  <div class="fn">Applies on every page until you clear it.</div><div class="fn" style="margin-top:6px;opacity:.6">Version ${VERSION.replace('v2026-','')}</div>`}
-function renderTabs(){const lab=Object.fromEntries(TABS),n=attTodo();
-  document.getElementById('tabs').innerHTML=NAVG.map(([g,ks])=>{ks=ks.filter(canTab);return ks.length?`<div class="ng">${g}</div>`+ks.map(k=>`<button data-tab="${k}" class="${view.tab===k?'on':''}">${lab[k]}${k==='att'&&n?`<span class="ct" title="${n} still need a code today">${n}</span>`:''}${k==='settings'&&isAdmin()&&(S.appr||[]).some(x=>x.status==='Pending')?`<span class="ct" title="Waiting for your approval">${(S.appr||[]).filter(x=>x.status==='Pending').length}</span>`:''}</button>`).join(''):''}).join('');
-  const f=document.getElementById('flt');if(f)f.innerHTML=fltHtml();
+  return `<div class="fcol"><span class="fl">Group</span><div class="seg" role="group" aria-label="Group">${['','FDC','DFS','ProHub'].map(k=>{const n=S.people.filter(p=>p.status==='Active'&&(!k||p.group===k)&&fvOk(p)&&fpOk(p)).length;return `<button data-fg="${k}" class="${g===k?'on':''}" aria-pressed="${g===k}">${k||'All'} <span class="fct">${n}</span></button>`}).join('')}</div></div>
+  <div class="fcol"><span class="fl">Hired through</span>${box('v','data-fvv',vias,view.fv,v=>v)}</div>
+  <div class="fcol"><span class="fl">Position</span>${box('p','data-fpv',pos,view.fp,v=>POSLABEL[v]||v)}</div>
+  <div class="fn">Applies on every page until you clear it.</div>
+  <div class="fend">${g||view.fv.length||view.fp.length?'<button class="btn ghost" data-flt="clear">Clear filters</button>':''}</div>`}
+function navCount(k){try{
+  if(k==='att'){const n=attTodo();return n?{n,t:n+' still need a code today'}:null}
+  if(k==='routes'&&R.routes&&R.routes.length&&typeof rcCheck==='function'){const n=routeCheck().drivers.filter(x=>rcCheck(x).includes('tag bad')).length;return n?{n,t:n+' called out with no cover entered'}:null}
+  if(k==='issues'){const n=(S.issues||[]).filter(i=>i.open==='Open'&&pOk(i.name)).length;return n?{n,g:1,t:n+' open issues'}:null}
+  if(k==='settings'&&isAdmin()){const n=(S.appr||[]).filter(x=>x.status==='Pending').length;return n?{n,t:'Waiting for your approval'}:null}}catch(e){}return null}
+function renderTabs(){const lab=Object.fromEntries(TABS),closed=navClosed();
+  document.getElementById('tabs').innerHTML=NAVG.map(([g,ks])=>{ks=ks.filter(canTab);if(!ks.length)return '';const cs=ks.map(navCount),shut=closed.includes(g)&&!ks.includes(view.tab);
+    const red=cs.filter(c=>c&&!c.g).reduce((a,c)=>a+c.n,0),gray=cs.filter(c=>c&&c.g).reduce((a,c)=>a+c.n,0);
+    return `<div class="ngrp ${shut?'closed':''}"><button class="ng" data-ng="${g}" aria-expanded="${!shut}"><span>${g.toUpperCase()}${shut&&(red||gray)?`<span class="gs ${red?'':'g'}">${red||gray}</span>`:''}</span><span class="car" aria-hidden="true">▾</span></button>`
+      +ks.map((k,i)=>{const c=cs[i];return `<button data-tab="${k}" class="ni ${view.tab===k?'on':''}">${lab[k]}${c?`<span class="ct ${c.g?'g':''}" title="${esc(c.t)}">${c.n}</span>`:''}</button>`}).join('')+'</div>'}).join('');
 }
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ng],[data-fopen]');if(!b)return;e.stopPropagation();
+  if(b.dataset.ng){const g=b.dataset.ng,c=navClosed(),n=c.includes(g)?c.filter(x=>x!==g):[...c,g];try{localStorage.setItem('navClosed',JSON.stringify(n))}catch(er){}renderTabs();return}
+  view.fopen=!view.fopen;render()},true);
+/* filters live on the page now: a Filters button by the page title, the active ones as a tag, the panel under the title */
+function fMount(){if(!FPAGES.includes(view.tab)||!S.people||!S.people.length)return;const app=document.getElementById('app');
+  const n=(view.fg?1:0)+(view.fv.length?1:0)+(view.fp.length?1:0),lab=fLabel();
+  const ctl=`<span class="fspace"></span>${lab?`<button class="ftag" data-flt="clear" title="Clear filters">${esc(lab)} <span aria-hidden="true">✕</span></button>`:''}<button class="ffb ${view.fopen?'on':''}" data-fopen="1" aria-expanded="${!!view.fopen}"><span aria-hidden="true">☰</span> Filters${n?` <b>${n}</b>`:''}</button>`;
+  const pan=view.fopen?`<div class="fpanel">${fltHtml()}</div>`:'';
+  let ph=app.querySelector('.phead');
+  if(!ph){ph=document.createElement('div');ph.className='phead';app.prepend(ph)}
+  ph.insertAdjacentHTML('beforeend',ctl);if(pan)ph.insertAdjacentHTML('afterend',pan)}
 function renderWho(){
   const w=document.getElementById('who');
   if(PREVIEW){w.innerHTML='<span>Preview mode</span>';return}
-  w.innerHTML=token?`${isAdmin()&&S.lists?`<button class="btn tdbtn" data-td="open">To-do <span id="tdCt">${tdCount()||''}</span></button>`:''}<span>${esc(me)}</span><button class="btn ghost" style="color:var(--ink)" data-act="reload">Refresh</button>`:`<button data-act="signin">Sign in with Google</button>`;
+  const ini=String(me||'?').split('@')[0].replace(/[^a-z]/gi,'').slice(0,2).toUpperCase()||'?';
+  w.innerHTML=token?`${isAdmin()&&S.lists?`<button class="btn tdbtn" data-td="open">To-do <span id="tdCt">${tdCount()||''}</span></button>`:''}<button class="rbtn" data-act="reload" title="Reload everything from the sheet">⟳ Refresh</button><span class="acct" title="${esc(me)}"><i>${esc(ini)}</i><span>${esc(String(me).split('@')[0])}</span></span>`:`<button data-act="signin">Sign in with Google</button>`;
   if(!token)document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">Sign in with your Google account to open attendance and the roster.</p><button class="btn red" data-act="signin">Sign in with Google</button></div>';
 }
 function render(){
@@ -33,6 +54,7 @@ function render(){
   const f={staff:rStaff,thd:rThd,plan:rPlan,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
   document.body.classList.toggle('thdpres',view.tab==='thd'&&!!T.pres);
   document.getElementById('app').innerHTML=f().replace(/^\s*<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>/,'<div class="phead"><h1>$1</h1><p class="sub">$2</p></div>');
+  fMount();if(view.tab==='settings')document.getElementById('app').insertAdjacentHTML('beforeend',`<p class="sub" style="margin:24px 0 8px;text-align:center">Version ${esc(VERSION.replace('v2026-',''))}</p>`);
 }
 
 const QUICK=['Routed','Late','Call Out','No Call / No Show'];
