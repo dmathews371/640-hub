@@ -117,6 +117,14 @@ nav.tabs button .ct.g{background:#5A5A5A}
 .cidef{background:#FCF1F1;border:1px solid #F09595;border-radius:10px;padding:10px;margin:8px 0}
 .cigo{width:100%;min-height:52px;font-size:17px;margin-top:14px}
 .eqsec summary{cursor:pointer;font-size:15px;padding:2px 0}.eqsec{padding:12px 14px}
+.eqtabs{display:flex;gap:2px;align-items:center;border-bottom:2px solid var(--line,#ddd);margin:4px 0 12px}.eqtabs>button[data-eqsub]{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:8px 14px;font:inherit;font-weight:600;color:#666;cursor:pointer}.eqtabs>button.on{color:var(--ink);border-color:var(--gold)}
+.eqtabs .n{background:#E6E4E0;color:#444;border-radius:9px;padding:0 6px;font-size:11px}.eqtabs .n.bad{background:var(--red);color:#fff}
+.eqtile{text-align:left;font:inherit;cursor:pointer;border:1px solid var(--line,#e2ded6)}.eqtile:hover{border-color:var(--gold)}
+.eqmgr td{background:#F7F5F0;font-weight:700;font-size:13px}
+.eqg{border:0;border-radius:4px;padding:0 6px;font:700 11px/1.6 inherit;background:#E6E4E0;color:#444;cursor:pointer;vertical-align:1px}.eqg.dfs{background:var(--ink);color:#fff}.eqg.fdc{background:#FFE7A8;color:var(--ink)}.eqg.ph{background:#DCEFE0;color:#1E6B33}
+.eqU{text-decoration:underline dotted}
+.eqpanel{position:fixed;right:0;top:0;bottom:0;width:min(400px,100vw);background:#fff;border-left:4px solid var(--gold);box-shadow:-6px 0 18px rgba(0,0,0,.14);padding:16px 18px;overflow:auto;z-index:60}
+.eqtl{border-left:2px solid #e2ded6;margin-left:4px;padding-left:12px;font-size:13px}.eqtl div{margin-bottom:8px}.eqtl b{display:block}.eqtl .bad{color:var(--red)}
 </style>
 </head>
 <body>
@@ -380,28 +388,28 @@ td.nt{font-size:13px;color:#444}
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-const VERSION = 'v2026-12-17-99';
+const VERSION = 'v2026-12-17-100';
 </script>
 <script>/* if a hub file fails to download (GitHub publishing), reload once instead of showing a broken page */
 addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='SCRIPT'||!/hub-/.test(t.src||''))return;let n=0;try{n=+sessionStorage.getItem('hubRetry')||0}catch(x){}if(n<2){try{sessionStorage.setItem('hubRetry',String(n+1))}catch(x){}setTimeout(()=>location.reload(),2500)}},true);
 addEventListener('load',()=>setTimeout(()=>{try{sessionStorage.removeItem('hubRetry')}catch(x){}},30000));</script>
-<script src="hub-core.js?v=2026-12-17-99"></script>
-<script src="hub-pages.js?v=2026-12-17-99"></script>
-<script src="hub-reports.js?v=2026-12-17-99"></script>
-<script src="hub-saving.js?v=2026-12-17-99"></script>
-<script src="hub-settings.js?v=2026-12-17-99"></script>
-<script src="hub-inbox.js?v=2026-12-17-99"></script>
-<script src="hub-thd.js?v=2026-12-17-99"></script>
-<script src="hub-plan.js?v=2026-12-17-99"></script>
-<script src="hub-routes.js?v=2026-12-17-99"></script>
-<script src="hub-staff.js?v=2026-12-17-99"></script>
-<script src="hub-steps.js?v=2026-12-17-99"></script>
-<script src="hub-trailers.js?v=2026-12-17-99"></script>
-<script src="hub-newstart.js?v=2026-12-17-99"></script>
-<script src="hub-checkin.js?v=2026-12-17-99"></script>
-<script src="hub-equip.js?v=2026-12-17-99"></script>
-<script src="hub-todo.js?v=2026-12-17-99"></script>
-<script src="hub-events.js?v=2026-12-17-99"></script>
-<script src="hub-start.js?v=2026-12-17-99"></script>
+<script src="hub-core.js?v=2026-12-17-100"></script>
+<script src="hub-pages.js?v=2026-12-17-100"></script>
+<script src="hub-reports.js?v=2026-12-17-100"></script>
+<script src="hub-saving.js?v=2026-12-17-100"></script>
+<script src="hub-settings.js?v=2026-12-17-100"></script>
+<script src="hub-inbox.js?v=2026-12-17-100"></script>
+<script src="hub-thd.js?v=2026-12-17-100"></script>
+<script src="hub-plan.js?v=2026-12-17-100"></script>
+<script src="hub-routes.js?v=2026-12-17-100"></script>
+<script src="hub-staff.js?v=2026-12-17-100"></script>
+<script src="hub-steps.js?v=2026-12-17-100"></script>
+<script src="hub-trailers.js?v=2026-12-17-100"></script>
+<script src="hub-newstart.js?v=2026-12-17-100"></script>
+<script src="hub-checkin.js?v=2026-12-17-100"></script>
+<script src="hub-equip.js?v=2026-12-17-100"></script>
+<script src="hub-todo.js?v=2026-12-17-100"></script>
+<script src="hub-events.js?v=2026-12-17-100"></script>
+<script src="hub-start.js?v=2026-12-17-100"></script>
 </body>
 </html>
