@@ -24,7 +24,7 @@ function venFor(d){if(!d||!d.type||!d.prob||!d.sev||d.sev==='Cosmetic')return ''
   if((d.type==='Trailer'||d.type==='Straight truck')&&d.prob!=='Tires'&&d.sev==='Out of service')return LOVES;return ''}
 const RP={sel:{},busy:''};
 /* ---- the repairs view on the Check-in page ---- */
-function rRepairs(){if(!T.trk&&!T.trkBusy&&!T.trkErr)thdTracker().then(()=>{if(CI.view==='repairs')render()}).catch(()=>{});const D=(CI.defs||[]).filter(x=>x.status!=='Fixed'),V=vendors(),me1=String(me||'').split('@')[0];
+function rRepairs(){if(typeof EQ!=='undefined'&&!EQ.fleet&&!EQ.busy&&!EQ.err)eqLoad().then(()=>{if(CI.view==='repairs')render()});if(!T.trk&&!T.trkBusy&&!T.trkErr)thdTracker().then(()=>{if(CI.view==='repairs')render()}).catch(()=>{});const D=(CI.defs||[]).filter(x=>x.status!=='Fixed'),V=vendors(),me1=String(me||'').split('@')[0];
   const loc=u=>{const f=typeof EQ!=='undefined'&&EQ.fleet&&EQ.fleet.find(x=>x.unit===u);return f&&f.loc||''};
   const sd=d=>String(d||'').replace(/\/\d{4}$/,'');
   const row=(x,chk)=>`<tr>${chk?`<td><input type="checkbox" data-rpsel="${esc(x.id)}" ${RP.sel[x.id]!==false?'checked':''}></td>`:''}<td><b>${esc(x.type)} ${esc(x.unit)}</b><div class="sub" style="margin:0">${esc(loc(x.unit))}</div></td><td>${esc(x.prob||'')}${x.prob?' · ':''}<span class="tag ${x.sev==='Out of service'?'bad':''}">${esc(x.sev)}</span><div>${esc(x.what)}</div></td><td>${esc(sd(x.date))}<div class="sub" style="margin:0">${esc(x.name||x.by||'')}</div></td>
@@ -36,7 +36,7 @@ function rRepairs(){if(!T.trk&&!T.trkBusy&&!T.trkErr)thdTracker().then(()=>{if(C
   [...V,venLoves()].forEach(v=>{const open=D.filter(x=>x.vendor===v.name&&x.status==='Open'),sent=D.filter(x=>x.vendor===v.name&&x.status==='Sent');
     out+=`<div class="card spad"><div class="bar" style="margin:0 0 6px"><h2 class="sh" style="margin:0;flex:1">${esc(v.loves?'Loves':v.name)} <span class="tag ${open.length?'bad':'ok'}">${open.length} to send</span></h2>
       ${open.length?`<button class="btn red sm" data-rp="mail" data-v="${esc(v.name)}">Email checked</button><button class="btn ghost sm" data-rp="copy" data-v="${esc(v.name)}">Copy</button><button class="btn ghost sm" data-rp="sent" data-v="${esc(v.name)}">${RP.busy===v.name?'Saving…':'Mark checked sent'}</button>`:''}</div>
-      <p class="sub" style="margin:0 0 6px">${v.loves?'Already added to the Loves tracker; this is the email to go with it. ':''}To: ${esc(v.to||'not set')}${v.cc?' · CC: '+esc(v.cc):''}${!v.to?' · set it on Settings':''}${v.phone?'<br>Call: '+esc(v.phone):''}${v.esc?'<br>Escalations: '+esc(v.esc):''}</p>
+      <p class="sub" style="margin:0 0 6px">${v.loves?'Already added to the Loves tracker; this is the email to go with it. ':''}To: ${esc(v.to||'not set')}${v.cc?' · CC: '+esc(v.cc):''}${!v.to?' · set it on Settings':` <button class="btn ghost sm" data-rp="addr" data-v="${esc(v.name)}">Copy To</button>${v.cc?` <button class="btn ghost sm" data-rp="addrcc" data-v="${esc(v.name)}">Copy CC</button>`:''}`}${v.phone?'<br>Call: '+esc(v.phone):''}${v.esc?'<br>Escalations: '+esc(v.esc):''}</p>
       ${open.length?tbl(open.map(x=>row(x,1)),1):'<p class="sub" style="margin:0">Nothing to send.</p>'}
       ${sent.length?`<p class="sub" style="margin:10px 0 4px"><b>Sent, waiting on the repair (${sent.length})</b></p>${tbl(sent.map(x=>row(x,0)),0)}`:''}${v.loves?rpTrkList():''}</div>`});
   const none=D.filter(x=>!x.vendor&&x.sev!=='Cosmetic');
@@ -46,21 +46,23 @@ function rpPicked(vn,id){return (CI.defs||[]).filter(x=>x.vendor===vn&&(id?x.id=
 function rpBody(vn,id){return rpMail(vn,rpPicked(vn,id).map(rpDefRow)).text}
 /* ---- the email itself: THD wants their serial (last 6 of the VIN), OOS date, a short description and a carrier contact ---- */
 const rpFleet=u=>typeof EQ!=='undefined'&&EQ.fleet&&EQ.fleet.find(x=>x.unit===String(u).toUpperCase())||null;
-const rpSN=u=>{const f=rpFleet(u);return f&&f.vin?f.vin.replace(/[^A-Z0-9]/g,'').slice(-6):''};
+const rpSN=(u,type)=>{const f=rpFleet(u);if(f&&f.vin)return f.vin.replace(/[^A-Z0-9]/g,'').slice(-6);return /trailer/i.test(type||'')&&/^\d{6}$/.test(String(u))?String(u):''};
 const rpLoc=u=>{const f=rpFleet(u);const l=f&&f.loc||'';return !l||/5824|FDC|GRAND PRAI/i.test(l)?'FDC 5824, Grand Prairie':l};
 function rpPoc(){try{return localStorage.getItem('rpPoc')||''}catch(e){return ''}}
-function rpDefRow(x){const f=rpFleet(x.unit);return {sn:rpSN(x.unit)||'not in Fleetio',unit:x.unit,what:[f&&f.ymm,x.type].filter(Boolean).join(' '),loc:'THD FDC 5824, Grand Prairie',prob:x.prob||'',oos:x.sev==='Out of service'?'Yes, since '+x.date:'No ('+String(x.sev).toLowerCase()+')',desc:x.what,by:x.name||x.by||''}}
-function rpTrkRow(o){const u=String(o['Unit #']).toUpperCase(),f=rpFleet(u);return {sn:rpSN(u)||'not in Fleetio',unit:u,what:[f&&f.ymm,o['Unit Type']].filter(Boolean).join(' '),loc:'THD FDC 5824, Grand Prairie',prob:o['Repair Category']||'',oos:'Yes, since '+(o['Date Down']||'?'),desc:[o['Reason / Complaint'],o['Repair Status']?'Your status: '+o['Repair Status']:'',o['ETC Date']?'ETC: '+o['ETC Date']:''].filter(Boolean).join(' · '),by:''}}
-function rpMail(vn,R,follow){const poc=rpPoc(),n=R.length,oos=R.some(r=>/^Yes/.test(r.oos));
-  const intro=follow?`Please send an update and a ready date for the ${n>1?n+' units':'unit'} below. ${n>1?'They are':'It is'} already on the Loves tracker.`:`Please set up repair for the ${n>1?n+' units':'unit'} below.${oos?' Out-of-service units are red tagged.':''}`;
-  const cols=[['THD serial (last 6 of VIN)','sn'],['Estes unit','unit'],['Unit','what'],['Location','loc'],['Problem','prob'],['Out of service','oos'],['What\'s wrong','desc']];
-  /* Outlook drops fonts on <th> and on text without its own span: every piece of text gets the same font in its own span, headers are plain cells */
+function rpDefRow(x){const f=rpFleet(x.unit);return {sn:rpSN(x.unit,x.type),unit:x.unit,kind:x.type,what:[f&&f.ymm,x.type].filter(Boolean).join(' '),prob:x.prob||'',oos:x.sev==='Out of service'?'Yes, since '+x.date.replace(/\/\d{4}$/,''):'No, '+String(x.sev).toLowerCase(),desc:x.what,stat:''}}
+function rpTrkRow(o){const u=String(o['Unit #']).toUpperCase(),f=rpFleet(u),ty=/not in list/i.test(o['Unit Type']||'')||!o['Unit Type']?(f?eqKind(f.type):'Trailer'):o['Unit Type'];
+  return {sn:rpSN(u,ty),unit:u,kind:ty,what:[f&&f.ymm,ty].filter(Boolean).join(' '),prob:o['Repair Category']||'',oos:'Yes, since '+String(o['Date Down']||'?').replace(/\/\d{4}$/,''),desc:o['Reason / Complaint']||'',stat:[o['Repair Status'],o['ETC Date']?'ETC '+o['ETC Date']:''].filter(Boolean).join(', ')}}
+function rpMail(vn,R,follow){const poc=rpPoc(),n=R.length,oos=R.some(r=>/^Yes/.test(r.oos)),loc='THD FDC 5824, Grand Prairie';
+  const intro=follow?`Please send an update and a ready date for ${n>1?'these '+n+' units':'this unit'} on the Loves tracker. ${n>1?'All are':'It is'} at ${loc}.`:`Please set up repair for ${n>1?'these '+n+' units':'this unit'} at ${loc}.${oos?' Out-of-service units are red tagged.':''}`;
+  const sn=r=>r.sn?(r.sn===r.unit?r.sn:`${r.sn} (Estes ${r.unit})`):`Estes ${r.unit}`;
+  const cols=[['THD serial','sn'],['Unit','what'],['Problem','prob'],['Out of service','oos'],['What\'s wrong','desc'],...(follow?[['Your last status','stat']]:[])];
   const F="font-family:Arial,sans-serif;mso-ascii-font-family:Arial;mso-hansi-font-family:Arial;font-size:11pt;color:#222222",cell='border:1px solid #BBBBBB;padding:6px 8px;vertical-align:top;'+F,sp=(t,x)=>`<span style="${F}${x||''}">${t}</span>`;
   const html=`<div style="${F}"><p style="${F};margin:0 0 10px">${sp('Hello,')}</p><p style="${F};margin:0 0 10px">${sp(esc(intro))}</p>
 <table cellpadding="0" cellspacing="0" border="1" style="border-collapse:collapse;border-color:#BBBBBB;${F}"><tr>${cols.map(([h])=>`<td style="${cell};background:#FFB81C" bgcolor="#FFB81C">${sp('<b>'+esc(h)+'</b>',';font-weight:bold')}</td>`).join('')}</tr>
-${R.map(r=>`<tr>${cols.map(([,k])=>`<td style="${cell}">${sp(k==='sn'?'<b>'+esc(r[k]||'')+'</b>':esc(r[k]||''),k==='sn'?';font-weight:bold':'')}</td>`).join('')}</tr>`).join('\n')}</table>
-<p style="${F};margin:12px 0 0">${sp('Estes contact: '+esc(poc||'(add your name and phone on Repairs to send)'))}</p><p style="${F};margin:10px 0 0">${sp('Thank you')}</p></div>`;
-  const text=`Hello,\n\n${intro}\n\n${R.map((r,i)=>`${i+1}. THD serial ${r.sn}${r.sn===r.unit?'':' (Estes unit '+r.unit+')'}\n   Unit: ${r.what}\n   Location: ${r.loc}\n   Problem: ${r.prob}\n   Out of service: ${r.oos}\n   What's wrong: ${r.desc}`).join('\n\n')}\n\nEstes contact: ${poc||''}\n\nThank you`;
+${R.map(r=>`<tr>${cols.map(([,k])=>`<td style="${cell}">${sp(k==='sn'?'<b>'+esc(sn(r))+'</b>':esc(r[k]||''),k==='sn'?';font-weight:bold':'')}</td>`).join('')}</tr>`).join('\n')}</table>
+<p style="${F};margin:12px 0 0">${sp('Estes contact: '+esc(poc||''))}</p><p style="${F};margin:10px 0 0">${sp('Thank you')}</p></div>`;
+  /* plain text: one short block per unit, nothing repeated */
+  const text=`Hello,\n\n${intro}\n\n${R.map((r,i)=>`${i+1}. ${r.kind||'Unit'} ${sn(r)}: ${[r.prob,r.desc].filter(Boolean).join(', ')}\n    Out of service: ${r.oos}${r.stat?'\n    Your last status: '+r.stat:''}`).join('\n\n')}\n\nEstes contact: ${poc||''}\n\nThank you`;
   return {html,text}}
 /* copy the formatted email; Outlook keeps the table when pasted */
 async function rpClip(m){try{if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([m.html],{type:'text/html'}),'text/plain':new Blob([m.text],{type:'text/plain'})})]);return 'html'}}catch(e){}
@@ -81,10 +83,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rp]');if(!
   if(a==='back'){CI.view='';render()}else if(a==='open'){CI.view='repairs';CI.f=null;render();window.scrollTo(0,0)}
   else if(a==='mail'||a==='copy'){const v=venByName(vn),id=b.dataset.id;if(!v)return;const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');
     if(!rpPoc()&&!rpAskPoc())return;
-    const subj=`${v.subject||'Estes 640 Dallas | Repair'}${L.length===1?' | '+L[0].type+' SN '+(rpSN(L[0].unit)||L[0].unit):' | '+L.length+' units'} | ${todayStr()}`;
+    const subj=`${v.subject||'Estes 640 Dallas | Repair'}${L.length===1?' | '+L[0].type+' '+(rpSN(L[0].unit,L[0].type)||L[0].unit):' | '+L.length+' units'} | ${todayStr()}`;
     rpSend(v,rpMail(vn,L.map(rpDefRow)),subj,a==='copy')}
   else if(a==='sent')rpMark(vn,b.dataset.id);
   else if(a==='poc'){rpAskPoc();render()}
+  else if(a==='addr'||a==='addrcc'){const v=venByName(vn)||{},t=a==='addr'?v.to:v.cc;navigator.clipboard.writeText(t||'').then(()=>toast('Copied: '+t),()=>toast(t))}
   else if(a==='add')rpAddOpen('');else if(a==='addu')rpAddOpen(b.dataset.u||'');
   else if(a==='fixed'){const id=b.dataset.id;if(RP.arm!==id){RP.arm=id;render();setTimeout(()=>{if(RP.arm===id){RP.arm='';render()}},5000)}else{RP.arm='';rpFixed(id)}}},true);
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.rpsel)RP.sel[t.dataset.rpsel]=t.checked});
@@ -167,6 +170,6 @@ async function rpTrkMark(k){const L=rpTrkPicked(k);if(!L.length)return toast('Ch
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.rptk){RP.tsel=RP.tsel||{};RP.tsel[t.dataset.rptk]=t.checked}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rp="tmail"],[data-rp="tcopy"],[data-rp="tsent"]');if(!b)return;e.stopPropagation();const a=b.dataset.rp,k=b.dataset.k||'';
   if(a==='tsent')return rpTrkMark(k);const L=rpTrkPicked(k);if(!L.length)return toast('Check at least one');if(!rpPoc()&&!rpAskPoc())return;const v=venLoves();
-  const subj=`${v.subject||'Estes 640 Dallas | Trailer repair'} | Follow-up${L.length===1?' | SN '+(rpSN(L[0]['Unit #'])||L[0]['Unit #']):' | '+L.length+' units'} | ${todayStr()}`;
+  const subj=`${v.subject||'Estes 640 Dallas | Trailer repair'} | Follow-up${L.length===1?' | '+(rpSN(L[0]['Unit #'],'Trailer')||L[0]['Unit #']):' | '+L.length+' units'} | ${todayStr()}`;
   rpSend(v,rpMail(LOVES,L.map(rpTrkRow),true),subj,a==='tcopy')},true);
 function rpAskPoc(){const v=prompt('Your name and phone number for the vendor to reach you (saved on this computer):',rpPoc());if(v===null)return false;try{localStorage.setItem('rpPoc',v.trim())}catch(e){}return true}
