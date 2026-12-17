@@ -422,7 +422,7 @@ const COMPWHY=['Delivered early to a premium / 10-2 window','Late to work','Phon
 function compOn(name,d){return S.issues.filter(i=>i.name===name&&i.type==='Compliance'&&fd(pd(i.date))===fd(pd(d)))}
 function weekEndOf(d){const x=pd(d);if(!x)return '';x.setDate(x.getDate()+(6-x.getDay()));return fd(x)}
 async function setPaid(week,on){const list=paidWeeks().filter(w=>w!==week);if(on)list.push(week);const v=list.slice(-30).join(', ');
-  const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
+  const [rows]=await batchGet(['Settings!A2:B']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;}
   const nw=!(rows||[])[ix];await write([nw?{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Payroll exported',v]]}:{range:`Settings!B${ix+2}`,values:[[v]]}]);S.cfg['payroll exported']=v}
 function paidWeeks(){return String((S.cfg&&S.cfg['payroll exported'])||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean)}
 const PAGES=[['att','Attendance'],['checkin','Check-in'],['routes','Routing'],['equip','Equipment'],['thd','THD FDC Call'],['plan','Weekly Plan'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay']];
@@ -430,7 +430,7 @@ function pageAccess(){try{const o=JSON.parse((S.cfg&&S.cfg['page access'])||'{}'
 function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return (l.length?l:THD_DEFAULT).includes(em)}
 function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return oldThd(em)?['thd']:[]}
 function canTab(k){if(k==='settings'||k==='staff')return isAdmin();if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
-async function setCfg(key,val){const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
+async function setCfg(key,val){const [rows]=await batchGet(['Settings!A2:B']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).length;}
   await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}]);S.cfg[key.toLowerCase()]=val}
 /* sheet tab locks that follow page access */
 const ROSTER_PG=['att','people','lookup','issues','points','pay'];
@@ -450,6 +450,11 @@ async function syncLocks(){if(PREVIEW)return 'preview';if(!ACC.list)return 'noli
     const cur=((await df('?fields=permissions(id,emailAddress,role,type)&supportsAllDrives=true')).permissions||[]).filter(x=>x.type==='user');
     for(const em of want)if(!cur.some(x=>String(x.emailAddress).toLowerCase()===em))await df('?sendNotificationEmail=false&supportsAllDrives=true',{method:'POST',body:JSON.stringify({type:'user',role:'reader',emailAddress:em})});
     for(const x of cur)if(x.role==='reader'&&!want.has(String(x.emailAddress).toLowerCase()))await df('/'+x.id+'?supportsAllDrives=true',{method:'DELETE'})}catch(e){return 'err:'+e.message}
+  /* everyone with any hub page can view the hub inbox sheet (reports, Fleetio, THD check-in); the page access still decides what they see */
+  try{const inb=typeof inboxId==='function'&&inboxId();if(inb){const want=new Set(users.filter(em=>pg(em).length)),di=(path,o={})=>fetch('https://www.googleapis.com/drive/v3/files/'+inb+'/permissions'+path,{...o,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'}}).then(async r=>{if(!r.ok)throw new Error('hub inbox sheet '+r.status);return r.status===204?null:r.json()});
+    const cur=((await di('?fields=permissions(id,emailAddress,role,type)&supportsAllDrives=true')).permissions||[]).filter(x=>x.type==='user');
+    for(const em of want)if(!cur.some(x=>String(x.emailAddress).toLowerCase()===em))await di('?sendNotificationEmail=false&supportsAllDrives=true',{method:'POST',body:JSON.stringify({type:'user',role:'reader',emailAddress:em})});
+    for(const x of cur)if(x.role==='reader'&&!want.has(String(x.emailAddress).toLowerCase())&&!adm.includes(String(x.emailAddress).toLowerCase()))await di('/'+x.id+'?supportsAllDrives=true',{method:'DELETE'})}}catch(e){return 'err:'+e.message}
   return 'ok'}
 function pageCard(){const pa=pageAccess(),adm=admins();
   const emails=[...new Set([...(ACC.list||[]).filter(x=>x.role!=='owner').map(x=>String(x.emailAddress||'').toLowerCase()),...Object.keys(pa),...(view.paAdd||[])].filter(Boolean))].sort();
@@ -459,7 +464,7 @@ function pageCard(){const pa=pageAccess(),adm=admins();
   <div class="bar" style="margin:10px 0 0"><input class="in" type="email" id="paEmail" placeholder="Add someone: name@gmail.com" style="width:260px"><button class="btn ghost sm" data-act="paAdd">Add row</button><span style="flex:1"></span><button class="btn red" data-act="paSave">Save page access</button></div></div>`}
 function canEditPaid(){if(isAdmin())return true;const l=String((S.cfg&&S.cfg['can change paid weeks'])||'').split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return l.includes(String(me||'').toLowerCase())}
 async function markPaid(week){if(PREVIEW||paidWeeks().includes(week))return;try{await setPaid(week,true);return}catch(e){}const list=[...paidWeeks(),week].slice(-30).join(', ');
-  try{const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;if(ix>18)return}
+  try{const [rows]=await batchGet(['Settings!A2:B']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;if(ix>18)return}
     const nw=!(rows||[])[ix];await write([nw?{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Payroll exported',list]]}:{range:`Settings!B${ix+2}`,values:[[list]]}]);S.cfg['payroll exported']=list}catch(e){}}
 function openWkc(key){const [name,d]=key.split('|'),p=person(name)||{},a=S.att.find(x=>x.name===name&&x.date===d)||null,paid=paidWeeks().includes(weekEndOf(d));
   if(paid&&!canEditPaid()){toast('Payroll for this week is already exported. Ask Dave, Erik or D\'Andrea to change it.');return}

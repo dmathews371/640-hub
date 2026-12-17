@@ -262,7 +262,7 @@ function planSampleRes(mon){const m=pd(mon),now=plMonday(new Date());if(m-now>8*
 function planSeen(){try{return JSON.parse((S.cfg&&S.cfg['plan reviewed'])||'{}')}catch(e){return {}}}
 const mySeen=()=>planSeen()[String(me||'').toLowerCase()]||'';
 async function planMarkSeen(plan){if(PREVIEW||!isAdmin()||!plan||mySeen()===plan||PL.marking)return;PL.marking=1;
-  try{const [rows]=await batchGet(['Settings!A2:B20']);const cur=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='plan reviewed');
+  try{const [rows]=await batchGet(['Settings!A2:B']);const cur=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='plan reviewed');
     let o={};try{o=JSON.parse(cur>=0?(rows[cur][1]||'{}'):'{}')}catch(e){}o[String(me).toLowerCase()]=plan;const v=JSON.stringify(o);
     let ix=cur;if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
     await write([cur<0?{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Plan reviewed',v]]}:{range:`Settings!B${ix+2}`,values:[[v]]}],{log:false});S.cfg['plan reviewed']=v;
