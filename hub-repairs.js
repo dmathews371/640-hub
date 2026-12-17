@@ -1,0 +1,76 @@
+/* ===== Repairs: which vendor a check-in defect goes to, and the copy-paste emails managers send =====
+   Settings row "Repair vendors" = JSON list, set on Settings. First vendor that matches wins.
+   Built-in last rule: trailers and straight trucks out of service, anything but tires = Loves tracker (added at check-in).
+   Defects tab: K Status (Open / Sent / Fixed), M Closed by, N Closed at, O Problem, P Vendor, Q Sent by, R Sent at. */
+const CI_PROB=['Tires','Brakes','Lights','Air leak','Hydraulics / boom','Deck / body','Straps / chains','Other'];
+const VEN_DEF=[{name:'Tire vendor',to:'',cc:'',subject:'640 Dallas tire repair',kinds:['Tractor','Trailer','Box truck','Straight truck'],probs:['Tires'],minor:true},
+  {name:'Moffett / Palfinger vendor',to:'',cc:'',subject:'640 Dallas moffett repair',kinds:['Moffett'],probs:[],minor:true}];
+const LOVES='Loves tracker';
+function vendors(){try{const v=JSON.parse((S.cfg&&S.cfg['repair vendors'])||'null');return Array.isArray(v)?v:VEN_DEF}catch(e){return VEN_DEF}}
+/* d = {type, prob, sev} */
+function venFor(d){if(!d||!d.type||!d.prob||!d.sev||d.sev==='Cosmetic')return '';
+  const v=vendors().find(x=>(x.kinds||[]).includes(d.type)&&(!(x.probs||[]).length||x.probs.includes(d.prob))&&(x.minor||d.sev==='Out of service'));if(v)return v.name;
+  if((d.type==='Trailer'||d.type==='Straight truck')&&d.prob!=='Tires'&&d.sev==='Out of service')return LOVES;return ''}
+const RP={sel:{},busy:''};
+/* ---- the repairs view on the Check-in page ---- */
+function rRepairs(){const D=(CI.defs||[]).filter(x=>x.status!=='Fixed'),V=vendors(),me1=String(me||'').split('@')[0];
+  const loc=u=>{const f=typeof EQ!=='undefined'&&EQ.fleet&&EQ.fleet.find(x=>x.unit===u);return f&&f.loc||''};
+  const sd=d=>String(d||'').replace(/\/\d{4}$/,'');
+  const row=(x,chk)=>`<tr>${chk?`<td><input type="checkbox" data-rpsel="${esc(x.id)}" ${RP.sel[x.id]!==false?'checked':''}></td>`:''}<td><b>${esc(x.type)} ${esc(x.unit)}</b><div class="sub" style="margin:0">${esc(loc(x.unit))}</div></td><td>${esc(x.prob||'')}${x.prob?' · ':''}<span class="tag ${x.sev==='Out of service'?'bad':''}">${esc(x.sev)}</span><div>${esc(x.what)}</div></td><td>${esc(sd(x.date))}<div class="sub" style="margin:0">${esc(x.name||'')}</div></td>
+    <td style="white-space:nowrap">${x.status==='Sent'?`<span class="tag warn">Sent ${esc(sd(x.sentAt))}${x.sentBy?' · '+esc(x.sentBy):''}</span> `:''}<button class="btn ghost sm" data-rp="fixed" data-id="${esc(x.id)}">${RP.arm===x.id?'Tap again: fixed':'Fixed'}</button></td></tr>`;
+  const tbl=(rows,chk)=>`<div class="scroll"><table class="t"><thead><tr>${chk?'<th></th>':''}<th>Unit</th><th>Problem</th><th>Reported</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  let out=`<div class="cihead"><button class="btn ghost sm" data-rp="back">‹ Check-in</button><h1 style="margin:0">Repairs to send</h1></div>
+  <p class="sub">Defects from check-ins, grouped by the vendor they go to. <b>Open email</b> starts the email in your own mail app with everything filled in; check it and send it yourself. Then tap <b>Mark sent</b>. Vendors and their emails are set on Settings.</p>`;
+  V.forEach(v=>{const open=D.filter(x=>x.vendor===v.name&&x.status==='Open'),sent=D.filter(x=>x.vendor===v.name&&x.status==='Sent');
+    out+=`<div class="card spad"><div class="bar" style="margin:0 0 6px"><h2 class="sh" style="margin:0;flex:1">${esc(v.name)} <span class="tag ${open.length?'bad':'ok'}">${open.length} to send</span></h2>
+      ${open.length?`<button class="btn red sm" data-rp="mail" data-v="${esc(v.name)}">Open email</button><button class="btn ghost sm" data-rp="copy" data-v="${esc(v.name)}">Copy</button><button class="btn ghost sm" data-rp="sent" data-v="${esc(v.name)}">${RP.busy===v.name?'Saving…':'Mark sent'}</button>`:''}</div>
+      <p class="sub" style="margin:0 0 6px">To: ${esc(v.to||'not set')}${v.cc?' · CC: '+esc(v.cc):''}${!v.to?' · set it on Settings':''}</p>
+      ${open.length?tbl(open.map(x=>row(x,1)),1):'<p class="sub" style="margin:0">Nothing to send.</p>'}
+      ${sent.length?`<p class="sub" style="margin:10px 0 4px"><b>Sent, waiting on the repair (${sent.length})</b></p>${tbl(sent.map(x=>row(x,0)),0)}`:''}</div>`});
+  const lv=D.filter(x=>x.vendor===LOVES),none=D.filter(x=>!x.vendor&&x.sev!=='Cosmetic');
+  out+=`<div class="card spad"><h2 class="sh">On the Loves tracker <span class="tag">${lv.length}</span></h2><p class="sub" style="margin:0 0 6px">Added to the tracker at check-in. Loves updates it there; check it off on the tracker or the Equipment page when it's back.</p>${lv.length?tbl(lv.map(x=>row(x,0)),0):'<p class="sub" style="margin:0">None.</p>'}</div>
+  <div class="card spad"><h2 class="sh">No vendor set <span class="tag">${none.length}</span></h2><p class="sub" style="margin:0 0 6px">Problems that don't match a vendor on Settings, or older check-ins from before vendors were set. Handle them the usual way and tap Fixed.</p>${none.length?tbl(none.map(x=>row(x,0)),0):'<p class="sub" style="margin:0">None.</p>'}</div>`;
+  return out}
+function rpPicked(vn){return (CI.defs||[]).filter(x=>x.vendor===vn&&x.status==='Open'&&x.status!=='Fixed'&&RP.sel[x.id]!==false)}
+function rpBody(vn){const L=rpPicked(vn),who=(S.people.find(p=>p.email===me)||{}).name||'';
+  const loc=u=>{const f=typeof EQ!=='undefined'&&EQ.fleet&&EQ.fleet.find(x=>x.unit===u);return f&&f.loc||''};
+  return `Hello,\n\nPlease set up repairs for the following 640 Dallas equipment:\n\n${L.map((x,i)=>`${i+1}. ${x.type} ${x.unit}: ${x.prob?x.prob+', ':''}${x.sev.toLowerCase()}\n   ${x.what}\n   Reported ${x.date}${x.name?' by '+x.name:''}${loc(x.unit)?'\n   Location: '+loc(x.unit):''}`).join('\n\n')}\n\nPlease reply with when it can be done.\n\nThank you${who?',\n'+who:''}`}
+async function rpMark(vn){const L=rpPicked(vn);if(!L.length)return toast('Check at least one');RP.busy=vn;render();
+  const by=String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+  try{if(L.some(x=>!x.row))await ciLoad(true);const data=[];L.forEach(x=>{const r=(CI.defs.find(y=>y.id===x.id)||{}).row;if(r){data.push({range:`'Defects'!K${r}`,values:[['Sent']]},{range:`'Defects'!Q${r}:R${r}`,values:[[by,at]]})}});
+    if(!PREVIEW)await write(data,{log:false});L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Sent';y.sentBy=by;y.sentAt=at}});toast(`Marked ${L.length} sent`)}
+  catch(e){toast('Not saved: '+e.message)}RP.busy='';render()}
+async function rpFixed(id){const x=(CI.defs||[]).find(y=>y.id===id);if(!x)return;const by=String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+  try{if(!x.row)await ciLoad(true);const y=CI.defs.find(z=>z.id===id);if(!PREVIEW&&y&&y.row)await write([{range:`'Defects'!K${y.row}`,values:[['Fixed']]},{range:`'Defects'!M${y.row}:N${y.row}`,values:[[by,at]]}],{log:false});
+    (y||x).status='Fixed';toast(`${x.unit} marked fixed`)}catch(e){toast('Not saved: '+e.message)}render()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rp]');if(!b)return;e.stopPropagation();const a=b.dataset.rp,vn=b.dataset.v;
+  if(a==='back'){CI.view='';render()}else if(a==='open'){CI.view='repairs';CI.f=null;render();window.scrollTo(0,0)}
+  else if(a==='mail'){const v=vendors().find(x=>x.name===vn);if(!v)return;if(!rpPicked(vn).length)return toast('Check at least one');
+    const body=rpBody(vn),u=`mailto:${encodeURIComponent(v.to||'').replace(/%2C/gi,',').replace(/%40/g,'@')}?${v.cc?'cc='+encodeURIComponent(v.cc)+'&':''}subject=${encodeURIComponent((v.subject||'640 Dallas repair')+' '+todayStr())}&body=${encodeURIComponent(body)}`;
+    if(u.length>1900){navigator.clipboard&&navigator.clipboard.writeText(body);toast('Too long to open directly. The email is copied; paste it into a new email.');return}
+    location.href=u;toast('Opening your mail app. Send it, then tap Mark sent.')}
+  else if(a==='copy'){if(!rpPicked(vn).length)return toast('Check at least one');const v=vendors().find(x=>x.name===vn)||{};const t=rpBody(vn);
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(`Copied. To: ${v.to||'(not set)'} · Subject: ${v.subject||''} ${todayStr()}`),()=>toast('Copy failed, select the text by hand'))}
+  else if(a==='sent')rpMark(vn);
+  else if(a==='fixed'){const id=b.dataset.id;if(RP.arm!==id){RP.arm=id;render();setTimeout(()=>{if(RP.arm===id){RP.arm='';render()}},5000)}else{RP.arm='';rpFixed(id)}}},true);
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.rpsel)RP.sel[t.dataset.rpsel]=t.checked});
+/* ---- Settings card ---- */
+function venCard(){const V=view.venEdit||(view.venEdit=JSON.parse(JSON.stringify(vendors())));const K=CI_UNITS;
+  const ck=(i,f,o,on)=>`<label style="display:inline-flex;gap:4px;align-items:center;margin:0 10px 4px 0;font-weight:400"><input type="checkbox" data-vck="${i}" data-f="${f}" data-o="${esc(o)}" ${on?'checked':''}>${esc(o)}</label>`;
+  return `<div class="card spad" id="sVen"><h2 class="sh">Repair vendors</h2><p class="sub" style="margin:0 0 10px">Where check-in defects go. The first vendor that matches the unit and the problem gets it. Anything left that's a trailer or straight truck out of service (not tires) goes on the Loves tracker. Cosmetic problems never go anywhere. Managers send the emails from their own mail from Check-in › Repairs to send.</p>
+  ${V.map((v,i)=>`<div class="card" style="padding:10px 12px;margin:0 0 8px;background:#FBFAF7"><div class="bar" style="margin:0 0 6px"><b style="flex:1">${i+1}.</b>${i?`<button class="btn ghost sm" data-ven="up" data-i="${i}">Move up</button>`:''}<button class="btn ghost sm" data-ven="del" data-i="${i}">Remove</button></div>
+    <div class="form" style="grid-template-columns:1fr 1fr"><label>Vendor name<input class="in" data-vf="${i}" data-f="name" value="${esc(v.name)}"></label><label>Subject<input class="in" data-vf="${i}" data-f="subject" value="${esc(v.subject||'')}"></label>
+    <label>To (emails, comma between)<input class="in" data-vf="${i}" data-f="to" value="${esc(v.to||'')}"></label><label>CC<input class="in" data-vf="${i}" data-f="cc" value="${esc(v.cc||'')}"></label></div>
+    <div style="margin:6px 0 0;font-size:13px"><b>Units:</b> ${K.map(o=>ck(i,'kinds',o,(v.kinds||[]).includes(o))).join('')}</div>
+    <div style="font-size:13px"><b>Problems</b> (none checked = all): ${CI_PROB.map(o=>ck(i,'probs',o,(v.probs||[]).includes(o))).join('')}</div>
+    <div style="font-size:13px">${ck(i,'minor','Send "Needs repair" too, not only out of service',v.minor)}</div></div>`).join('')}
+  <div class="bar" style="margin:6px 0 0"><button class="btn ghost sm" data-ven="add">+ Add a vendor</button><span style="flex:1"></span><span class="sub" style="margin:0">${esc(view.venMsg||'')}</span><button class="btn red" data-ven="save">Save vendors</button></div></div>`}
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.vf!==undefined&&view.venEdit)view.venEdit[+t.dataset.vf][t.dataset.f]=t.value});
+document.addEventListener('change',e=>{const t=e.target;if(!(t.dataset&&t.dataset.vck!==undefined&&view.venEdit))return;const v=view.venEdit[+t.dataset.vck],f=t.dataset.f;
+  if(f==='minor'){v.minor=t.checked;return}const L=new Set(v[f]||[]);t.checked?L.add(t.dataset.o):L.delete(t.dataset.o);v[f]=[...L]});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ven]');if(!b)return;e.stopPropagation();const a=b.dataset.ven,V=view.venEdit,i=+b.dataset.i;
+  if(a==='add')V.push({name:'New vendor',to:'',cc:'',subject:'640 Dallas repair',kinds:[],probs:[],minor:true});
+  else if(a==='del')V.splice(i,1);else if(a==='up')[V[i-1],V[i]]=[V[i],V[i-1]];
+  else if(a==='save'){const bad=V.find(v=>!String(v.name).trim()||!(v.kinds||[]).length);if(bad){view.venMsg='Each vendor needs a name and at least one unit.';render();return}
+    setCfg('Repair vendors',JSON.stringify(V.map(v=>({...v,name:String(v.name).trim()})))).then(()=>{view.venMsg='Saved';view.venEdit=null;render()},er=>{view.venMsg='Not saved: '+er.message;render()});view.venMsg='Saving…'}
+  render()},true);
