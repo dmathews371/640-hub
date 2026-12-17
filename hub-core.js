@@ -48,6 +48,8 @@ let _dayKey=todayStr()+'|'+(new Date().getHours()>=21);
 setInterval(()=>{const k=todayStr()+'|'+(new Date().getHours()>=21);if(k===_dayKey)return;const was=_dayKey.split('|')[0];_dayKey=k;
   if(view.date===was)view.date=todayStr();const f=document.activeElement;if(f&&/INPUT|SELECT|TEXTAREA/.test(f.tagName))return;if(typeof render==='function'&&S.lists)render()},60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();if(token&&S.lists&&Date.now()-(S._loadedAt||0)>10*60*1000){const f=document.activeElement;if(!(f&&/INPUT|SELECT|TEXTAREA/.test(f.tagName)))loadAll()}if(token&&tokenClient&&Date.now()-tokenAt>45*60*1000)freshToken()}});
 setInterval(()=>{if(token&&tokenClient&&!document.hidden&&Date.now()-tokenAt>45*60*1000)freshToken()},5*60*1000);
+/* routes: pull new dispatch emails every 15 min for whoever has the hub open (not only on the Routing page) */
+setInterval(()=>{const f=document.activeElement;if(PREVIEW||!token||document.hidden||!S.lists||!canTab('routes')||typeof mailOn!=='function'||!mailOn()||R.pin||gmPulling||Date.now()-gmLast<15*60000||(f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)))return;gmLast=Date.now();pullGmail(false)},60*1000);
 function initAuth(){
   if(PREVIEW){me='preview';loadPreview();return}
   const wait=()=>{ if(!window.google||!google.accounts){return setTimeout(wait,100)}

@@ -32,6 +32,9 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* THD reports */
   if(new Date().getHours()>=11){const c={...thdCache(),...(T.msgs||{})},t0=new Date().setHours(0,0,0,0);
     if(!Object.values(c).some(v=>v&&v.kind==='dlm'&&+(v.at||v.ts||0)>=t0))L.push({k:'thd',t:'THD reports',n:1,go:['tab','thd','Open THD FDC Call'],items:[{b:'Driver Level Metrics',m:"Today's report isn't loaded yet (usually ~9:50 AM). Opening THD FDC Call checks Gmail.",go:['tab','thd']}]})}
+  /* email fetch script */
+  if(inboxOn()){const st=inboxStatus()||{},ok=+st.ok||0,h=(Date.now()-ok)/3600e3;
+    if(st.err||h>2)L.push({k:'inbox',t:'Email fetch',n:1,bad:true,go:['tab','settings','Open Settings'],items:[{b:st.err?'Last run failed':'Not running',m:st.err?st.err:`No good fetch since ${ok?new Date(ok).toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'it was set up'}. Dispatch, THD and plan emails aren't coming in.`,go:['tab','settings']}]})}
   /* weekly plan */
   if(PL.rows&&PL.rows.length){const plans=planList(),lat=plans[0],seen=mySeen();
     if(lat&&seen!==lat){const r0=planRows(lat)[0]||{},items=[],strip=h=>String(h).replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
@@ -51,7 +54,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
     ST.staff.filter(p=>p.status!=='Gone').forEach(p=>{const s=stepState(p.name,ST_CTX);if(s.due.length)items.push({b:p.name,m:`${s.pts.toFixed(1)} pts · ${s.due.join(' + ')} due`,go:['stwho',p.name]})});
     if(items.length)L.push({k:'staff',t:'Staff Attendance',n:items.length,go:['tab','staff','Open Staff Attendance'],items})}
   else if(ST.err)L.push({k:'staff',t:'Staff Attendance',n:'?',items:[],wait:ST.err});
-  const ord=['appr','plan','att','steps','eq','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));
+  const ord=['inbox','appr','plan','att','steps','eq','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));
   return L}
 function tdCount(){try{return tdSections().reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
 function tdBody(){const L=tdSections(),name=String(me||'').split('@')[0].replace(/[._\d]+/g,' ').trim().split(' ')[0]||'';
@@ -71,7 +74,7 @@ function tdFetch(){if(PREVIEW)return;
   if(!T.trk&&!T.trkErr&&!TD.busy.eq){TD.busy.eq=1;thdTracker().catch(()=>{}).finally(()=>{TD.busy.eq=0;tdRedraw()})}
   if(!ST.loaded&&!ST.busy&&!ST.err){stLoad().finally(()=>tdRedraw())}
   if(!TD.busy.plan&&!TD.planDone){TD.busy.plan=1;TD.planDone=1;(async()=>{try{await planLoad(true);let last=0;try{last=+localStorage.getItem('planChecked')||0}catch(e){}
-    if(gmailOn()&&Date.now()-last>3*3600e3){await planPull(false);await planLoad(true)}}catch(e){}TD.busy.plan=0;tdRedraw()})()}
+    if(mailOn()&&Date.now()-last>3*3600e3){await planPull(false);await planLoad(true)}}catch(e){}TD.busy.plan=0;tdRedraw()})()}
   tdRedraw()}
 function tdAuto(){if(!isAdmin()||!tdOn())return;let d='';try{d=sessionStorage.getItem('tdShown')||''}catch(e){}if(d===todayStr())return;try{sessionStorage.setItem('tdShown',todayStr())}catch(e){}setTimeout(tdOpen,400)}
 function tdGo(g){closeDim();const [k,v]=g;

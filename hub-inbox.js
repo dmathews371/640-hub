@@ -1,0 +1,44 @@
+/* ===== Hub inbox: lets anyone's hub read the dispatch / THD / plan emails the "640 Hub inbox" script fetched from Dave's Gmail.
+   mfetch() answers the same Gmail calls the hub already makes, from the inbox sheet, so routes, THD and plan reading stay one copy. ===== */
+const IB={meta:null,at:0,busy:null};
+const inboxId=()=>(S.cfg&&S.cfg['hub inbox'])||'';
+const inboxOn=()=>!!inboxId();
+const mailOn=()=>gmailOn()||inboxOn();
+function inboxStatus(){try{return JSON.parse((S.cfg&&S.cfg['inbox status'])||'null')}catch(e){return null}}
+async function ibMeta(){if(IB.meta&&Date.now()-IB.at<60000)return IB.meta;if(IB.busy)return IB.busy;
+  IB.busy=(async()=>{const r=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${inboxId()}/values/${encodeURIComponent('Inbox!A2:E')}?valueRenderOption=UNFORMATTED_VALUE`);
+    if(!r.ok)throw new Error(r.status===403||r.status===404?'This Google account can\'t open the hub inbox sheet yet. It gets shared within a few hours of being added to the hub.':'Hub inbox: '+r.status);
+    const v=(await r.json()).values||[];IB.meta=v.map((x,i)=>({row:i+2,id:String(x[0]||''),subj:String(x[1]||''),ts:+x[2]||0,kind:x[3]||'',n:+x[4]||0})).filter(x=>x.id);IB.at=Date.now();return IB.meta})();
+  try{return await IB.busy}finally{IB.busy=null}}
+const ibRes=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{'Content-Type':'application/json'}});
+const colA1=n=>{let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+async function mfetch(url){if(gmailOn()||!inboxOn())return gfetch(url);
+  try{const u=new URL(url),path=u.pathname.replace(/^.*\/users\/me\//,''),meta=await ibMeta();
+    if(path==='messages'){const q=u.searchParams.get('q')||'',subs=[...q.matchAll(/subject:"([^"]+)"/gi)].map(m=>m[1].toLowerCase()),nd=q.match(/newer_than:(\d+)d/),max=+u.searchParams.get('maxResults')||100;
+      const since=nd?Date.now()-(+nd[1])*864e5:0,hit=meta.filter(m=>m.ts>=since&&subs.every(s=>m.subj.toLowerCase().includes(s))).sort((a,b)=>b.ts-a.ts).slice(0,max);
+      return ibRes({messages:hit.map(m=>({id:m.id,threadId:m.id}))})}
+    let m=path.match(/^messages\/([^/]+)\/attachments\/([^/?]+)$/);
+    if(m){const x=meta.find(y=>y.id===m[1]);if(!x||!x.n)return ibRes({error:'not found'},404);
+      const r=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${inboxId()}/values/${encodeURIComponent(`Inbox!F${x.row}:${colA1(4+x.n)}${x.row}`)}`);
+      const row=((await r.json()).values||[[]])[0]||[];return ibRes({data:row.join('')})}
+    m=path.match(/^messages\/([^/?]+)$/);
+    if(m){const x=meta.find(y=>y.id===m[1]);if(!x)return ibRes({error:'not found'},404);
+      return ibRes({id:x.id,internalDate:String(x.ts),payload:{headers:[{name:'Subject',value:x.subj}],parts:[{filename:'original.eml',mimeType:'message/rfc822',body:{attachmentId:'eml'}}]}})}
+    return ibRes({error:'unsupported'},400)}
+  catch(e){return ibRes({error:e.message},503)}}
+/* ask the script to run now (Dave and Erik). It checks every 5 minutes. */
+async function inboxRunNow(){const v=String(Date.now());await setCfg('Inbox run now',v);toast('Asked the inbox to fetch. It runs within 5 minutes.');
+  const t0=Date.now(),was=(inboxStatus()||{}).at||0;
+  const poll=async()=>{if(Date.now()-t0>7*60000)return;try{const [x]=await batchGet(['Settings!A2:B20']);(x||[]).forEach(r=>{if(r[0])S.cfg[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()})}catch(e){}
+    const st=inboxStatus()||{};if(st.at>was){IB.meta=null;toast(st.err?'Inbox fetch failed: '+st.err:`Inbox fetched ${st.n} new email${st.n===1?'':'s'}.`);gmLast=0;if(canTab('routes'))pullGmail(false);render();return}setTimeout(poll,20000)};setTimeout(poll,20000)}
+/* write one Settings row by name (A:B) */
+async function setCfg(key,val){if(PREVIEW){S.cfg[key.toLowerCase()]=val;return}const [rows]=await batchGet(['Settings!A2:B20']);
+  let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).findIndex(r=>!String(r[0]||'').trim());if(ix<0)ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
+  await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}],{log:false});S.cfg[key.toLowerCase()]=val}
+function inboxCard(){const st=inboxStatus(),ago=t=>{if(!t)return 'never';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
+  const stale=st&&Date.now()-(st.ok||0)>2*3600e3;
+  return `<section class="card blk"><h3>Email fetch</h3><p class="sub" style="margin:0 0 8px">A script running as Dave checks his Gmail every 15 minutes for dispatch, THD and plan emails, and saves the data parts so anyone's hub can read them. Files are kept 30 days.</p>
+  ${!inboxOn()?'<p class="sub">Not set up yet.</p>':`<div class="kv"><div><span>Last run</span><b>${esc(ago(st&&st.at))}</b></div><div><span>New emails that run</span><b>${st?esc(st.n):'—'}</b></div><div><span>Last good run</span><b class="${stale?'bad':''}">${esc(ago(st&&st.ok))}</b></div></div>
+  ${st&&st.err?`<div class="mwarn bad">Last error: ${esc(st.err)}</div>`:''}
+  <div class="lkadm" style="margin:10px 0 0"><span class="sub" style="margin:0">Runs on its own. Use this if something just came in and you don't want to wait.</span><span class="spacer"></span><button class="btn red sm" data-ib="run">Run now</button></div>`}</section>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ib]');if(!b||!isAdmin())return;e.stopPropagation();if(b.dataset.ib==='run'){b.disabled=true;inboxRunNow().catch(er=>{toast('Not sent: '+er.message);b.disabled=false})}},true);

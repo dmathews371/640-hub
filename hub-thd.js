@@ -8,10 +8,10 @@ function b64u(s){const b=atob(String(s).replace(/-/g,'+').replace(/_/g,'/'));con
 let gmPulling=false,gmLast=0;
 async function pullGmail(loud){if(PREVIEW||gmPulling)return;gmPulling=true;R.busy='Checking Gmail for dispatch emails…';render();
   try{const q=encodeURIComponent('subject:"640 ROUTES" newer_than:3d');
-    let r=await gfetch(`${GM}/messages?q=${q}&maxResults=20`);
+    let r=await mfetch(`${GM}/messages?q=${q}&maxResults=20`);
     if(r.status===403||r.status===401){const t=await r.text();if(/has not been used|disabled/i.test(t))throw new Error('Gmail access isn\'t switched on for the hub yet.');try{localStorage.removeItem('hubGmail')}catch(e){}R.gmState='need';return}
     const ids=((await r.json()).messages||[]).map(m=>m.id);if(!ids.length){if(loud)toast('No dispatch emails in Gmail from the last 3 days.');return}
-    const msgs=[];for(const id of ids){const m=await (await gfetch(`${GM}/messages/${id}?format=full`)).json();
+    const msgs=[];for(const id of ids){const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();
       const subj=((m.payload.headers||[]).find(h=>/^subject$/i.test(h.name))||{}).value||'';const dm=subj.match(/(\d{1,2})[\/_](\d{1,2})[\/_](\d{4})/);
       const kind=/lane/i.test(subj)?'lane':/csv/i.test(subj)?'csv':/routes/i.test(subj)?'shots':'other';
       msgs.push({m,subj,kind,day:dm?new Date(+dm[3],dm[1]-1,+dm[2]).getTime():0,ts:+m.internalDate})}
@@ -20,7 +20,7 @@ async function pullGmail(loud){if(PREVIEW||gmPulling)return;gmPulling=true;R.bus
     const files=[];
     for(const x of Object.values(pick)){const parts=[];(function walk(p){if(!p)return;if(p.filename&&p.body&&p.body.attachmentId)parts.push(p);(p.parts||[]).forEach(walk)})(x.m.payload);
       for(const p of parts){if(!/\.(eml|csv|png|jpe?g)$/i.test(p.filename))continue;
-        const a=await (await gfetch(`${GM}/messages/${x.m.id}/attachments/${p.body.attachmentId}`)).json();
+        const a=await (await mfetch(`${GM}/messages/${x.m.id}/attachments/${p.body.attachmentId}`)).json();
         files.push(new File([b64u(a.data)],p.filename,{type:p.mimeType||''}))}}
     if(!files.length){if(loud)toast('Found the emails, but nothing attached to read.');return}
     const before=R.date+'|'+R.files.join();R.busy='Reading dispatch emails…';render();
@@ -80,7 +80,7 @@ function emlOpen(raw,out){out=out||{files:[],html:'',subject:'',date:''};
   return out}
 async function gmAttach(m){const parts=[];(function walk(p){if(!p)return;if(p.filename&&p.body&&p.body.attachmentId)parts.push(p);(p.parts||[]).forEach(walk)})(m.payload);
   const p=parts.find(x=>/\.eml$/i.test(x.filename));if(!p)return null;
-  const a=await (await gfetch(`${GM}/messages/${m.id}/attachments/${p.body.attachmentId}`)).json();return emlOpen(lat(b64u(a.data)))}
+  const a=await (await mfetch(`${GM}/messages/${m.id}/attachments/${p.body.attachmentId}`)).json();return emlOpen(lat(b64u(a.data)))}
 /* --- parsers: keep Dallas only, keep it small --- */
 async function parseCall(e){const f=e.files.find(x=>/ESTES/i.test(x.name)&&/\.xlsx$/i.test(x.name))||e.files[0];if(!f)throw new Error("no file in Irma's email");
   const s=await sheetsOf(f.bytes),mr=s['Metric Recap']||[];let i=mr.findIndex(r=>String(r[0]).trim()==='Estes');if(i<0)i=0;
@@ -123,17 +123,18 @@ function thdNeed(kind,rd,wk){const w=wkDates(wk),day=864e5,t=+rd;if(!w.length)re
 async function thdPull(loud){if(PREVIEW||T.busy)return;T.busy='Checking Gmail…';render();
   try{Object.assign(T.msgs,thdCache());const H=thdHeads(),q=encodeURIComponent('subject:"640 THD |"');let ids=[],pt='';
     if(!T.store){T.busy='Opening your THD data sheet…';render();await thdStoreLoad(H)}
-    const useGm=gmailOn();
-    if(useGm)do{const r=await gfetch(`${GM}/messages?q=${q}&maxResults=500${pt?'&pageToken='+pt:''}`);
+    const useGm=mailOn(),own=thdOwner();
+    if(useGm)do{const r=await mfetch(`${GM}/messages?q=${q}&maxResults=500${pt?'&pageToken='+pt:''}`);
       if(r.status===403||r.status===401){try{localStorage.removeItem('hubGmail')}catch(e){}T.state='needGmail';return}
       const j=await r.json();ids.push(...(j.messages||[]).map(m=>m.id));pt=j.nextPageToken||''}while(pt&&ids.length<3000);
+    if(useGm&&!gmailOn()&&T.store){const have=new Set(ids);Object.keys(T.store).forEach(id=>{if(have.has(id))return;ids.push(id);const x=T.store[id];if(!H[id])H[id]={s:x.subj||'',ts:x.at||0}})}
     if(!useGm){ids=Object.keys(T.store||{});ids.forEach(id=>{const x=T.store[id];if(!H[id])H[id]={s:x.subj||'',ts:x.at||0}})}
     const fresh=ids.filter(id=>!H[id]);let i=0;
     for(const id of fresh){i++;if(i%10===1){T.busy=`Listing reports (${i} of ${fresh.length})…`;render()}
-      const m=await (await gfetch(`${GM}/messages/${id}?format=metadata&metadataHeaders=Subject`)).json();
+      const m=await (await mfetch(`${GM}/messages/${id}?format=metadata&metadataHeaders=Subject`)).json();
       const sj=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name));H[id]={s:sj?sj.value:'',ts:+m.internalDate}}
     const live=new Set(ids);Object.keys(H).forEach(k=>{if(!live.has(k))delete H[k]});try{localStorage.setItem('thdH',JSON.stringify(H))}catch(e){}
-    const newH=useGm?ids.filter(id=>H[id]&&!T.storeHeads.has(id)):[];if(newH.length&&!T.storeErr){try{await dapi('/values/'+encodeURIComponent('Heads!A:C')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:newH.map(id=>[id,H[id].s,String(H[id].ts)])})});newH.forEach(id=>T.storeHeads.add(id))}catch(e){}}
+    const newH=useGm&&own?ids.filter(id=>H[id]&&!T.storeHeads.has(id)):[];if(newH.length&&!T.storeErr){try{await dapi('/values/'+encodeURIComponent('Heads!A:C')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:newH.map(id=>[id,H[id].s,String(H[id].ts)])})});newH.forEach(id=>T.storeHeads.add(id))}catch(e){}}
     if(!T.wk){const y=new Date();y.setDate(y.getDate()-1);T.wk=satOf(y)}
     const heads=ids.map(id=>{const h=H[id],kind=thdKind(h.s),sd=!useGm&&T.store[id]&&String(T.store[id].rd||'').match(/(\d{4})-(\d{2})-(\d{2})/);return {id,subj:h.s,ts:h.ts,kind,rd:sd?new Date(+sd[1],sd[2]-1,+sd[3]):kind?repDate(h.s,kind,h.ts):null}}).filter(h=>h.kind);
     /* newest copy per kind + report day, only what this week needs */
@@ -145,12 +146,12 @@ async function thdPull(loud){if(PREVIEW||T.busy)return;T.busy='Checking Gmail…
       fromSheet.forEach(h=>{if(got[h.id])T.msgs[h.id]={subj:h.subj,ts:h.ts,at:T.store[h.id].at||h.ts,rd:+h.rd,kind:h.kind,data:got[h.id]}})}catch(e){}}
     let n=0;const todo=Object.values(pick).filter(h=>!T.msgs[h.id]);const toStore=Object.values(pick).filter(h=>T.msgs[h.id]&&T.msgs[h.id].data&&!T.store[h.id]).map(h=>h.id);
     for(const h of todo){n++;T.busy=`Reading ${h.kind==='eod'?'end of day':h.kind==='dlm'?'Driver Level Metrics':h.kind==='call'?"Irma's file":'DFS Combined'} (${n} of ${todo.length})…`;render();
-      try{const m=await (await gfetch(`${GM}/messages/${h.id}?format=full`)).json();const e=await gmAttach(m);if(!e)continue;
+      try{const m=await (await mfetch(`${GM}/messages/${h.id}?format=full`)).json();const e=await gmAttach(m);if(!e)continue;
         const data=h.kind==='call'?await parseCall(e):h.kind==='dfs'?await parseDfs(e):h.kind==='dlm'?await parseDlm(e):parseEod(e);
         T.msgs[h.id]={subj:h.subj,ts:h.ts,at:Date.parse(e.date)||h.ts,rd:+h.rd,kind:h.kind,data};if(!T.store[h.id])toStore.push(h.id)}catch(er){console.warn('THD read',h.subj,er);toast('Could not read: '+h.subj.slice(0,60))}}
     /* drop other copies of the same report */
     const keep=new Set(Object.values(pick).map(h=>h.id));heads.forEach(h=>{if(T.msgs[h.id]&&!keep.has(h.id)&&thdNeed(h.kind,h.rd,T.wk))delete T.msgs[h.id]});
-    if(toStore.length&&!T.storeErr){try{const r=await dapi('/values/'+encodeURIComponent('Data!A:AD')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:toStore.map(id=>thdStoreRow(id,T.msgs[id]))})});
+    if(toStore.length&&!T.storeErr&&own){try{const r=await dapi('/values/'+encodeURIComponent('Data!A:AD')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:toStore.map(id=>thdStoreRow(id,T.msgs[id]))})});
       const m=String(r.updates&&r.updates.updatedRange||'').match(/!A(\d+)/),r0=m?+m[1]:0;toStore.forEach((id,i)=>{const x=T.msgs[id];T.store[id]={row:r0+i,kind:x.kind,subj:x.subj,at:x.at}})}catch(e){toast('Read from Gmail, but not saved to your data sheet: '+e.message)}}
     thdSave();T.state='ok';if(loud)toast(n?`Loaded ${n} report${n>1?'s':''}`:'Nothing new in Gmail');
   }catch(e){toast('Gmail: '+e.message)}finally{T.busy='';T.last=Date.now();render()}
@@ -335,7 +336,7 @@ function rThd(){
   return h}
 /* --- Fill Irma's file: Carrier Comments from the end of day --- */
 async function thdFill(){const D=thdData();if(!D.call)return;T.busy="Filling Irma's file…";render();
-  try{const m=await (await gfetch(`${GM}/messages/${D.call.id}?format=full`)).json(),e=await gmAttach(m),f=e&&e.files.find(x=>/ESTES/i.test(x.name));if(!f)throw new Error("couldn't open Irma's file");
+  try{const m=await (await mfetch(`${GM}/messages/${D.call.id}?format=full`)).json(),e=await gmAttach(m),f=e&&e.files.find(x=>/ESTES/i.test(x.name));if(!f)throw new Error("couldn't open Irma's file");
     await loadExcelJS();const wb=new ExcelJS.Workbook();await wb.xlsx.load(f.bytes);let n=0;
     const NT=T.notes||{},yn=v=>v==='1'?'Y':v==='0'?'N':'';
     const fill=(name,keyH,kind,cols)=>{const ws=wb.getWorksheet(name);if(!ws)return;let hr=0;const ci={};ws.eachRow((r,i)=>{if(hr)return;r.eachCell((c,j)=>{const v=String(cv(c.value)).trim();if(v===keyH)hr=i;if(v&&!(v in ci))ci[v]=j})});if(!hr||!ci[keyH])return;

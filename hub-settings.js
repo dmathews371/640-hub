@@ -64,7 +64,7 @@ function rSettings(){
   const rateRow=r=>`<tr class="srow"><td>${sel(r.pos?pos:['',...pos],r.pos,'s-pos')}</td><td><span class="cur">$</span><input class="in s-base" inputmode="decimal" value="${esc(r.base)}"></td><td><span class="cur">$</span><input class="in s-comp" inputmode="decimal" value="${esc(r.comp)}"></td><td class="pday">${money((+r.base||0)/6)} / ${money((+r.comp||0)/6)}</td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
   const ovRow=o=>`<tr class="orow"><td>${sel(['',...active],o.name,'o-name')}</td><td><span class="cur">$</span><input class="in o-base" inputmode="decimal" value="${esc(o.base)}"></td><td><span class="cur">$</span><input class="in o-comp" inputmode="decimal" value="${esc(o.comp)}"></td><td><input class="in o-note" value="${esc(o.note||'')}" placeholder="Why"></td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
   const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??'';
-  return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Pay changes apply to Weekly Pay and the export as soon as you save.</p>
+  return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Pay changes apply to Weekly Pay and the export as soon as you save.</p>${inboxCard()}
   <div class="jump">${[['sHire','Hiring emails'],['sAcc','Who has access'],['sPages','Page access'],['sLog','Change log'],['sPay','Pay by position'],['sOv','Pay overrides'],['sOther','Other settings']].map(([i,t])=>`<a href="#${i}" data-jump="${i}">${t}</a>`).join('')}</div>
   <div id="sHire">${hireCard()}</div>
   <div id="sAcc">${accessCard()}</div>
