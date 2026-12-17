@@ -309,8 +309,8 @@ function rLookup(){
     <div class="hp"><div class="k">Points, last ${S.lists.lookback} days</div><div class="big">${pts.toFixed(1)}</div><span class="lv ${esc(lv.level)}">${esc(lv.level)}</span></div>
   </section>
   ${lv.todo&&pts>=1.5?`<div class="todo"><b>Next step:</b> ${esc(lv.todo)}</div>`:''}
+  ${lkTabs(p.name)}${view.lkt==='trl'?trCard(p.name):`
   ${stepsCard(p.name)}
-  ${trCard(p.name)}
   <div class="grid3">
     <section class="card blk"><h3>Contact</h3><dl>
       ${row('Personal phone',tel(p.phone))}${row('Work phone',tel(p.work))}${row('Email',p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`:'<span class="no">Not on file</span>')}
@@ -337,7 +337,7 @@ function rLookup(){
   <section class="card blk"><h3>Driver issues and compliance</h3>
     ${adm?`<div class="lkadm"><span class="sub" style="margin:0">Edit or remove a wrong entry, or log a new one.</span><span class="spacer"></span><button class="btn ghost sm" data-act="lkIssue">Log issue or compliance</button></div>`:''}
     <div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Type</th><th>What happened</th><th>Action</th><th>Status</th>${adm?'<th></th>':''}</tr></thead><tbody>
-      ${iss.map(i=>`<tr><td>${esc(i.date)}</td><td>${esc(i.type)}</td><td class="nt">${esc(i.what)}</td><td>${esc(i.action)}</td><td>${i.open==='Open'?'<span class="tag warn">Open</span>':'<span class="tag">Closed</span>'}</td>${adm?`<td style="white-space:nowrap"><button class="btn ghost sm" data-issue="${i.row}">Edit</button> <button class="btn ghost sm" data-idel="${i.row}">Remove</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${adm?6:5}" class="empty">No issues logged</td></tr>`}</tbody></table></div></section>`}`;
+      ${iss.map(i=>`<tr><td>${esc(i.date)}</td><td>${esc(i.type)}</td><td class="nt">${esc(i.what)}</td><td>${esc(i.action)}</td><td>${i.open==='Open'?'<span class="tag warn">Open</span>':'<span class="tag">Closed</span>'}</td>${adm?`<td style="white-space:nowrap"><button class="btn ghost sm" data-issue="${i.row}">Edit</button> <button class="btn ghost sm" data-idel="${i.row}">Remove</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${adm?6:5}" class="empty">No issues logged</td></tr>`}</tbody></table></div></section>`}`}`;
 }
 
 function rIssues(){
