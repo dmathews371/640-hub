@@ -34,7 +34,17 @@ function person(name){return S.people.find(p=>p.name===name)}
 let tokenClient,tokenAt=0,tokenWait=null;
 // get a fresh token quietly (after sleep or expiry), then retry
 function freshToken(){if(tokenWait)return tokenWait;tokenWait=new Promise(ok=>{window.__tokOk=ok;let h='';try{h=localStorage.getItem('hubWho')||''}catch(e){}tokenClient.requestAccessToken(h?{prompt:'',login_hint:h}:{prompt:''})});setTimeout(()=>{if(window.__tokOk){window.__tokOk();window.__tokOk=null}tokenWait=null},20000);return tokenWait}
-async function gfetch(url,opt={}){const go=()=>fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+token}});let r=await go();if(r.status===401&&tokenClient){await freshToken();r=await go()}return r}
+/* busy pill: shows "Saving…" for any write, and "Working…" for reads started right after a click (background polling stays quiet) */
+const BUSY={n:0,w:0,click:0,t:null};
+document.addEventListener('click',()=>{BUSY.click=Date.now()},true);
+function busyShow(){let el=document.getElementById('busyPill');if(BUSY.n<=0){clearTimeout(BUSY.t);BUSY.t=null;if(el)el.remove();return}
+  if(BUSY.t||el){if(el)el.lastChild.textContent=BUSY.w?' Saving…':' Working…';return}
+  BUSY.t=setTimeout(()=>{BUSY.t=null;if(BUSY.n<=0||document.getElementById('busyPill'))return;const d=document.createElement('div');d.id='busyPill';d.className='busy';d.setAttribute('role','status');
+    d.innerHTML='<i class="spin" aria-hidden="true"></i><span></span>';d.lastChild.textContent=BUSY.w?' Saving…':' Working…';document.body.appendChild(d)},250)}
+async function gfetch(url,opt={}){const write=!!opt.method&&opt.method!=='GET',track=write||Date.now()-BUSY.click<3000;
+  if(track){BUSY.n++;if(write)BUSY.w++;busyShow()}
+  try{const go=()=>fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+token}});let r=await go();if(r.status===401&&tokenClient){await freshToken();r=await go()}return r}
+  finally{if(track){BUSY.n--;if(write)BUSY.w--;busyShow()}}}
 let lastVc=0;
 function checkVersion(){
   if(PREVIEW||location.protocol==='file:'||Date.now()-lastVc<10*60*1000)return;lastVc=Date.now();

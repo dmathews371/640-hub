@@ -52,6 +52,10 @@ tr.plnow td{background:#FFF8E6}.bar .sp{flex:1}.plppl{font-size:14px;margin:8px 
 .rcopt{display:block;width:100%;text-align:left;background:none;border:0;padding:6px 10px;font:inherit;cursor:pointer;border-radius:6px}
 .rcopt:hover{background:#FFF4DC}
 .rctyped{border-top:1px solid var(--line,#ddd);border-radius:0}
+.busy{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px 8px 12px;border-radius:999px;font-size:14px;z-index:60;display:flex;align-items:center;gap:6px;border-bottom:3px solid var(--gold)}
+.busy .spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.35);border-top-color:var(--gold);border-radius:50%;animation:bspin .8s linear infinite}
+@keyframes bspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.busy .spin{animation:none}}
 </style>
 </head>
 <body>
@@ -317,26 +321,26 @@ td.nt{font-size:13px;color:#444}
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-const VERSION = 'v2026-12-17-82';
+const VERSION = 'v2026-12-17-83';
 </script>
 <script>/* if a hub file fails to download (GitHub publishing), reload once instead of showing a broken page */
 addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='SCRIPT'||!/hub-/.test(t.src||''))return;let n=0;try{n=+sessionStorage.getItem('hubRetry')||0}catch(x){}if(n<2){try{sessionStorage.setItem('hubRetry',String(n+1))}catch(x){}setTimeout(()=>location.reload(),2500)}},true);
 addEventListener('load',()=>setTimeout(()=>{try{sessionStorage.removeItem('hubRetry')}catch(x){}},30000));</script>
-<script src="hub-core.js?v=2026-12-17-82"></script>
-<script src="hub-pages.js?v=2026-12-17-82"></script>
-<script src="hub-reports.js?v=2026-12-17-82"></script>
-<script src="hub-saving.js?v=2026-12-17-82"></script>
-<script src="hub-settings.js?v=2026-12-17-82"></script>
-<script src="hub-inbox.js?v=2026-12-17-82"></script>
-<script src="hub-thd.js?v=2026-12-17-82"></script>
-<script src="hub-plan.js?v=2026-12-17-82"></script>
-<script src="hub-routes.js?v=2026-12-17-82"></script>
-<script src="hub-staff.js?v=2026-12-17-82"></script>
-<script src="hub-steps.js?v=2026-12-17-82"></script>
-<script src="hub-trailers.js?v=2026-12-17-82"></script>
-<script src="hub-newstart.js?v=2026-12-17-82"></script>
-<script src="hub-todo.js?v=2026-12-17-82"></script>
-<script src="hub-events.js?v=2026-12-17-82"></script>
-<script src="hub-start.js?v=2026-12-17-82"></script>
+<script src="hub-core.js?v=2026-12-17-83"></script>
+<script src="hub-pages.js?v=2026-12-17-83"></script>
+<script src="hub-reports.js?v=2026-12-17-83"></script>
+<script src="hub-saving.js?v=2026-12-17-83"></script>
+<script src="hub-settings.js?v=2026-12-17-83"></script>
+<script src="hub-inbox.js?v=2026-12-17-83"></script>
+<script src="hub-thd.js?v=2026-12-17-83"></script>
+<script src="hub-plan.js?v=2026-12-17-83"></script>
+<script src="hub-routes.js?v=2026-12-17-83"></script>
+<script src="hub-staff.js?v=2026-12-17-83"></script>
+<script src="hub-steps.js?v=2026-12-17-83"></script>
+<script src="hub-trailers.js?v=2026-12-17-83"></script>
+<script src="hub-newstart.js?v=2026-12-17-83"></script>
+<script src="hub-todo.js?v=2026-12-17-83"></script>
+<script src="hub-events.js?v=2026-12-17-83"></script>
+<script src="hub-start.js?v=2026-12-17-83"></script>
 </body>
 </html>
