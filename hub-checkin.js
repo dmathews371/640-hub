@@ -53,9 +53,21 @@ function ciOpen(name){const d=todayStr(),x=ciRouted(d).find(y=>y.name===name),p=
   CI.f={name,p,x,date:d,rid:r?r.rid:'',route:x?x.routes.map(y=>y.label).join(' + '):'',start:r?r.start:'',
     thd1:r?r.t1:'',thd2:r?r.t2:'',tractor:box?'':ciLast(name,'tractor'),trailer:r?r.t1:'',trailer2:r?r.t2:'',moffett:box?'':ciLast(name,'moffett'),box:box?ciLast(name,'box'):'',isBox:!!box,
     paper:'Turned in',checked:'Yes',def:null,defs:[],notes:''};
-  render();window.scrollTo(0,0)}
+  render();window.scrollTo(0,0);if(typeof eqLoad==='function'&&!EQ.fleet)eqLoad().then(()=>{if(CI.f&&CI.f.name===name)ciKeep()})}
+/* redraw the form without losing the box the cursor is in */
+function ciKeep(){const a=document.activeElement,k=a&&a.dataset&&a.dataset.cif,pos=a&&a.selectionStart;render();if(k){const n=document.querySelector(`[data-cif="${k}"]`);if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}}
+/* unit dropdowns: Fleetio's 640 units for that kind of equipment, plus units used lately that Fleetio doesn't have yet (absorbed equipment) */
+const CI_KIND={tractor:['Tractors','Straight trucks'],trailer:['Trailers'],trailer2:['Trailers'],moffett:['Moffetts'],box:['Box trucks']};
+function ciDL(k){const F=(typeof EQ!=='undefined'&&EQ.fleet)||[],seen=new Set(),o=[];
+  F.filter(x=>CI_KIND[k].includes(eqCat(x.type))).sort((a,b)=>eqDown(a.status)-eqDown(b.status)||a.unit.localeCompare(b.unit,undefined,{numeric:true}))
+    .forEach(x=>{seen.add(x.unit);o.push(`<option value="${esc(x.unit)}">${esc([x.status,x.op||x.loc].filter(Boolean).join(' · '))}</option>`)});
+  const key=k==='trailer2'?'trailer':k,cut=Date.now()-30*864e5;
+  (CI.rows||[]).filter(x=>pd(x.date)>=cut).forEach(x=>[x[key],key==='trailer'?x.trailer2:''].forEach(u=>{u=ciNum(u);if(u&&!seen.has(u)){seen.add(u);o.push(`<option value="${esc(u)}">${F.length?'Not in Fleetio':'Used lately'}</option>`)}}));
+  return `<datalist id="cidl-${k}">${o.join('')}</datalist>`}
+function ciUnitTag(u){u=ciNum(u);const F=(typeof EQ!=='undefined'&&EQ.fleet)||null;if(!u||!F)return '';const x=F.find(y=>y.unit===u);
+  return !x?'<span class="tag off">not in Fleetio</span>':eqDown(x.status)?`<span class="tag bad">${esc(x.status)} in Fleetio</span>`:''}
 function ciForm(){const f=CI.f,mh=ciLastHolder('moffett',ciNum(f.moffett),f.name);
-  const fld=(k,l,src)=>`<label class="ciu"><span>${l}</span><input class="in" data-cif="${k}" value="${esc(f[k]||'')}" autocapitalize="characters" autocomplete="off">${src||''}</label>`;
+  const fld=(k,l,src)=>`<label class="ciu"><span>${l}</span><input class="in" data-cif="${k}" value="${esc(f[k]||'')}" list="cidl-${k}" placeholder="Pick or type" autocapitalize="characters" autocomplete="off">${ciUnitTag(f[k])}${src||''}${ciDL(k)}</label>`;
   const m=(a,b)=>a&&b&&ciNum(a)===ciNum(b)?'<span class="tag ok">match</span>':'';
   const seg=(k,opts)=>`<div class="ciseg">${opts.map(o=>`<button type="button" class="${f[k]===o?'on':''}${o==='Missing'||o==='No'?' neg':''}" data-cis="${k}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
   return `<div class="cihead"><button class="btn ghost sm" data-ci="back">‹ Back</button><h1 style="margin:0">Check in ${esc(f.name)}</h1></div>
@@ -63,7 +75,7 @@ function ciForm(){const f=CI.f,mh=ciLastHolder('moffett',ciNum(f.moffett),f.name
   ${f.isBox?fld('box','Box truck',''):fld('tractor','Tractor / truck','')}
   ${f.isBox?'':fld('trailer','Trailer',m(f.trailer,f.thd1))}${f.thd2?fld('trailer2','Trailer turn 2',m(f.trailer2,f.thd2)):''}
   ${f.isBox?'':fld('moffett','Moffett',mh?`<span class="tag warn">last: ${esc(mh.name)} ${esc(mh.date.replace(/\/\d{4}$/,''))}</span>`:'')}
-  <p class="sub" style="margin:4px 0 0">Change a number only if it's different.${f.thd1?' A different trailer than THD\'s sheet saves as a swap.':''}</p>
+  <p class="sub" style="margin:4px 0 0">Change a unit only if it's different: tap the box for the list of 640 units, or type one that isn't listed.${f.thd1?' A different trailer than THD\'s sheet saves as a swap.':''}</p>
   <div class="cil">Paperwork</div>${seg('paper',['Turned in','Missing'])}
   <div class="cil">Route checked</div>${seg('checked',['Yes','No'])}
   <div class="cil">Anything broken?</div><div class="ciseg"><button type="button" class="${f.def===false?'on':''}" data-ci="nodef">No defects</button><button type="button" class="${f.def?'on neg':''}" data-ci="yesdef">Yes</button></div>
@@ -126,5 +138,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ci],[data-
   else if(a==='save')ciSave();else if(a==='import')ciImport()},true);
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='ciQ'){CI.q=t.value;const pos=t.selectionStart;render();const n=document.getElementById('ciQ');if(n){n.focus();n.setSelectionRange(pos,pos)}return}
   if(!CI.f)return;if(t.dataset.cif)CI.f[t.dataset.cif]=t.value;else if(t.dataset.cidt!==undefined)CI.f.defs[+t.dataset.cidt].what=t.value});
-document.addEventListener('change',e=>{const t=e.target;if(CI.f&&t.dataset.cidc!==undefined)CI.f.defs[+t.dataset.cidc].cat=t.value});
+document.addEventListener('change',e=>{const t=e.target;if(CI.f&&t.dataset.cidc!==undefined)CI.f.defs[+t.dataset.cidc].cat=t.value;
+  if(CI.f&&CI_KIND[t.dataset.cif]){CI.f[t.dataset.cif]=ciNum(t.value);render()}});
 async function ciCats(){try{const r=await gfetch(`${TRK}/values/${encodeURIComponent('Lists!A2:A200')}`);if(r.ok){T.eqCats=((await r.json()).values||[]).map(x=>String(x[0]||'').trim()).filter(Boolean);render()}}catch(e){}}
