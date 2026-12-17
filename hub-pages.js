@@ -49,7 +49,7 @@ function renderWho(){
   if(!token)document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">Sign in with your Google account to open attendance and the roster.</p><button class="btn red" data-act="signin">Sign in with Google</button></div>';
 }
 function render(){
-  syncF();renderTabs();
+  RT_GEN++;syncF();renderTabs();
   if(!canTab(view.tab)){const f=PAGES.map(x=>x[0]).find(canTab);if(!f){document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">You don\'t have any pages yet. Ask Dave or Erik to turn some on for you.</p></div>';return}view.tab=f}
   const f={staff:rStaff,thd:rThd,plan:rPlan,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
   document.body.classList.toggle('thdpres',view.tab==='thd'&&!!T.pres);
