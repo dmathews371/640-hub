@@ -5,13 +5,14 @@
    Prefill: route and trailer from dispatch + THD's check-in sheet (after Change covers/swaps); tractor, moffett and box unit from the driver's last check-in. */
 const CI={rows:null,defs:null,busy:false,q:'',f:null};
 const CI_GROUPS=['FDC','ProHub'];
+const ciTagSpot=t=>t==='Trailer'?'on the glad hand':t==='Moffett'?'on the steering wheel':'on the driver side door handle';
 const CI_SEV=['Cosmetic','Needs repair','Out of service'];
 const CI_UNITS=['Tractor','Trailer','Moffett','Box truck','Straight truck'];
 const ciNum=v=>String(v||'').trim().toUpperCase();
 async function ciLoad(force){if(CI.rows&&!force)return;if(PREVIEW){CI.rows=CI.rows||[];CI.defs=CI.defs||[];return}
-  try{const [a,d]=await batchGet(["'Check-ins'!A2:U","'Defects'!A2:R"]);
+  try{const [a,d]=await batchGet(["'Check-ins'!A2:U","'Defects'!A2:S"]);
     CI.rows=(a||[]).map((r,i)=>({row:i+2,id:r[0]||'',date:String(r[1]||''),time:String(r[2]||''),by:r[3]||'',byEm:r[4]||'',name:r[5]||'',key:r[6]||'',group:r[7]||'',rid:String(r[8]||''),route:r[9]||'',tractor:ciNum(r[10]),trailer:ciNum(r[11]),trailer2:ciNum(r[12]),moffett:ciNum(r[13]),box:ciNum(r[14]),paper:r[15]||'',checked:r[16]||'',defects:r[17]||'',mofFrom:r[18]||'',notes:r[19]||'',src:r[20]||''})).filter(x=>x.name&&x.date);
-    CI.defs=(d||[]).map((r,i)=>({row:i+2,id:r[0]||'',rec:r[1]||'',date:String(r[2]||''),type:r[3]||'',unit:ciNum(r[4]),sev:r[5]||'',what:r[6]||'',by:r[8]||'',name:r[9]||'',status:r[10]||'Open',loves:r[11]||'',closedBy:r[12]||'',prob:r[14]||'',vendor:r[15]||'',sentBy:r[16]||'',sentAt:r[17]||''})).filter(x=>x.unit);
+    CI.defs=(d||[]).map((r,i)=>({row:i+2,id:r[0]||'',rec:r[1]||'',date:String(r[2]||''),type:r[3]||'',unit:ciNum(r[4]),sev:r[5]||'',what:r[6]||'',by:r[8]||'',name:r[9]||'',status:r[10]||'Open',loves:r[11]||'',closedBy:r[12]||'',prob:r[14]||'',vendor:r[15]||'',sentBy:r[16]||'',sentAt:r[17]||'',tag:r[18]||''})).filter(x=>x.unit);
     CI.err=''}catch(e){CI.err=e.message;CI.rows=CI.rows||[];CI.defs=CI.defs||[]}}
 /* who should check in today: routed FDC/ProHub drivers (after covers) */
 function ciRouted(date){const h=(R.hist||{})[date];if(!h||!h.routes)return [];const out=new Map();
@@ -89,7 +90,7 @@ function ciForm(){const f=CI.f,mh=ciLastHolder('moffett',ciNum(f.moffett),f.name
     <div class="ciseg">${CI_PROB.map(o=>`<button type="button" class="${d.prob===o?'on':''}" data-cid="${i}" data-k="prob" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>
     <div class="ciseg">${CI_SEV.map(s=>`<button type="button" class="${d.sev===s?'on'+(s==='Out of service'?' neg':''):''}" data-cid="${i}" data-k="sev" data-v="${s}">${s}</button>`).join('')}</div>
     <input class="in" data-cidt="${i}" placeholder="What's wrong" value="${esc(d.what||'')}" style="width:100%">
-    ${d.sev==='Out of service'?`<p class="sub" style="margin:6px 0 0;color:var(--red)">Red tag it: ${d.type==='Trailer'?'on the glad hand':d.type==='Moffett'?'on the steering wheel':'on the driver side door handle'}, with today's date, a short description and your name. Only the tech takes it off.</p>`:''}
+    ${d.sev==='Out of service'?`<p class="sub" style="margin:6px 0 0;color:var(--red)">Red tag it: ${ciTagSpot(d.type)}, with today's date, a short description and your name. Only the tech takes it off.</p><div class="ciseg" style="margin-top:4px">${['Red tagged','Not tagged yet'].map(o=>`<button type="button" class="${(d.tag||'Red tagged')===o?'on'+(o!=='Red tagged'?' neg':''):''}" data-cid="${i}" data-k="tag" data-v="${o}">${o}</button>`).join('')}</div>`:''}
   ${venFor(d)===LOVES?`<label class="sub" style="display:block;margin:6px 0 0">Goes on the Loves tracker as<select class="in" data-cidc="${i}" style="width:100%;margin-top:4px">${['<option value="">Repair category</option>',...(T.eqCats||[]).map(c=>`<option ${d.cat===c?'selected':''}>${esc(c)}</option>`)].join('')}</select></label>`:venFor(d)?`<p class="sub" style="margin:6px 0 0">Goes to <b>${esc(venFor(d))}</b>. A manager sends it from Repairs to send.</p>`:d.sev&&d.prob&&d.sev!=='Cosmetic'?'<p class="sub" style="margin:6px 0 0">No vendor set for this one. It shows under Repairs to send › No vendor set.</p>':''}
   </div>`).join('')+`<button class="btn ghost sm" data-ci="adddef" style="margin-top:6px">+ Another defect</button>`:''}
   <div class="cil">Notes (optional)</div><input class="in" data-cif="notes" value="${esc(f.notes)}" style="width:100%">
@@ -106,10 +107,10 @@ async function ciSave(){const f=CI.f,err=document.getElementById('ciErr');if(!f|
     await appendRows("'Check-ins'!A:U",[row],{log:false});
     CI.rows.push({id,date:d,time,by,byEm:me,name:f.name,key:row[6],group:row[7],rid:f.rid,route:f.route,tractor:row[10],trailer:row[11],trailer2:row[12],moffett:row[13],box:row[14],paper:f.paper,checked:f.checked,defects:String(row[17]),mofFrom:row[18],notes:f.notes,src:'Hub'});
     if(f.def&&f.defs.length){const unitOf=t=>t==='Tractor'?ciNum(f.tractor):t==='Trailer'?ciNum(f.trailer):t==='Moffett'?ciNum(f.moffett):ciNum(f.box||f.tractor);
-      const drows=f.defs.map((x,i)=>[id+'-D'+(i+1),id,d,x.type,unitOf(x.type),x.sev,x.what.trim(),'',by,f.name,'Open','','','',x.prob,venFor(x),'','']);
+      const drows=f.defs.map((x,i)=>[id+'-D'+(i+1),id,d,x.type,unitOf(x.type),x.sev,x.what.trim(),'',by,f.name,'Open','','','',x.prob,venFor(x),'','',x.sev==='Out of service'?((x.tag||'Red tagged')==='Red tagged'?'Yes':'No'):'']);
       for(let i=0;i<f.defs.length;i++){const x=f.defs[i];if(venFor(x)===LOVES&&drows[i][4]){
         try{await trkAddUnit(drows[i][4],x.cat,d,x.what.trim()+' (check-in)');drows[i][11]='Added '+d}catch(e){drows[i][11]='Not added: '+e.message;notes.push('Loves tracker: '+e.message)}}}
-      await appendRows("'Defects'!A:R",drows,{log:false});drows.forEach((r,i)=>CI.defs.push({id:r[0],rec:id,date:d,type:r[3],unit:r[4],sev:r[5],what:r[6],by,name:f.name,status:'Open',loves:r[11],prob:r[14],vendor:r[15]}))}
+      await appendRows("'Defects'!A:S",drows,{log:false});drows.forEach((r,i)=>CI.defs.push({id:r[0],rec:id,date:d,type:r[3],unit:r[4],sev:r[5],what:r[6],by,name:f.name,status:'Open',loves:r[11],prob:r[14],vendor:r[15],tag:r[18]}))}
     /* a different trailer than THD's sheet = a swap, same as Change on Routing */
     const sw=[[f.thd1,f.trailer,'1'],[f.thd2,f.trailer2,'2']].filter(([a,b])=>a&&b&&ciNum(a)!==ciNum(b));
     for(const [a,b,t] of sw){try{const turn=f.thd2?t:'Both',rr=[d,f.rid,f.route,turn,f.name,f.name,'',a,ciNum(b),'Other','Different trailer at check-in',by,time];

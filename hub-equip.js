@@ -19,8 +19,8 @@ async function eqLoad(force){if(EQ.busy||(EQ.fleet&&!force))return;EQ.busy=true;
   catch(e){EQ.err=e.message}finally{EQ.busy=false}}
 function eqParse(text){
   const rows=csvRows(text),h=rows[0].map(x=>String(x).replace(/^\uFEFF/,'').trim()),c=n=>h.findIndex(x=>x.toLowerCase().startsWith(n.toLowerCase()));
-    const I={name:c('Name'),loc:c('Domiciled'),grp:c('Group'),year:c('Year'),make:c('Make'),model:c('Model'),type:c('Type'),status:c('Status'),op:c('Operator'),mgr:c('Manager'),own:c('Ownership'),rent:c('Rental Type'),oos:c('OOS'),vin:c('VIN')};
-    EQ.fleet=rows.slice(1).map(r=>({unit:String(r[I.name]||'').trim().toUpperCase(),loc:String(r[I.loc]||'').trim(),grp:r[I.grp]||'',ymm:[r[I.year],r[I.make],r[I.model]].filter(Boolean).join(' '),type:r[I.type]||'',status:r[I.status]||'',op:String(r[I.op]||'').trim(),mgr:String(r[I.mgr]||'').trim(),own:r[I.own]||'',rent:r[I.rent]||'',oos:String(r[I.oos]||'').trim(),vin:String(r[I.vin]||'').trim().toUpperCase()}))
+    const I={name:c('Name'),loc:c('Domiciled'),grp:c('Group'),year:c('Year'),make:c('Make'),model:c('Model'),type:c('Type'),status:c('Status'),op:c('Operator'),mgr:c('Manager'),own:c('Ownership'),rent:c('Rental Type'),oos:c('OOS'),vin:c('VIN'),plate:c('License')};
+    EQ.fleet=rows.slice(1).map(r=>({unit:String(r[I.name]||'').trim().toUpperCase(),loc:String(r[I.loc]||'').trim(),grp:r[I.grp]||'',ymm:[r[I.year],r[I.make],r[I.model]].filter(Boolean).join(' '),type:r[I.type]||'',status:r[I.status]||'',op:String(r[I.op]||'').trim(),mgr:String(r[I.mgr]||'').trim(),own:r[I.own]||'',rent:r[I.rent]||'',oos:String(r[I.oos]||'').trim(),vin:String(r[I.vin]||'').trim().toUpperCase(),plate:String(r[I.plate]||'').trim()}))
       .filter(x=>x.unit&&/640/.test(x.grp)&&!/turned in/i.test(x.status));
 }
 /* who used which unit which day: THD check-in (trailers) + hub check-ins (everything) */
