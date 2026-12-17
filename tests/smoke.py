@@ -155,6 +155,14 @@ with sync_playwright() as p:
     ok(r['bRoll'],'not sure yet: rolls to the next day (not Sunday), counts the ask, stops new rows')
     ok(r['cMoved'],'new start date: updates the start date and clears the question')
     ok(r['eWait'] and r['eGone'],'not coming from a manager waits for approval, then marks Never started')
+    # trailers: THD driver check-in sheet (left block A, right block U; cancelled; second turn)
+    r=pg.evaluate("""()=>{const row=(b,label,rid,t1,t2)=>{const r=Array(40).fill('');r[b]='Estes';r[b+1]=label;r[b+2]=rid;r[b+3]=t1;if(t2)r[b+7]=t2;return r};
+      const hdr=Array(20).fill('');hdr[0]='DA';hdr[1]='Driver';hdr[2]='Route ID';hdr[3]='Turn 1';
+      const a=row(0,'Sample, Driver_RELAY_DAL01',27000001,166951,504283),b=row(0,'X_RELAY_WF02',27000002,'Cancelled');const c=row(20,'FLAT_36_ESTES_DALFDC12',27000003,739573);c.splice(0,20,...Array(20).fill(''));
+      const out=trParse([['Driver Check In - ESTES'],hdr,a,b,c],'12/17/2026','m1');return out.map(o=>[o[1],o[4],o[5],o[9]])}""")
+    ok(['27000001',1,'166951',''] in r and ['27000001',2,'504283',''] in r,'trailers: both turns read')
+    ok(['27000002',1,'','Cancelled'] in r,'trailers: cancelled route kept, no trailer')
+    ok(['27000003',1,'739573',''] in r,'trailers: right-hand block read')
     # text-safe saves
     ok(pg.evaluate("__t.safeV('- left early')")=="'- left early",'note starting with - saved as text')
     ok(pg.evaluate("__t.safeV('+1 214 555 0000')")=="'+1 214 555 0000",'phone starting with + saved as text')

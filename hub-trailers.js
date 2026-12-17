@@ -1,0 +1,55 @@
+/* ===== Trailers: THD's "DRIVER CHECK IN" email (Jamie Del Moral / FDC 5824), forwarded as "640 THD | ... DRIVER CHECK IN M/D".
+   The attachment is THD's running workbook (one tab per day). We read only that day's tab and keep, per route and turn:
+   date, route ID, driver (matched through tonight's routes, by route ID), THD's label, trailer, spot, bird box, coffin, cancelled.
+   Saved to the "Trailers" tab so anyone can answer "who had trailer X". ===== */
+const TR={rows:null,busy:false,last:0,err:'',q:''};
+const TR_COLS=11; // A Date, B Route ID, C Driver, D THD label, E Turn, F Trailer, G Spot, H Bird box, I Coffin, J Note, K Gmail id
+async function trLoad(force){if(PREVIEW){TR.rows=TR.rows||[];return}if(TR.rows&&!force)return;
+  try{const [v]=await batchGet(['Trailers!A2:K']);TR.rows=(v||[]).map((r,i)=>({row:i+2,date:String(r[0]||''),rid:String(r[1]||''),name:r[2]||'',label:r[3]||'',turn:+r[4]||1,trailer:String(r[5]||''),spot:String(r[6]||''),bird:String(r[7]||''),coffin:String(r[8]||''),note:r[9]||'',mid:String(r[10]||'')})).filter(x=>x.date)}
+  catch(e){TR.rows=[];TR.err=e.message}}
+/* who drove a route: by route ID in the routes the hub saved, then by the name THD typed */
+function trWho(rid,label){for(const h of Object.values(R.hist||{}).concat(R.routes&&R.routes.length?[{routes:R.routes}]:[])){const r=(h.routes||[]).find(x=>String(x.id)===String(rid));if(r){const p=byKey(r.key)||byName(r.name);return p?p.name:r.name}}
+  const n=String(label||'').split('_')[0].replace(/\s+/g,' ').trim();if(n&&/[a-z]/i.test(n)&&!/^FLAT|^RELAY/i.test(n)){const p=byName(n);if(p)return p.name}return ''}
+const trNum=v=>{const s=String(v??'').trim();return /^\d+(\.0+)?$/.test(s)?String(parseInt(s,10)):s};
+/* read one day's tab: left block starts at column A, right block at column U */
+function trParse(rows,date,mid){const out=[],hi=rows.findIndex(r=>r.some(c=>String(c).trim()==='Route ID'));if(hi<0)return out;
+  rows.slice(hi+1).forEach(r=>{[0,20].forEach(b=>{const rid=trNum(r[b+2]);if(!/^\d{6,}$/.test(rid))return;const label=String(r[b+1]??'').replace(/\s+/g,' ').trim();
+    for(let t=0;t<4;t++){const c=b+3+t*4,tr=String(r[c]??'').trim();if(!tr)continue;const canc=/cancel/i.test(tr);
+      out.push([date,rid,trWho(rid,label),label,t+1,canc?'':trNum(tr),String(r[c+1]??'').trim(),r[c+2]?'Yes':'',r[c+3]?'Yes':'',canc?'Cancelled':'',mid])}})});
+  return out}
+/* the workbook keeps a tab per day, and old years can have the same tab name: read every tab for that month/day and keep the newest (highest route IDs) */
+async function trRead(bytes,date,mid){await loadExcelJS();const wb=new ExcelJS.Workbook();await wb.xlsx.load(bytes);const d=pd(date);let best=[],bestId=0;
+  wb.worksheets.forEach(ws=>{const x=ws.name.match(/(\d{1,2})\.(\d{1,2})/);if(!/check\s*in/i.test(ws.name)||!x||+x[1]!==d.getMonth()+1||+x[2]!==d.getDate())return;
+    const rows=[];ws.eachRow({includeEmpty:false},r=>{rows.push(r.values.slice(1).map(cv))});const out=trParse(rows,date,mid),mx=Math.max(0,...out.map(o=>+o[1]));if(mx>bestId){bestId=mx;best=out}});
+  return best}
+async function trPull(loud){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;TR.last=Date.now();
+  try{await trLoad(true);const r=await mfetch(`${GM}/messages?q=${encodeURIComponent('subject:"DRIVER CHECK IN" newer_than:4d')}&maxResults=10`);if(!r.ok)throw new Error('mail '+r.status);
+    const ids=((await r.json()).messages||[]).map(m=>m.id),have=new Set(TR.rows.map(x=>x.mid));let added=0;
+    for(const id of ids.reverse()){if(have.has(id))continue;
+      const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),subj=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name))?.value||'';
+      const dm=subj.match(/CHECK\s*IN\s*(\d{1,2})\/(\d{1,2})/i);const ts=+m.internalDate||Date.now(),y=new Date(ts).getFullYear();
+      const date=dm?`${+dm[1]}/${+dm[2]}/${y}`:fd(new Date(ts));
+      const e=await gmAttach(m);const f=e&&e.files.find(x=>/\.xlsx$/i.test(x.name));if(!f)continue;
+      const rows=await trRead(f.bytes,date,id);if(!rows.length)continue;
+      /* a later email for the same day replaces that day */
+      await trLoad(true);if(TR.rows.some(x=>x.mid===id))continue;const old=TR.rows.filter(x=>x.date===date);
+      if(old.length&&old.some(x=>x.mid&&x.mid!==id)){await write(old.map(x=>({range:`Trailers!A${x.row}:K${x.row}`,values:[Array(TR_COLS).fill('')]})),{log:false})}
+      await appendRows('Trailers!A:K',rows,{log:false});added++;have.add(id)}
+    if(added){await trLoad(true);if(loud)toast('Trailer check-in read');render()}else if(loud)toast('No new check-in emails')}
+  catch(e){TR.err=e.message;if(loud)toast('Check-in: '+e.message)}TR.busy=false}
+/* ---- views ---- */
+function trFor(name,days=30){if(!TR.rows)return [];const cut=new Date();cut.setDate(cut.getDate()-days);return TR.rows.filter(x=>x.name===name&&pd(x.date)>=cut&&x.trailer).sort((a,b)=>pd(b.date)-pd(a.date)||a.turn-b.turn)}
+function trCard(name){if(!TR.rows){trLoad().then(()=>{if(view.tab==='lookup')render()});return ''}const L=trFor(name);
+  return `<section class="card blk"><h3>Trailers (last 30 days)</h3>${L.length?`<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Route</th><th>Turn</th><th>Trailer</th><th>Spot</th><th>Bird box</th><th>Coffin</th></tr></thead><tbody>
+  ${L.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.label||x.rid)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b></td><td>${esc(x.spot)}</td><td>${esc(x.bird)}</td><td>${esc(x.coffin)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub" style="margin:0">None on THD\'s check-in sheet yet.</p>'}</section>`}
+function trRoutesCard(){if(!TR.rows){trLoad().then(()=>{if(view.tab==='routes')render()});return ''}
+  if(mailOn()&&!PREVIEW&&!TR.busy&&Date.now()-TR.last>15*60000)setTimeout(()=>trPull(false),0);
+  const q=TR.q.trim(),hits=q?TR.rows.filter(x=>x.trailer&&x.trailer.includes(q)).sort((a,b)=>pd(b.date)-pd(a.date)).slice(0,40):[];
+  const d=rDate(),day=TR.rows.filter(x=>x.date===d),nd=TR.rows.length?TR.rows.map(x=>x.date).sort((a,b)=>pd(b)-pd(a))[0]:'';
+  return `<section class="card blk"><h3>Trailers (THD check-in)</h3>
+  <div class="bar"><input class="in" id="trQ" placeholder="Who had trailer… (type a number)" value="${esc(TR.q)}" style="max-width:260px"><span class="sub" style="margin:0">${TR.rows.length?`Latest check-in sheet: ${esc(nd)}`:'No check-in sheets read yet.'}</span><span class="spacer" style="flex:1"></span>${mailOn()?`<button class="btn ghost sm" data-tr="pull">${TR.busy?'Checking…':'Check now'}</button>`:''}</div>
+  ${q?(hits.length?`<table class="t"><thead><tr><th>Date</th><th>Driver</th><th>Route</th><th>Turn</th><th>Trailer</th></tr></thead><tbody>${hits.map(x=>`<tr><td>${esc(x.date)}</td><td>${x.name?`<button class="lnk" data-look="${esc(x.name)}"><b>${esc(x.name)}</b></button>`:'<span class="sub" style="margin:0">not matched</span>'}</td><td>${esc(x.label||x.rid)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b></td></tr>`).join('')}</tbody></table>`:'<p class="sub" style="margin:0">No matches.</p>')
+   :day.length?`<details><summary>${esc(d)}: ${day.filter(x=>x.trailer).length} trailers on ${new Set(day.map(x=>x.rid)).size} routes${day.some(x=>x.note)?` · ${day.filter(x=>x.note).length} cancelled`:''}</summary><table class="t"><thead><tr><th>Driver</th><th>Route</th><th>Turn</th><th>Trailer</th><th>Bird box</th><th>Coffin</th><th></th></tr></thead><tbody>
+   ${day.sort((a,b)=>String(a.name||a.label).localeCompare(String(b.name||b.label))||a.turn-b.turn).map(x=>`<tr><td>${esc(x.name||'—')}</td><td>${esc(x.label)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b></td><td>${esc(x.bird)}</td><td>${esc(x.coffin)}</td><td>${x.note?`<span class="tag warn">${esc(x.note)}</span>`:''}</td></tr>`).join('')}</tbody></table></details>`:''}</section>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b)return;e.stopPropagation();if(b.dataset.tr==='pull'){trPull(true).then(render);render()}},true);
+document.addEventListener('input',e=>{if(e.target.id!=='trQ')return;TR.q=e.target.value;clearTimeout(TR.t);TR.t=setTimeout(()=>{const pos=e.target.selectionStart;render();const i=document.getElementById('trQ');if(i){i.focus();i.setSelectionRange(pos,pos)}},250)});
