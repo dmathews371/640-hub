@@ -206,7 +206,7 @@ function rRoutes(){
   const keys=Object.keys(slots).sort((a,b)=>(a==='Relays')-(b==='Relays')||mins(a)-mins(b));
   const nBad=drivers.filter(x=>x.flags.some(f=>f[0]==='bad')).length,nWarn=drivers.filter(x=>x.flags.length&&!x.flags.some(f=>f[0]==='bad')).length,nExp=notRouted.filter(x=>x.expected).length;
   const row=x=>`<tr class="${x.flags.some(f=>f[0]==='bad')?'rbad':x.flags.length?'rwarn':''}"><td><b>${x.p?`<span class="lnk" data-look="${esc(x.p.name)}">${esc(x.name)}</span>`:esc(x.name)}</b><div class="sub" style="margin:0">${esc(x.p?[x.p.group,x.p.position].join(' · '):'')}</div></td>
-    <td>${x.routes.map(r=>`<div>${esc(r.src==='CSV'?shortRoute(r.truck)||r.id:(isRelay(r)?'Relay':'Route'))}${r.src==='CSV'&&r.stops!=null?` <span class="sub" style="margin:0">· ${r.stops} stop${r.stops===1?'':'s'}</span>`:''}</div>`).join('')}</td>
+    <td>${x.routes.map(r=>`<div>${esc(r.src==='CSV'?shortRoute(r.truck)||r.id:(isRelay(r)?'Relay':'Route'))}${r.src==='CSV'&&r.stops!=null?` <span class="sub" style="margin:0">· ${r.stops} stop${r.stops===1?'':'s'}</span>`:''}${trOn(R.date,r.id)}</div>`).join('')}</td>
     <td>${esc(x.when)}</td><td>${x.att?`<span class="tag ${CODECLS[x.att]||''}">${esc(x.att)}</span>`:'<span class="sub" style="margin:0">—</span>'}</td>
     <td>${R.res?esc(x.res||'—'):'<span class="sub" style="margin:0">—</span>'}</td>
     <td>${x.flags.map(f=>`<span class="tag ${f[0]}">${esc(f[1])}</span>`).join(' ')||'<span class="tag ok">OK</span>'}</td></tr>`;
