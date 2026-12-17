@@ -5,7 +5,7 @@ const fvOk=p=>!view.fv.length||view.fv.includes((p&&p.via)||'Not set'), fpOk=p=>
 function fLabel(){const j=a=>a.length>2?a.length+' selected':a.join(' / ');return [view.fg,j(view.fv),j(view.fp.map(k=>POSLABEL[k]||k))].filter(Boolean).join(' · ')}
 function saveF(){try{localStorage.setItem('hubFilt',JSON.stringify({g:view.fg,v:view.fv,p:view.fp}))}catch(e){}}
 function syncF(){if(view.fg===undefined)loadF();view.show=view.fg||'All';if(view.fg)view.rg=view.fg;view.pg=view.fg;view.pvia='';view.pos='';view.ppos=''}
-function attTodo(){if(!S.att||!S.att.length)return 0;const d=todayStr(),pv=nightDay(d);return S.att.filter(a=>{const p=person(a.name);return p&&(isNight(p)?a.date===pv:a.date===d)&&!a.code}).length}
+function attTodo(){if(!S.att||!S.att.length)return 0;const d=todayStr(),pv=nightDay(d);return S.att.filter(a=>{const p=person(a.name);return p&&!preStart(a,p)&&(isNight(p)?a.date===pv:a.date===d)&&!a.code}).length}
 function fltHtml(){if(!S.people||!S.people.length)return '';const g=view.fg,act=S.people.filter(p=>p.status!=='Terminated'&&(!g||p.group===g));
   const vias=[...new Set(act.map(p=>p.via).filter(Boolean))].sort(),ord=g?(POSORDER[g]||[]):[...new Set(Object.values(POSORDER).flat())];
   const pc=[...new Set(act.filter(fvOk).map(p=>posKey(p)).filter(Boolean))],pos=[...ord.filter(k=>pc.includes(k)),...pc.filter(k=>!ord.includes(k)).sort()];
@@ -48,7 +48,7 @@ function prevDay(d){const x=pd(d);if(!x)return d;x.setDate(x.getDate()-1);return
 function nightDay(d){return d===todayStr()&&new Date().getHours()>=21?d:prevDay(d)}
 const attDateFor=(name,d)=>{const p=person(name);return p&&isNight(p)?nightDay(d):d};
 function attRows(){
-  const d=view.date, pv=nightDay(d), day=S.att.filter(a=>{const p=person(a.name);return p&&isNight(p)?a.date===pv:a.date===d}).map(a=>({...a,p:person(a.name)||{}}));
+  const d=view.date, pv=nightDay(d), day=S.att.filter(a=>{const p=person(a.name);return p&&!preStart(a,p)&&(isNight(p)?a.date===pv:a.date===d)}).map(a=>({...a,p:person(a.name)||{}}));
   const inGroup=day.filter(a=>(view.show==='All'||a.p.group===view.show)&&fvOk(a.p));
   let rows=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p));
   const leftCount=rows.filter(a=>!a.code).length;
@@ -96,7 +96,7 @@ function rAtt(){
       return `<button class="asec" data-sec="${esc(k)}" aria-expanded="${open}"><span class="t">${esc(lbl)}</span><span class="c">${inN} of ${g.length} in</span>${todo?`<span class="stodo">${todo} need a code</span>`:'<span class="done">Done</span>'}<span class="chev">▾</span></button>${open?g.map(row).join(''):''}`}).join('')}
   if(dt<archCut()&&!S.archLoaded)loadArchive();
   const lockedDay=attLocked(d)||attLocked(nightDay(d));
-  return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}${fLabel()?' · '+esc(fLabel()):''}</p>
+  return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}${fLabel()?' · '+esc(fLabel()):''}</p>${scBanner()}
   ${apprCard()}${lockedDay?`<div class="mwarn">This day is closed (it locks at ${(S.lists.due||10)%12||12} ${(S.lists.due||10)>=12?'PM':'AM'} the next day). Changes you make here go to Dave or Erik for approval. Rows marked ⏳ are waiting.</div>`:''}${dt<archCut()&&!S.archLoaded?'<div class="mwarn">Loading older attendance…</div>':''}
   <div class="bar">
     <input class="in" type="date" id="attDate" value="${isoOf(d)}" aria-label="Date">

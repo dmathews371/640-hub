@@ -145,12 +145,14 @@ async function renameEverywhere(from,to){if(PREVIEW){S.att.forEach(a=>{if(a.name
   const lo=from.toLowerCase();if(S.overrides&&S.overrides[lo]){S.overrides[to.toLowerCase()]={...S.overrides[lo],name:to};delete S.overrides[lo]}if(view.who===from)view.who=to;return data.length}
 async function decideAppr(id,ok){const x=(S.appr||[]).find(y=>y.id===id);if(!x||x.status!=='Pending'||!isAdmin())return;const by=(x.by||'').split('@')[0];
   try{if(ok){if(x.type==='att'){const [d,...n]=x.key.split('|');await applyAtt(n.join('|'),d,x.to,by+' (ok by '+String(me).split('@')[0]+')')}
+      else if(x.type==='nostart'){const t=x.to||{},p=person(t.name);if(!p)throw new Error(t.name+' is not on People');await scGone(p,t.note||'',by)}
       else if(x.type==='step'){const t=x.to||{},s=stepState(t.name);if(s.last&&pd(t.date)<pd(s.last.date))throw new Error('a later step is already on record for '+t.name);for(const st of (t.steps||[]))await addStep('drv',t.name,t.date,st,t.what,t.mgr,'Entered after the fact by '+by+', approved by '+String(me).split('@')[0])}
       else if(x.type==='rename'){if(S.people.some(p=>p.name.toLowerCase()===String(x.to.name).toLowerCase()))throw new Error(x.to.name+' is already on People');await renameEverywhere(x.from.name,x.to.name)}}
     const when=new Date().toLocaleString('en-US');x.status=ok?'Approved':'Rejected';x.dby=me;x.dat=when;
     if(!PREVIEW)await write([{range:`Approvals!H${x.row}:J${x.row}`,values:[[x.status,me,when]]}],{log:false});toast(ok?'Approved and saved':'Rejected');render()}
   catch(e){toast('Not done: '+e.message)}}
-function apprText(x){if(x.type==='step'){const t=x.to||{};return `Step already done: <b>${esc(t.name)}</b> · <b>${esc((t.steps||[]).join(' + '))}</b> on ${esc(t.date)} by ${esc(t.mgr)}<br><span class="sub" style="margin:0">${esc(t.what||'')}</span>`}
+function apprText(x){if(x.type==='nostart'){const t=x.to||{};return `Not coming: <b>${esc(t.name)}</b> (start date ${esc(t.start||'')}) · by ${esc(String(x.by).split('@')[0])}${t.note?`<br><span class="sub" style="margin:0">${esc(t.note)}</span>`:''}`}
+  if(x.type==='step'){const t=x.to||{};return `Step already done: <b>${esc(t.name)}</b> · <b>${esc((t.steps||[]).join(' + '))}</b> on ${esc(t.date)} by ${esc(t.mgr)}<br><span class="sub" style="margin:0">${esc(t.what||'')}</span>`}
   if(x.type==='rename')return `Change name <b>${esc(x.from.name)}</b> → <b>${esc(x.to.name)}</b>`;
   const [d,...n]=x.key.split('|'),f=x.from||{},t=x.to||{},c=o=>(o.code||'blank')+(o.code==='Late'&&o.min?` (${o.min} min)`:'')+(o.exc?', excused':'')+(o.doc?', Dr note':'');
   return `<b>${esc(n.join('|'))}</b> · ${esc(d)}: ${esc(c(f))} → <b>${esc(c(t))}</b>${(t.note||'')!==(f.note||'')?`<br><span class="sub" style="margin:0">Note: ${esc(t.note||'(blank)')}</span>`:''}${t.why?`<br><span class="sub" style="margin:0">Take compliance: ${esc(t.why)}, ${esc(t.what)}</span>`:''}`}
@@ -208,7 +210,7 @@ function logTable(list,showRec){return `<div class="scroll"><table class="t"><th
 async function loadAll(){
   banner('Loading…');
   try{
-    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AF','Attendance!A3:J',"'Driver Issues'!A2:K",'Lists!A1:V30','Settings!A2:B20','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:M500','Approvals!A2:K3000']);
+    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AG','Attendance!A3:J',"'Driver Issues'!A2:K",'Lists!A1:V30','Settings!A2:B20','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:M500','Approvals!A2:K3000']);
     S.appr=(ap||[]).map((r,ix)=>({row:ix+2,id:r[0]||'',type:r[1]||'',key:r[2]||'',from:jp(r[3]),to:jp(r[4]),by:r[5]||'',at:String(r[6]||''),status:r[7]||'',dby:r[8]||'',dat:String(r[9]||''),note:r[10]||''})).filter(x=>x.id);S.archLoaded=false;S.archBusy=false;
     S.inc=(inc||[]).map((r,ix)=>({row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||'')})).filter(x=>x.name);
     takeSharedRoutes(rt);
@@ -227,7 +229,7 @@ async function loadAll(){
 }
 function rowToPerson(r,row){
   const g=k=>r[k]??'';
-  return {row,id:g(0),name:g(1),status:g(2),group:g(3),position:g(4),start:String(g(5)),via:g(6),empId:String(g(7)),login:g(8),hire:String(g(9)),term:String(g(10)),reason:g(11),rehire:b(g(12)),cdl:String(g(13)),dot:String(g(14)),daysOff:g(15),phone:g(16),email:g(17),ec:g(18),ecPhone:g(19),uniform:g(20),fuel:String(g(21)),samsara:b(g(22)),rp:b(g(23)),notes:g(25),review:g(26),key:g(27),work:g(28),keep:String(g(29)),cont:String(g(30)),offb:String(g(31))};
+  return {row,id:g(0),name:g(1),status:g(2),group:g(3),position:g(4),start:String(g(5)),via:g(6),empId:String(g(7)),login:g(8),hire:String(g(9)),term:String(g(10)),reason:g(11),rehire:b(g(12)),cdl:String(g(13)),dot:String(g(14)),daysOff:g(15),phone:g(16),email:g(17),ec:g(18),ecPhone:g(19),uniform:g(20),fuel:String(g(21)),samsara:b(g(22)),rp:b(g(23)),notes:g(25),review:g(26),key:g(27),work:g(28),keep:String(g(29)),cont:String(g(30)),offb:String(g(31)),scheck:String(g(32))};
 }
 function parseLists(l){
   const col=c=>l.slice(1).map(r=>r[c]).filter(v=>v!==undefined&&v!=='');

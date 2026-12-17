@@ -6,12 +6,15 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   const act=n=>{const p=person(n);return p&&p.status==='Active'};
   /* approvals */
   const ap=(S.appr||[]).filter(x=>x.status==='Pending');
-  if(ap.length)L.push({k:'appr',t:'Approvals',n:ap.length,bad:true,go:['tab','settings','Open Settings'],items:ap.map(x=>({b:x.type==='rename'?x.from.name:x.type==='step'?(x.to||{}).name:x.key.split('|').slice(1).join('|'),m:(x.type==='att'?'Attendance '+x.key.split('|')[0]+': '+((x.from||{}).code||'blank')+' → '+((x.to||{}).code||'blank'):x.type==='step'?'Step already done: '+((x.to||{}).steps||[]).join(' + ')+' on '+(x.to||{}).date:'Name change → '+(x.to||{}).name)+' · by '+String(x.by).split('@')[0],go:['tab','settings']}))});
+  if(ap.length)L.push({k:'appr',t:'Approvals',n:ap.length,bad:true,go:['tab','settings','Open Settings'],items:ap.map(x=>({b:x.type==='rename'?x.from.name:x.type==='step'||x.type==='nostart'?(x.to||{}).name:x.key.split('|').slice(1).join('|'),m:(x.type==='nostart'?'Not coming · start '+((x.to||{}).start||''):x.type==='att'?'Attendance '+x.key.split('|')[0]+': '+((x.from||{}).code||'blank')+' → '+((x.to||{}).code||'blank'):x.type==='step'?'Step already done: '+((x.to||{}).steps||[]).join(' + ')+' on '+(x.to||{}).date:'Name change → '+(x.to||{}).name)+' · by '+String(x.by).split('@')[0],go:['tab','settings']}))});
   /* attendance not coded */
-  const lc=pd(LAUNCH),wk=new Date(cut);wk.setDate(wk.getDate()-7),blank=S.att.filter(a=>!a.arch&&!a.code&&act(a.name)&&!isOffDay(a.name,a.date)&&pd(a.date)&&pd(a.date)>=lc&&pd(a.date)>=wk&&(a.date!==today||!notStarted(a)));
+  const lc=pd(LAUNCH),wk=new Date(cut);wk.setDate(wk.getDate()-7),blank=S.att.filter(a=>!a.arch&&!a.code&&act(a.name)&&!preStart(a)&&!isOffDay(a.name,a.date)&&pd(a.date)&&pd(a.date)>=lc&&pd(a.date)>=wk&&(a.date!==today||!notStarted(a)));
   const byD={};blank.forEach(a=>{(byD[a.date]=byD[a.date]||[]).push(a)});const ds=Object.keys(byD).sort((a,b)=>pd(b)-pd(a));
   if(ds.length)L.push({k:'att',t:'Attendance not coded',n:blank.length,bad:ds.some(d=>d!==today),go:['tab','att','Open Attendance'],items:ds.map(d=>{const g={};byD[d].forEach(a=>{const k=(person(a.name)||{}).group||'Other';g[k]=(g[k]||0)+1});
     return {b:(d===today?'Today ':tdDays(d)===1?'Yesterday ':'')+d,m:`${byD[d].length} blank: ${Object.entries(g).map(([k,v])=>k+' '+v).join(', ')}${d!==today?(Date.now()>attDue(d)?' · locked for managers':' · locks at '+((S.lists&&S.lists.due)||10)+' AM'):''}`,go:['att',d]}})});
+  /* did they start? */
+  const sl=scList();if(sl.length)L.push({k:'start',t:'Did they start?',n:sl.length,bad:sl.some(x=>x.n>=SC_ROLLS||x.days.length>1),go:['tab','att','Open Attendance'],
+    items:sl.map(x=>({b:x.p.name,m:`${x.p.group} · start ${x.start}${x.n?` · asked ${x.n} day${x.n===1?'':'s'} (first date ${x.orig})`:''} · ${x.days.length} day${x.days.length===1?'':'s'} with nothing coded${x.n>=SC_ROLLS?' · still no answer':''}`,go:['sc',x.p.name]}))});
   /* steps */
   const due=S.people.filter(p=>p.status==='Active'||p.status==='On leave').map(p=>({p,s:stepState(p.name)})).filter(x=>x.s.due.length).sort((a,b)=>b.s.pts-a.s.pts);
   if(due.length)L.push({k:'steps',t:'Write-up steps due',n:due.length,bad:true,go:['pts','due','Open Points'],items:due.map(x=>({b:x.p.name,m:`${x.s.pts.toFixed(1)} pts · ${x.s.due.join(' + ')} due${x.s.behind?' · behind':''}`,go:['who',x.p.name]}))});
@@ -54,7 +57,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
     ST.staff.filter(p=>p.status!=='Gone').forEach(p=>{const s=stepState(p.name,ST_CTX);if(s.due.length)items.push({b:p.name,m:`${s.pts.toFixed(1)} pts · ${s.due.join(' + ')} due`,go:['stwho',p.name]})});
     if(items.length)L.push({k:'staff',t:'Staff Attendance',n:items.length,go:['tab','staff','Open Staff Attendance'],items})}
   else if(ST.err)L.push({k:'staff',t:'Staff Attendance',n:'?',items:[],wait:ST.err});
-  const ord=['inbox','appr','plan','att','steps','eq','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));
+  const ord=['inbox','appr','start','plan','att','steps','eq','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));
   return L}
 function tdCount(){try{return tdSections().reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
 function tdBody(){const L=tdSections(),name=String(me||'').split('@')[0].replace(/[._\d]+/g,' ').trim().split(' ')[0]||'';
@@ -80,7 +83,7 @@ function tdAuto(){if(!isAdmin()||!tdOn())return;let d='';try{d=sessionStorage.ge
 function tdGo(g){closeDim();const [k,v]=g;
   if(k==='tab'){view.tab=v;render()}else if(k==='att'){view.tab='att';view.date=v;render()}else if(k==='pts'){view.tab='points';view.pts=v;render()}
   else if(k==='who'){view.who=v;view.tab='lookup';render()}else if(k==='sync'){view.tab='people';render();syncOpen()}
-  else if(k==='stday'){view.tab='staff';ST.v='day';ST.who='';ST.date=v;render()}else if(k==='stwho'){view.tab='staff';ST.who=v;render()}scrollTo(0,0)}
+  else if(k==='sc'){view.tab='att';render();setTimeout(()=>scForm(v),50)}else if(k==='stday'){view.tab='staff';ST.v='day';ST.who='';ST.date=v;render()}else if(k==='stwho'){view.tab='staff';ST.who=v;render()}scrollTo(0,0)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-td],[data-tdbg]');if(!b)return;
   if(b.dataset.tdbg){if(e.target===b)closeDim();return}e.stopPropagation();const a=b.dataset.td;
   if(a==='open')tdOpen();else if(a==='go'){try{tdGo(JSON.parse(b.dataset.g))}catch(er){}}else if(a==='alleq'){TD.allEq=!TD.allEq;tdRedraw()}
