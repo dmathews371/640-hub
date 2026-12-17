@@ -7,7 +7,7 @@ const EQ_DAYS=14;
 const eqCat=t=>/TRACTOR/i.test(t)?'Tractors':/PUP/i.test(t)?'Pup':/TRAILER/i.test(t)?'Trailers':/MOFFETT/i.test(t)?'Moffetts':/TRUCK BOX/i.test(t)?'Box trucks':/TRUCK FLAT/i.test(t)?'Straight trucks':/CAR/i.test(t)?'Cars':'Other';
 const eqLoves=t=>/TRAILER FLAT|TRUCK FLAT/i.test(t);          /* Loves repairs trailers and straight trucks only */
 const eqFdcHome=l=>!l||/5824|FDC|GRAND PRAI/i.test(l);
-const eqDown=s=>/out of service|unseated|major repair/i.test(s);
+const eqDown=s=>/out of service|major repair/i.test(s);   /* Unseated = no operator assigned, not broken */
 async function eqLoad(force){if(EQ.busy||(EQ.fleet&&!force))return;EQ.busy=true;
   try{if(!EQ.notes&&!PREVIEW){const [n]=await batchGet(["'Equipment notes'!A2:F"]);EQ.notes=(n||[]).map(r=>({date:String(r[0]||''),unit:String(r[1]||'').trim().toUpperCase(),issue:r[2]||'',action:r[3]||'',note:r[4]||'',by:r[5]||''})).filter(x=>x.unit)}
     if(!mailOn())throw new Error('Gmail isn\'t connected on this hub');
