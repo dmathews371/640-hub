@@ -21,7 +21,7 @@ function fltHtml(){if(!S.people||!S.people.length)return '';const g=view.fg,act=
   <div class="fend">${g||view.fv.length||view.fp.length?'<button class="btn ghost" data-flt="clear">Clear filters</button>':''}</div>`}
 function navCount(k){try{
   if(k==='att'){const n=attTodo();return n?{n,t:n+' still need a code today'}:null}
-  if(k==='routes'&&R.routes&&R.routes.length&&typeof rcCheck==='function'){const n=routeCheck().drivers.filter(x=>rcCheck(x).includes('tag bad')).length;return n?{n,t:n+' called out with no cover entered'}:null}
+  if(k==='routes'&&R.routes&&R.routes.length&&typeof rcCheck==='function'){const ck=routeCheck(),M=rcLoadMap(),n=ck.drivers.filter(x=>rcCheck(x).includes('tag bad')).length+ck.notRouted.filter(x=>rcDouble(x.p.name,M)).length;return n?{n,t:n+' to fix: call-outs with no cover or double routed'}:null}
   if(k==='issues'){const n=(S.issues||[]).filter(i=>i.open==='Open'&&pOk(i.name)).length;return n?{n,g:1,t:n+' open issues'}:null}
   if(k==='settings'&&isAdmin()){const n=(S.appr||[]).filter(x=>x.status==='Pending').length;return n?{n,t:'Waiting for your approval'}:null}}catch(e){}return null}
 function renderTabs(){const lab=Object.fromEntries(TABS),closed=navClosed();

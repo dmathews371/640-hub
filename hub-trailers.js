@@ -109,33 +109,47 @@ const RC_OUT=['Call Out','No Call / No Show','Sick'];
 const RC_WHY=['Flat tire','Lights','Brakes','Air leak','PM due','Damage','Other'];
 function rcCovered(date,rid){const L=trAll().filter(x=>x.date===date&&x.rid===String(rid)&&!x.note);if(L.length)return L.every(x=>x.cover);const c=rcFor(date,rid,1);return !!(c&&c.driver&&c.driver!==c.orig)}
 /* Routing "Check" column: called out and nobody entered as covering */
-function rcCheck(x){if(!RC_OUT.includes(x.att))return '';const ids=x.routes.map(r=>r.id).filter(Boolean);if(!ids.length)return '';
-  return ids.every(id=>rcCovered(R.date,id))?' <span class="tag ok">Covered</span>':' <span class="tag bad">Called out, no cover entered</span>'}
+/* who is on what tonight, after covers: name -> [{rid,label,turn,cover}] for R.date */
+function rcLoadMap(){const date=R.date,M={};if(!R.routes||!R.routes.length)return M;let ck;try{ck=routeCheck()}catch(e){return M}
+  ck.drivers.forEach(x=>x.routes.forEach(r=>{if(!r.id)return;const rid=String(r.id),L=trAll().filter(y=>y.date===date&&y.rid===rid&&!y.note),turns=L.length?[...new Set(L.map(y=>y.turn))]:[1];
+    turns.forEach(t=>{const c=rcFor(date,rid,t),who=c&&c.driver||x.name;(M[who]=M[who]||[]).push({rid,label:shortRoute(r.truck)||rid,turn:t,cover:who!==x.name})})}));
+  return M}
+/* double routed: a cover puts someone on two routes in the same turn. Doubles dispatch made itself (relay T1/T2) aren't flagged */
+function rcDouble(name,M){M=M||rcLoadMap();const L=M[name]||[];if(!L.some(x=>x.cover))return null;
+  const bad=L.filter(a=>L.some(b=>b!==a&&b.rid!==a.rid&&b.turn===a.turn&&(a.cover||b.cover)));if(!bad.length)return null;return [...new Set(bad.map(x=>x.label))]}
+function rcDoubleTag(name,M){const d=rcDouble(name,M);return d?` <span class="tag bad" title="Use Change on one of these routes to fix who ran it">Double routed: ${esc(d.join(' + '))}</span>`:''}
+/* Routing "Check" column: called out and nobody entered as covering; or double routed by a cover */
+function rcCheck(x){let h=rcDoubleTag(x.name);if(!RC_OUT.includes(x.att))return h;const ids=x.routes.map(r=>r.id).filter(Boolean);if(!ids.length)return h;
+  return h+(ids.every(id=>rcCovered(R.date,id))?' <span class="tag ok">Covered</span>':' <span class="tag bad">Called out, no cover entered</span>')}
+/* Not routed list: someone with no route of their own who is covering one */
+function rcNotRoutedTag(name){const L=(rcLoadMap()[name]||[]).filter(x=>x.cover);return L.length?` <span class="tag ok">Covering ${esc([...new Set(L.map(x=>x.label))].join(' + '))}</span>`+rcDoubleTag(name):''}
 function rcPeople(q){const ck=routeCheck(),nr=ck.notRouted,taken=new Set(nr.map(x=>x.p.name));q=String(q||'').toLowerCase().trim();
   const okq=n=>!q||n.toLowerCase().includes(q),out=x=>x.att&&!WORKC.includes(x.att);
   const avail=nr.filter(x=>!out(x)&&!(pd(R.date)&&(offByRule(x.p,pd(R.date))||offByPerson(x.p,pd(R.date))))&&okq(x.p.name)).sort((a,b)=>(/Floater/i.test(b.p.position))-(/Floater/i.test(a.p.position))||a.p.name.localeCompare(b.p.name));
   const rest=nr.filter(x=>!avail.includes(x)&&okq(x.p.name));
   const all=S.people.filter(p=>p.status==='Active'&&!taken.has(p.name)&&okq(p.name)).sort((a,b)=>a.name.localeCompare(b.name));
   return {avail,rest,all}}
+function rcOnNote(name){const L=((RC.map||{})[name]||[]).filter(x=>!RC.f||x.rid!==RC.f.rid);return L.length?' · already on '+[...new Set(L.map(x=>x.label))].join(' + '):''}
 function rcList(){const box=document.getElementById('rcList'),inp=document.getElementById('rcD');if(!box||!inp)return;const q=inp.value,{avail,rest,all}=rcPeople(q);
   const opt=(n,m)=>`<button type="button" class="rcopt" data-rcpick="${esc(n)}"><b>${esc(n)}</b> <span class="sub" style="margin:0">${esc(m)}</span></button>`;
   const exact=S.people.some(p=>p.name.toLowerCase()===q.trim().toLowerCase());
-  box.innerHTML=(avail.length?`<div class="rcg">Available now</div>${avail.slice(0,12).map(x=>opt(x.p.name,`· ${x.p.position} · not routed${x.att?' · '+x.att:''}`)).join('')}`:'')
+  box.innerHTML=(avail.length?`<div class="rcg">Available now</div>${avail.slice(0,12).map(x=>opt(x.p.name,`· ${x.p.position} · not routed${x.att?' · '+x.att:''}${rcOnNote(x.p.name)}`)).join('')}`:'')
     +(rest.length?`<div class="rcg">Not routed today</div>${rest.slice(0,12).map(x=>opt(x.p.name,`· ${x.p.position}${x.att?' · '+x.att:' · day off'}`)).join('')}`:'')
-    +(RC.all||q?`<div class="rcg">Everyone else</div>${all.slice(0,RC.all?200:8).map(p=>opt(p.name,'· '+[p.group,p.position].join(' · '))).join('')}`:`<button type="button" class="rcopt sub" data-rcall="1">Show all drivers…</button>`)
+    +(RC.all||q?`<div class="rcg">Everyone else</div>${all.slice(0,RC.all?200:8).map(p=>opt(p.name,'· '+[p.group,p.position].join(' · ')+rcOnNote(p.name))).join('')}`:`<button type="button" class="rcopt sub" data-rcall="1">Show all drivers…</button>`)
     +(q.trim()&&!exact?`<button type="button" class="rcopt rctyped" data-rcpick="${esc(q.trim())}">Use typed name: <b>${esc(q.trim())}</b> <span class="sub" style="margin:0">(not in People)</span></button>`:'');
+  const pw=document.getElementById('rcDbl'),on=q.trim()&&q.trim()!==RC.f.orig?rcOnNote((person(q.trim())||{}).name||q.trim()):'';if(pw)pw.textContent=on?`${q.trim()} is${on.replace(' · already',' already')}. Saving will flag a double route unless this is a turn 2 they can run after their own.`:'';
   const p=person(q.trim()),cb=document.getElementById('rcAttW');if(cb)cb.style.display=p&&p.name!==RC.f.orig?'':'none'}
 function rcForm(rid){if(!TR.rows){trLoad().then(()=>rcForm(rid));return}
   const r=R.routes.find(x=>String(x.id)===String(rid));if(!r)return toast('Route not found');const ck=routeCheck(),drv=ck.drivers.find(x=>x.routes.includes(r));
   const orig=drv?drv.name:r.name,date=R.date,L=trAll().filter(x=>x.date===date&&x.rid===String(rid)).sort((a,b)=>a.turn-b.turn),two=L.length>1;
   const cur=rcFor(date,rid,1),label=shortRoute(r.truck)||rid;
-  RC.f={rid:String(rid),date,orig,label:r.truck||label,two,L};RC.all=false;
+  RC.f={rid:String(rid),date,orig,label:r.truck||label,two,L};RC.all=false;RC.map=rcLoadMap();
   const thdTxt=L.length?L.map(x=>(two?'T'+x.turn+' ':'')+(x.note?'cancelled':'Trailer '+x.thdTrailer)).join(', '):'no check-in sheet yet';
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" aria-label="Change route" style="max-width:460px;border-top:4px solid var(--gold)">
   <h2>Change ${esc(label)} for ${esc(date)}</h2><p class="sub" style="margin:0 0 10px">Routed: ${esc(orig)} · THD's sheet: ${esc(thdTxt)}</p>
   <div class="form" style="grid-template-columns:1fr">
   <label>Driver who ran it<input class="in" id="rcD" autocomplete="off" value="${esc(cur&&cur.driver&&cur.driver!==orig?cur.driver:'')}" placeholder="Leave blank if ${esc(orig)} ran it"><span style="font-weight:400;font-size:12px;color:var(--mute)">Pick from the list or type any name.</span></label>
-  <div id="rcList" class="rclist"></div>
+  <div id="rcList" class="rclist"></div><div id="rcDbl" class="sub" style="margin:0;color:var(--red);font-weight:600"></div>
   ${two?`<label>Turn<select class="in" id="rcT"><option>Both</option><option value="1">Turn 1</option><option value="2">Turn 2</option></select></label>`:''}
   <label>Trailer actually used<input class="in" id="rcTr" inputmode="numeric" value="${esc(two?'':(L[0]&&L[0].trailer)||'')}" ${two?'placeholder="Pick turn 1 or 2 to change a trailer" disabled':'placeholder="Trailer number"'}></label>
   <label>Why the trailer changed (only if it did)<select class="in" id="rcW"><option value="">—</option>${RC_WHY.map(w=>`<option>${w}</option>`).join('')}</select></label>
