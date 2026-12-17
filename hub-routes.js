@@ -196,9 +196,10 @@ function rRoutes(){
   const gm=`<div class="bar"><span class="sub" style="margin:0">Dispatch emails:</span>${mailOn()?`<span class="sub" style="margin:0">pulled ${gmailOn()?'from Gmail':'from the hub inbox'} automatically${gmLast?' · checked '+new Date(gmLast).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}</span><span class="spacer"></span><button class="btn ghost sm" data-act="gmailPull">Check now</button>`:`<span class="sub" style="margin:0">${R.gmState==='need'?'Gmail permission is needed again.':'Have the hub pull them from Gmail instead of dropping files. Only needed on the account that gets the emails.'}</span><span class="spacer"></span><button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>`}${R.by?`<span class="sub" style="margin:0 0 0 10px">· loaded by ${esc(R.by)}</span>`:''}</div>`;
   if(mailOn()&&!PREVIEW&&!R.pin&&!gmPulling&&Date.now()-gmLast>15*60000){gmLast=Date.now();setTimeout(()=>pullGmail(false),0)}
   if(!PREVIEW&&!R.res&&!R.resState){loadRes().then(render)}
+  const trc=trRoutesCard();
   const chips=routeChips();
-  if(view.rg!=='FDC')return head+chips+link+resView(view.rg)+gm+drop;
-  if(!R.routes.length)return head+chips+dayBar()+link+'<div class="card empty" style="padding:18px;margin-bottom:12px">No routes loaded yet for tonight. Below is what the resource sheet has for FDC today.</div>'+resView('FDC')+gm+drop;
+  if(view.rg!=='FDC')return head+chips+link+resView(view.rg)+gm+trc+drop;
+  if(!R.routes.length)return head+chips+dayBar()+link+'<div class="card empty" style="padding:18px;margin-bottom:12px">No routes loaded yet for tonight. Below is what the resource sheet has for FDC today.</div>'+resView('FDC')+gm+trc+drop;
   const ck=routeCheck(),groups=ck.groups,allDrivers=ck.drivers,drivers=allDrivers.filter(x=>posOk(x.p)),notRouted=ck.notRouted.filter(x=>posOk(x.p)),dt=pd(R.date);
   const slot=x=>x.relay?'Relays':x.start||'No time',order=['4:00 AM','4:30 AM','5:00 AM','5:30 AM','6:00 AM'];
   const slots={};drivers.forEach(x=>(slots[slot(x)]=slots[slot(x)]||[]).push(x));
@@ -209,7 +210,7 @@ function rRoutes(){
     <td>${esc(x.when)}</td><td>${x.att?`<span class="tag ${CODECLS[x.att]||''}">${esc(x.att)}</span>`:'<span class="sub" style="margin:0">—</span>'}</td>
     <td>${R.res?esc(x.res||'—'):'<span class="sub" style="margin:0">—</span>'}</td>
     <td>${x.flags.map(f=>`<span class="tag ${f[0]}">${esc(f[1])}</span>`).join(' ')||'<span class="tag ok">OK</span>'}</td></tr>`;
-  return head+chips+dayBar()+gm+drop+link+rPosRow(allDrivers.map(x=>x.p).concat(ck.notRouted.map(x=>x.p)))+`
+  return head+chips+dayBar()+gm+trc+drop+link+rPosRow(allDrivers.map(x=>x.p).concat(ck.notRouted.map(x=>x.p)))+`
   <div class="summary">
     <div class="stat"><div class="k">Routes for</div><div class="v" style="font-size:20px">${esc(dt?dt.toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}):R.date)}</div></div>
     <div class="stat"><div class="k">Drivers / routes</div><div class="v">${drivers.length} / ${R.routes.length}</div></div>
