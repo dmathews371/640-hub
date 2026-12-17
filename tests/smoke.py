@@ -132,6 +132,29 @@ with sync_playwright() as p:
     ok(r['subj'].startswith('640 ROUTES') and r['att']=='original.eml','inbox: message looks like the Gmail one')
     ok(r['csv'] and r['on'],'inbox: attachment comes back whole and readable')
     pg.evaluate("__t.view.tab='settings';__t.render()");pg.wait_for_timeout(200)
+    # did they start? (new hires with a passed start date and nothing worked coded)
+    r=pg.evaluate("""async()=>{const t=__t,S=t.S;const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return (x.getMonth()+1)+'/'+x.getDate()+'/'+x.getFullYear()};
+      const mk=(name,hire,status)=>{const p={...S.people[0],row:900+S.people.length,name,status,hire,scheck:'',start:'4:30 AM',daysOff:'',group:'FDC'};S.people.push(p);return p};
+      const a=mk('Newhire Alpha',d(2),'Active'),b=mk('Newhire Bravo',d(2),'Active'),c=mk('Newhire Charlie',d(3),'Offered'),e=mk('Newhire Echo',d(2),'Active');
+      S.att.push({row:9001,date:d(5),name:'Newhire Alpha',code:'',min:'',exc:false,doc:false,note:'',by:''});
+      const list=scList().map(x=>x.p.name),pre=preStart(S.att.find(x=>x.row===9001));
+      t.view.tab='att';t.view.date=todayStr();t.render();const ban=/Did they start/.test(document.getElementById('app').innerText);
+      scForm('Newhire Alpha');document.querySelectorAll('.drawer [data-scday]').forEach((s,i)=>s.value=i===0?'Training':'Routed');await scStarted('Newhire Alpha');
+      const aDone=!scList().some(x=>x.p.name==='Newhire Alpha')&&S.att.filter(x=>x.name==='Newhire Alpha'&&x.code==='Training').length===1&&/started/.test(document.getElementById('scMail').dataset.text||'');closeDim();
+      scForm('Newhire Bravo');document.querySelector('.drawer input[value="unknown"]').checked=true;await scNotYet('Newhire Bravo');
+      const sb=scOf(b),bRoll=sb.n===1&&pd(sb.roll)>pd(todayStr())&&pd(sb.roll).getDay()!==0&&b.status==='Offered'&&!scList().some(x=>x.p.name==='Newhire Bravo');closeDim();
+      const nd=new Date();nd.setDate(nd.getDate()+3);scForm('Newhire Charlie');document.querySelector('.drawer input[value="moved"]').checked=true;document.querySelector('.drawer [data-scf="date"]').value=nd.toISOString().slice(0,10);await scNotYet('Newhire Charlie');
+      const cMoved=c.hire===fd(nd)&&!scList().some(x=>x.p.name==='Newhire Charlie');closeDim();
+      t.setAdmin(false);scForm('Newhire Echo');document.querySelector('.drawer input[value="gone"]').checked=true;await scNotYet('Newhire Echo');closeDim();
+      const req=(S.appr||[]).find(x=>x.type==='nostart'&&x.status==='Pending');const eWait=!!req&&e.status==='Active';t.setAdmin(true);await t.decideAppr(req.id,true);
+      return {list,pre,ban,aDone,bRoll,cMoved,eWait,eGone:e.status==='Never started'}}""")
+    ok(set(['Newhire Alpha','Newhire Bravo','Newhire Charlie','Newhire Echo'])<=set(r['list']),'did they start: new hires with a passed start date are asked')
+    ok(r['pre'],'blank rows before the start date are hidden')
+    ok(r['ban'],'attendance page shows the Did they start banner')
+    ok(r['aDone'],'started: each blank day gets a code, first day Training, email text given')
+    ok(r['bRoll'],'not sure yet: rolls to the next day (not Sunday), counts the ask, stops new rows')
+    ok(r['cMoved'],'new start date: updates the start date and clears the question')
+    ok(r['eWait'] and r['eGone'],'not coming from a manager waits for approval, then marks Never started')
     # text-safe saves
     ok(pg.evaluate("__t.safeV('- left early')")=="'- left early",'note starting with - saved as text')
     ok(pg.evaluate("__t.safeV('+1 214 555 0000')")=="'+1 214 555 0000",'phone starting with + saved as text')
