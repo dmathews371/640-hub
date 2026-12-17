@@ -36,6 +36,14 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   {const sw=rcSwaps();if(sw.L.length){const rep=Object.keys(sw.n).filter(k=>sw.n[k]>1);
     L.push({k:'swap',t:'Equipment: trailers swapped off',n:sw.L.length,bad:rep.length>0,go:['tab','routes','Open Routing'],note:rep.length?`${rep.length} trailer${rep.length===1?'':'s'} swapped off more than once this week`:'Last 7 days, from Change on Routing',
       items:sw.L.map(c=>({b:'Trailer '+c.thd+(sw.n[c.thd]>1?' (×'+sw.n[c.thd]+')':''),m:`Swapped off ${c.route?shortRoute(c.route):c.rid} on ${c.date}${c.why?' · '+c.why:''} · now ${c.trailer} · ${c.by} ${c.at}`,go:['tab','routes']}))})}}
+  /* check-in: routed drivers nobody checked in (last 7 days) */
+  if(CI.rows&&R.hist){const items=[];for(let i=1;i<=7;i++){const d=new Date();d.setDate(d.getDate()-i);const ds=fd(d),m=ciMissing(ds);if(m.length)items.push({b:ds,m:m.length+' not checked in: '+m.slice(0,6).map(x=>x.name).join(', ')+(m.length>6?' …':''),go:['tab','checkin']})}
+    if(items.length)L.push({k:'ci',t:'Check-ins missed',n:items.reduce((a,x)=>a+ +x.m.split(' ')[0],0),bad:true,go:['tab','checkin','Open Check-in'],items})}
+  /* check-in staff who still need a Gmail to get into the hub */
+  {let ng=[];try{ng=JSON.parse((S.cfg&&S.cfg['check-in needs gmail'])||'[]')}catch(e){}
+    if(ng.length)L.push({k:'ng',t:'Check-in access: needs a Gmail',n:ng.length,go:['tab','settings','Open Settings'],note:'They can check drivers in once they have a Gmail. Add it under "Who sees which pages" with Check-in ticked, then click the name here to take it off this list.',items:ng.map(x=>({b:x.name,m:x.note,go:['ng',x.name]}))})}
+  /* equipment mismatches */
+  if(EQ.fleet){const n=eqCount();if(n)L.push({k:'eqfix',t:'Equipment: Fleetio, Loves and THD don\'t match',n,bad:true,go:['tab','equip','Open Equipment'],items:[{b:n+' to fix',m:'Used at FDC but assigned to DFS, down but still going out, Fleetio vs the Loves tracker, units missing from Fleetio',go:['tab','equip']}]})}
   /* THD reports */
   if(new Date().getHours()>=11){const c={...thdCache(),...(T.msgs||{})},t0=new Date().setHours(0,0,0,0);
     if(!Object.values(c).some(v=>v&&v.kind==='dlm'&&+(v.at||v.ts||0)>=t0))L.push({k:'thd',t:'THD reports',n:1,go:['tab','thd','Open THD FDC Call'],items:[{b:'Driver Level Metrics',m:"Today's report isn't loaded yet (usually ~9:50 AM). Opening THD FDC Call checks Gmail.",go:['tab','thd']}]})}
@@ -77,6 +85,8 @@ function tdRedraw(){const b=document.getElementById('tdBox');if(b)b.innerHTML=td
 function tdOpen(){if(!isAdmin())return;closeDim();openDim(`<div class="dim" data-tdbg="1"><div class="tdbox" id="tdBox">${tdBody()}</div></div>`);tdFetch()}
 /* the slower sources load in the background and the popup redraws as each arrives */
 function tdFetch(){if(PREVIEW)return;
+  if(!CI.rows&&!TD.busy.ci){TD.busy.ci=1;ciLoad().finally(()=>{TD.busy.ci=0;tdRedraw()})}
+  if(!EQ.fleet&&!EQ.busy&&!TD.busy.eqf&&mailOn()){TD.busy.eqf=1;eqLoad().finally(()=>{TD.busy.eqf=0;tdRedraw()})}
   if(!TR.rows&&!TD.busy.tr){TD.busy.tr=1;trLoad().finally(()=>{TD.busy.tr=0;tdRedraw()})}
   if(!R.res&&!TD.busy.res&&R.resState!=='needDrive'&&R.resState!=='loading'){TD.busy.res=1;loadRes().catch(()=>{}).finally(()=>{TD.busy.res=0;tdRedraw()})}
   if(!T.trk&&!T.trkErr&&!TD.busy.eq){TD.busy.eq=1;thdTracker().catch(()=>{}).finally(()=>{TD.busy.eq=0;tdRedraw()})}
@@ -88,8 +98,14 @@ function tdAuto(){if(!isAdmin()||!tdOn())return;let d='';try{d=sessionStorage.ge
 function tdGo(g){closeDim();const [k,v]=g;
   if(k==='tab'){view.tab=v;render()}else if(k==='att'){view.tab='att';view.date=v;render()}else if(k==='pts'){view.tab='points';view.pts=v;render()}
   else if(k==='who'){view.who=v;view.tab='lookup';render()}else if(k==='sync'){view.tab='people';render();syncOpen()}
+  else if(k==='ng'){ngDone(v);return}
   else if(k==='sc'){view.tab='att';render();setTimeout(()=>scForm(v),50)}else if(k==='stday'){view.tab='staff';ST.v='day';ST.who='';ST.date=v;render()}else if(k==='stwho'){view.tab='staff';ST.who=v;render()}scrollTo(0,0)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-td],[data-tdbg]');if(!b)return;
   if(b.dataset.tdbg){if(e.target===b)closeDim();return}e.stopPropagation();const a=b.dataset.td;
   if(a==='open')tdOpen();else if(a==='go'){try{tdGo(JSON.parse(b.dataset.g))}catch(er){}}else if(a==='alleq'){TD.allEq=!TD.allEq;tdRedraw()}
   else if(a==='auto'){try{localStorage.setItem('tdAuto',b.checked?'1':'0')}catch(er){}}},true);
+
+/* take someone off the "needs a Gmail" list once they're set up */
+function ngDone(name){openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" style="max-width:420px"><h2>${esc(name)}</h2><p class="sub">Take ${esc(name)} off the "needs a Gmail" list? Do this once their Gmail is added under Who sees which pages with Check-in ticked.</p><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-ngdone="${esc(name)}">Take off the list</button></div></div></div>`)}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-ngdone]');if(!b)return;e.stopPropagation();const n=b.dataset.ngdone;let L=[];try{L=JSON.parse((S.cfg&&S.cfg['check-in needs gmail'])||'[]')}catch(er){}
+  L=L.filter(x=>x.name!==n);try{await setCfg('Check-in needs Gmail',JSON.stringify(L));S.cfg['check-in needs gmail']=JSON.stringify(L);closeDim();toast(n+' taken off the list');tdRedraw&&tdRedraw()}catch(er){toast('Not saved: '+er.message)}},true);

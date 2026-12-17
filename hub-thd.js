@@ -493,15 +493,17 @@ function trkAddList(){const l=document.getElementById('taL'),i=document.getEleme
   if(!q){l.innerHTML='<div class="rcg">Type part of the unit number</div>';return}
   const on=new Set((T.trk||[]).map(o=>o['Unit #'])),L=T.eqList.filter(x=>x.u.includes(q)).slice(0,8);
   l.innerHTML=L.length?L.map(x=>`<button type="button" class="rcopt" data-tapick="${esc(x.u)}"><b>${esc(x.u)}</b> <span class="sub" style="margin:0">· ${esc([x.type,x.ymm,x.home].filter(Boolean).join(' · '))}</span>${on.has(x.u)?' <span class="tag bad">already on the tracker</span>':''}</button>`).join(''):'<div class="rcg">Not on the Equipment List. It can still be added; the auto-fill columns will say "Not in list".</div>'}
+/* adds a down unit to the Loves tracker (Estes columns only); used by Add a unit and by check-in defects */
+async function trkAddUnit(u,cat,dTxt,why){const f=await trkFresh();if(f.rows.some(x=>x.o['Unit #']===u&&!x.o['Date Returned to Service']))throw new Error(u+' is already on the tracker as down');
+  const blank=f.rows.find(x=>!x.o['Unit #']&&!x.o['Repair Category']&&!x.o['Reason / Complaint']&&!x.o['Date Down']);if(!blank)throw new Error('no empty row left on the tracker');
+  const c=n=>f.h.indexOf(n)+1,cu=c('Unit #'),cc=c('Repair Category'),cr=c('Reason / Complaint'),cd=c('Date Down');if(!cu||!cc||!cd)throw new Error('the tracker columns have moved');
+  await trkPut([{range:`'Repair Tracker'!${colL(cu)}${blank.row}`,values:[[u]]},{range:`'Repair Tracker'!${colL(cc)}${blank.row}`,values:[[cat]]},...(cr?[{range:`'Repair Tracker'!${colL(cr)}${blank.row}`,values:[[why]]}]:[]),{range:`'Repair Tracker'!${colL(cd)}${blank.row}`,values:[[dTxt]]}]);
+  if(T.trk)T.trk=null,thdTracker().catch(()=>{})}
 async function trkAddSave(){const err=document.getElementById('taErr'),v=id=>((document.getElementById(id)||{}).value||'').trim();
   const u=v('taU'),cat=v('taC'),dd=v('taD'),why=v('taR');
   if(!u)return err.textContent='Enter the unit number.';if(!cat)return err.textContent='Pick a repair category.';if(!dd)return err.textContent='Pick the date it went down.';
   const [y,m,d]=dd.split('-').map(Number),dTxt=`${m}/${d}/${y}`;
-  try{const f=await trkFresh();if(f.rows.some(x=>x.o['Unit #']===u&&!x.o['Date Returned to Service']))throw new Error(u+' is already on the tracker as down');
-    const blank=f.rows.find(x=>!x.o['Unit #']&&!x.o['Repair Category']&&!x.o['Reason / Complaint']&&!x.o['Date Down']);if(!blank)throw new Error('no empty row left on the tracker');
-    const c=n=>f.h.indexOf(n)+1,cu=c('Unit #'),cc=c('Repair Category'),cr=c('Reason / Complaint'),cd=c('Date Down');if(!cu||!cc||!cd)throw new Error('the tracker columns have moved');
-    await trkPut([{range:`'Repair Tracker'!${colL(cu)}${blank.row}`,values:[[u]]},{range:`'Repair Tracker'!${colL(cc)}${blank.row}`,values:[[cat]]},...(cr?[{range:`'Repair Tracker'!${colL(cr)}${blank.row}`,values:[[why]]}]:[]),{range:`'Repair Tracker'!${colL(cd)}${blank.row}`,values:[[dTxt]]}]);
-    closeDim();toast('Unit '+u+' added to the tracker');thdTracker()}
+  try{await trkAddUnit(u,cat,dTxt,why);closeDim();toast('Unit '+u+' added to the tracker')}
   catch(e){if(err)err.textContent='Not added: '+e.message}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-teq],[data-teco],[data-tapick]');if(!b)return;e.stopPropagation();
   if(b.dataset.tapick!==undefined){const i=document.getElementById('taU');if(i){i.value=b.dataset.tapick;trkAddList()}return}

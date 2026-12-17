@@ -1,5 +1,5 @@
 /* ===== Render ===== */
-const NAVG=[['Today',['att','routes','plan']],['Drivers',['people','lookup','issues','points']],['THD',['thd']],['Pay',['pay']],['Admin',['staff','settings']]];
+const NAVG=[['Today',['att','checkin','routes','plan']],['Drivers',['people','lookup','issues','points']],['Equipment',['equip']],['THD',['thd']],['Pay',['pay']],['Admin',['staff','settings']]];
 const FPAGES=['att','routes','people','lookup','issues','points','pay']; // pages the shared filters apply to
 const navClosed=()=>{try{const v=localStorage.getItem('navClosed');return v===null?[]:JSON.parse(v)}catch(e){return []}};
 function loadF(){const arr=x=>Array.isArray(x)?x:(x?[x]:[]);try{const o=JSON.parse(localStorage.getItem('hubFilt')||'{}');view.fg=o.g||'';view.fv=arr(o.v);view.fp=arr(o.p)}catch(e){view.fg='';view.fv=[];view.fp=[]}}
@@ -22,6 +22,8 @@ function fltHtml(){if(!S.people||!S.people.length)return '';const g=view.fg,act=
 function navCount(k){try{
   if(k==='att'){const n=attTodo();return n?{n,t:n+' still need a code today'}:null}
   if(k==='routes'&&R.routes&&R.routes.length&&typeof rcCheck==='function'){const ck=routeCheck(),M=rcLoadMap(),n=ck.drivers.filter(x=>rcCheck(x).includes('tag bad')).length+ck.notRouted.filter(x=>rcDouble(x.p.name,M)).length;return n?{n,t:n+' to fix: call-outs with no cover or double routed'}:null}
+  if(k==='checkin'&&CI.rows&&R.hist&&R.hist[todayStr()]){const done=new Set(ciToday().map(x=>x.name)),n=ciRouted(todayStr()).filter(x=>!done.has(x.name)).length;return n?{n,g:new Date().getHours()<17?1:0,t:n+' routed drivers not checked in yet'}:null}
+  if(k==='equip'&&EQ.fleet){const n=eqCount();return n?{n,t:n+' equipment mismatches to fix'}:null}
   if(k==='issues'){const n=(S.issues||[]).filter(i=>i.open==='Open'&&pOk(i.name)).length;return n?{n,g:1,t:n+' open issues'}:null}
   if(k==='settings'&&isAdmin()){const n=(S.appr||[]).filter(x=>x.status==='Pending').length;return n?{n,t:'Waiting for your approval'}:null}}catch(e){}return null}
 function renderTabs(){const lab=Object.fromEntries(TABS),closed=navClosed();
@@ -51,7 +53,7 @@ function renderWho(){
 function render(){
   RT_GEN++;syncF();renderTabs();
   if(!canTab(view.tab)){const f=PAGES.map(x=>x[0]).find(canTab);if(!f){document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">You don\'t have any pages yet. Ask Dave or Erik to turn some on for you.</p></div>';return}view.tab=f}
-  const f={staff:rStaff,thd:rThd,plan:rPlan,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
+  const f={checkin:rCheckin,equip:rEquip,staff:rStaff,thd:rThd,plan:rPlan,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
   document.body.classList.toggle('thdpres',view.tab==='thd'&&!!T.pres);
   document.getElementById('app').innerHTML=f().replace(/^\s*<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>/,'<div class="phead"><h1>$1</h1><p class="sub">$2</p></div>');
   fMount();if(view.tab==='settings')document.getElementById('app').insertAdjacentHTML('beforeend',`<p class="sub" style="margin:24px 0 8px;text-align:center">Version ${esc(VERSION.replace('v2026-',''))}</p>`);
@@ -331,7 +333,7 @@ function rLookup(){
     <div class="hp"><div class="k">Points, last ${S.lists.lookback} days</div><div class="big">${pts.toFixed(1)}</div><span class="lv ${esc(lv.level)}">${esc(lv.level)}</span></div>
   </section>
   ${lv.todo&&pts>=1.5?`<div class="todo"><b>Next step:</b> ${esc(lv.todo)}</div>`:''}
-  ${lkTabs(p.name)}${view.lkt==='trl'?trCard(p.name):`
+  ${lkTabs(p.name)}${view.lkt==='trl'?trCard(p.name):view.lkt==='mof'?ciLookupCard(p.name):`
   ${stepsCard(p.name)}
   <div class="grid3">
     <section class="card blk"><h3>Contact</h3><dl>
@@ -423,7 +425,7 @@ async function setPaid(week,on){const list=paidWeeks().filter(w=>w!==week);if(on
   const [rows]=await batchGet(['Settings!A2:B20']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='payroll exported');if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
   const nw=!(rows||[])[ix];await write([nw?{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Payroll exported',v]]}:{range:`Settings!B${ix+2}`,values:[[v]]}]);S.cfg['payroll exported']=v}
 function paidWeeks(){return String((S.cfg&&S.cfg['payroll exported'])||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean)}
-const PAGES=[['att','Attendance'],['routes','Routing'],['thd','THD FDC Call'],['plan','Weekly Plan'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay']];
+const PAGES=[['att','Attendance'],['checkin','Check-in'],['routes','Routing'],['equip','Equipment'],['thd','THD FDC Call'],['plan','Weekly Plan'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay']];
 function pageAccess(){try{const o=JSON.parse((S.cfg&&S.cfg['page access'])||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
 function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);return (l.length?l:THD_DEFAULT).includes(em)}
 function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return oldThd(em)?['thd']:[]}
@@ -432,7 +434,7 @@ async function setCfg(key,val){const [rows]=await batchGet(['Settings!A2:B20']);
   await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}]);S.cfg[key.toLowerCase()]=val}
 /* sheet tab locks that follow page access */
 const ROSTER_PG=['att','people','lookup','issues','points','pay'];
-const TAB_LOCKS=[['Attendance',ROSTER_PG],['Attendance Archive',ROSTER_PG],['Approvals',ROSTER_PG],['People',ROSTER_PG],['Driver Issues',ROSTER_PG],['Incoming',ROSTER_PG],['Routes',['routes']],['Trailers',['routes']],['Route changes',['routes']],['THD Notes',['thd']]];
+const TAB_LOCKS=[['Attendance',[...ROSTER_PG,'checkin']],['Attendance Archive',ROSTER_PG],['Approvals',ROSTER_PG],['People',ROSTER_PG],['Driver Issues',[...ROSTER_PG,'checkin']],['Incoming',ROSTER_PG],['Routes',['routes']],['Trailers',['routes']],['Route changes',['routes','checkin']],['Check-ins',['checkin']],['Defects',['checkin']],['Equipment notes',['equip']],['THD Notes',['thd']]];
 async function syncLocks(){if(PREVIEW)return 'preview';if(!ACC.list)return 'nolist';
   const adm=admins(),users=ACC.list.filter(x=>x.role!=='owner'&&x.emailAddress).map(x=>String(x.emailAddress).toLowerCase());
   const pg=em=>adm.includes(em)?[...PAGES.map(x=>x[0]).filter(k=>k!=='thd'),...(pagesFor(em).includes('thd')?['thd']:[])]:pagesFor(em);
