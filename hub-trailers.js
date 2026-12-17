@@ -58,8 +58,9 @@ function trAll0(){const out=(TR.rows||[]).map(x=>{const c=rcFor(x.date,x.rid,x.t
   return out}
 function trFor(name,days){if(!TR.rows)return [];const cut=new Date();cut.setDate(cut.getDate()-(days||99999));return trAll().filter(x=>x.name===name&&pd(x.date)>=cut&&x.trailer).sort((a,b)=>pd(b.date)-pd(a.date)||a.turn-b.turn)}
 const rcTag=x=>(x.swap?` <span class="tag warn" title="THD's sheet had ${esc(x.thdTrailer)}">Swapped from ${esc(x.thdTrailer)}${x.chg.why?' · '+esc(x.chg.why):''}</span>`:'')+(x.cover?` <span class="tag warn">Covered for ${esc(x.thdName||x.chg.orig)}</span>`:'');
-function lkTabs(name){const n=TR.rows?trFor(name).length:'';const on=view.lkt==='trl';
-  return `<div class="subtabs" role="tablist" style="margin:4px 0 12px"><button role="tab" class="${on?'':'on'}" aria-selected="${!on}" data-lkt="">Details</button><button role="tab" class="${on?'on':''}" aria-selected="${on}" data-lkt="trl">Trailers${n?` <span class="fct">${n}</span>`:''}</button></div>`}
+function lkTabs(name){const n=TR.rows?trFor(name).length:'',m=CI.rows?CI.rows.filter(x=>x.name===name&&(x.moffett||x.tractor||x.box)).length:'',v=view.lkt||'';
+  const b=(k,l,c)=>`<button role="tab" class="${v===k?'on':''}" aria-selected="${v===k}" data-lkt="${k}">${l}${c?` <span class="fct">${c}</span>`:''}</button>`;
+  return `<div class="subtabs" role="tablist" style="margin:4px 0 12px">${b('','Details','')}${b('trl','Trailers',n)}${b('mof','Moffetts &amp; tractors',m)}</div>`}
 function trCard(name){if(!TR.rows){trLoad().then(()=>{if(view.tab==='lookup')render()});return '<div class="empty">Loading trailers…</div>'}
   const rng=TR.rng||30,L=trFor(name,rng==='all'?0:rng),tot=trFor(name).length;
   return `<section class="card blk"><h3>Trailers</h3><p class="sub" style="margin:0 0 8px">From THD's morning check-in sheet. Changes made later in the system (rescues, turn 2s, trailer swaps) may not show here.</p>
@@ -124,7 +125,8 @@ function rcDouble(name,M){M=M||rcLoadMap();const L=M[name]||[];if(!L.some(x=>x.c
   const bad=L.filter(a=>L.some(b=>b!==a&&b.rid!==a.rid&&b.turn===a.turn&&(a.cover||b.cover)));if(!bad.length)return null;return [...new Set(bad.map(x=>x.label))]}
 function rcDoubleTag(name,M){const d=rcDouble(name,M);return d?` <span class="tag bad" title="Use Change on one of these routes to fix who ran it">Double routed: ${esc(d.join(' + '))}</span>`:''}
 /* Routing "Check" column: called out and nobody entered as covering; or double routed by a cover */
-function rcCheck(x){let h=rcDoubleTag(x.name);if(!RC_OUT.includes(x.att))return h;const ids=x.routes.map(r=>r.id).filter(Boolean);if(!ids.length)return h;
+function ciTag(x){if(!CI.rows){if(!CI.ld&&!PREVIEW){CI.ld=1;ciLoad().then(()=>{if(view.tab==='routes')render()})}return ''}if(!CI_GROUPS.includes((person(x.name)||{}).group))return '';const k=R.date+'|'+CI.rows.length+'|'+RT_GEN;if(CI.mk!==k){CI.mk=k;CI.miss=new Set(ciMissing(R.date).map(y=>y.name))}return CI.miss.has(x.name)?' <span class="tag bad" title="Routed but nobody checked this driver in">No check-in</span>':''}
+function rcCheck(x){let h=rcDoubleTag(x.name)+ciTag(x);if(!RC_OUT.includes(x.att))return h;const ids=x.routes.map(r=>r.id).filter(Boolean);if(!ids.length)return h;
   return h+(ids.every(id=>rcCovered(R.date,id))?' <span class="tag ok">Covered</span>':' <span class="tag bad">Called out, no cover entered</span>')}
 /* Not routed list: someone with no route of their own who is covering one */
 function rcNotRoutedTag(name){const L=(rcLoadMap()[name]||[]).filter(x=>x.cover);return L.length?` <span class="tag ok">Covering ${esc([...new Set(L.map(x=>x.label))].join(' + '))}</span>`+rcDoubleTag(name):''}
