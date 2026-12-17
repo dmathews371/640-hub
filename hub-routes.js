@@ -204,7 +204,7 @@ function rRoutes(){
   const slot=x=>x.relay?'Relays':x.start||'No time',order=['4:00 AM','4:30 AM','5:00 AM','5:30 AM','6:00 AM'];
   const slots={};drivers.forEach(x=>(slots[slot(x)]=slots[slot(x)]||[]).push(x));
   const keys=Object.keys(slots).sort((a,b)=>(a==='Relays')-(b==='Relays')||mins(a)-mins(b));
-  const nBad=drivers.filter(x=>x.flags.some(f=>f[0]==='bad')).length,nWarn=drivers.filter(x=>x.flags.length&&!x.flags.some(f=>f[0]==='bad')).length,nExp=notRouted.filter(x=>x.expected).length;
+  const isBad=x=>x.flags.some(f=>f[0]==='bad')||rcCheck(x).includes('tag bad'),nBad=drivers.filter(isBad).length,nWarn=drivers.filter(x=>x.flags.length&&!isBad(x)).length,nExp=notRouted.filter(x=>x.expected).length;
   const row=x=>`<tr class="${x.flags.some(f=>f[0]==='bad')||rcCheck(x).includes('tag bad')?'rbad':x.flags.length?'rwarn':''}"><td><b>${x.p?`<span class="lnk" data-look="${esc(x.p.name)}">${esc(x.name)}</span>`:esc(x.name)}</b><div class="sub" style="margin:0">${esc(x.p?[x.p.group,x.p.position].join(' · '):'')}</div></td>
     <td>${x.routes.map(r=>`<div>${esc(r.src==='CSV'?shortRoute(r.truck)||r.id:(isRelay(r)?'Relay':'Route'))}${r.src==='CSV'&&r.stops!=null?` <span class="sub" style="margin:0">· ${r.stops} stop${r.stops===1?'':'s'}</span>`:''}${trOn(R.date,r.id)}</div>`).join('')}</td>
     <td>${esc(x.when)}</td><td>${x.att?`<span class="tag ${CODECLS[x.att]||''}">${esc(x.att)}</span>`:'<span class="sub" style="margin:0">—</span>'}</td>
@@ -225,9 +225,9 @@ function rRoutes(){
   <h2 class="slot">Not routed <span>${notRouted.length}${R.res?` · ${nExp} expected on the resource sheet`:''}</span></h2>
   <p class="sub">Active ${esc([...groups].join(' / '))} people with no route. Shuttles, ADL and ProHub are left out.</p>
   <div class="card scroll"><table class="t rt"><thead><tr><th>Name</th><th>Position</th><th>People start</th><th>Attendance</th><th>Resource sheet</th><th>Check</th></tr></thead><tbody>
-  ${notRouted.map(x=>`<tr class="${x.expected?'rbad':''}"><td><b><span class="lnk" data-look="${esc(x.p.name)}">${esc(x.p.name)}</span></b></td><td>${esc(x.p.position)}</td><td>${esc(x.p.start)}</td>
+  ${notRouted.map(x=>`<tr class="${rcDouble(x.p.name)?'rbad':rcNotRoutedTag(x.p.name)?'':x.expected?'rbad':''}"><td><b><span class="lnk" data-look="${esc(x.p.name)}">${esc(x.p.name)}</span></b></td><td>${esc(x.p.position)}</td><td>${esc(x.p.start)}</td>
     <td>${x.att?`<span class="tag ${CODECLS[x.att]||''}">${esc(x.att)}</span>`:'—'}</td><td>${esc(x.res||'—')}</td>
-    <td>${x.expected?'<span class="tag bad">On the resource sheet but not routed</span>':x.att?'<span class="tag off">Accounted for</span>':'<span class="tag off">Not routed</span>'}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Everyone is routed.</td></tr>'}</tbody></table></div>`;
+    <td>${rcNotRoutedTag(x.p.name)||(x.expected?'<span class="tag bad">On the resource sheet but not routed</span>':x.att?'<span class="tag off">Accounted for</span>':'<span class="tag off">Not routed</span>')}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Everyone is routed.</td></tr>'}</tbody></table></div>`;
 }
 async function takeRouteFiles(files){if(!files||!files.length)return;R.busy='Reading files…';render();
   try{await readRouteFiles([...files]);if(!PREVIEW){await shareRoutes();R.res=null;R.resState='';await loadRes()}}catch(e){toast('Could not read: '+e.message)}R.busy='';render()}
