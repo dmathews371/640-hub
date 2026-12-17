@@ -54,11 +54,32 @@ function trRoutesCard(){if(!TR.rows){trLoad().then(()=>{if(view.tab==='routes')r
   const q=TR.q.trim(),hits=q?TR.rows.filter(x=>x.trailer&&x.trailer.includes(q)).sort((a,b)=>pd(b.date)-pd(a.date)).slice(0,40):[];
   const d=rDate(),day=TR.rows.filter(x=>x.date===d),nd=TR.rows.length?TR.rows.map(x=>x.date).sort((a,b)=>pd(b)-pd(a))[0]:'';
   return `<section class="card blk"><h3>Trailers (THD check-in)</h3><p class="sub" style="margin:0 0 8px">From THD's morning check-in sheet. Changes made later in the system (rescues, turn 2s, trailer swaps) may not show here.</p>
-  <div class="bar"><input class="in" id="trQ" placeholder="Who had trailer… (type a number)" value="${esc(TR.q)}" style="max-width:260px"><span class="sub" style="margin:0">${TR.rows.length?`Latest check-in sheet: ${esc(nd)}`:'No check-in sheets read yet.'}</span><span class="spacer" style="flex:1"></span>${mailOn()?`<button class="btn ghost sm" data-tr="pull">${TR.busy?'Checking…':'Check now'}</button>`:''}</div>
+  <div class="bar"><input class="in" id="trQ" placeholder="Who had trailer… (type a number)" value="${esc(TR.q)}" style="max-width:260px"><span class="sub" style="margin:0">${TR.rows.length?`Latest check-in sheet: ${esc(nd)}`:'No check-in sheets read yet.'}</span><span class="spacer" style="flex:1"></span>${mailOn()?`<button class="btn ghost sm" data-tr="pull">${TR.busy?'Checking…':'Check now'}</button>`:''}${mailOn()&&isAdmin()?(TR.bf?`<span class="sub" style="margin:0">${esc(TR.bf)}</span>`:`<button class="btn ghost sm" data-tr="bf" title="Only Dave and Erik see this">Fill in past days</button>`):''}</div>
   ${q?(hits.length?`<table class="t"><thead><tr><th>Date</th><th>Driver</th><th>Route</th><th>Turn</th><th>Trailer</th></tr></thead><tbody>${hits.map(x=>`<tr><td>${esc(x.date)}</td><td>${trName(x)?`<button class="lnk" data-look="${esc(trName(x))}"><b>${esc(trName(x))}</b></button>`:'<span class="sub" style="margin:0">not matched</span>'}</td><td>${esc(x.label||x.rid)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b></td></tr>`).join('')}</tbody></table>`:'<p class="sub" style="margin:0">No matches.</p>')
    :day.length?`<details><summary>${esc(d)}: ${day.filter(x=>x.trailer).length} trailers on ${new Set(day.map(x=>x.rid)).size} routes${day.some(x=>x.note)?` · ${day.filter(x=>x.note).length} cancelled`:''}</summary><table class="t"><thead><tr><th>Driver</th><th>Route</th><th>Turn</th><th>Trailer</th><th>Bird box</th><th>Coffin</th><th></th></tr></thead><tbody>
    ${day.sort((a,b)=>String(trName(a)||a.label).localeCompare(String(trName(b)||b.label))||a.turn-b.turn).map(x=>`<tr><td>${esc(trName(x)||'—')}</td><td>${esc(x.label)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b></td><td>${esc(x.bird)}</td><td>${esc(x.coffin)}</td><td>${x.note?`<span class="tag warn">${esc(x.note)}</span>`:''}</td></tr>`).join('')}</tbody></table></details>`:''}</section>`}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b)return;e.stopPropagation();if(b.dataset.tr==='pull'){trPull(true).then(render);render()}},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(!b||b.dataset.tr==='bf')return;e.stopPropagation();if(b.dataset.tr==='pull'){trPull(true).then(render);render()}},true);
 document.addEventListener('input',e=>{if(e.target.id!=='trQ')return;TR.q=e.target.value;clearTimeout(TR.t);TR.t=setTimeout(()=>{const pos=e.target.selectionStart;render();const i=document.getElementById('trQ');if(i){i.focus();i.setSelectionRange(pos,pos)}},250)});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-lkt],[data-trr]');if(!b)return;e.stopPropagation();
   if(b.dataset.trr!==undefined){const v=b.dataset.trr;TR.rng=v==='all'?'all':+v}else view.lkt=b.dataset.lkt;render()},true);
+/* ---- one-time fill of past days: THD's workbook keeps a tab per day going back months (and last year's tabs too).
+   Route IDs climb about 8,300 a day, so a tab is kept only if its route IDs fit that day of this year. Days already saved are skipped. ---- */
+async function trBackfill(){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;TR.bf='Reading THD\'s workbook…';render();
+  try{await trLoad(true);const r=await mfetch(`${GM}/messages?q=${encodeURIComponent('subject:"DRIVER CHECK IN" newer_than:30d')}&maxResults=5`);if(!r.ok)throw new Error('mail '+r.status);
+    const id=(((await r.json()).messages)||[])[0]?.id;if(!id)throw new Error('no check-in email in the last 30 days');
+    const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),e=await gmAttach(m),f=e&&e.files.find(x=>/\.xlsx$/i.test(x.name));if(!f)throw new Error('no workbook attached');
+    await loadExcelJS();const wb=new ExcelJS.Workbook();await wb.xlsx.load(f.bytes);
+    const tabs=[];wb.worksheets.forEach(ws=>{const x=ws.name.match(/(\d{1,2})\.(\d{1,2})/);if(!/check\s*in/i.test(ws.name)||!x)return;
+      const rows=[];ws.eachRow({includeEmpty:false},rr=>{rows.push(rr.values.slice(1).map(cv))});const out=trParse(rows,'',id);if(!out.length)return;
+      const ids=out.map(o=>+o[1]).sort((a,b)=>a-b);tabs.push({mo:+x[1],d:+x[2],med:ids[ids.length>>1],out})});
+    const today=new Date(+m.internalDate||Date.now());today.setHours(0,0,0,0);
+    const ref=tabs.filter(t=>t.mo===today.getMonth()+1&&t.d===today.getDate()).sort((a,b)=>b.med-a.med)[0]||tabs.sort((a,b)=>b.med-a.med)[0];
+    const best={};tabs.forEach(t=>{let dt=new Date(today.getFullYear(),t.mo-1,t.d);if(dt>today)dt.setFullYear(dt.getFullYear()-1);
+      const back=(today-dt)/864e5,exp=ref.med-back*8300;if(Math.abs(t.med-exp)>Math.max(150000,back*8300*0.35))return;
+      const k=fd(dt);if(!best[k]||t.med>best[k].med)best[k]={...t,date:k}});
+    const have=new Set(TR.rows.map(x=>x.date)),days=Object.values(best).filter(t=>!have.has(t.date)).sort((a,b)=>pd(a.date)-pd(b.date));
+    let rows=[];days.forEach(t=>t.out.forEach(o=>{o[0]=t.date;o[2]=trWho(o[1],o[3]);rows.push(o)}));
+    for(let i=0;i<rows.length;i+=1500){TR.bf=`Saving ${Math.min(i+1500,rows.length)} of ${rows.length} rows…`;render();await appendRows('Trailers!A:K',rows.slice(i,i+1500),{log:false})}
+    await trLoad(true);TR.bf='';toast(days.length?`Filled in ${days.length} past days`:'Past days were already filled in')}
+  catch(e){TR.bf='';toast('Fill in past days: '+e.message)}TR.busy=false;render()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tr="bf"]');if(!b)return;e.stopPropagation();trBackfill()},true);
