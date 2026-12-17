@@ -60,16 +60,16 @@ async function planFromFile(f){if(!f)return;PL.busy='Reading '+f.name+'…';rend
   catch(e){toast('Not loaded: '+e.message)}
   PL.busy='';render()}
 /* admin: pull from the hub Gmail (the Outlook flow forwards THD's email as "640 THD | … Operational Plan …") */
-async function planPull(loud){if(PREVIEW||PL.busy||!gmailOn())return;PL.busy='Checking Gmail…';render();
+async function planPull(loud){if(PREVIEW||PL.busy||!mailOn())return;PL.busy='Checking Gmail…';render();
   try{const q=encodeURIComponent('subject:"640 THD" subject:"FLAT Operational Plan" newer_than:120d');
-    const r=await gfetch(`${GM}/messages?q=${q}&maxResults=20`);if(!r.ok)throw new Error('Gmail said '+r.status);
+    const r=await mfetch(`${GM}/messages?q=${q}&maxResults=20`);if(!r.ok)throw new Error('Gmail said '+r.status);
     const ids=((await r.json()).messages||[]).map(m=>m.id),have=new Set(planList());let added=0;
-    for(const id of ids){const m=await (await gfetch(`${GM}/messages/${id}?format=full`)).json();
+    for(const id of ids){const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();
       const sj=(((m.payload&&m.payload.headers)||[]).find(x=>/^subject$/i.test(x.name))||{}).value||'';const fw=sj.match(/FW\s*(\d{1,2})\s*FLAT/i);
       if(fw&&have.has('FW'+fw[1].padStart(2,'0')))continue;
       let e=await gmAttach(m),file=e&&(e.files.find(z=>/FLAT.*\.xlsb$/i.test(z.name))||e.files.find(z=>/\.xlsb$/i.test(z.name)));
       if(!file){const parts=[];(function walk(p){if(!p)return;if(p.filename&&/\.xlsb$/i.test(p.filename)&&p.body&&p.body.attachmentId)parts.push(p);(p.parts||[]).forEach(walk)})(m.payload);
-        const p=parts.find(x=>/FLAT/i.test(x.filename))||parts[0];if(p){const a=await (await gfetch(`${GM}/messages/${id}/attachments/${p.body.attachmentId}`)).json();file={name:p.filename,bytes:b64u(a.data)}}}
+        const p=parts.find(x=>/FLAT/i.test(x.filename))||parts[0];if(p){const a=await (await mfetch(`${GM}/messages/${id}/attachments/${p.body.attachmentId}`)).json();file={name:p.filename,bytes:b64u(a.data)}}}
       if(!file)continue;const rv=sj.match(/rcvd (\d{4})-(\d{2})-(\d{2})/),got=rv?new Date(+rv[1],rv[2]-1,+rv[3]):new Date(+m.internalDate);
       const rows=await planParse(file.bytes,file.name,got);if(have.has(rows[0].plan))continue;await planSave(rows);have.add(rows[0].plan);added++}
     try{localStorage.setItem('planChecked',String(Date.now()))}catch(e){}
@@ -162,10 +162,10 @@ function planPeople(){const act=S.people.filter(p=>p.status==='Active'),c=(g,re)
 /* --- page --- */
 function rPlan(){
   if(PL.state!=='ok'&&PL.state!=='err'){if(PL.state!=='loading')setTimeout(planLoad,0);return '<h1>Weekly Plan · Dallas 640</h1><p class="sub">Loading the plan…</p>'}
-  if(isAdmin()&&!PREVIEW&&gmailOn()&&!PL.busy&&!PL.tried){PL.tried=true;let last=0;try{last=+localStorage.getItem('planChecked')||0}catch(e){}if(Date.now()-last>6*3600e3)setTimeout(()=>planPull(false),300)}
+  if(isAdmin()&&!PREVIEW&&mailOn()&&!PL.busy&&!PL.tried){PL.tried=true;let last=0;try{last=+localStorage.getItem('planChecked')||0}catch(e){}if(Date.now()-last>6*3600e3)setTimeout(()=>planPull(false),300)}
   const plans=planList();if(!PL.plan||!plans.includes(PL.plan))PL.plan=plans[0]||'';
   const unseen=isAdmin()&&plans[0]&&mySeen()!==plans[0]?mySeen():null;if(isAdmin()&&plans[0]&&PL.plan===plans[0])setTimeout(()=>planMarkSeen(plans[0]),1500);
-  const admin=isAdmin()?`${gmailOn()?`<button class="btn ghost sm" data-pl="pull" ${PL.busy?'disabled':''}>${PL.busy?esc(PL.busy):'Check Gmail now'}</button>`:''}<label class="btn ghost sm" style="cursor:pointer">Load plan file<input type="file" accept=".xlsb,.eml" data-pl="file" hidden></label>`:'';
+  const admin=isAdmin()?`${mailOn()?`<button class="btn ghost sm" data-pl="pull" ${PL.busy?'disabled':''}>${PL.busy?esc(PL.busy):'Check Gmail now'}</button>`:''}<label class="btn ghost sm" style="cursor:pointer">Load plan file<input type="file" accept=".xlsb,.eml" data-pl="file" hidden></label>`:'';
   if(!PL.plan)return `<h1>Weekly Plan · Dallas 640</h1><p class="sub">THD's truck plan for the next 4 weeks.</p><div class="bar">${admin}</div><div class="card empty" style="padding:24px">${PL.err?esc(PL.err):'No plan saved yet. It shows up here after THD\'s Tuesday plan email comes in.'}</div>`;
   const W=planWeeks(PL.plan),r0=planRows(PL.plan)[0]||{},g=PL.g,show=x=>!g||!x||x===g;
   const cur=W.find(w=>pd(w.mon)<=new Date()&&new Date()<new Date(pd(w.mon).getTime()+7*864e5));

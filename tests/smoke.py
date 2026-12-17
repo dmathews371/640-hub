@@ -118,6 +118,20 @@ with sync_playwright() as p:
     ok(r['t'],'to-do: new plan not looked at shows')
     ok(r['t2'],'to-do: shows what changed since the plan you last opened')
     ok(r['t3'],'to-do: plan section clears once you open the latest plan')
+    # hub inbox: answers the hub's Gmail calls from the inbox sheet when Gmail isn't connected
+    r=pg.evaluate(r"""async()=>{const eml='Subject: Dallas: FDC - CSV 12/16/2026\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary="b"\r\n\r\n--b\r\nContent-Type: application/octet-stream; name="a.csv"\r\nContent-Disposition: attachment; filename="a.csv"\r\nContent-Transfer-Encoding: base64\r\n\r\n'+btoa('x,y\n1,2\n')+'\r\n--b--\r\n';
+      const b64=btoa(eml),now=Date.now();const real=window.gfetch;S.cfg=S.cfg||{};S.cfg['hub inbox']='INBOX1';localStorage.removeItem('hubGmail');IB.meta=null;
+      window.gfetch=async u=>{if(/INBOX1\/values\/Inbox!A2/.test(decodeURIComponent(u)))return new Response(JSON.stringify({values:[['m1','640 ROUTES | Dallas: FDC - CSV 12/16/2026',now-3600e3,'routes',2],['m2','640 THD | Something',now-86400e3*5,'thd',1]]}));
+        if(/INBOX1\/values\/Inbox!F2/.test(decodeURIComponent(u)))return new Response(JSON.stringify({values:[[b64.slice(0,40),b64.slice(40)]]}));return real(u)};
+      try{const l=await (await mfetch(GM+'/messages?q='+encodeURIComponent('subject:"640 ROUTES" newer_than:3d')+'&maxResults=20')).json();
+        const m=await (await mfetch(GM+'/messages/m1?format=full')).json();const a=await (await mfetch(GM+'/messages/m1/attachments/eml')).json();
+        const raw=new TextDecoder('latin1').decode(b64u(a.data)),parts=mimeParts(raw,[]);
+        return {ids:l.messages.map(x=>x.id),subj:m.payload.headers[0].value,att:m.payload.parts[0].filename,csv:parts.some(p=>p.name==='a.csv'),on:mailOn()}}
+      finally{window.gfetch=real;delete S.cfg['hub inbox'];IB.meta=null}}""")
+    ok(r['ids']==['m1'],'inbox: message list filters by subject and age')
+    ok(r['subj'].startswith('640 ROUTES') and r['att']=='original.eml','inbox: message looks like the Gmail one')
+    ok(r['csv'] and r['on'],'inbox: attachment comes back whole and readable')
+    pg.evaluate("__t.view.tab='settings';__t.render()");pg.wait_for_timeout(200)
     # text-safe saves
     ok(pg.evaluate("__t.safeV('- left early')")=="'- left early",'note starting with - saved as text')
     ok(pg.evaluate("__t.safeV('+1 214 555 0000')")=="'+1 214 555 0000",'phone starting with + saved as text')
