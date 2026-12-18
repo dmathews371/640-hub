@@ -160,7 +160,10 @@ function planPeople(){const act=S.people.filter(p=>p.status==='Active'),c=(g,re)
   return {route:c('FDC',/^(Driver|ADL - Driver)$/),relay:c('FDC',/^Relay Driver$/),shut:c('FDC',/^Shuttle Driver$/),cover:c('FDC',/^(Floater|Trainee)$/),dfs:c('DFS',/^Driver$/),dfsCover:c('DFS',/^(Floater|Trainee)$/)}}
 
 /* --- page --- */
-function rPlan(){
+function rPlan(){const tabs=`<div class="pstrip" role="tablist"><button role="tab" class="${view.plt!=='h1'?'on':''}" data-plt="">Weekly plan</button><button role="tab" class="${view.plt==='h1'?'on':''}" data-plt="h1">Half-year plan${(h1Data()||{}).label?' · '+esc(h1Data().label):''}</button></div>`;
+  if(view.plt==='h1')return `<h1>Weekly Plan · Dallas 640</h1>`+tabs+rH1();
+  return rPlanWeekly().replace('</h1>','</h1>'+tabs)}
+function rPlanWeekly(){
   if(PL.state!=='ok'&&PL.state!=='err'){if(PL.state!=='loading')setTimeout(planLoad,0);return '<h1>Weekly Plan · Dallas 640</h1><p class="sub">Loading the plan…</p>'}
   if(isAdmin()&&!PREVIEW&&mailOn()&&!PL.busy&&!PL.tried){PL.tried=true;let last=0;try{last=+localStorage.getItem('planChecked')||0}catch(e){}if(Date.now()-last>6*3600e3)setTimeout(()=>planPull(false),300)}
   const plans=planList();if(!PL.plan||!plans.includes(PL.plan))PL.plan=plans[0]||'';
@@ -275,3 +278,62 @@ function planDiff(oldP,newP){const A=planWeeks(oldP),B=planWeeks(newP),out=[];
     if(on.length)out.push({g,bad:true,t:`${fwLabel(b.fw)} ${g} Saturday stores added: ${on.join(', ')}`});if(off.length)out.push({g,t:`${fwLabel(b.fw)} ${g} Saturday stores dropped: ${off.join(', ')}`})})});
   B.filter(b=>!A.some(x=>x.fw===b.fw)).forEach(b=>out.push({t:`${fwLabel(b.fw)} is new in this plan: FDC ${plNum((b.FDC||{}).trucks)||'—'} trucks, DFS ${plNum((b.DFS||{}).trucks)||'—'} trucks`}));
   return out}
+
+/* ===== 1H / 2H plan: THD's half-year FLAT + FDC truck and driver plan for Dallas =====
+   Comes as "1H 2027 THD FLAT + FDC Plans" (name varies) with an .xlsx. THD can resend it; the newest one shows and the one
+   before it is kept so changes can be shown. Saved on Settings row "1H plan" (Dallas rows only). */
+const H1={busy:'',tried:false};
+function h1Data(){try{return JSON.parse((S.cfg&&S.cfg['1h plan'])||'null')}catch(e){return null}}
+async function h1Parse(bytes,label){await loadXLSX();const wb=XLSX.read(bytes,{type:'array'});
+  const grid=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});
+  const take=(sheet,want)=>{if(!sheet)return {};const g=grid(sheet),hi=g.findIndex(r=>r.some(c=>/FSCL_YR_WK/i.test(String(c))));if(hi<0)return {};
+    const h=g[hi].map(c=>String(c).trim().toLowerCase().replace(/\s+/g,' ')),ci=x=>h.findIndex(c=>c===x.toLowerCase()),mk=h.findIndex(c=>c==='market'||c==='contract_mkt'),ca=ci('carrier'),fw=ci('fscl_yr_wk');
+    const out={};g.slice(hi+1).forEach(r=>{if(!/^dallas$/i.test(String(r[mk]).trim())||!/estes/i.test(String(r[ca])))return;const o={};Object.entries(want).forEach(([k,n])=>{const i=ci(n);o[k]=i<0?'':+r[i]||0});out[+r[fw]]=o});return out};
+  const fl=take(wb.SheetNames.find(n=>/flat/i.test(n)),{tot:'total trucks for carrier',t22:'22',t36:'36',t47:'47'});
+  const fd=take(wb.SheetNames.find(n=>/fdc/i.test(n)),{assets:'total sellable assets',trucks:'total trucks',s22:"22'_sellable",s36:"36'_sellable",s47:"47'_sellable",routes:'routes in rp',
+    tlF:'lm truckloads fdc',tlE:'lm truckloads extended',tlI:'lm truckloads intra',lm:'total lm drivers (w/o shuttles)',dF:'lm drivers fdc',dE:'lm drivers extended',dI:'lm drivers intra',shut:'total shuttle drivers',drv:'total drivers (w/ shuttles)'});
+  const fws=[...new Set([...Object.keys(fl),...Object.keys(fd)].map(Number))].sort((a,b)=>a-b);
+  if(!fws.length)throw new Error('No Dallas / Estes rows in that file.');
+  return {label,weeks:fws.map(fw=>({fw,flat:fl[fw]||null,fdc:fd[fw]||null}))}}
+async function h1Save(d,got,from){const old=h1Data();const rec={label:d.label,got,from,weeks:d.weeks,prev:old&&old.weeks?{label:old.label,got:old.got,weeks:old.weeks}:null};
+  if(old&&old.got===got)rec.prev=old.prev||null;await setCfg('1H plan',JSON.stringify(rec));logAdd([['Weekly Plan',d.label+' plan','Loaded',old?old.got:'',got]])}
+const h1Label=s=>{const m=String(s||'').match(/([12])\s*H\s*(\d{4})/i);return m?m[1]+'H '+m[2]:'Half-year'};
+async function h1Pull(loud){if(PREVIEW||H1.busy||!mailOn())return;H1.busy='Checking Gmail…';render();
+  try{const q=encodeURIComponent('subject:"640 THD" {subject:1H subject:2H} subject:plan newer_than:200d');
+    const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${q}&maxResults=5`);if(!r.ok)throw new Error('Gmail said '+r.status);
+    const id=(((await r.json()).messages)||[])[0]?.id,old=h1Data();if(!id){if(loud)toast('No half-year plan in Gmail yet.');return}
+    const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),got=new Date(+m.internalDate).toISOString();
+    if(old&&old.got>=got){if(loud)toast('You have the newest '+old.label+' plan.');return}
+    const sj=(((m.payload&&m.payload.headers)||[]).find(x=>/^subject$/i.test(x.name))||{}).value||'';
+    const e=await gmAttach(m),f=e&&(e.files||[]).find(z=>/\.xlsx$/i.test(z.name));if(!f)throw new Error('no Excel file on the plan email');
+    await h1Save(await h1Parse(f.bytes,h1Label(sj+' '+f.name)),got,f.name);toast(h1Label(sj+' '+f.name)+' plan saved.')}
+  catch(e){toast('Half-year plan: '+e.message)}finally{H1.busy='';try{localStorage.setItem('h1Checked',String(Date.now()))}catch(e){}render()}}
+async function h1FromFile(f){if(!f)return;H1.busy='Reading '+f.name+'…';render();
+  try{let bytes=new Uint8Array(await f.arrayBuffer()),name=f.name,got=new Date(f.lastModified||Date.now()),sj='';
+    if(/\.eml$/i.test(f.name)){const e=emlOpen(lat(bytes)),x=e.files.find(z=>/\.xlsx$/i.test(z.name));if(!x)throw new Error('No Excel file in that email.');bytes=x.bytes;name=x.name;sj=e.subject||'';const d=new Date(e.date);if(!isNaN(d))got=d}
+    await h1Save(await h1Parse(bytes,h1Label(sj+' '+name)),got.toISOString(),name);toast('Half-year plan saved.')}
+  catch(e){toast('Not loaded: '+e.message)}H1.busy='';render()}
+function rH1(){const D=h1Data();
+  if(isAdmin()&&!PREVIEW&&mailOn()&&!H1.busy&&!H1.tried){H1.tried=true;let last=0;try{last=+localStorage.getItem('h1Checked')||0}catch(e){}if(Date.now()-last>6*3600e3)setTimeout(()=>h1Pull(false),300)}
+  const admin=isAdmin()?`${mailOn()?`<button class="btn ghost sm" data-h1="pull" ${H1.busy?'disabled':''}>${H1.busy?esc(H1.busy):'Check Gmail now'}</button>`:''}<label class="btn ghost sm" style="cursor:pointer">Load plan file<input type="file" accept=".xlsx,.eml" data-h1="file" hidden></label>`:'';
+  if(!D)return `<p class="sub">THD's half-year plan: how many trucks and drivers they expect from Dallas each fiscal week.</p><div class="bar">${admin}</div><div class="card empty" style="padding:24px">No half-year plan saved yet. It shows up here when THD's "1H … FLAT + FDC Plans" email comes in.</div>`;
+  const now=fiscalOf().code,P=D.prev?Object.fromEntries(D.prev.weeks.map(w=>[w.fw,w])):null;
+  const cell=(w,i,grp,k,bold)=>{const v=w[grp]?w[grp][k]:'',pw=i?D.weeks[i-1]:null,pv=pw&&pw[grp]?pw[grp][k]:null,was=P&&P[w.fw]&&P[w.fw][grp]?P[w.fw][grp][k]:null;
+    const step=pv!=null&&v!==''&&v!==pv?`<span class="h1d ${v>pv?'up':'dn'}">${v>pv?'▲':'▼'}${Math.abs(v-pv)}</span>`:'';
+    const chg=was!=null&&v!==''&&was!==v?`<div class="h1was">was ${was}</div>`:'';
+    return `<td class="${bold?'h1b':''}${chg?' h1chg':''}">${v===''?'·':v}${step}${chg}</td>`};
+  const first=D.weeks[0],last=D.weeks[D.weeks.length-1],peak=Math.max(...D.weeks.map(w=>w.fdc?w.fdc.drv:0)),peakF=Math.max(...D.weeks.map(w=>w.flat?w.flat.tot:0));
+  const nChg=P?D.weeks.filter(w=>{const p=P[w.fw];return p&&JSON.stringify(p)!==JSON.stringify(w)}).length:0;
+  let q=0;const rows=D.weeks.map((w,i)=>{const f=fiscalWeek(w.fw),qq=Math.min(4,Math.ceil(f.fw/13));const qh=qq!==q?(q=qq,`<tr class="h1q"><td colspan="11">${fyTag(f.fy)} Q${qq}</td></tr>`):'';
+    return qh+`<tr class="${w.fw===now?'h1now':''}"><td><b>FW${f.fw}</b> <span class="sub">${mdShort(f.start)}–${mdShort(f.end)}</span>${w.fw===now?' <span class="tag warn">this week</span>':''}</td>
+      ${cell(w,i,'flat','tot',1)}${cell(w,i,'flat','t22')}${cell(w,i,'flat','t36')}${cell(w,i,'flat','t47')}
+      ${cell(w,i,'fdc','routes',1)}${cell(w,i,'fdc','dF')}${cell(w,i,'fdc','dE')}${cell(w,i,'fdc','dI')}${cell(w,i,'fdc','shut')}${cell(w,i,'fdc','drv',1)}</tr>`}).join('');
+  return `<p class="sub">THD's <b>${esc(D.label)}</b> plan for Dallas: trucks and drivers they expect from us each fiscal week, FW${fiscalWeek(first.fw).fw} to FW${fiscalWeek(last.fw).fw} (${mdShort(fiscalWeek(first.fw).start)}/${String(fiscalWeek(first.fw).start.getFullYear()).slice(-2)} to ${mdShort(fiscalWeek(last.fw).end)}/${String(fiscalWeek(last.fw).end.getFullYear()).slice(-2)}). Received ${esc(new Date(D.got).toLocaleDateString())}. THD can resend it; the newest one shows here.</p>
+  <div class="bar">${admin}</div>
+  <div class="h1kpi"><div><span>DFS flat trucks</span><b>${first.flat?first.flat.tot:'–'} → ${peakF}</b><em>start → peak</em></div><div><span>FDC drivers (with shuttles)</span><b>${first.fdc?first.fdc.drv:'–'} → ${peak}</b><em>start → peak</em></div><div><span>FDC routes in RP</span><b>${first.fdc?first.fdc.routes:'–'} → ${last.fdc?last.fdc.routes:'–'}</b><em>first → last week</em></div>${P?`<div class="${nChg?'warn':''}"><span>Changed since the ${esc(new Date(D.prev.got).toLocaleDateString())} version</span><b>${nChg} week${nChg===1?'':'s'}</b><em>marked "was"</em></div>`:''}</div>
+  <div class="card" style="padding:0;overflow:auto"><table class="t h1t"><thead><tr><th rowspan="2">Fiscal week</th><th colspan="4" class="h1g">DFS (FLAT) trucks</th><th colspan="6" class="h1g">FDC</th></tr>
+  <tr><th>Total</th><th>22'</th><th>36'</th><th>47'</th><th>Routes in RP</th><th>FDC drivers</th><th>Extended</th><th>Intra</th><th>Shuttles</th><th>Total drivers</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="sub" style="margin-top:8px">▲▼ = change from the week before. "was" = what the earlier version of this plan said.</p>`}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-h1],[data-plt]');if(!t||t.tagName==='INPUT')return;
+  if(t.dataset.plt!==undefined){view.plt=t.dataset.plt;render();return}if(t.dataset.h1==='pull')h1Pull(true)});
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.h1==='file'){h1FromFile(t.files&&t.files[0]);t.value=''}});
