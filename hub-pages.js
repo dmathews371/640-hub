@@ -334,7 +334,7 @@ function rLookup(){
     <div class="hp"><div class="k">Points, last ${S.lists.lookback} days</div><div class="big">${pts.toFixed(1)}</div><span class="lv ${esc(lv.level)}">${esc(lv.level)}</span></div>
   </section>
   ${lv.todo&&pts>=1.5?`<div class="todo"><b>Next step:</b> ${esc(lv.todo)}</div>`:''}
-  ${lkTabs(p.name)}${view.lkt==='trl'?trCard(p.name):view.lkt==='mof'?ciLookupCard(p.name):`
+  ${lkTabs(p.name)}${view.lkt==='hist'?histCard(p.name):view.lkt==='trl'?trCard(p.name):view.lkt==='mof'?ciLookupCard(p.name):`
   ${stepsCard(p.name)}
   <div class="grid3">
     <section class="card blk"><h3>Contact</h3><dl>
@@ -358,7 +358,6 @@ function rLookup(){
     ${adm?`<div class="lkadm"><b>Fix records</b> <span class="sub" style="margin:0">Only Dave and Erik see this.</span><span class="spacer"></span><label class="cb"><input type="checkbox" data-act="lkAll" ${view.lkAll?'checked':''}> Show every day</label><input class="in" type="date" id="lkDate" max="${isoOf(todayStr())}" aria-label="Date to fix"><button class="btn ghost sm" data-act="lkAddDay">Open that day</button></div>`:''}
     <div class="scroll" style="max-height:420px"><table class="t sticky"><thead><tr><th>Date</th><th>Code</th><th>Excused</th><th>Points</th><th>Note</th>${adm?'<th></th>':''}</tr></thead><tbody>
       ${(adm&&view.lkAll?mine.filter(a=>pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date)):ex).map(a=>`<tr><td>${esc(a.date)}${isOffDay(a.name,a.date)?' <span class="sub" style="margin:0">day off</span>':''}</td><td><span class="tag ${CODECLS[a.code]||''}">${esc(a.code||'Blank')}</span>${compOn(a.name,a.date).length?' <span class="tag bad">Comp taken</span>':''}</td><td>${a.exc?'Yes':''}</td><td>${a.exc?0:((S.lists.codes[a.code]||{}).pts||0)}</td><td class="nt">${esc(a.note)}</td>${adm?`<td><button class="btn ghost sm" data-wkc="${esc(a.name)}|${esc(a.date)}">Edit</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${adm?6:5}" class="empty">Nothing out of the ordinary this year</td></tr>`}</tbody></table></div></section>
-  <section class="card blk"><h3>Change history${S.log&&!view.logHide?' <button class="btn ghost sm" data-act="hideHist" style="float:right;margin-top:-6px">Hide</button>':''}</h3>${S.log&&!view.logHide?logTable(S.log.filter(x=>x.rec===p.name||x.rec.startsWith(p.name+' (')).slice().reverse().slice(0,100),false):`<p class="sub" style="margin:0 0 8px">Who changed this person's record, attendance codes and issues, and when.</p><button class="btn ghost" data-act="showHist">Show changes</button>`}</section>
   <section class="card blk"><h3>Driver issues and compliance</h3>
     ${adm?`<div class="lkadm"><span class="sub" style="margin:0">Edit or remove a wrong entry, or log a new one.</span><span class="spacer"></span><button class="btn ghost sm" data-act="lkIssue">Log issue or compliance</button></div>`:''}
     <div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Type</th><th>What happened</th><th>Action</th><th>Status</th>${adm?'<th></th>':''}</tr></thead><tbody>

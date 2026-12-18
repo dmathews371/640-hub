@@ -112,23 +112,23 @@ async function rpSend(v,m,subj,copyOnly,mode){if(mode==='draft')return rpDraft(v
 /* Clicking Email marks the units Sent right away (the step people forgot). Undo for a few seconds in case it didn't go out. */
 async function rpAutoSent(L){L=L.filter(x=>x.status==='Open');if(!L.length)return;
   const by=String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
-  try{for(const x of L)await defWrite(x.id,{Q:by,R:at});L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Sent';y.sentBy=by;y.sentAt=at}});render()}
+  try{for(const x of L)await defWrite(x.id,{Q:by,R:at});logAdd(L.map(x=>['Repairs',x.type+' '+x.unit,'Emailed','Open','Sent to '+x.vendor]));L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Sent';y.sentBy=by;y.sentAt=at}});render()}
   catch(e){return toast('Email opened, but not marked sent: '+e.message+'. Use Sent after you send it.',8000)}
   document.querySelectorAll('.toast.rpundo').forEach(t=>t.remove());
   const t=document.createElement('div');t.className='toast rpundo';t.style.cssText='display:flex;gap:10px;align-items:center';
   t.innerHTML=`<span>Marked ${L.length===1?esc(L[0].unit):L.length+' units'} sent. Didn't send it?</span><button class="btn ghost sm" style="background:#fff">Undo</button>`;
   document.body.appendChild(t);const kill=setTimeout(()=>t.remove(),15000);
   t.querySelector('button').onclick=async()=>{clearTimeout(kill);t.remove();
-    try{for(const x of L)await defWrite(x.id,{Q:'',R:''});L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Open';y.sentBy='';y.sentAt=''}});render();toast('Back to “to send”')}
+    try{for(const x of L)await defWrite(x.id,{Q:'',R:''});logAdd(L.map(x=>['Repairs',x.type+' '+x.unit,'Emailed','Sent to '+x.vendor,'Undone (not sent)']));L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Open';y.sentBy='';y.sentAt=''}});render();toast('Back to “to send”')}
     catch(e){toast('Undo failed: '+e.message)}}}
 async function rpMark(vn,id){const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');RP.busy=vn;render();
   const by=String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
-  try{for(const x of L)await defWrite(x.id,{Q:by,R:at});
+  try{for(const x of L)await defWrite(x.id,{Q:by,R:at});logAdd(L.map(x=>['Repairs',x.type+' '+x.unit,'Marked sent','Open','Sent to '+x.vendor]));
     L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Sent';y.sentBy=by;y.sentAt=at}});toast(`Marked ${L.length} sent`)}
   catch(e){toast('Not saved: '+e.message)}RP.busy='';render()}
 async function rpFixed(id,auto){if(!auto&&!rpMgr())return toast('Only managers can mark repairs fixed');const x=(CI.defs||[]).find(y=>y.id===id);if(!x)return;
   const by=auto?'Loves tracker':String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
-  try{await defWrite(id,{K:'Fixed',M:by,N:at});x.status='Fixed';x.closedBy=by;
+  try{await defWrite(id,{K:'Fixed',M:by,N:at});logAdd([['Repairs',x.type+' '+x.unit,'Fixed',x.status,auto?'Fixed (off the Loves tracker)':'Fixed']]);x.status='Fixed';x.closedBy=by;
     /* Loves: a hub "Fixed" also checks the unit off the tracker (the tracker script then archives it) */
     if(!auto&&x.vendor===LOVES&&!PREVIEW){try{const f=await trkFresh(),cc=f.h.findIndex(h=>/^estes (check-?off|review)/i.test(h))+1,hit=f.rows.filter(r=>String(r.o['Unit #']).toUpperCase()===x.unit&&!r.o['Date Returned to Service']);
       if(cc&&hit.length){await trkPut(hit.map(r=>({range:`'Repair Tracker'!${colL(cc)}${r.row}`,values:[['Yes']]})));setTimeout(()=>thdTracker().catch(()=>{}),70000)}}catch(e){toast('Fixed here, but the Loves tracker didn\'t update: '+e.message,8000)}}
@@ -201,6 +201,7 @@ async function rpAddSave(mail){const d=RP.add;if(!d||d.busy)return;d.unit=ciNum(
   const row=[id,'Reported outside check-in',dt,d.type,d.unit,d.sev,String(d.what).trim(),'',by,'','Open','','','',d.prob,ven,'','',d.sev==='Out of service'?(d.tag==='Red tagged'?'Yes':'No'):'',String(d.loc||'').trim()||RP_FDC];
   try{if(ven===LOVES){try{await trkAddUnit(d.unit,d.cat,dt,row[6]+' (reported by '+by+')');row[11]='Added '+dt}catch(e){row[11]='Not added: '+e.message;toast('Loves tracker: '+e.message)}}
     if(!PREVIEW){const ir=await appendRows("'Defects'!A:L",[row.slice(0,12)],{log:false});await write([{range:`'Defects'!O${ir}:T${ir}`,values:[row.slice(14,20)]}],{log:false})}
+    logAdd([['Repairs',d.type+' '+d.unit,'Reported','',[d.prob,d.sev,ven].filter(Boolean).join(' · ')]]);
     (CI.defs=CI.defs||[]).push({id,rec:row[1],date:dt,type:d.type,unit:d.unit,sev:d.sev,what:row[6],by,name:'',status:'Open',loves:row[11],prob:d.prob,vendor:ven,tag:row[18],loc:row[19]});
     RP.add=null;closeDim();toast(d.unit+' saved'+(ven?' for '+(ven===LOVES?'Loves':ven):''));render();
     if(mail&&ven){const b=document.createElement('button');b.dataset.rp='mail';b.dataset.v=ven;b.dataset.id=id;document.body.appendChild(b);b.click();b.remove()}}
@@ -236,7 +237,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rp="tmail"
 /* other vendors that also cover this kind of unit and problem (e.g. Conlan or Southern Tire Mart for tires) */
 function rpAlts(x){if(!x||!x.vendor||x.vendor===LOVES)return [];return vendors().filter(v=>v.name!==x.vendor&&(v.kinds||[]).includes(x.type)&&(!(v.probs||[]).length||v.probs.includes(x.prob))&&!venUnits(v).length).map(v=>v.name)}
 async function rpMove(id,to){if(!rpMgr())return;const x=(CI.defs||[]).find(y=>y.id===id);if(!x||x.vendor===to)return;const was=x.vendor;x.vendor=to;render();
-  try{await defWrite(id,{P:to});toast(`${x.unit} moved to ${to}`)}catch(e){x.vendor=was;toast('Not moved: '+e.message)}render()}
+  try{await defWrite(id,{P:to});logAdd([['Repairs',x.type+' '+x.unit,'Vendor',was,to]]);toast(`${x.unit} moved to ${to}`)}catch(e){x.vendor=was;toast('Not moved: '+e.message)}render()}
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.rpven)rpMove(t.dataset.rpven,t.value)});
 
 /* where the unit is: the FDC, a store from Fleetio, or a typed address (roadside, in the field) */
@@ -244,7 +245,7 @@ function rpLocDL(id,u){const F=(typeof EQ!=='undefined'&&EQ.fleet)||[],f=F.find(
   F.map(x=>String(x.loc||'').replace(/\s+/g,' ').trim()).filter(l=>/^\d{3,4} - /.test(l)&&!/5824/.test(l)).sort((a,b)=>parseInt(a)-parseInt(b)).forEach(l=>set.add('THD store '+l));
   return `<datalist id="${id}">${[...set].map(l=>`<option value="${esc(l)}">`).join('')}<option value="Roadside: ">Type the address or cross streets</option></datalist>`}
 async function rpSetLoc(id,v){const x=(CI.defs||[]).find(y=>y.id===id);v=String(v||'').trim()||RP_FDC;if(!x||x.loc===v)return;const was=x.loc;x.loc=v;
-  try{await defWrite(id,{T:v});toast(`${x.unit}: location saved`)}catch(e){x.loc=was;toast('Not saved: '+e.message)}}
+  try{await defWrite(id,{T:v});logAdd([['Repairs',x.type+' '+x.unit,'Location',was,v]]);toast(`${x.unit}: location saved`)}catch(e){x.loc=was;toast('Not saved: '+e.message)}}
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.rploc)rpSetLoc(t.dataset.rploc,t.value)});
 
 /* write cells on a defect's row only after finding that defect's id on the tab (sorting or deleting rows can't misdirect a write) */

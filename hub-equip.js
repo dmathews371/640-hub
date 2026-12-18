@@ -155,10 +155,10 @@ async function eqStillDown(u,k){const why=prompt(`${u} stays down. Anything to a
   try{const f=await trkFresh(),hit=f.rows.filter(x=>trkKey(x.o)===k),cu=f.h.indexOf('Estes Manager Update')+1;
     if(hit.length===1&&cu){const old=String(hit[0].o['Estes Manager Update']||'').trim(),line=`${d} still down, ${why||'pulled from use'} (${by})`;
       await trkPut([{range:`'Repair Tracker'!${colL(cu)}${hit[0].row}`,values:[[old?old+'\n'+line:line]]}])}
-    await eqFix(u,'going','Still down',why);setTimeout(()=>thdTracker(),1500)}
+    logAdd([['Loves tracker',u,'Still down','',why||'pulled from use']]);await eqFix(u,'going','Still down',why);setTimeout(()=>thdTracker(),1500)}
   catch(e){toast('Not saved: '+e.message)}}
 async function eqFixed(u,k){try{const f=await trkFresh(),hit=f.rows.filter(x=>trkKey(x.o)===k);if(hit.length!==1)throw new Error(hit.length?'that unit is on the tracker twice for the same date, fix it in the sheet':'that unit is no longer on the tracker');
     const cc=f.h.findIndex(x=>/^estes (check-?off|review)/i.test(x))+1;if(!cc)throw new Error('no Estes Check-Off column on the tracker');
-    await trkPut([{range:`'Repair Tracker'!${colL(cc)}${hit[0].row}`,values:[['Yes']]}]);
+    await trkPut([{range:`'Repair Tracker'!${colL(cc)}${hit[0].row}`,values:[['Yes']]}]);logAdd([['Loves tracker',u,'Estes Check-Off','','Yes (It\'s fixed)']]);
     (EQ.fixed=EQ.fixed||{})[k]=1;T.trkArch=T.trkArch||{};T.trkArch[k]=Date.now();await eqFix(u,'going','Fixed');toast(u+' checked off. It moves to the Archive tab within a minute.');setTimeout(()=>thdTracker(),70000)}
   catch(e){toast('Not saved: '+e.message)}}
