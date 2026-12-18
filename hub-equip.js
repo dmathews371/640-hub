@@ -11,7 +11,7 @@ const eqDown=s=>/out of service|major repair/i.test(s);   /* Unseated = no opera
 async function eqLoad(force){if(EQ.busy||(EQ.fleet&&!force))return;EQ.busy=true;
   try{if(!EQ.notes&&!PREVIEW){const [n]=await batchGet(["'Equipment notes'!A2:F"]);EQ.notes=(n||[]).map(r=>({date:String(r[0]||''),unit:String(r[1]||'').trim().toUpperCase(),issue:r[2]||'',action:r[3]||'',note:r[4]||'',by:r[5]||''})).filter(x=>x.unit)}
     if(!mailOn())throw new Error('Gmail isn\'t connected on this hub');
-    const r=await mfetch(`${GM}/messages?q=${encodeURIComponent('subject:"Vehicle Report" newer_than:30d')}&maxResults=5`);if(!r.ok)throw new Error('mail '+r.status);
+    const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${encodeURIComponent('subject:"Vehicle Report" newer_than:30d')}&maxResults=5`);if(!r.ok)throw new Error('mail '+r.status);
     const id=(((await r.json()).messages)||[])[0]?.id;if(!id){EQ.err='none';return}
     const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),e=await gmAttach(m),f=e&&(e.csv||[])[0];if(!f)throw new Error('no CSV on the Fleetio email');
     eqParse(new TextDecoder().decode(f.bytes));

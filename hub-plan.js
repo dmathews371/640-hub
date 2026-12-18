@@ -62,7 +62,7 @@ async function planFromFile(f){if(!f)return;PL.busy='Reading '+f.name+'…';rend
 /* admin: pull from the hub Gmail (the Outlook flow forwards THD's email as "640 THD | … Operational Plan …") */
 async function planPull(loud){if(PREVIEW||PL.busy||!mailOn())return;PL.busy='Checking Gmail…';render();
   try{const q=encodeURIComponent('subject:"640 THD" subject:"FLAT Operational Plan" newer_than:120d');
-    const r=await mfetch(`${GM}/messages?q=${q}&maxResults=20`);if(!r.ok)throw new Error('Gmail said '+r.status);
+    const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${q}&maxResults=20`);if(!r.ok)throw new Error('Gmail said '+r.status);
     const ids=((await r.json()).messages||[]).map(m=>m.id),have=new Set(planList());let added=0;
     for(const id of ids){const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();
       const sj=(((m.payload&&m.payload.headers)||[]).find(x=>/^subject$/i.test(x.name))||{}).value||'';const fw=sj.match(/FW\s*(\d{1,2})\s*FLAT/i);

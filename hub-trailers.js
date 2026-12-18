@@ -25,7 +25,7 @@ async function trRead(bytes,date,mid){await loadExcelJS();const wb=new ExcelJS.W
     const rows=[];ws.eachRow({includeEmpty:false},r=>{rows.push(r.values.slice(1).map(cv))});const out=trParse(rows,date,mid),mx=Math.max(0,...out.map(o=>+o[1]));if(mx>bestId){bestId=mx;best=out}});
   return best}
 async function trPull(loud){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;TR.last=Date.now();
-  try{await trLoad(true);const r=await mfetch(`${GM}/messages?q=${encodeURIComponent('subject:"DRIVER CHECK IN" newer_than:30d')}&maxResults=40`);if(!r.ok)throw new Error('mail '+r.status);
+  try{await trLoad(true);const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${encodeURIComponent('subject:"DRIVER CHECK IN" newer_than:30d')}&maxResults=40`);if(!r.ok)throw new Error('mail '+r.status);
     const ids=((await r.json()).messages||[]).map(m=>m.id),have=new Set(TR.rows.map(x=>x.mid));let added=0;
     for(const id of ids.reverse()){if(have.has(id))continue;
       const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),subj=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name))?.value||'';
@@ -83,7 +83,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-lkt],[data
 /* ---- one-time fill of past days: THD's workbook keeps a tab per day going back months (and last year's tabs too).
    Route IDs climb about 8,300 a day, so a tab is kept only if its route IDs fit that day of this year. Days already saved are skipped. ---- */
 async function trBackfill(){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;TR.bf='Reading THD\'s workbook…';render();
-  try{await trLoad(true);const r=await mfetch(`${GM}/messages?q=${encodeURIComponent('subject:"DRIVER CHECK IN" newer_than:30d')}&maxResults=5`);if(!r.ok)throw new Error('mail '+r.status);
+  try{await trLoad(true);const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${encodeURIComponent('subject:"DRIVER CHECK IN" newer_than:30d')}&maxResults=5`);if(!r.ok)throw new Error('mail '+r.status);
     const id=(((await r.json()).messages)||[])[0]?.id;if(!id)throw new Error('no check-in email in the last 30 days');
     const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),e=await gmAttach(m),f=e&&e.files.find(x=>/\.xlsx$/i.test(x.name));if(!f)throw new Error('no workbook attached');
     await loadExcelJS();const wb=new ExcelJS.Workbook();await wb.xlsx.load(f.bytes);
