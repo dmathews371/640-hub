@@ -63,7 +63,7 @@ const EQ_G={all:'Everyone',FDC:'FDC',DFS:'DFS',ProHub:'ProHub',pool:'FDC pool (n
 const eqGTag=g=>g==='pool'?'':`<button type="button" class="eqg ${g==='DFS'?'dfs':g==='FDC'?'fdc':g==='ProHub'?'ph':''}" data-eqg="${esc(g)}" title="Show only ${esc(g)}">${esc(g==='Other'?'not in People':g)}</button>`;
 const eqKind=t=>({Trailers:'Trailer',Tractors:'Tractor',Moffetts:'Moffett',Pup:'Pup trailer','Box trucks':'Box truck','Straight trucks':'Straight truck',Cars:'Car'})[eqCat(t)]||String(t||'').toLowerCase();
 function eqCount(){if(!EQ.fleet)return 0;try{return eqData().fix}catch(e){return 0}}
-function rEquip(){if(!EQ.fleet&&!EQ.busy&&EQ.err!=='none'&&!EQ.err){eqLoad().then(()=>{if(view.tab==='equip')render()})}
+function rEquip(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI.rl=1;ciLoad(true).finally(()=>{CI.rl=0;if(view.tab==='equip')render()})}if(!EQ.fleet&&!EQ.busy&&EQ.err!=='none'&&!EQ.err){eqLoad().then(()=>{if(view.tab==='equip')render()})}
   if(!T.trk&&!T.trkErr&&!T.trkBusy)thdTracker().catch(()=>{});if(!CI.rows)ciLoad().then(()=>{if(view.tab==='equip')render()});if(!TR.rows)trLoad().then(()=>{if(view.tab==='equip')render()});
   const head=`<h1>Equipment</h1><p class="sub">${EQ.at?`Fleetio report from ${esc(new Date(EQ.at).toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))} · `:''}What Fleetio has assigned to 640 (Turned In left out), checked against THD's check-in sheet and hub check-ins.</p>`;
   if(EQ.busy&&!EQ.fleet)return head+'<div class="card" style="padding:14px">Reading the Fleetio report…</div>';
