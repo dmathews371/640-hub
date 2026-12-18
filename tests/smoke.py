@@ -22,8 +22,8 @@ with sync_playwright() as p:
     pg.route('**/gsi/client',lambda r:r.fulfill(body=''))
     pg.route('**/fonts.googleapis.com/**',lambda r:r.abort())
     pg.goto('file:///tmp/prev.html');pg.wait_for_timeout(1000)
-    for tab in ['att','people','lookup','issues','points','pay','routes','thd','plan','staff','settings']:
-        pg.click(f'[data-tab="{tab}"]');pg.wait_for_timeout(400)
+    for tab in ['att','people','lookup','points','issues','pay','routes','thd','plan','staff','settings']:
+        pg.locator(f'[data-tab="{tab}"]').first.click();pg.wait_for_timeout(400)
         ok(pg.locator('#app h1').count()>0,f'page {tab} renders')
         pg.screenshot(path=f'/tmp/smoke-{tab}.png')
     # staff attendance: Dave and Erik only, own sheet, same points
@@ -90,7 +90,7 @@ with sync_playwright() as p:
       document.querySelector('[data-if="type"]').innerHTML+='<option>Attendance</option>';document.querySelector('[data-if="type"]').value='Attendance';document.querySelector('[data-if="action"]').value='Written';document.querySelector('[data-if="what"]').value='x';
       const n=S.issues.length;await saveIssue(0);const blocked=S.issues.length===n&&/Log it/.test(document.getElementById('iErr').textContent);closeDim();t.setAdmin(true);return blocked}""")
     ok(r,'managers cannot log a step through the plain issue form')
-    pg.click('[data-tab="points"]');pg.wait_for_timeout(300);pg.click('[data-pts="all"]');pg.wait_for_timeout(200);pg.screenshot(path='/tmp/smoke-steps-points.png',full_page=True)
+    pg.evaluate("view.tab='points';render()");pg.wait_for_timeout(300);pg.click('[data-pts="all"]');pg.wait_for_timeout(200);pg.screenshot(path='/tmp/smoke-steps-points.png',full_page=True)
     pg.evaluate("__t.view.who=__t.S.people[4].name;__t.view.tab='lookup';__t.render()");pg.wait_for_timeout(300)
     ok(pg.locator('text=Attendance steps').count()>0,'Driver Lookup shows attendance steps');pg.screenshot(path='/tmp/smoke-steps-lookup.png',full_page=True)
     # to-do popup (Dave and Erik)
