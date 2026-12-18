@@ -161,7 +161,7 @@ function rIncoming(){
   ${list.map(x=>`<tr><td><b>${esc(x.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(x.epos)}</div></td><td>${esc(POSLABEL[x.pos]||x.pos)}</td><td><span class="pill ${esc(x.group)}">${esc(x.group)}</span></td><td>${esc(x.via)}</td><td>${esc(x.loc)}</td><td>${tag(x.status)}${incBack(x)?' <span class="tag warn" title="'+esc(x.dec)+'">Back in process</span>':''}</td><td>${esc(x.start)}</td><td>${esc(x.last)}</td><td style="white-space:nowrap">${act(x)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Nobody here.</td></tr>'}
   </tbody></table></div>
   <p class="sub">Dave or Erik updates this list from Settings → Check hiring emails. The stage is read from the latest replies, so check it before adding.</p>`}
-async function incDecide(row,dec){const x=(S.inc||[]).find(y=>y.row===row);if(!x)return;const by=(me||'').split('@')[0];x.dec=dec;x.by=by;x.when=todayStr();
+async function incDecide(row,dec){const x=(S.inc||[]).find(y=>y.row===row);if(!x)return;const by=(me||'').split('@')[0];logAdd([['Incoming',x.name,'Hiring',x.dec||'',dec]]);x.dec=dec;x.by=by;x.when=todayStr();
   try{if(!PREVIEW)await write([{range:`Incoming!K${row}:M${row}`,values:[[dec,by,x.when]]}])}catch(e){toast('Not saved: '+e.message)}render()}
 let incAdding=0;
 const isDrug=p=>/drug/i.test((p&&p.cont)||''), isCont=p=>!!(p&&p.cont)&&p.status!=='Terminated';

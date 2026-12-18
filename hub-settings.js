@@ -264,7 +264,7 @@ async function shareRoutes(){if(PREVIEW||!R.routes.length)return;R.at=Date.now()
   const row=h&&h.row?h.row:Math.max(1,...Object.values(R.hist).map(x=>x.row||0))+1;
   const newest=!Object.keys(R.hist).some(d=>dnum(d)>dnum(R.date));
   R.hist[R.date]={date:R.date,files:R.files,routes:R.routes,at:R.at,by,row};
-  try{await write([{range:'Routes!A'+row,values:[[js]]}].concat(newest?[{range:'Routes!A1',values:[[js]]}]:[]));if(newest&&!R.pin)saveRoutesLocal()}catch(e){toast('Routes loaded here, but not saved for the team: '+e.message)}}
+  try{await write([{range:'Routes!A'+row,values:[[js]]}].concat(newest?[{range:'Routes!A1',values:[[js]]}]:[]));logAdd([['Routes','Routes '+R.date,h?'Routes updated':'Routes loaded','',R.routes.length+' routes'+(R.files&&R.files.length?' from '+R.files.length+' file'+(R.files.length===1?'':'s'):'')]]);if(newest&&!R.pin)saveRoutesLocal()}catch(e){toast('Routes loaded here, but not saved for the team: '+e.message)}}
 
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(!b)return;e.stopPropagation();view.sg=b.dataset.sg;try{localStorage.setItem('hubSg',view.sg)}catch(x){}render();window.scrollTo(0,0)},true);

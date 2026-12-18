@@ -137,7 +137,7 @@ async function ciSave(){const f=CI.f,err=document.getElementById('ciErr');if(!f|
     /* a different trailer than THD's sheet = a swap, same as Change on Routing */
     const sw=[[f.thd1,f.trailer,'1',old&&old.trailer],[f.thd2,f.trailer2,'2',old&&old.trailer2]].filter(([a,b,,was])=>a&&b&&ciNum(a)!==ciNum(b)&&(!old||ciNum(b)!==ciNum(was)));
     for(const [a,b,t] of sw){try{const turn=f.thd2?t:'Both',rr=[d,f.rid,f.route,turn,f.name,f.name,'',a,ciNum(b),'Other','Different trailer at check-in',by,time];
-      await appendRows("'Route changes'!A:M",[rr],{log:false});RC.ver++;RC.rows.push({row:0,date:d,rid:f.rid,route:f.route,turn,orig:f.name,driver:f.name,typed:false,thd:a,trailer:ciNum(b),why:'Other',note:'Different trailer at check-in',by,at:time})}catch(e){notes.push('Swap not saved: '+e.message)}}
+      await appendRows("'Route changes'!A:M",[rr],{log:false});logAdd([['Route changes',f.name,'Trailer swap at check-in ('+(f.route||f.rid)+')',a,ciNum(b)]]);RC.ver++;RC.rows.push({row:0,date:d,rid:f.rid,route:f.route,turn,orig:f.name,driver:f.name,typed:false,thd:a,trailer:ciNum(b),why:'Other',note:'Different trailer at check-in',by,at:time})}catch(e){notes.push('Swap not saved: '+e.message)}}
     if(f.paper==='Missing'&&!(old&&old.paper==='Missing')){try{const ir=await appendRows("'Driver Issues'!A:B",[[d,f.name]]);await write([{range:`'Driver Issues'!D${ir}:I${ir}`,values:[['Driver issue',`Paperwork not turned in at check-in${f.route?' ('+f.route+')':''}`,'None',by,'Open','']]}]);
       S.issues.push({row:ir,date:d,name:f.name,type:'Driver issue',what:'Paperwork not turned in at check-in',action:'None',mgr:by,open:'Open',closed:'',note:''})}catch(e){notes.push('Driver Issue not saved: '+e.message)}}
     if(old&&old.paper==='Missing'&&f.paper==='Turned in')notes.push('Paperwork now turned in: close the Driver Issue on Driver Issues');
@@ -158,7 +158,7 @@ async function ciImport(){if(CI.imp)return;CI.imp='Reading the old app…';rende
       return [x[0],iso(x[1]),tm(x[2]),x[3]||'',x[4]||'',nm(x[5]),x[6]||'',p?p.group:(x[7]||''),'',x[8]||'',ciNum(x[13]),ciNum(x[14]),'',ciNum(x[15]),ciNum(x[21]),x[10]||'',x[11]||'',defs,'',String(x[22]||'').trim(),'Old app']});
     for(let i=0;i<out.length;i+=200){CI.imp=`Saving ${Math.min(i+200,out.length)} of ${out.length}…`;render();await appendRows("'Check-ins'!A:U",out.slice(i,i+200),{log:false})}
     const od=(j.valueRanges[1].values||[]).filter(x=>x[0]&&x[4]).map(x=>[x[0],x[1]||'',iso(x[2]),x[3]||'',ciNum(x[4]),x[7]||'',x[8]||'',x[9]||'',x[10]||'',x[11]||'',x[13]||'Open','','','']);
-    if(od.length)await appendRows("'Defects'!A:N",od,{log:false});
+    if(od.length)await appendRows("'Defects'!A:N",od,{log:false});logAdd([['Check-ins','Old check-in app','Brought over','',out.length+' check-ins'+(od.length?', '+od.length+' defects':'')]]);
     CI.imp='';await ciLoad(true);toast(`Brought over ${out.length} old check-ins${od.length?' and '+od.length+' defects':''}`)}
   catch(e){CI.imp='';toast('Not brought over: '+e.message)}render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ci],[data-cis],[data-cid]');if(!b)return;e.stopPropagation();const f=CI.f;
