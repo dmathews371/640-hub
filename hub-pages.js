@@ -28,12 +28,12 @@ function navCount(k){try{
   if(k==='issues'){const n=(S.issues||[]).filter(i=>i.open==='Open'&&pOk(i.name)).length;return n?{n,g:1,t:n+' open issues'}:null}
   if(k==='settings'&&isAdmin()){const n=(S.appr||[]).filter(x=>x.status==='Pending').length;return n?{n,t:'Waiting for your approval'}:null}}catch(e){}return null}
 /* pages that share one sidebar item and switch with tabs at the top of the page (old page rights still decide who sees each tab) */
-const PMERGE=[['Drivers',[['people','Roster'],['lookup','Driver file']]],['Discipline',[['points','Points'],['issues','Issues log']]]];
-const PSTRIP=[...PMERGE.map(x=>x[1]),[['equip','Equipment'],['repairs','Repairs']]];   // Repairs also keeps its own sidebar shortcut
+const PMERGE=[['Drivers',[['people','Roster'],['lookup','Driver file']]],['Discipline',[['points','Points'],['issues','Issues log']]],['Equipment',[['equip','Equipment'],['repairs','Repairs']]]];
+const PSTRIP=PMERGE.map(x=>x[1]);
 const PLAST={};
 function navItems(ks){const out=[],seen=new Set();ks.forEach(k=>{const m=PMERGE.find(x=>x[1].some(y=>y[0]===k));
-  if(!m){out.push({k,keys:[k]});return}if(seen.has(m[0]))return;seen.add(m[0]);const keys=m[1].map(y=>y[0]).filter(canTab);
-  out.push({k:keys.includes(view.tab)?view.tab:(PLAST[m[0]]&&keys.includes(PLAST[m[0]])?PLAST[m[0]]:keys[0]),keys,label:m[0]})});return out}
+  if(!m){out.push({k,keys:[k]});return}if(seen.has(m[0]))return;seen.add(m[0]);const keys=m[1].map(y=>y[0]).filter(canTab);if(!keys.length)return;
+  out.push({k:keys.includes(view.tab)?view.tab:(PLAST[m[0]]&&keys.includes(PLAST[m[0]])?PLAST[m[0]]:keys[0]),keys,label:keys.length>1?m[0]:''})});return out}
 function navSum(keys){const cs=keys.map(navCount).filter(Boolean);if(!cs.length)return null;const red=cs.filter(c=>!c.g);const use=red.length?red:cs;return {n:use.reduce((a,c)=>a+c.n,0),g:!red.length,t:use.map(c=>c.t).join(' · ')}}
 function pageStrip(){const st=PSTRIP.find(x=>x.some(y=>y[0]===view.tab));if(!st)return '';const ks=st.filter(y=>canTab(y[0]));if(ks.length<2)return '';
   const m=PMERGE.find(x=>x[1]===st);if(m)PLAST[m[0]]=view.tab;

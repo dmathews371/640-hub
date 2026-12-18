@@ -8,7 +8,7 @@ function b64u(s){const b=atob(String(s).replace(/-/g,'+').replace(/_/g,'/'));con
 let gmPulling=false,gmLast=0;
 async function pullGmail(loud){if(PREVIEW||gmPulling)return;gmPulling=true;R.busy='Checking Gmail for dispatch emails…';render();
   try{const q=encodeURIComponent('subject:"640 ROUTES" newer_than:3d');
-    let r=await mfetch(`${GM}/messages?q=${q}&maxResults=20`);
+    let r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${q}&maxResults=20`);
     if(r.status===403||r.status===401){const t=await r.text();if(/has not been used|disabled/i.test(t))throw new Error('Gmail access isn\'t switched on for the hub yet.');try{localStorage.removeItem('hubGmail')}catch(e){}R.gmState='need';return}
     const ids=((await r.json()).messages||[]).map(m=>m.id);if(!ids.length){if(loud)toast('No dispatch emails in Gmail from the last 3 days.');return}
     const msgs=[];for(const id of ids){const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();
@@ -131,7 +131,7 @@ async function thdPull(loud){if(PREVIEW||T.busy)return;T.busy='Checking Gmail…
   try{Object.assign(T.msgs,thdCache());const H=thdHeads(),q=encodeURIComponent('subject:"640 THD |"');let ids=[],pt='';
     if(!T.store){T.busy='Opening your THD data sheet…';render();await thdStoreLoad(H)}
     const useGm=mailOn(),own=thdOwner();
-    if(useGm)do{const r=await mfetch(`${GM}/messages?q=${q}&maxResults=500${pt?'&pageToken='+pt:''}`);
+    if(useGm)do{const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${q}&maxResults=500${pt?'&pageToken='+pt:''}`);
       if(r.status===403||r.status===401){try{localStorage.removeItem('hubGmail')}catch(e){}T.state='needGmail';return}
       const j=await r.json();ids.push(...(j.messages||[]).map(m=>m.id));pt=j.nextPageToken||''}while(pt&&ids.length<3000);
     if(useGm&&!gmailOn()&&T.store){const have=new Set(ids);Object.keys(T.store).forEach(id=>{if(have.has(id))return;ids.push(id);const x=T.store[id];if(!H[id])H[id]={s:x.subj||'',ts:x.at||0}})}
