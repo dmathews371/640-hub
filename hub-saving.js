@@ -11,7 +11,9 @@ function saveAtt(rowNum){
     try{if(!PREVIEW&&a._o){const sh=attSheet(a),[cv]=await batchGet([`${sh}!A${rowNum}:I${rowNum}`]),c=(cv||[])[0]||[];
         if(normK(c[0])===normK(a.date)&&normK(c[1])===normK(a.name)){const now=snap({code:c[4]||'',min:c[5]??'',exc:b(c[6]),doc:b(c[7]),note:c[8]||''});
           if(JSON.stringify(now)!==JSON.stringify(a._o)){Object.assign(a,now,{_o:now});if(el){el.textContent='!';el.className='c7 st bad'};toast(`${a.name} (${a.date}) was changed since this page loaded. It now shows what's saved. Make your change again if needed.`);render();return}}}
-      a.by=me.split('@')[0]; await write([{range:`${attSheet(a)}!E${rowNum}:J${rowNum}`,values:[[a.code,a.code==='Late'?a.min:'',a.exc,a.doc,a.note,a.by]]}]);a._o=snap(a);
+      /* remember exactly what was written, not what's in the box by the time the write comes back (typing keeps going) */
+      a.by=me.split('@')[0];const sent=snap(a);await write([{range:`${attSheet(a)}!E${rowNum}:J${rowNum}`,values:[[sent.code,sent.code==='Late'?sent.min:'',sent.exc,sent.doc,sent.note,a.by]]}]);a._o=sent;
+      if(JSON.stringify(snap(a))!==JSON.stringify(sent)){done();a._busy=null;return saveAtt(rowNum)}  /* more was typed while saving: save that too */
       if(el){el.textContent='✓';el.className='c7 st ok'}}catch(e){if(el){el.textContent='!';el.className='c7 st bad'};toast('Not saved: '+e.message)}
     finally{done();a._busy=null}
   },500);
