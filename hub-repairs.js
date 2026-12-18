@@ -36,7 +36,7 @@ function rRepairs(){rpLovesSync();
   const tbl=(rows,chk)=>`<div class="scroll"><table class="t"><thead><tr>${chk?'<th></th>':''}<th>Unit</th><th>Problem</th><th>Reported</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   let out=`<div class="cihead">${view.tab==='repairs'?'':'<button class="btn ghost sm" data-rp="back">‹ Check-in</button>'}<h1 style="margin:0;flex:1">${view.tab==='repairs'?'Repairs':'Repairs to send'}</h1><button class="btn red sm" data-rp="add">+ Report a problem</button></div>
   <div class="card spad" style="padding:10px 14px"><span>Estes contact on your emails: <b>${esc(rpPoc()||'none set')}</b></span><p class="sub" style="margin:4px 0 0">${rpPoc()?'Set by Dave or Erik on Settings › Access.':'Dave or Erik can add yours on Settings › Access. Until then your Outlook signature covers it.'}</p></div>
-  <ol class="sub" style="margin:0 0 12px;padding-left:20px;line-height:1.6"><li>Check where each unit is (the box under it). Pick one or type an address.</li><li><b>Email checked</b> for several units, or <b>Email</b> on one row. Outlook opens with To, CC and subject filled in.</li><li>Click in the body and press <b>Ctrl+V</b>. Several units paste as a table, one unit as a card.</li><li>Send it, then tap <b>Mark checked sent</b> or <b>Sent</b> here.</li></ol>`;
+  <ol class="sub" style="margin:0 0 12px;padding-left:20px;line-height:1.6"><li>Check where each unit is (the box under it). Pick one or type an address.</li><li><b>Email checked</b> for several units, or <b>Email</b> on one row. Outlook opens with To, CC and subject filled in.</li><li>Click in the body and press <b>Ctrl+V</b>. Several units paste as a table, one unit as a card.</li><li>Send it. Clicking Email marks the units sent here; tap <b>Undo</b> if you didn't send it. (Used Copy instead? Tap <b>Sent</b> after.)</li></ol>`;
   [...V,venLoves()].forEach(v=>{const open=D.filter(x=>x.vendor===v.name&&x.status==='Open'),sent=D.filter(x=>x.vendor===v.name&&x.status==='Sent');
     out+=`<div class="card spad"><div class="bar" style="margin:0 0 6px"><h2 class="sh" style="margin:0;flex:1">${esc(v.loves?'Loves':v.name)} <span class="tag ${open.length?'bad':'ok'}">${open.length} to send</span></h2>
       ${open.length?`<button class="btn red sm" data-rp="mail" data-v="${esc(v.name)}">Email checked</button><button class="btn ghost sm" data-rp="copy" data-v="${esc(v.name)}">Copy</button><button class="btn ghost sm" data-rp="mail" data-mode="draft" data-v="${esc(v.name)}" title="Downloads a ready draft file that opens in Outlook">Draft file</button><button class="btn ghost sm" data-rp="sent" data-v="${esc(v.name)}">${RP.busy===v.name?'Saving…':'Mark checked sent'}</button>`:''}</div>
@@ -105,10 +105,22 @@ async function rpClip(m){try{if(window.ClipboardItem&&navigator.clipboard&&navig
   try{await navigator.clipboard.writeText(m.text);return 'text'}catch(e){return ''}}
 async function rpSend(v,m,subj,copyOnly,mode){if(mode==='draft')return rpDraft(v,m,subj);
   if(!copyOnly){const got=await rpClip(m);const u=`mailto:${encodeURIComponent(v.to||'').replace(/%2C/gi,',').replace(/%20/g,'').replace(/%40/g,'@')}?${v.cc?'cc='+encodeURIComponent(v.cc).replace(/%40/g,'@')+'&':''}subject=${encodeURIComponent(subj)}${got==='html'?'':'&body='+encodeURIComponent(m.text)}`;
-    location.href=u;toast(got==='html'?'Email opened with To, CC and subject. Click in the body and press Ctrl+V. Send it, then mark it sent here.':'Email opened. Send it, then mark it sent here.',10000);return}const got=copyOnly?await rpClip(m):'';if(copyOnly){toast(got?`Copied${got==='html'?' with the table':''}. To: ${v.to||'(not set)'} · Subject: ${subj}`:'Copy failed, select the text by hand');return}
+    location.href=u;toast(got==='html'?'Email opened with To, CC and subject. Click in the body and press Ctrl+V. Send it. The hub marked it sent.':'Email opened. Send it. The hub marked it sent.',10000);return}const got=copyOnly?await rpClip(m):'';if(copyOnly){toast(got?`Copied${got==='html'?' with the table':''}. To: ${v.to||'(not set)'} · Subject: ${subj}`:'Copy failed, select the text by hand');return}
   const u=`mailto:${encodeURIComponent(v.to||'').replace(/%2C/gi,',').replace(/%20/g,'').replace(/%40/g,'@')}?${v.cc?'cc='+encodeURIComponent(v.cc).replace(/%40/g,'@')+'&':''}subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(m.text)}`;
   if(u.length>1900){await rpClip(m);toast('Too many units to open directly. The email is copied with the table: start a new email and press Ctrl+V.',9000);return}
-  location.href=u;toast('Email opened with everything filled in. Nothing sends until you click Send. Then mark it sent here.',9000)}
+  location.href=u;toast('Email opened with everything filled in. Nothing sends until you click Send. The hub marked it sent.',9000)}
+/* Clicking Email marks the units Sent right away (the step people forgot). Undo for a few seconds in case it didn't go out. */
+async function rpAutoSent(L){L=L.filter(x=>x.status==='Open');if(!L.length)return;
+  const by=String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+  try{for(const x of L)await defWrite(x.id,{Q:by,R:at});L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Sent';y.sentBy=by;y.sentAt=at}});render()}
+  catch(e){return toast('Email opened, but not marked sent: '+e.message+'. Use Sent after you send it.',8000)}
+  document.querySelectorAll('.toast.rpundo').forEach(t=>t.remove());
+  const t=document.createElement('div');t.className='toast rpundo';t.style.cssText='display:flex;gap:10px;align-items:center';
+  t.innerHTML=`<span>Marked ${L.length===1?esc(L[0].unit):L.length+' units'} sent. Didn't send it?</span><button class="btn ghost sm" style="background:#fff">Undo</button>`;
+  document.body.appendChild(t);const kill=setTimeout(()=>t.remove(),15000);
+  t.querySelector('button').onclick=async()=>{clearTimeout(kill);t.remove();
+    try{for(const x of L)await defWrite(x.id,{Q:'',R:''});L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Open';y.sentBy='';y.sentAt=''}});render();toast('Back to “to send”')}
+    catch(e){toast('Undo failed: '+e.message)}}}
 async function rpMark(vn,id){const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');RP.busy=vn;render();
   const by=String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
   try{for(const x of L)await defWrite(x.id,{Q:by,R:at});
@@ -130,7 +142,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rp]');if(!
   else if(a==='mail'||a==='copy'){const v=venByName(vn),id=b.dataset.id;if(!v)return;const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');
     
     const subj=`${v.subject||'Estes 640 Dallas | Repair'}${L.length===1?' | '+L[0].type+' '+(rpSN(L[0].unit,L[0].type)||L[0].unit):' | '+L.length+' units'} | ${todayStr()}`;
-    rpSend(v,rpMail(vn,L.map(rpDefRow)),subj,a==='copy',b.dataset.mode)}
+    rpSend(v,rpMail(vn,L.map(rpDefRow)),subj,a==='copy',b.dataset.mode);if(a==='mail')rpAutoSent(L)}
   else if(a==='sent')rpMark(vn,b.dataset.id);
   else if(a==='addr'||a==='addrcc'){const v=venByName(vn)||{},t=a==='addr'?v.to:v.cc;navigator.clipboard.writeText(t||'').then(()=>toast('Copied: '+t),()=>toast(t))}
   else if(a==='add')rpAddOpen('');else if(a==='addu')rpAddOpen(b.dataset.u||'');
