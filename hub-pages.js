@@ -27,11 +27,22 @@ function navCount(k){try{
   if(k==='equip'&&EQ.fleet){const n=eqCount();return n?{n,t:n+' equipment mismatches to fix'}:null}
   if(k==='issues'){const n=(S.issues||[]).filter(i=>i.open==='Open'&&pOk(i.name)).length;return n?{n,g:1,t:n+' open issues'}:null}
   if(k==='settings'&&isAdmin()){const n=(S.appr||[]).filter(x=>x.status==='Pending').length;return n?{n,t:'Waiting for your approval'}:null}}catch(e){}return null}
+/* pages that share one sidebar item and switch with tabs at the top of the page (old page rights still decide who sees each tab) */
+const PMERGE=[['Drivers',[['people','Roster'],['lookup','Driver file']]],['Discipline',[['points','Points'],['issues','Issues log']]]];
+const PSTRIP=[...PMERGE.map(x=>x[1]),[['equip','Equipment'],['repairs','Repairs']]];   // Repairs also keeps its own sidebar shortcut
+const PLAST={};
+function navItems(ks){const out=[],seen=new Set();ks.forEach(k=>{const m=PMERGE.find(x=>x[1].some(y=>y[0]===k));
+  if(!m){out.push({k,keys:[k]});return}if(seen.has(m[0]))return;seen.add(m[0]);const keys=m[1].map(y=>y[0]).filter(canTab);
+  out.push({k:keys.includes(view.tab)?view.tab:(PLAST[m[0]]&&keys.includes(PLAST[m[0]])?PLAST[m[0]]:keys[0]),keys,label:m[0]})});return out}
+function navSum(keys){const cs=keys.map(navCount).filter(Boolean);if(!cs.length)return null;const red=cs.filter(c=>!c.g);const use=red.length?red:cs;return {n:use.reduce((a,c)=>a+c.n,0),g:!red.length,t:use.map(c=>c.t).join(' · ')}}
+function pageStrip(){const st=PSTRIP.find(x=>x.some(y=>y[0]===view.tab));if(!st)return '';const ks=st.filter(y=>canTab(y[0]));if(ks.length<2)return '';
+  const m=PMERGE.find(x=>x[1]===st);if(m)PLAST[m[0]]=view.tab;
+  return `<div class="pstrip" role="tablist">${ks.map(([k,l])=>{const c=navCount(k);return `<button role="tab" aria-selected="${view.tab===k}" data-tab="${k}" class="${view.tab===k?'on':''}">${esc(l)}${c?` <span class="ct ${c.g?'g':''}">${c.n}</span>`:''}</button>`}).join('')}</div>`}
 function renderTabs(){const lab=Object.fromEntries(TABS),closed=navClosed();
-  document.getElementById('tabs').innerHTML=NAVG.map(([g,ks])=>{ks=ks.filter(canTab);if(!ks.length)return '';const cs=ks.map(navCount),shut=closed.includes(g)&&!ks.includes(view.tab);
+  document.getElementById('tabs').innerHTML=NAVG.map(([g,ks0])=>{const its=navItems(ks0.filter(canTab));if(!its.length)return '';const ks=its.flatMap(x=>x.keys);const cs=its.map(x=>navSum(x.keys)),shut=closed.includes(g)&&!ks.includes(view.tab);
     const red=cs.filter(c=>c&&!c.g).reduce((a,c)=>a+c.n,0),gray=cs.filter(c=>c&&c.g).reduce((a,c)=>a+c.n,0);
     return `<div class="ngrp ${shut?'closed':''}"><button class="ng" data-ng="${g}" aria-expanded="${!shut}"><span>${g.toUpperCase()}${shut&&(red||gray)?`<span class="gs ${red?'':'g'}">${red||gray}</span>`:''}</span><span class="car" aria-hidden="true">▾</span></button>`
-      +ks.map((k,i)=>{const c=cs[i];return `<button data-tab="${k}" class="ni ${view.tab===k?'on':''}">${lab[k]}${c?`<span class="ct ${c.g?'g':''}" title="${esc(c.t)}">${c.n}</span>`:''}</button>`}).join('')+'</div>'}).join('');
+      +its.map((it,i)=>{const c=cs[i];return `<button data-tab="${it.k}" class="ni ${it.keys.includes(view.tab)?'on':''}">${it.label||lab[it.k]}${c?`<span class="ct ${c.g?'g':''}" title="${esc(c.t)}">${c.n}</span>`:''}</button>`}).join('')+'</div>'}).join('');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ng],[data-fopen]');if(!b)return;e.stopPropagation();
   if(b.dataset.ng){const g=b.dataset.ng,c=navClosed(),n=c.includes(g)?c.filter(x=>x!==g):[...c,g];try{localStorage.setItem('navClosed',JSON.stringify(n))}catch(er){}renderTabs();return}
@@ -57,7 +68,11 @@ function render(){
   const f={repairs:rRepairsPage,checkin:rCheckin,equip:rEquip,staff:rStaff,thd:rThd,plan:rPlan,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
   document.body.classList.toggle('thdpres',view.tab==='thd'&&!!T.pres);
   document.getElementById('app').innerHTML=f().replace(/^\s*<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>/,'<div class="phead"><h1>$1</h1><p class="sub">$2</p></div>');
-  fMount();if(view.tab==='settings')document.getElementById('app').insertAdjacentHTML('beforeend',`<p class="sub" style="margin:24px 0 8px;text-align:center">Version ${esc(VERSION.replace('v2026-',''))}</p>`);
+  fMount();
+  {const ps=pageStrip();if(ps){const app=document.getElementById('app'),ph=app.querySelector('.phead'),m=PMERGE.find(x=>x[1].some(y=>y[0]===view.tab));
+    if(ph&&m){const h=ph.querySelector('h1');if(h&&h.firstChild&&h.firstChild.nodeType===3)h.firstChild.nodeValue=m[0]}
+    ph?ph.insertAdjacentHTML('afterend',ps):app.insertAdjacentHTML('afterbegin',ps)}}
+if(view.tab==='settings')document.getElementById('app').insertAdjacentHTML('beforeend',`<p class="sub" style="margin:24px 0 8px;text-align:center">Version ${esc(VERSION.replace('v2026-',''))}</p>`);
 }
 
 const QUICK=['Routed','Late','Call Out','No Call / No Show'];
@@ -259,7 +274,7 @@ function rPeople(){
   ${gChips}${posChips}
   <div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Status</th><th>Group</th><th>Position</th><th>Start</th><th>Hired through</th><th>Hire date</th><th>CDL</th><th>DOT</th><th>Setup</th><th>Needs review</th></tr></thead><tbody>
   ${ps.map(p=>{const s=setup(p),soon=x=>{const d=pd(x);return d&&(d-new Date())/864e5<30};
-    return `<tr class="click" data-person="${p.row}"><td><b>${esc(p.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(p.id)}</div>${contTag(p)?'<div>'+contTag(p)+'</div>':''}</td><td>${esc(p.status)}</td><td><span class="pill ${esc(p.group)}">${esc(p.group)}</span></td><td>${esc(p.position)}</td><td>${esc(p.start)}</td><td>${esc(p.via)}</td><td>${esc(p.hire)}</td>
+    return `<tr class="click" data-person="${p.row}"><td><b>${esc(p.name)}</b> <button class="btn ghost sm" data-look="${esc(p.name)}" title="Open ${esc(p.name)}'s driver file">File</button><div style="font-size:12px;color:var(--mute)">${esc(p.id)}</div>${contTag(p)?'<div>'+contTag(p)+'</div>':''}</td><td>${esc(p.status)}</td><td><span class="pill ${esc(p.group)}">${esc(p.group)}</span></td><td>${esc(p.position)}</td><td>${esc(p.start)}</td><td>${esc(p.via)}</td><td>${esc(p.hire)}</td>
     <td style="${soon(p.cdl)?'color:var(--red);font-weight:600':''}">${esc(p.cdl)}</td><td style="${soon(p.dot)?'color:var(--red);font-weight:600':''}">${esc(p.dot)}</td>
     <td><span class="pill" style="${s<setupItems(p).length?'background:var(--yel)':''}">${s} of ${setupItems(p).length}</span></td><td style="font-size:12px;color:#7A5600">${startFlag(p)?`<div style="color:var(--red2);font-weight:600">${esc(startFlag(p))}</div>`:''}${p.review?`${esc(p.review)} <button class="btn ghost sm" data-clearrev="${p.row}" title="Mark reviewed">Clear</button>`:''}</td></tr>`}).join('')}
   </tbody></table></div>`;
