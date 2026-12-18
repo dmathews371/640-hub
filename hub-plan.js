@@ -50,7 +50,7 @@ async function planSave(rows){
   const plan=rows[0].plan,keep=(PL.rows||[]).filter(r=>r.plan!==plan),all=[...rows,...keep];
   const plans=[...new Set(all.map(r=>r.plan))].sort((a,b)=>plNum(b)-plNum(a)).slice(0,26),out=all.filter(r=>plans.includes(r.plan));
   if(!PREVIEW){await api('/values/'+encodeURIComponent(PLAN_RANGE)+':clear',{method:'POST',body:'{}'});
-    await write([{range:`'Weekly Plan'!A2:AF${out.length+1}`,values:out.map(r=>PLAN_COLS.map(k=>r[k]??''))}],{log:false})}
+    await write([{range:`'Weekly Plan'!A2:AF${out.length+1}`,values:out.map(r=>PLAN_COLS.map(k=>r[k]??''))}],{log:false});logAdd([['Weekly Plan','Plan '+plan,'Loaded','',rows.length+' rows']])}
   PL.rows=out;PL.plan=plan;PL.wk=''}
 /* admin: drop the .xlsb or the email */
 async function planFromFile(f){if(!f)return;PL.busy='Reading '+f.name+'…';render();

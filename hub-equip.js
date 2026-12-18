@@ -120,7 +120,7 @@ function eqPanel(u,D){const x=D.by[u],L=[];
 function eqOpenUnit(u){EQ.unit=String(u||'').trim().toUpperCase();view.tab='equip';render()}
 async function eqFix(unit,iss,action,note0){if(!action)return;let note=note0||'';if(action==='Other'){note=prompt('What was done?')||'';if(!note)return}
   const row=[todayStr(),unit,iss,action,note,String(me||'').split('@')[0]];
-  try{if(!PREVIEW)await appendRows("'Equipment notes'!A:F",[row],{log:false});(EQ.notes=EQ.notes||[]).push({date:row[0],unit,issue:iss,action,note,by:row[5]});toast('Saved');render()}catch(e){toast('Not saved: '+e.message)}}
+  try{if(!PREVIEW)await appendRows("'Equipment notes'!A:F",[row],{log:false});logAdd([['Equipment notes',unit,action+(iss?' ('+iss+')':''),'',note]]);(EQ.notes=EQ.notes||[]).push({date:row[0],unit,issue:iss,action,note,by:row[5]});toast('Saved');render()}catch(e){toast('Not saved: '+e.message)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-eq],[data-eqcat],[data-eqg],[data-eqsub],[data-equ],[data-eqq],[data-eqtile]');if(!b)return;e.stopPropagation();e.preventDefault();
   const d=b.dataset;
   if(d.eqcat){EQ.cat=d.eqcat;render();return}

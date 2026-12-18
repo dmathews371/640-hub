@@ -132,8 +132,10 @@ function attDue(date){const d=pd(date);if(!d)return 0;const x=new Date(d);x.setD
 function attLocked(date){return !canSkipAppr()&&Date.now()>attDue(date)}
 function pendFor(type,key){return (S.appr||[]).find(x=>x.status==='Pending'&&x.type===type&&x.key===key)}
 async function askAppr(type,key,from,to){const mine=(S.appr||[]).find(x=>x.status==='Pending'&&x.type===type&&x.key===key&&x.by===me),when=new Date().toLocaleString('en-US');
-  if(mine){mine.to=to;mine.at=when;if(!PREVIEW)await write([{range:`Approvals!E${mine.row}:G${mine.row}`,values:[[JSON.stringify(to),me,when]]}],{log:false});return mine}
+  const apTxt=v=>v&&typeof v==='object'?[v.code,v.note,v.name,v.start,v.date,(v.steps||[]).join(', ')].filter(Boolean).join(' · '):String(v||''),apRec=String(key).includes('|')?String(key).split('|').slice(1).join('|')+' ('+String(key).split('|')[0]+')':String(key);
+  if(mine){mine.to=to;mine.at=when;if(!PREVIEW)await write([{range:`Approvals!E${mine.row}:G${mine.row}`,values:[[JSON.stringify(to),me,when]]}],{log:false});logAdd([['Approvals',apRec,'Asked for approval again ('+type+')',apTxt(from),apTxt(to)]]);return mine}
   const x={id:'A-'+Date.now().toString(36),type,key,from,to,by:me,at:when,status:'Pending',dby:'',dat:''};
+  logAdd([['Approvals',apRec,'Asked for approval ('+type+')',apTxt(from),apTxt(to)]]);
   x.row=PREVIEW?Math.max(1,...(S.appr||[]).map(y=>y.row))+1:await appendRows('Approvals!A:J',[[x.id,type,key,JSON.stringify(from),JSON.stringify(to),me,when,'Pending','','']],{log:false});
   (S.appr=S.appr||[]).push(x);return x}
 async function applyAtt(name,date,to,by){let a=S.att.find(x=>x.name===name&&x.date===date);if(!a&&!S.archLoaded&&pd(date)<archCut()){await loadArchive();a=S.att.find(x=>x.name===name&&x.date===date)}
@@ -159,7 +161,7 @@ async function decideAppr(id,ok){const x=(S.appr||[]).find(y=>y.id===id);if(!x||
       else if(x.type==='step'){const t=x.to||{},s=stepState(t.name);if(s.last&&pd(t.date)<pd(s.last.date))throw new Error('a later step is already on record for '+t.name);for(const st of (t.steps||[]))await addStep('drv',t.name,t.date,st,t.what,t.mgr,'Entered after the fact by '+by+', approved by '+String(me).split('@')[0])}
       else if(x.type==='rename'){if(S.people.some(p=>p.name.toLowerCase()===String(x.to.name).toLowerCase()))throw new Error(x.to.name+' is already on People');await renameEverywhere(x.from.name,x.to.name)}}
     const when=new Date().toLocaleString('en-US');x.status=ok?'Approved':'Rejected';x.dby=me;x.dat=when;
-    if(!PREVIEW)await write([{range:`Approvals!H${x.row}:J${x.row}`,values:[[x.status,me,when]]}],{log:false});toast(ok?'Approved and saved':'Rejected');render()}
+    if(!PREVIEW)await write([{range:`Approvals!H${x.row}:J${x.row}`,values:[[x.status,me,when]]}],{log:false});logAdd([['Approvals',String(x.key).split('|').slice(1).join('|')||x.key,x.status+' ('+x.type+')','Asked by '+by,x.status]]);toast(ok?'Approved and saved':'Rejected');render()}
   catch(e){toast('Not done: '+e.message)}}
 function apprText(x){if(x.type==='nostart'){const t=x.to||{};return `Not coming: <b>${esc(t.name)}</b> (start date ${esc(t.start||'')}) · by ${esc(String(x.by).split('@')[0])}${t.note?`<br><span class="sub" style="margin:0">${esc(t.note)}</span>`:''}`}
   if(x.type==='step'){const t=x.to||{};return `Step already done: <b>${esc(t.name)}</b> · <b>${esc((t.steps||[]).join(' + '))}</b> on ${esc(t.date)} by ${esc(t.mgr)}<br><span class="sub" style="margin:0">${esc(t.what||'')}</span>`}
