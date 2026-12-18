@@ -85,24 +85,28 @@ function rpMail(vn,R,follow){const poc=rpPoc(),n=R.length,O=R.filter(r=>r.isOos)
   const text=`Hello,\n\n${intro}\n\n${R.map(r=>[`${kn(r)}: ${r.unit}`,r.sn&&r.sn!==r.unit?`THD serial: ${r.sn}`:'',r.vin?`VIN: ${r.vin}`:'',r.plate?`Plate: ${r.plate}`:'',`Problem: ${r.prob||'Repair'}${r.desc?' - '+r.desc:''}`,r.tire?`Tire size: ${r.tire}`:'',
     r.isOos?`Status: OUT OF SERVICE since ${r.date}${r.tag?' - red tagged: '+r.tag:''}`:`Status: still running (${r.oos.replace(/^No, /,'')})`,locs.length>1?`Location: ${r.loc||RP_FDC}`:'',r.stat?`Last status: ${r.stat}`:''].filter(Boolean).join('\n')).join('\n\n')}${locs.length===1?'\n\nLocation: '+locs[0]:''}${acct?`\n\n${acct.label}: ${acct.acct}${acct.all?'':' (units '+acct.units.map(r=>r.unit).join(', ')+')'}`:''}${poc?'\n\nEstes contact: '+poc:''}`;
   return {html,text}}
-/* the email body: plain letter layout. Section names bold and underlined, labels bold. One font, no white text (Outlook drops it).
-   One unit = label lines; several = one table. Ends with no sign-off: the manager adds their Outlook signature. */
-function rpRich(R,intro,follow,poc,acct){const e=esc,F="font-family:Arial,sans-serif;mso-ascii-font-family:Arial;mso-hansi-font-family:Arial;font-size:11pt;color:#222222";
-  const P=(h,m)=>`<p style="${F};margin:${m||'0'}">${h}</p>`,sec=t=>P(`<b><u>${t}</u></b>`,'16px 0 4px'),L=(k,v)=>v===''||v==null?'':P(`<b>${k}:</b> ${v}`);
-  const kn=r=>/trailer/i.test(r.kind||'')?'Trailer':/tractor/i.test(r.kind||'')?'Tractor':(r.kind||'Unit');
-  const oos=r=>r.isOos?`<b style="color:#C8102E">OUT OF SERVICE</b> since ${e(r.date)}${r.days!==''?' ('+r.days+' day'+(r.days===1?'':'s')+')':''}`:`Still running (${e(r.oos.replace(/^No, /,''))})`;
-  const locs=[...new Set(R.map(r=>r.loc||RP_FDC))],many=locs.length>1;
-  let h=P('Hello,')+P(e(intro),'12px 0 0');
-  if(R.length===1){const r=R[0];
-    h+=sec('Unit')+L(kn(r),'<b>'+e(r.unit)+'</b>')+(r.sn&&r.sn!==r.unit?L('THD serial',e(r.sn)):'')+L('VIN',r.vin?e(r.vin):'Not in Fleetio')+L('Year / make / model',e(r.ymm||''))+L('Plate',e(r.plate||''))+L('Owner',e(r.owner||''));
-    h+=sec('Problem')+L('Issue',e(r.prob||'Repair'))+L('Details',e(r.desc||''))+L('Tire size',e(r.tire||''))+L('Status',oos(r))+(follow?L('Your last status',e(r.stat||'None yet')):L('Red tagged',r.isOos?e(r.tag||'Not recorded'):''))+L('Reported by',e(r.by||''))}
-  else{const tire=R.some(r=>r.tire),th=t=>`<td bgcolor="#EFEFEF" style="background:#EFEFEF;border:1px solid #BBBBBB;padding:6px 8px">${P('<b>'+t+'</b>')}</td>`,td=t=>`<td style="border:1px solid #BBBBBB;padding:6px 8px;vertical-align:top">${P(t)}</td>`;
-    h+=sec('Units')+`<table cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr>${['Unit','THD serial','VIN','Plate','Problem',...(tire?['Tire size']:[]),...(many?['Location']:[]),'Status',follow?'Your last status':'Red tagged'].map(th).join('')}</tr>`+
-      R.map(r=>`<tr>${td('<b>'+e(kn(r)+' '+r.unit)+'</b>')}${td(e(r.sn||''))}${td(e(r.vin||'Not in Fleetio'))}${td(e(r.plate||''))}${td('<b>'+e(r.prob||'Repair')+'</b>'+(r.desc?': '+e(r.desc):''))}${tire?td(e(r.tire||'')):''}${many?td(e(r.loc||RP_FDC)):''}${td(oos(r))}${td(e(follow?(r.stat||'None yet'):(r.isOos?(r.tag||'Not recorded'):'')))}</tr>`).join('')+`</table>`}
-  if(!many)h+=sec('Location')+P(e(locs[0]));
-  if(acct)h+=sec('Billing')+L(e(acct.label),'<b>'+e(acct.acct)+'</b>'+(acct.all?'':' (for '+e(acct.units.map(r=>r.unit).join(', '))+')'));
-  if(poc)h+=sec('Estes contact')+P(e(poc));
-  return h+P('&nbsp;','12px 0 0')}
+/* the formatted email: option A (one table) for several units, option B (a card) for one unit */
+function rpRich(R,intro,follow,poc,acct){const F="font-family:Arial,sans-serif;mso-ascii-font-family:Arial;mso-hansi-font-family:Arial;font-size:11pt;color:#2B2B2B",sp=(t,x)=>`<span style="${F}${x||''}">${t}</span>`,e=esc;
+  const pill=t=>`<span style="${F};font-size:9.5pt;font-weight:bold;color:#C8102E">${t}</span>`;  /* red words, no white text: Outlook drops white text on paste */
+  const mono=t=>`<span style="font-family:Consolas,'Courier New',monospace;font-size:10.5pt;color:#2B2B2B">${e(t)}</span>`;
+  const kindName=r=>/trailer/i.test(r.kind||'')?'Trailer':/tractor/i.test(r.kind||'')?'Tractor':(r.kind||'Unit');
+  const head=`<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr><td bgcolor="#FFB81C" style="background:#FFB81C;padding:12px 16px">${sp('<b>Estes 640 Dallas &nbsp;|&nbsp; '+(follow?'Repair follow-up':'Repair request')+'</b>',';font-size:14pt;font-weight:bold')}<br>${sp(R.length+' unit'+(R.length>1?'s':'')+' &nbsp;&middot;&nbsp; '+e(new Set(R.map(r=>r.loc||RP_FDC)).size>1?'Several locations':(R[0].loc||RP_FDC))+' &nbsp;&middot;&nbsp; '+todayStr(),';font-size:10pt')}</td></tr></table>`;
+  const top=`${head}<p style="${F};margin:14px 0">${sp('Hello,')}<br><br>${sp(e(intro))}</p>`;
+  const bill=acct?`<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:14px"><tr><td style="border-left:4px solid #FFB81C;padding:6px 12px">${sp('<b>Billing</b>',';font-size:10pt;font-weight:bold')}<br>${sp('<b>'+e(acct.label)+':</b> '+e(acct.acct)+(acct.all?'':' (for '+e(acct.units.map(r=>r.unit).join(', '))+')'),';font-size:10.5pt')}</td></tr></table>`:'';
+  const foot=bill+`${poc?`<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:14px"><tr><td style="border-left:4px solid #FFB81C;padding:6px 12px">${sp('<b>Estes contact</b>',';font-size:10pt;font-weight:bold')}<br>${sp(e(poc),';font-size:10pt')}</td></tr></table>`:''}`;  /* no closing line: the manager's own Outlook signature ends the email */
+  const oosCell=r=>r.isOos?`${pill('OUT OF SERVICE')}<br>${sp('Since '+e(r.date)+(r.days!==''?' ('+r.days+' day'+(r.days===1?'':'s')+')':''),';font-size:10pt')}`:sp('Still running, '+e(r.oos.replace(/^No, /,'')),';font-size:10pt');
+  if(R.length>1){
+    const th=t=>`<td bgcolor="#FFE3A3" style="background:#FFE3A3;padding:7px 9px;border:1px solid #D0CCC4;border-bottom:2px solid #FFB81C">${sp('<b>'+t+'</b>',';font-size:9.5pt;font-weight:bold')}</td>`;
+    const td=t=>`<td style="padding:7px 9px;border:1px solid #D0CCC4;vertical-align:top">${t}</td>`;
+    const last=follow?'Your last status':'Red tagged';
+    const many=new Set(R.map(r=>r.loc||RP_FDC)).size>1,tire=R.some(r=>r.tire);
+    return top+`<table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse"><tr>${['THD serial','Full VIN','Unit',...(many?['Location']:[]),'Problem',...(tire?['Tire size']:[]),'Out of service',last].map(th).join('')}</tr>`+
+      R.map(r=>`<tr>${td(sp('<b>'+e(r.sn||r.unit)+'</b>',';font-size:12pt;font-weight:bold')+(r.sn&&r.sn!==r.unit?'<br>'+sp('Estes '+e(r.unit),';font-size:9pt;color:#666666'):''))}${td(r.vin?mono(r.vin):sp('Not in Fleetio',';font-size:10pt;color:#666666'))}${td(sp(e(r.ymm?r.ymm+' '+kindName(r).toLowerCase():kindName(r)),';font-size:10pt')+(r.plate?'<br>'+sp('Plate '+e(r.plate),';font-size:9pt;color:#666666'):'')+(r.owner?'<br>'+sp('Owner '+e(r.owner),';font-size:9pt;color:#666666'):''))}${many?td(sp(e(r.loc||RP_FDC),';font-size:10pt')):''}${td(sp('<b>'+e(r.prob)+'</b>',';font-size:10pt;font-weight:bold')+'<br>'+sp(e(r.desc),';font-size:10pt'))}${tire?td(sp(e(r.tire||''),';font-size:10pt')):''}${td(oosCell(r))}${td(sp(e(follow?(r.stat||'None yet'):(r.tag||'n/a')),';font-size:10pt'))}</tr>`).join('')+`</table>`+foot}
+  const r=R[0],rows=[['Full VIN',r.vin?mono(r.vin):sp('Not in Fleetio',';color:#666666')],['Unit',sp(e([r.ymm?r.ymm+' '+kindName(r).toLowerCase():kindName(r),r.plate?'plate '+r.plate:'',r.sn!==r.unit?'Estes unit '+r.unit:''].filter(Boolean).join('  ·  ')))],
+    ...(r.owner?[['Owner',sp(e(r.owner))]]:[]),['Problem',sp('<b>'+e(r.prob)+'</b>: '+e(r.desc))],...(r.tire?[['Tire size',sp('<b>'+e(r.tire)+'</b>')]]:[]),['Out of service',r.isOos?sp('Since '+e(r.date)+(r.days!==''?' ('+r.days+' day'+(r.days===1?'':'s')+')':'')):sp('No, still running ('+e(r.oos.replace(/^No, /,''))+')')],
+    ...(follow?[['Your last status',sp(e(r.stat||'None yet'))]]:[['Red tagged',sp(e(r.tag||'n/a'))]]),['Location',sp(e(r.loc||RP_FDC))],...(r.by?[['Reported by',sp(e(r.by))]]:[])];
+  return top+`<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #D0CCC4"><tr><td colspan="2" bgcolor="#FFE3A3" style="background:#FFE3A3;padding:9px 12px;border-bottom:2px solid #FFB81C">${sp('<b>'+kindName(r)+' &nbsp;'+e(r.sn||r.unit)+'</b>',';font-size:13pt;font-weight:bold')} &nbsp;${sp('THD serial (last 6 of VIN)',';font-size:9.5pt;color:#555555')}${r.isOos?' &nbsp;'+pill('OUT OF SERVICE'):''}</td></tr>`+
+    rows.map(([k,v])=>`<tr><td width="130" bgcolor="#F7F5F0" style="background:#F7F5F0;padding:6px 12px;border-top:1px solid #EEEAE2">${sp(k,';font-size:9.5pt;color:#666666')}</td><td style="padding:6px 12px;border-top:1px solid #EEEAE2">${v}</td></tr>`).join('')+`</table>`+foot}
 /* a draft email file: opens in Outlook as a new, unsent email with To, CC, subject and the formatted body */
 function rpDraft(v,m,subj){const b64=str=>btoa(unescape(encodeURIComponent(str))).replace(/.{76}/g,'$&\r\n');
   const html=`<html><head><meta charset="utf-8"></head><body>${m.html}</body></html>`;
