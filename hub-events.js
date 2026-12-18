@@ -72,6 +72,11 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-jump]');if(!a)return;e.preventDefault();const el=document.getElementById(a.dataset.jump);el&&el.scrollIntoView({behavior:'smooth',block:'start'})},true);
 document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('fdd'))view.fdo=d.open?d.dataset.fdk:(view.fdo===d.dataset.fdk?'':view.fdo)},true);
+document.addEventListener('change',e=>{const t=e.target;if(t.closest&&t.closest('.arow')&&t.dataset.f==='note'){const a=S.att.find(x=>x.row===+t.closest('.arow').dataset.row);if(!a)return;a.note=t.value;saveAtt(a.row);if(a.code==='Terminated')termFromAtt(a)}});
+/* Dragging to highlight text and letting go outside a window used to count as a click outside and close it. Ignore those. */
+let __downT=null;
+document.addEventListener('mousedown',e=>{__downT=e.target},true);
+document.addEventListener('click',e=>{const d=__downT;__downT=null;if(d&&d!==e.target&&e.target.contains&&e.target.contains(d)&&d.closest&&d.closest('input,textarea,select,[contenteditable],.drawer,.modal')){e.stopImmediatePropagation();e.preventDefault()}},true);
 document.addEventListener('change',e=>{
   const t=e.target, row=t.closest('.arow');
   if(t.dataset.fvv!==undefined||t.dataset.fpv!==undefined){const k=t.dataset.fvv!==undefined?'fv':'fp',v=t.dataset.fvv??t.dataset.fpv;view[k]=t.checked?[...view[k],v]:view[k].filter(x=>x!==v);if(k==='fv')view.fp=view.fp.filter(x=>x);view.fdo=k==='fv'?'v':'p';saveF();render();return}
@@ -88,7 +93,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.closest('.arow')&&t.dataset.f==='note'){const a=S.att.find(x=>x.row===+t.closest('.arow').dataset.row);a.note=t.value;saveAtt(a.row);if(a.code==='Terminated'){clearTimeout(window.__termT);window.__termT=setTimeout(()=>termFromAtt(a),1200)}}
+  if(t.closest('.arow')&&t.dataset.f==='note'){const a=S.att.find(x=>x.row===+t.closest('.arow').dataset.row);if(a)a.note=t.value}  /* saved on change (done typing), not every key */
   if(t.id==='logQ'){view.logq=t.value;const pos=t.selectionStart;render();const n=document.getElementById('logQ');n.focus();n.setSelectionRange(pos,pos);return}
   if(['attQ','pQ','iQ'].includes(t.id)){view.q=t.value;const pos=t.selectionStart;render();const n=document.getElementById(t.id);n.focus();n.setSelectionRange(pos,pos)}
 });
