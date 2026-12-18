@@ -3,12 +3,14 @@
 const LG={page:'',who:'',rng:'7',q:'',n:100,from:'',to:''};      // Settings › Change log
 const LH={page:'',rng:'7',n:50};                                   // Driver Lookup › History
 function logWhen(x){const d=new Date(String(x.when||'').replace(',',''));return isNaN(d)?null:d}
-function logPage(s){s=String(s||'');if(/^Attendance/.test(s))return 'Attendance';if(s==='Driver Issues')return 'Driver issues';if(s==='Check-ins')return 'Check-in';
-  if(s==='Repairs'||s==='Loves tracker')return 'Repairs';if(/^(Settings|Hub access|Lists)$/.test(s))return 'Settings';if(s==='Staff'||s==='Issues')return 'Staff';return s}
+/* every hub page that saves changes, in sidebar order, and the log sheets each one writes */
+const LG_PAGES=[['Attendance',/^Attendance/],['Check-in',/^Check-ins$/],['Routing',/^Route(s| changes)$/],['Weekly Plan',/^Weekly Plan$/],['People',/^People$/],['Driver Issues',/^Driver Issues$/],
+  ['Equipment (Loves tracker)',/^Loves tracker$/],['Repairs',/^Repairs$/],['THD FDC Call',/^THD Notes$/],['Staff Attendance',/^(Staff|Issues)$/],['Settings',/^(Settings|Hub access|Lists)$/]];
+function logPage(s){s=String(s||'');const m=LG_PAGES.find(([,re])=>re.test(s));return m?m[0]:s}
 function logWho(w){return String(w||'').split('@')[0]}
 /* managers see the day-to-day; Dave and Erik see everything */
 function logMgrOk(x){if(isAdmin())return true;
-  if(['Settings','Staff'].includes(logPage(x.sheet))||/approval|pay/i.test(x.sheet))return false;
+  if(['Settings','Staff Attendance'].includes(logPage(x.sheet))||/approval|pay/i.test(x.sheet))return false;
   if(x.sheet==='Driver Issues'&&x.was&&!x.now)return false;                 // removed issues
   if(/override|escalat/i.test(String(x.was)+' '+String(x.now)))return false;
   return true}
@@ -38,8 +40,8 @@ function logCard(){
   const L=base.filter(x=>!LG.page||logPage(x.sheet)===LG.page).slice().reverse(),shown=L.slice(0,LG.n);
   const who=[...new Set(S.log.map(x=>logWho(x.who)).filter(Boolean))].sort();
   return `<div class="card spad"><div class="bar" style="margin:0 0 8px"><h2 class="sh" style="margin:0;flex:1">Change log</h2><button class="btn ghost sm" data-lg="reload">↻ Refresh</button></div>
-  <p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Click a driver or unit to see all of its history.</p>
-  <div class="lgf"><select class="in" data-lg="page"><option value="">All pages (${base.length})</option>${Object.keys(cnt).sort().map(p=>`<option value="${esc(p)}" ${LG.page===p?'selected':''}>${esc(p)} (${cnt[p]})</option>`).join('')}</select>
+  <p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Click a driver or unit to see all of its history. Driver Lookup, Points and Weekly Pay save into Attendance and Driver Issues, so their changes show under those.</p>
+  <div class="lgf"><select class="in" data-lg="page"><option value="">All pages (${base.length})</option>${[...LG_PAGES.map(x=>x[0]).filter(p=>isAdmin()||!['Settings','Staff Attendance'].includes(p)),...Object.keys(cnt).filter(p=>!LG_PAGES.some(x=>x[0]===p))].map(p=>`<option value="${esc(p)}" ${LG.page===p?'selected':''}>${esc(p)} (${cnt[p]||0})</option>`).join('')}</select>
     <select class="in" data-lg="who"><option value="">Anyone</option>${who.map(w=>`<option ${LG.who===w?'selected':''}>${esc(w)}</option>`).join('')}</select>
     ${logRngCtl(LG,'lg')}
     <input class="in" type="search" id="lgQ" placeholder="Driver, unit or word" value="${esc(LG.q)}"></div>
