@@ -299,7 +299,7 @@ async function h1Save(d,got,from){const old=h1Data();const rec={label:d.label,go
   if(old&&old.got===got)rec.prev=old.prev||null;await setCfg('1H plan',JSON.stringify(rec));logAdd([['Weekly Plan',d.label+' plan','Loaded',old?old.got:'',got]])}
 const h1Label=s=>{const m=String(s||'').match(/([12])\s*H\s*(\d{4})/i);return m?m[1]+'H '+m[2]:'Half-year'};
 async function h1Pull(loud){if(PREVIEW||H1.busy||!mailOn())return;H1.busy='Checking Gmail…';render();
-  try{const q=encodeURIComponent('subject:"640 THD" {subject:1H subject:2H} subject:plan newer_than:200d');
+  try{const q=encodeURIComponent('subject:"640 THD" {subject:1H subject:2H} {subject:plan subject:plans} newer_than:200d');
     const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${q}&maxResults=5`);if(!r.ok)throw new Error('Gmail said '+r.status);
     const id=(((await r.json()).messages)||[])[0]?.id,old=h1Data();if(!id){if(loud)toast('No half-year plan in Gmail yet.');return}
     const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),got=new Date(+m.internalDate).toISOString();
