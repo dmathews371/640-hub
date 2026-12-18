@@ -42,7 +42,7 @@ function renderTabs(){const lab=Object.fromEntries(TABS),closed=navClosed();
   document.getElementById('tabs').innerHTML=NAVG.map(([g,ks0])=>{const its=navItems(ks0.filter(canTab));if(!its.length)return '';const ks=its.flatMap(x=>x.keys);const cs=its.map(x=>navSum(x.keys)),shut=closed.includes(g)&&!ks.includes(view.tab);
     const red=cs.filter(c=>c&&!c.g).reduce((a,c)=>a+c.n,0),gray=cs.filter(c=>c&&c.g).reduce((a,c)=>a+c.n,0);
     return `<div class="ngrp ${shut?'closed':''}"><button class="ng" data-ng="${g}" aria-expanded="${!shut}"><span>${g.toUpperCase()}${shut&&(red||gray)?`<span class="gs ${red?'':'g'}">${red||gray}</span>`:''}</span><span class="car" aria-hidden="true">▾</span></button>`
-      +its.map((it,i)=>{const c=cs[i];return `<button data-tab="${it.k}" class="ni ${it.keys.includes(view.tab)?'on':''}">${it.label||lab[it.k]}${c?`<span class="ct ${c.g?'g':''}" title="${esc(c.t)}">${c.n}</span>`:''}</button>`}).join('')+'</div>'}).join('');
+      +its.map((it,i)=>{const c=cs[i];return `<button data-tab="${it.k}" class="ni ${it.keys.includes(view.tab)?'on':''}">${it.label||lab[it.k]}${c?`<span class="ct ${c.g?'g':''}" title="${esc(c.t)}">${c.n}</span>`:''}</button>`}).join('')+'</div>'}).join('');if(typeof fwTagDraw==='function')fwTagDraw();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ng],[data-fopen]');if(!b)return;e.stopPropagation();
   if(b.dataset.ng){const g=b.dataset.ng,c=navClosed(),n=c.includes(g)?c.filter(x=>x!==g):[...c,g];try{localStorage.setItem('navClosed',JSON.stringify(n))}catch(er){}renderTabs();return}
