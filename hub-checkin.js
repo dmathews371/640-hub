@@ -118,19 +118,22 @@ async function ciSave(){const f=CI.f,err=document.getElementById('ciErr');if(!f|
   const mh=ciLastHolder('moffett',ciNum(f.moffett),f.name),notes=[];
   try{const row=[id,d,time,by,me,f.name,f.p?f.p.key:'',f.p?f.p.group:'',f.rid,f.route,ciNum(f.tractor),ciNum(f.trailer),ciNum(f.trailer2),ciNum(f.moffett),ciNum(f.box),f.paper,f.checked,f.def?f.defs.length:0,mh?`${mh.name} ${mh.date}`:'',f.notes,'Hub'];
     const nOld=old?(+old.defects||0):0;
+    const ciSum=r=>[r[9]&&'route '+r[9],r[10]&&'tractor '+r[10],r[11]&&'trailer '+r[11],r[12]&&'trailer 2 '+r[12],r[13]&&'moffett '+r[13],r[14]&&'box '+r[14],r[15]&&'paperwork '+r[15]].filter(Boolean).join(', ');
+    const was0=old?ciSum([0,0,0,0,0,0,0,0,0,old.route,old.tractor,old.trailer,old.trailer2,old.moffett,old.box,old.paper]):'';
     if(old){/* edit: keep who/when it was first checked in, update the rest, stamp the edit */
       row[1]=old.date;row[2]=old.time;row[3]=old.by;row[4]=old.byEm;row[17]=nOld+(f.def?f.defs.length:0);row[18]=old.mofFrom||row[18];row[20]=old.src||'Hub';
       const ed=`${todayStr().replace(/\/\d{4}$/,'')} ${time} by ${by}`;if(!PREVIEW){const r0=await ciRowOf(old.id);
       await write([{range:`'Check-ins'!K${r0}:T${r0}`,values:[row.slice(10,20)]},{range:`'Check-ins'!V${r0}`,values:[[old.edited?old.edited+'; '+ed:ed]]}],{log:false});}
       Object.assign(old,{tractor:row[10],trailer:row[11],trailer2:row[12],moffett:row[13],box:row[14],paper:f.paper,checked:f.checked,defects:String(row[17]),notes:f.notes,edited:old.edited?old.edited+'; '+ed:ed})}
-    else{await appendRows("'Check-ins'!A:U",[row],{log:false});
+    if(old)logAdd([['Check-ins',f.name,'Check-in '+old.date+' edited',was0,ciSum(row)]]);
+    else{await appendRows("'Check-ins'!A:U",[row],{log:false});logAdd([['Check-ins',f.name,'Checked in '+d,'',ciSum(row)]]);
     CI.rows.push({id,date:d,time,by,byEm:me,name:f.name,key:row[6],group:row[7],rid:f.rid,route:f.route,tractor:row[10],trailer:row[11],trailer2:row[12],moffett:row[13],box:row[14],paper:f.paper,checked:f.checked,defects:String(row[17]),mofFrom:row[18],notes:f.notes,src:'Hub'})}
     if(f.def&&f.defs.length){const unitOf=t=>t==='Tractor'?ciNum(f.tractor):t==='Trailer'?ciNum(f.trailer):t==='Moffett'?ciNum(f.moffett):ciNum(f.box||f.tractor);
       const drows=f.defs.map((x,i)=>[id+'-D'+(nOld+i+1),id,d,x.type,unitOf(x.type),x.sev,x.what.trim(),'',by,f.name,'Open','','','',x.prob,venFor(x),'','',x.sev==='Out of service'?(x.tag==='Red tagged'?'Yes':'No'):'',RP_FDC]);
       for(let i=0;i<f.defs.length;i++){const x=f.defs[i];if(venFor(x)===LOVES&&drows[i][4]){
         try{await trkAddUnit(drows[i][4],x.cat,d,x.what.trim()+' (check-in)');drows[i][11]='Added '+d}catch(e){drows[i][11]='Not added: '+e.message;notes.push('Loves tracker: '+e.message)}}}
       /* defects go in without touching the managers-only close-out columns (M:N) */
-      for(const r of drows){const ir=await appendRows("'Defects'!A:L",[r.slice(0,12)],{log:false});await write([{range:`'Defects'!O${ir}:T${ir}`,values:[r.slice(14,20)]}],{log:false})}drows.forEach((r,i)=>CI.defs.push({id:r[0],rec:id,date:d,type:r[3],unit:r[4],sev:r[5],what:r[6],by,name:f.name,status:'Open',loves:r[11],prob:r[14],vendor:r[15],tag:r[18],loc:r[19]}))}
+      for(const r of drows){const ir=await appendRows("'Defects'!A:L",[r.slice(0,12)],{log:false});await write([{range:`'Defects'!O${ir}:T${ir}`,values:[r.slice(14,20)]}],{log:false})}logAdd(drows.map(r=>['Repairs',r[3]+' '+r[4],'Reported at check-in','',[r[14],r[5],r[15]].filter(Boolean).join(' · ')+' ('+f.name+')']));drows.forEach((r,i)=>CI.defs.push({id:r[0],rec:id,date:d,type:r[3],unit:r[4],sev:r[5],what:r[6],by,name:f.name,status:'Open',loves:r[11],prob:r[14],vendor:r[15],tag:r[18],loc:r[19]}))}
     /* a different trailer than THD's sheet = a swap, same as Change on Routing */
     const sw=[[f.thd1,f.trailer,'1',old&&old.trailer],[f.thd2,f.trailer2,'2',old&&old.trailer2]].filter(([a,b,,was])=>a&&b&&ciNum(a)!==ciNum(b)&&(!old||ciNum(b)!==ciNum(was)));
     for(const [a,b,t] of sw){try{const turn=f.thd2?t:'Both',rr=[d,f.rid,f.route,turn,f.name,f.name,'',a,ciNum(b),'Other','Different trailer at check-in',by,time];

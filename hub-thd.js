@@ -480,7 +480,7 @@ async function trkEditSave(){const st=T.teq,err=document.getElementById('teErr')
     if(cu&&upd!==hit[0].o['Estes Manager Update'])data.push({range:`'Repair Tracker'!${colL(cu)}${row}`,values:[[upd]]});
     if(co&&cc)data.push({range:`'Repair Tracker'!${colL(cc)}${row}`,values:[[co]]});
     if(!data.length)throw new Error('nothing changed');
-    await trkPut(data);if(co){T.trkArch=T.trkArch||{};T.trkArch[st.k]=Date.now()}
+    await trkPut(data);logAdd([...(co?[['Loves tracker',hit[0].o['Unit #'],'Estes Check-Off','',co]]:[]),...(data.length>(co?1:0)?[['Loves tracker',hit[0].o['Unit #'],'Estes Manager Update',hit[0].o['Estes Manager Update']||'',upd]]:[])]);if(co){T.trkArch=T.trkArch||{};T.trkArch[st.k]=Date.now()}
     const o=T.trk.find(x=>trkKey(x)===st.k);if(o)o['Estes Manager Update']=upd;
     closeDim();toast(co?'Saved. Archiving shortly':'Saved to the tracker');render();setTimeout(()=>thdTracker(),co?70000:1500)}
   catch(e){if(err)err.textContent='Not saved: '+e.message}}
@@ -505,6 +505,7 @@ async function trkAddUnit(u,cat,dTxt,why){const f=await trkFresh();if(f.rows.som
   const blank=f.rows.find(x=>!x.o['Unit #']&&!x.o['Repair Category']&&!x.o['Reason / Complaint']&&!x.o['Date Down']);if(!blank)throw new Error('no empty row left on the tracker');
   const c=n=>f.h.indexOf(n)+1,cu=c('Unit #'),cc=c('Repair Category'),cr=c('Reason / Complaint'),cd=c('Date Down');if(!cu||!cc||!cd)throw new Error('the tracker columns have moved');
   await trkPut([{range:`'Repair Tracker'!${colL(cu)}${blank.row}`,values:[[u]]},{range:`'Repair Tracker'!${colL(cc)}${blank.row}`,values:[[cat]]},...(cr?[{range:`'Repair Tracker'!${colL(cr)}${blank.row}`,values:[[why]]}]:[]),{range:`'Repair Tracker'!${colL(cd)}${blank.row}`,values:[[dTxt]]}]);
+  logAdd([['Loves tracker',u,'Added to tracker','',[cat,dTxt,why].filter(Boolean).join(' · ')]]);
   if(T.trk)T.trk=null,thdTracker().catch(()=>{})}
 async function trkAddSave(){const err=document.getElementById('taErr'),v=id=>((document.getElementById(id)||{}).value||'').trim();
   const u=v('taU'),cat=v('taC'),dd=v('taD'),why=v('taR');
