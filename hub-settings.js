@@ -191,10 +191,14 @@ function resWeek(res){res=res||R.res;
     return {...o,tab:tb?tb[0]:'',group:tb?tabGroup(tb[0]):'',start:tm?tm[0]:''}})}
 const resName=n=>{const m=String(n).match(/^\s*([^,]+),\s*(.+)$/);return m?(m[2]+' '+m[1]).replace(/\s+/g,' ').trim():String(n).trim()};
 function keptHas(p,key){return String(p.keep||'').split(';').map(s=>s.trim()).includes(key)}
+function staffNames(){const out=[];try{Object.values(JSON.parse((S.cfg&&S.cfg['manager names'])||'{}')).forEach(n=>out.push(String(n).replace(/\s*\(.*\)$/,'')))}catch(e){}
+  try{JSON.parse((S.cfg&&S.cfg['email groups'])||'[]').filter(g=>/640 (managers|admin)/i.test(g.name)).forEach(g=>g.people.forEach(p=>{if(!/inbox|list|dispatch|management|fdc 640/i.test(p.n))out.push(p.n)}))}catch(e){}
+  if(typeof ST!=='undefined')(ST.staff||[]).forEach(x=>out.push(x.name));return [...new Set(out.filter(Boolean))]}
 function syncBuild(res){
   const items=[],seen=new Set(),wk=resWeek(res);
   wk.forEach(r=>{
     const c=S.people.filter(p=>nameMatch(p.name,r.name)),p=c.find(x=>x.status==='Active')||c[0];
+    if(!p&&staffNames().some(n=>nameMatch(n,r.name)))return;/* managers and clerks filling in a seat aren't drivers */
     if(!p){if(r.work)items.push({kind:'add',name:resName(r.name),what:'On the resource sheet, not on People',ppl:'Not on People',res:`${r.group}${r.start?', '+r.start:''} (${r.tab} tab)`,r});return}
     seen.add(p.row);
     const add=(f,what,ppl,res,key,val)=>{if(keptHas(p,key))return;const sc=schedFor(p,f,val);

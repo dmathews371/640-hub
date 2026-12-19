@@ -125,7 +125,7 @@ function rAtt(){
         <select class="in more ${a.code&&!QUICK.includes(a.code)?'on '+(CODECLS[a.code]||''):''}" data-f="code" aria-label="Code for ${esc(a.name)}">${(QUICK.includes(a.code)?opts:opts.replace(`value="${a.code}"`,`value="${a.code}" selected`)).replace('>Pick a code<','>More…<')}</select></div>
       <div class="c4">${a.code==='Late'?`<input class="in" data-f="min" inputmode="numeric" placeholder="min late" value="${esc(a.min)}" style="width:84px" aria-label="Minutes late">`:''}</div>
       <div class="c5 ck">${OUTC.includes(a.code)||a.exc||a.doc?`<label><input type="checkbox" data-f="exc" ${a.exc?'checked':''}>Excused</label><label><input type="checkbox" data-f="doc" ${a.doc?'checked':''}>Dr note</label>`:''}</div>
-      <div class="c6"><input class="in" data-f="note" placeholder="Note" value="${esc(a.note)}" style="width:100%" aria-label="Note"><div class="by">${a.by?'By '+esc(a.by):''}${a.code||a.note||a.min||a.exc||a.doc?` <button class="btn ghost sm" data-act="clrAtt" title="Wipe the code, minutes, excused, Dr note and note">Clear</button>`:''}</div></div>
+      <div class="c6"><input class="in" data-f="note" placeholder="Note" value="${esc(a.note)}" style="width:100%" aria-label="Note"><div class="by">${a.by?'By '+esc(whoName(a.by)):''}${a.code||a.note||a.min||a.exc||a.doc?` <button class="btn ghost sm" data-act="clrAtt" title="Wipe the code, minutes, excused, Dr note and note">Clear</button>`:''}</div></div>
       <div class="c7 st" data-st ${pendFor('att',a.date+'|'+a.name)?'title="Waiting for Dave or Erik to approve"':''}>${pendFor('att',a.date+'|'+a.name)?'⏳':''}</div>
     </div>`};
   let list='';
@@ -349,7 +349,7 @@ function rLookup(){
       <div class="hm"><span class="tag ${stCls}">${esc(p.status||'')}</span>${contTag(p)}<span class="pill ${esc(p.group)}">${esc(p.group||'')}</span><span>${esc(p.position||'')}</span><span>${isNight(p)?'Shuttle · ':''}${esc(p.start||'')}</span><span>${esc(p.via||'')}</span></div></div></div>
     <div class="hp"><div class="k">Points, last ${S.lists.lookback} days</div><div class="big">${pts.toFixed(1)}</div><span class="lv ${esc(lv.level)}">${esc(lv.level)}</span></div>
   </section>
-  ${lv.todo&&pts>=1.5?`<div class="todo"><b>Next step:</b> ${esc(lv.todo)}</div>`:''}
+  ${lv.todo&&pts>=1.5?`<div class="todo"><b>Next step:</b> ${esc(stepTodo(stepState(p.name),lv))}</div>`:''}
   ${lkTabs(p.name)}${view.lkt==='hist'?histCard(p.name):view.lkt==='trl'?trCard(p.name):view.lkt==='mof'?ciLookupCard(p.name):`
   ${stepsCard(p.name)}
   <div class="grid3">
@@ -416,7 +416,7 @@ function rPoints(){
   <div class="summary">${S.lists.levels.slice().reverse().map(l=>{const n=act.filter(x=>levelFor(x.pts).level===l.level).length;return `<div class="stat lvl-${esc(l.level)} ${n?'':'zero'}"><div class="k">${esc(l.level)}${l.from?' ('+l.from+'+)':''}</div><div class="v">${n}</div></div>`}).join('')}</div>
   <div class="bar"><button class="chip ${view.pts!=='all'?'on':''}" data-pts="need">Needs action (Coaching or higher)<span class="n">${act.filter(x=>x.pts>=3).length}</span></button><button class="chip ${view.pts==='due'?'on':''}" data-pts="due">Step due<span class="n">${nDue}</span></button><button class="chip ${view.pts==='behind'?'on':''}" data-pts="behind">Behind<span class="n">${nBeh}</span></button><button class="chip ${view.pts==='all'?'on':''}" data-pts="all">Everyone<span class="n">${act.length}</span></button></div>
   <div class="card scroll tall"><table class="t sticky"><thead><tr><th>Name</th><th>Group</th><th>Points</th><th>Level</th><th>Last step done</th><th>Step due now</th><th>What to do</th><th>Last occurrence</th></tr></thead><tbody>
-  ${show.map(x=>`<tr class="click" data-look="${esc(x.p.name)}"><td><b>${esc(x.p.name)}</b></td><td><span class="pill ${esc(x.p.group)}">${esc(x.p.group)}</span></td><td><b>${x.pts.toFixed(1)}</b></td><td><span class="lv ${esc(x.lv.level)}">${esc(x.lv.level)}</span></td><td>${stepLast(x.st)}</td><td>${stepNow(x.p.name,'drv',x.st)}</td><td>${esc(x.lv.todo)}</td><td>${x.last?fd(x.last):''}</td></tr>`).join('')}</tbody></table></div>`;
+  ${show.map(x=>`<tr class="click" data-look="${esc(x.p.name)}"><td><b>${esc(x.p.name)}</b></td><td><span class="pill ${esc(x.p.group)}">${esc(x.p.group)}</span></td><td><b>${x.pts.toFixed(1)}</b></td><td><span class="lv ${esc(x.lv.level)}">${esc(x.lv.level)}</span></td><td>${stepLast(x.st)}</td><td>${stepNow(x.p.name,'drv',x.st)}</td><td>${esc(stepTodo(x.st,x.lv))}</td><td>${x.last?fd(x.last):''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 const pOk=name=>{const p=person(name);if(!p)return !view.fg&&!view.fv.length&&!view.fp.length;return (!view.fg||p.group===view.fg)&&fvOk(p)&&fpOk(p)};

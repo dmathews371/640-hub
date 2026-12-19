@@ -127,8 +127,8 @@ function routeCheck0(){
       x.att=a&&a.code||''}
     if(R.res){const rs=resFor(p,x.name,R.date);
       if(rs==='none')flags.push(['warn','Not on resource sheet']);
-      else if(rs){x.res=rs.val;const rt=normTime(rs.val);
-        if(!rt)flags.push([/Term|Call|Off|SDO|Sick|Injur/i.test(rs.val)?'bad':'warn',`Resource sheet: ${rs.val||'blank'}`]);
+      else if(rs){const rt=normTime(rs.val);x.res=rt||rs.val;/* an Extra who got a route is fine: that's what extras are for */
+        if(!rt&&!/^extra$/i.test(String(rs.val).trim()))flags.push([/Term|Call|Off|SDO|Sick|Injur/i.test(rs.val)?'bad':'warn',`Resource sheet: ${rs.val||'blank'}`]);
         else if(!x.relay&&mins(rt)!==mins(r0.start))flags.push(['warn',`Resource sheet says ${rt}`])}}
     x.routes.forEach(r=>{if(r.stops===0&&r.src==='CSV')flags.push(['warn',`${shortRoute(r.truck)} has no stops`])});
     x.flags=flags;return x});
@@ -176,10 +176,10 @@ function resView(g){
     else if(rt&&p.start&&mins(rt)!==mins(p.start))flags.push(['warn',`People says ${p.start}`]);
     if(a&&rs&&!rt&&['Routed','Available','Training'].includes(a.code))flags.push(['warn',`${a.code} in Attendance, ${val||'blank'} on resource sheet`]);
     if(a&&a.code&&rt&&['Call Out','No Call / No Show','Sick','Vacation','Terminated'].includes(a.code))flags.push(['bad',`Attendance: ${a.code}`]);
-    rows.push({p,name:p.name,res:rs?(val||'blank'):'Not listed',note:rs?rs.note:'',rt,att:a&&a.code||'',flags})});
+    rows.push({p,name:p.name,res:rs?(normTime(val)||val||'blank'):'Not listed',note:rs?rs.note:'',rt,att:a&&a.code||'',flags})});
   day.filter(x=>!used.has(x)).forEach(x=>{const p=byName(x.name),fl=[];
     if(!p)fl.push(['bad','Not on People']);else if(p.status!=='Active')fl.push([normTime(x.val)?'bad':'warn',`${p.status} on People`]);else fl.push(['warn',`${p.group} on People`]);
-    rows.push({p,name:x.name,res:x.val||'blank',note:x.note,rt:normTime(x.val),att:'',flags:fl})});
+    rows.push({p,name:x.name,res:normTime(x.val)||x.val||'blank',note:x.note,rt:normTime(x.val),att:'',flags:fl})});
   const shown=rows.filter(x=>posOk(x.p));
   const working=shown.filter(x=>x.rt),off=shown.filter(x=>!x.rt);
   const nBad=shown.filter(x=>x.flags.some(f=>f[0]==='bad')).length,nWarn=shown.filter(x=>x.flags.length&&!x.flags.some(f=>f[0]==='bad')).length;
@@ -202,7 +202,7 @@ function rRoutes(){
   const drop=`<label class="drop" id="rDrop"><input type="file" id="rFile" multiple accept=".eml,.csv,.png,.jpg,.jpeg" hidden>
     <b>${R.busy?esc(R.busy):'Drop emails here, or click to choose'}</b><span>.eml files saved from Outlook, the CSV attachments, or screenshots. Add more files for the same day and they're combined.</span></label>`;
   const link=`<div class="bar"><span class="sub" style="margin:0">Resource sheet:</span>${R.res?`<b>${esc(R.res.title)}</b><span class="sub" style="margin:0">picked from the Market Resources folder for ${esc(rDate())}</span>`:R.resState==='needDrive'?`<span class="sub" style="margin:0">The hub needs permission to see the file names in the Market Resources folder. One time only.</span><span class="spacer"></span><button class="btn red" data-act="driveGrant">Allow folder access</button>`:R.resState==='err'?`<span class="tag bad">${esc(R.resMsg)}</span>`:R.routes.length?'<span class="sub" style="margin:0">looking in the folder…</span>':'<span class="sub" style="margin:0">picked automatically once routes are loaded</span>'}</div>`;
-  const gm=`<div class="bar"><span class="sub" style="margin:0">Dispatch emails:</span>${mailOn()?`<span class="sub" style="margin:0">pulled ${gmailOn()?'from Gmail':'from the hub inbox'} automatically${gmLast?' · checked '+new Date(gmLast).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}</span><span class="spacer"></span><button class="btn ghost sm" data-act="gmailPull">Check now</button>`:`<span class="sub" style="margin:0">${R.gmState==='need'?'Gmail permission is needed again.':'Have the hub pull them from Gmail instead of dropping files. Only needed on the account that gets the emails.'}</span><span class="spacer"></span><button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>`}${R.by?`<span class="sub" style="margin:0 0 0 10px">· loaded by ${esc(R.by)}</span>`:''}</div>`;
+  const gm=`<div class="bar"><span class="sub" style="margin:0">Dispatch emails:</span>${mailOn()?`<span class="sub" style="margin:0">pulled ${gmailOn()?'from Gmail':'from the hub inbox'} automatically${gmLast?' · checked '+new Date(gmLast).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}</span><span class="spacer"></span><button class="btn ghost sm" data-act="gmailPull">Check now</button>`:`<span class="sub" style="margin:0">${R.gmState==='need'?'Gmail permission is needed again.':'Have the hub pull them from Gmail instead of dropping files. Only needed on the account that gets the emails.'}</span><span class="spacer"></span><button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>`}${R.by?`<span class="sub" style="margin:0 0 0 10px">· loaded by ${esc(whoName(R.by))}</span>`:''}</div>`;
   if(mailOn()&&!PREVIEW&&!R.pin&&!gmPulling&&Date.now()-gmLast>15*60000){gmLast=Date.now();setTimeout(()=>pullGmail(false),0)}
   if(!PREVIEW&&!R.res&&!R.resState){loadRes().then(render)}
   const trc=trRoutesCard();
