@@ -564,3 +564,5 @@ function rPay(){
 }
 
 
+/* keep scroll place when the page redraws (lists inside keep theirs too) */
+{const _r=render;render=function(){const y=window.scrollY,inner=[...document.querySelectorAll('.axlist,.pkside,.tdbody')].map(e=>[e.className,e.scrollTop]);_r.apply(this,arguments);if(y)window.scrollTo(0,y);inner.forEach(([c,t])=>{const e=document.getElementsByClassName(c.split(' ')[0])[0];if(e&&t)e.scrollTop=t})}}
