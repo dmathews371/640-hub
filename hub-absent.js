@@ -1,7 +1,7 @@
 /* ===== T-191: out of work 3+ days, and the return to work =====
    Employees only (People Source and other contractors don't get T-191s).
    Out days: Call Out, No Call / No Show and Sick that are not ticked Excused, plus FMLA.
-   Scheduled Off and blank days are skipped: they don't count and don't end the run.
+   Scheduled Off and blank days are skipped: they don't count and don't end the run. A workday with no attendance row at all ends it.
    Anything else ends the run: a day worked (Routed, Available, Late, Training...), an excused day, Vacation, Appointment...
    3+ out days in a row = a T-191 is due. The first day worked after that run = the return to work (Section C) is due.
    Each one counts as done once an Issues log entry for the driver mentions T-191 (and "return to work" for Section C),
@@ -14,7 +14,13 @@ const t191Worked=a=>!!(((S.lists&&S.lists.codes)||{})[a.code]||{}).worked;
 function t191Runs(name){
   const rows=S.att.filter(a=>a.name===name&&pd(a.date)).sort((a,b)=>pd(a.date)-pd(b.date)),out=[];let run=[];
   const end=back=>{if(run.length>=3)out.push({days:run,back:back||null});run=[]};
-  rows.forEach(a=>{if(a.code==='Terminated'){end();return}if(T191_SKIP.includes(a.code||''))return;if(t191Out(a))run.push(a);else end(t191Worked(a)?a:null)});end();
+  let prev=null;
+  rows.forEach(a=>{
+    /* a scheduled workday with no attendance row at all breaks the run: we don't know he was out */
+    if(prev&&run.length){const d=new Date(pd(prev));d.setDate(d.getDate()+1);const to=pd(a.date);let n=0;
+      while(d<to&&n<14){if(!isOffDay(name,fd(d))){end();break}d.setDate(d.getDate()+1);n++}if(n>=14)end()}
+    prev=a.date;
+    if(a.code==='Terminated'){end();return}if(T191_SKIP.includes(a.code||''))return;if(t191Out(a))run.push(a);else end(t191Worked(a)?a:null)});end();
   return out}
 const t191Iss=(name,from,re)=>S.issues.some(i=>i.name===name&&/t-?\s?191/i.test(i.what+' '+i.action+' '+(i.note||''))&&(!re||re.test(i.what+' '+(i.note||'')))&&pd(i.date)&&pd(i.date)>=from);
 const t191Done=(name,r)=>t191Iss(name,pd(r.days[0].date));
