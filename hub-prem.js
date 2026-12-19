@@ -12,8 +12,8 @@ async function peAdd(x,name){if(peHas(x.wo))return;const r=await appendRows("'Dr
   const what=peText(x);await write([{range:`'Driver Issues'!D${r}:I${r}`,values:[[PE_TYPE,what,'','','Open','']]}]);
   S.issues.push({row:r,date:x.day,name,type:PE_TYPE,what,action:'',mgr:'',open:'Open',closed:''})}
 async function peScan(force){if(PREVIEW||!isAdmin()||!mailOn()||typeof thdOwner!=='function'||!thdOwner())return;
-  let last=0;try{last=+localStorage.getItem('peLast')||0}catch(e){}if(!force&&Date.now()-last<30*60e3)return;try{localStorage.setItem('peLast',String(Date.now()))}catch(e){}
-  try{const q=encodeURIComponent('subject:"640 THD" subject:"End Of Day Report" newer_than:8d');const j=await (await mfetch(`${GM}/messages?q=${q}&maxResults=50`)).json();
+  let last=0;try{last=+localStorage.getItem('peLast')||0}catch(e){}if(!force&&Date.now()-last<30*60e3)return;
+  try{const q=encodeURIComponent('subject:"640 THD" subject:"End Of Day Report" newer_than:8d');const rr=await mfetch(`${GM}/messages?q=${q}&maxResults=50`);if(!rr.ok)return;const j=await rr.json();
     const seen=new Set(peSeen()),pend=pePend();let added=0;
     for(const {id} of (j.messages||[])){if(seen.has(id))continue;
       const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();const sj=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name));const subj=sj?sj.value:'';
@@ -24,7 +24,7 @@ async function peScan(force){if(PREVIEW||!isAdmin()||!mailOn()||typeof thdOwner!
         const x={wo:r.wo,ord:r.ord,arr:r.arr,win:r.win,rc:r.rc,nt:r.nt,day,ch,drv:r.drv};if(peHas(x.wo)||pend.some(p=>p.wo===x.wo))continue;
         const p=peMatch(r.drv);if(p){await peAdd(x,p.name);added++}else pend.push(x)}
       seen.add(id)}
-    try{localStorage.setItem('peSeen',JSON.stringify([...seen].slice(-300)))}catch(e){}peSetPend(pend.filter(p=>!peHas(p.wo)));
+    try{localStorage.setItem('peLast',String(Date.now()));localStorage.setItem('peSeen',JSON.stringify([...seen].slice(-300)))}catch(e){}peSetPend(pend.filter(p=>!peHas(p.wo)));
     if(added){toast(added+' premium earl'+(added>1?'ies':'y')+' added to Driver Issues');render()}}
   catch(e){console.warn('premium scan',e)}}
 /* pick a driver for an early with no (or an unknown) name */
