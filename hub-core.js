@@ -132,9 +132,13 @@ async function write(data,opt={}){
   if(rs.length){try{const sh=[...new Set(rs.map(d=>parseRange(d.range).sheet))];
     const got=await batchGet([...rs.map(d=>d.range),...sh.map(x=>`'${x}'!${HEADROW[x]||1}:${HEADROW[x]||1}`)]);
     before={vals:got.slice(0,rs.length),heads:Object.fromEntries(sh.map((x,i)=>[x,(got[rs.length+i]||[])[0]||[]]))}}catch(e){before=null}}
-  await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data})});
+  const send=()=>api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data})});
+  /* a tab that has run out of rows gets 500 more, then the save goes again */
+  try{await send()}catch(e){const m=String(e.message).match(/Range \('?(.+?)'?!\w+\d*\) exceeds grid limits/);if(!m)throw e;await growSheet(m[1]);await send()}
   if(before)logChanges(rs,before).catch(()=>{});
 }
+async function growSheet(title,n){const j=await api('?fields=sheets.properties(sheetId,title)');const sh=(j.sheets||[]).find(x=>x.properties.title===title);if(!sh)throw new Error('No tab named '+title);
+  await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:[{appendDimension:{sheetId:sh.properties.sheetId,dimension:'ROWS',length:n||500}}]})})}
 /* ===== Approvals: past days and name changes ===== */
 const jp=v=>{try{return JSON.parse(v||'{}')}catch(e){return {}}};
 const snap=a=>({code:a.code||'',min:a.code==='Late'?String(a.min??''):'',exc:!!a.exc,doc:!!a.doc,note:a.note||''});
