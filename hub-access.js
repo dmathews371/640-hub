@@ -1,7 +1,7 @@
 /* ===== Settings › Access: one list of everyone, click a person to set their pages, manager rights and contact line ===== */
 /* Manager rights live here, in one list. Anything made manager-only later gets a line here and shows on the page. */
 const MGR_RIGHTS=['Mark repairs Fixed on Repairs to send (Loves repairs are also checked off the Loves tracker)','Change which vendor a repair goes to (Send to)','Close repairs on the sheet itself: the Defects tab\'s Closed by and Closed at columns are locked to managers'];
-const ACC_GROUPS=[['Today',['att','checkin','routes','plan']],['Drivers',['people','lookup','issues','points']],['Equipment',['equip']],['THD',['thd']],['Pay',['pay']]];
+const ACC_GROUPS=[['Today',['att','routes','checkin','plan']],['Drivers',['people','lookup','issues','points']],['Equipment',['equip']],['THD',['thd']],['Pay',['pay']]];
 const AX={sel:'',q:'',f:'all',ed:null,busy:false,msg:''};
 const pgLabel=k=>(PAGES.find(p=>p[0]===k)||[k,k])[1];
 function accPeople(){const pa=pageAccess(),adm=admins(),sh=new Map((ACC.list||[]).map(x=>[String(x.emailAddress||'').toLowerCase(),x]));
