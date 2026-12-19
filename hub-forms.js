@@ -24,7 +24,7 @@ function fmInit(){
     return {name:p.name,first:parts[0]||'',last:parts.slice(1).join(' '),suffix:'',id:String(p.empId||'').replace(/\.0+$/,''),loc:p.group||'',position:p.position||'',
       type:/people source/i.test(p.via||'')?'People Source':(p.via||''),status:p.status||'',key:p.name,archived:p.status==='Terminated',hire:fmIso(p.hire),dob:'',cdl:'',domicile:'',phone:String(p.phone||'')}});
   FM.sent=fmKey();
-  fmPost({t:'init',settings:fmSettings(),roster,lastWorked:last,admin:isAdmin()})}
+  fmPost({t:'init',settings:fmSettings(),roster,lastWorked:last,admin:isAdmin(),people:typeof workPeople==='function'?workPeople():[]})}
 function fmOpen(p){view.tab='forms';render();window.scrollTo(0,0);if(FM.ready)fmPost({t:'prefill',...p});else FM.q=p}
 /* calls Dave's Apps Script with the person's hub sign-in; the script checks it against the sheet's sharing */
 async function fmScript(body,again){

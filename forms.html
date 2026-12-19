@@ -60,6 +60,7 @@ body.ps .pcfonly,body.ad .pcfonly,body.ad .notad,body.ps .notps{display:none!imp
 body.ad .adonly{display:block}
 .adonly{display:none}
 details summary{cursor:pointer;font-size:13px;color:var(--ink2);margin:8px 0}
+.pick{display:flex;flex-wrap:wrap;gap:2px 12px;margin:4px 0 2px;font-size:12px}.pick label{display:inline-flex;gap:4px;align-items:center;font-weight:400;margin:0;cursor:pointer}
 .psonly{display:none}
 body.ps .psonly{display:block}
 .banner{background:#fff6e0;border:1px solid var(--gold);border-left:4px solid var(--gold);border-radius:4px;padding:10px 12px;margin-bottom:14px;font-size:13px}
@@ -393,7 +394,7 @@ button.primary{background:var(--gold)!important;border-color:var(--gold)!importa
     </div>
     <div class="card">
       <h2 id="mailTitle">Email to send with it</h2>
-      <label>To</label><input id="mailTo">
+      <label>To</label><input id="mailTo"><div class="pick" data-pickfor="mailTo"></div>
       <label style="margin-top:6px">Cc</label><input id="mailCc">
       <label style="margin-top:6px">Subject</label><input id="mailSubject">
       <pre class="mail" id="mailBody"></pre>
@@ -403,7 +404,7 @@ button.primary{background:var(--gold)!important;border-color:var(--gold)!importa
       </div>
       <div class="psonly" id="psMail2" style="margin-top:12px;border-top:1px solid #ddd;padding-top:10px">
         <h2 style="margin-top:0">Email 2: to People Source</h2>
-        <label>To</label><input id="psMailTo">
+        <label>To</label><input id="psMailTo"><div class="pick" data-pickfor="psMailTo"></div>
         <label style="margin-top:6px">Cc</label><input id="psMailCc">
         <div class="row"><button class="gold" id="btnMailPs">Open email to People Source</button></div>
         <p class="hint" id="psSentNote" style="margin:6px 0 0">Send both emails. Once both are opened, the hub marks his termination paperwork done.</p>
@@ -1214,7 +1215,7 @@ function applyMode() {
   if (m !== mode) {
     $('mailTo').value = ps ? (S.psCorpTo || '') : (ad ? S.adTo : S.mailTo); $('mailCc').value = ps ? (S.psCorpCc || '') : (ad ? S.adCc : S.mailCc);
     $('mailTitle').textContent = ps ? 'Email 1: to corporate' : (ad ? 'Email — Add/Delete' : 'Email to send with it');
-    $('psMailTo').value = S.psTo || ''; $('psMailCc').value = S.psCc || '';
+    $('psMailTo').value = S.psTo || ''; $('psMailCc').value = S.psCc || ''; if (typeof drawPicks === 'function') drawPicks();
     mode = m;
   }
 }
@@ -1580,7 +1581,7 @@ function xApplyMode() {
   $('xAttachHint').textContent = xIsPkg() ? 'Attach all three PDFs before you send. Outlook can\'t attach them automatically.' : 'Attach the PDF before you send. Outlook can\'t attach it automatically.';
   if (mode !== xform) {
     var g = XMAIL[xform];
-    $('mailTo').value = S[g + 'To'] || ''; $('mailCc').value = S[g + 'Cc'] || '';
+    $('mailTo').value = S[g + 'To'] || ''; $('mailCc').value = S[g + 'Cc'] || ''; if (typeof drawPicks === 'function') drawPicks();
     $('mailTitle').textContent = 'Email: ' + XLABEL[xform];
     if (xIsPkg() && !$('aReason').value) $('aReason').value = 'Post-Accident';
     mode = xform;
@@ -1960,6 +1961,23 @@ function t191Prefill(o) {
   var basePick = pick; pick = function (e) { basePick(e); t191Fill(e); };
 })();
 
+/* ---------- pick people for To: tick a name, its work email goes in the To box ---------- */
+var PICK = [];
+function addrs(s) { return String(s || '').split(/[,;]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+function drawPicks() {
+  document.querySelectorAll('.pick').forEach(function (d) {
+    var box = $(d.dataset.pickfor), on = addrs(box.value).map(function (x) { return x.toLowerCase(); });
+    d.innerHTML = PICK.map(function (p) { return '<label><input type="checkbox" data-pe="' + esc(p.e) + '"' + (on.indexOf(p.e.toLowerCase()) >= 0 ? ' checked' : '') + '> ' + esc(p.n) + '</label>'; }).join('');
+  });
+}
+document.addEventListener('change', function (e) {
+  var t = e.target; if (!t.dataset || !t.dataset.pe) return;
+  var box = $(t.closest('.pick').dataset.pickfor), L = addrs(box.value), a = t.dataset.pe;
+  L = L.filter(function (x) { return x.toLowerCase() !== a.toLowerCase(); }); if (t.checked) L.push(a);
+  box.value = L.join(', ');
+});
+document.addEventListener('input', function (e) { if (e.target.id === 'mailTo' || e.target.id === 'psMailTo') drawPicks(); });
+
 /* ---------- hub bridge: roster, settings, blank forms, saving ---------- */
 var NEVER_SAVE = ['ad', 'auth', 't191'];
 var TPL = {}, TPLN = 0, TPLW = {};
@@ -2012,7 +2030,7 @@ window.addEventListener('message', function (ev) {
     S.markets = { '640': Object.assign({ name: 'Dallas', terminal: '', department: '', verified: false }, (m.settings && m.settings.markets && m.settings.markets['640']) || {}) };
     MINE.forEach(function (k) { if (keep[k]) S[k] = keep[k]; });
     HUB.saved = sharedSettings(); HUB.admin = !!m.admin; HUB.ready = true;
-    roster = m.roster || []; lastWorked = m.lastWorked || {};
+    roster = m.roster || []; lastWorked = m.lastWorked || {}; PICK = m.people || []; drawPicks();
     $('btnSettings').classList.toggle('hidden', !HUB.admin);
     $('rosterStatus').textContent = 'from the hub roster (' + roster.filter(function (r) { return !r.archived; }).length + ' active)';
     refreshLists(); $('market').value = '640';
