@@ -20,6 +20,9 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* steps */
   const due=S.people.filter(p=>p.status==='Active'||p.status==='On leave').map(p=>({p,s:stepState(p.name)})).filter(x=>x.s.due.length).sort((a,b)=>b.s.pts-a.s.pts);
   if(due.length)L.push({k:'steps',t:'Write-up steps due',n:due.length,bad:true,go:['pts','due','Open Points'],items:due.map(x=>({b:x.p.name,m:`${x.s.pts.toFixed(1)} pts · ${x.s.due.join(' + ')} due${x.s.behind?' · behind':''}`,go:['who',x.p.name]}))});
+  /* termination paperwork (PCF / Big E Add/Delete / People Source emails) */
+  const tm=termDue();
+  if(tm.length)L.push({k:'term',t:'Termination paperwork not done',n:tm.length,bad:true,go:['tab','forms','Open Forms'],items:tm.map(p=>({b:p.name,m:`${TERM_LBL[termKind(p)]} · terminated ${p.term}`,go:['who',p.name]}))});
   /* T-191: 3 unexcused days out in a row */
   const t9=t191Lists();
   if(t9.due.length)L.push({k:'t191',t:'T-191 due (out 3+ days)',n:t9.due.length,bad:true,go:['tab','forms','Open Forms'],items:t9.due.map(x=>({b:x.p.name,m:t191Txt(x.r),go:['who',x.p.name]}))});

@@ -72,3 +72,35 @@ async function t191Made(name,t9){if(!name||!t9)return;
   try{const row=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[date,name]]);
     if(!PREVIEW)await write([{range:`'Driver Issues'!D${row}:I${row}`,values:[['Driver issue',what,'','','Closed',date]]}]);
     S.issues.push({row,date,name,type:'Driver issue',what,action:'',mgr:'',open:'Closed',closed:date});render()}catch(e){toast('T-191 made, but not logged in the Issues log: '+e.message)}}
+
+/* ===== Termination paperwork =====
+   Coded Terminated on Attendance, or set to Terminated on People, opens a popup:
+   Estes employee = termination PCF; Big E contractor ("Other contractor") = Big E Add/Delete (Delete);
+   People Source = two emails (corporate and People Source), no form.
+   Done = a Driver Issues entry "Termination paperwork done" dated on or after the term date.
+   Making it in Forms (or opening both People Source emails) logs that entry by itself.
+   Only terminations from TERM_FROM on are tracked, so older ones don't flood the to-do. */
+const TERM_FROM='12/18/2026',TERM_SEEN=new Set();
+const termKind=p=>/people source/i.test(p.via||'')?'ps':/contractor/i.test(p.via||'')?'ad':'pcf';
+const TERM_LBL={pcf:'Termination PCF',ad:'Big E Add/Delete (delete)',ps:'People Source emails (corporate + People Source)'};
+const termDone=p=>{const t=pd(p.term);return S.issues.some(i=>i.name===p.name&&/termination paperwork done/i.test(i.what+' '+(i.note||''))&&pd(i.date)&&(!t||pd(i.date)>=t))};
+function termDue(){const from=pd(TERM_FROM);return S.people.filter(p=>p.status==='Terminated'&&pd(p.term)&&pd(p.term)>=from&&!termDone(p)).sort((a,b)=>pd(b.term)-pd(a.term))}
+function termCheck(p){if(!p||p.status!=='Terminated'||termDone(p))return;const key=p.name+'|'+(p.term||'');if(TERM_SEEN.has(key))return;TERM_SEEN.add(key);
+  const k=termKind(p),n=esc(p.name);
+  const head={pcf:`Termination PCF needed: ${n}`,ad:`Big E Add/Delete needed: ${n}`,ps:`People Source: send the two emails for ${n}`}[k];
+  const sub={pcf:'He\'s an Estes employee, so a termination PCF has to be done. It opens filled in. Add the reason and rehire answer, download it, sign it in Acrobat, and send it.',
+    ad:'He\'s a Big E contractor, so no PCF. The Big E Add/Delete form opens set to Delete. Add his SSN and date of birth, download it, and send it.',
+    ps:'People Source drivers don\'t get a PCF or an Add/Delete. Send one email to corporate and one to People Source. Both open in Outlook already written.'}[k];
+  const btn={pcf:'Make the PCF',ad:'Make the Add/Delete',ps:'Write the emails'}[k];
+  openDim(`<div class="dim" data-act="closeDim"><div class="drawer t191" data-stop><h2>${head}</h2>
+    <p class="sub">${sub}</p>
+    <ul class="t191l"><li><b>Terminated</b> ${esc(p.term||'')}${p.reason?' · '+esc(p.reason):''}</li><li><b>Group</b> ${esc(p.group||'')} · <b>Via</b> ${esc(p.via||'Estes')}</li></ul>
+    <div class="actions"><button class="btn ghost" data-act="closeDim">Later</button><button class="btn ghost" data-termlog="${n}">Already done, log it</button><button class="btn red" data-termmake="${n}">${btn}</button></div></div></div>`)}
+function termLog(name){const p=person(name);closeDim();openDim(issueForm({name,type:'Driver issue',open:'Closed',what:`Termination paperwork done (${p?TERM_LBL[termKind(p)]:'PCF'}), terminated ${p&&p.term||''}`}))}
+function termMake(name){const p=person(name);closeDim();if(!p)return;fmOpen({name,form:'pcf',term:{date:p.term||'',reason:p.reason||'',kind:termKind(p)}})}
+/* made in Forms: log it so it drops off the to-do */
+async function termMade(name,kind){const p=person(name);if(!p||termDone(p))return;
+  const what=`Termination paperwork done (${TERM_LBL[kind]||kind}), terminated ${p.term||''}`,date=todayStr();
+  try{const row=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[date,name]]);
+    if(!PREVIEW)await write([{range:`'Driver Issues'!D${row}:I${row}`,values:[['Driver issue',what,'','','Closed',date]]}]);
+    S.issues.push({row,date,name,type:'Driver issue',what,action:'',mgr:'',open:'Closed',closed:date});render()}catch(e){toast('Made, but not logged in the Issues log: '+e.message)}}
