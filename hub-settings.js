@@ -197,14 +197,19 @@ function syncBuild(res){
     const c=S.people.filter(p=>nameMatch(p.name,r.name)),p=c.find(x=>x.status==='Active')||c[0];
     if(!p){if(r.work)items.push({kind:'add',name:resName(r.name),what:'On the resource sheet, not on People',ppl:'Not on People',res:`${r.group}${r.start?', '+r.start:''} (${r.tab} tab)`,r});return}
     seen.add(p.row);
-    const add=(f,what,ppl,res,key)=>{if(!keptHas(p,key))items.push({kind:'chg',f,p,name:p.name,what,ppl,res,key,r})};
-    if(r.work&&r.group&&p.group!==r.group)add('group','Group',p.group||'blank',r.group+' ('+r.tab+' tab)','group='+r.group);
-    if(r.start&&mins(r.start)!==mins(p.start))add('start','Start time',p.start||'blank',r.start,'start='+r.start);
-    if(r.term&&!r.work&&p.status==='Active')add('term','Status','Active','Term ('+r.term+')','status=Term');
-    else if(r.work&&['Terminated','Never started','Offered'].includes(p.status))add('active','Status',p.status,'Working '+(r.start||''),'status=Working');
+    const add=(f,what,ppl,res,key,val)=>{if(keptHas(p,key))return;const sc=schedFor(p,f,val);
+      if(sc)items.push({kind:'sched',f,p,name:p.name,what,ppl,res:res+' · changes '+sc.on,sc,r});else items.push({kind:'chg',f,p,name:p.name,what,ppl,res,key,r,val})};
+    /* Floaters move between tabs by design: their group isn't checked */
+    if(r.work&&r.group&&p.group!==r.group&&!/floater/i.test(p.position||''))add('group','Group',p.group||'blank',r.group+' ('+r.tab+' tab)','group='+r.group,r.group);
+    /* more than one start time in the week = it's just the schedule: shown, nothing to change */
+    const tms=Object.keys(r.times||{});
+    if(tms.length>1){items.push({kind:'info',p,name:p.name,what:'Start time varies this week',ppl:p.start||'blank',res:tms.sort((a,b)=>mins(a)-mins(b)).map(t=>t+' ('+r.times[t]+' day'+(r.times[t]>1?'s':'')+')').join(', '),r})}
+    else if(r.start&&mins(r.start)!==mins(p.start))add('start','Start time',p.start||'blank',r.start,'start='+r.start,r.start);
+    if(r.term&&!r.work&&p.status==='Active')add('term','Status','Active','Term ('+r.term+')','status=Term','Terminated');
+    else if(r.work&&['Terminated','Never started','Offered'].includes(p.status))add('active','Status',p.status,'Working '+(r.start||''),'status=Working','Active');
   });
   const gs=new Set(wk.map(r=>r.group));S.people.filter(p=>p.status==='Active'&&gs.has(p.group)&&!seen.has(p.row)&&!keptHas(p,'listed=no')).forEach(p=>items.push({kind:'miss',p,name:p.name,what:'Not on the resource sheet',ppl:`Active, ${p.group}`,res:'Not listed on any 640 tab',key:'listed=no'}));
-  const ord={chg:0,add:1,miss:2};items.sort((a,b)=>ord[a.kind]-ord[b.kind]||a.name.localeCompare(b.name));
+  const ord={chg:0,add:1,miss:2,sched:3,info:4};items.sort((a,b)=>ord[a.kind]-ord[b.kind]||a.name.localeCompare(b.name));
   return items}
 async function syncOpen(next){
   if(!isAdmin())return;SY.next=!!next;
@@ -217,17 +222,40 @@ function syncBody(){
   if(SY.next&&!RS)return `<h2>Next week's resource sheet</h2><p class="sub">${esc(SY.msg)}</p><div class="actions"><button class="btn ghost" data-act="closeDim">Done</button></div>`;
   if(!RS)return `<h2>Sync with resource sheet</h2>${R.resState==='needDrive'?`<p class="sub">The hub needs permission to see the file names in the Market Resources folder. One time only.</p><button class="btn red" data-act="syncGrant">Allow folder access</button>`:`<p class="sub">${esc(R.resMsg||'No resource sheet found.')}</p>`}<div class="actions"><button class="btn ghost" data-act="closeDim">Close</button></div>`;
   const its=SY.items,nChg=its.filter(x=>x.kind==='chg'&&!x.done).length;
-  const row=(x,i)=>`<tr class="${x.kind==='chg'&&x.f!=='start'?'rbad':x.kind==='miss'?'':'rwarn'}"><td><b>${esc(x.name)}</b></td><td>${esc(x.what)}</td><td>${esc(x.ppl)}</td><td><b>${esc(x.res)}</b></td>
-    <td style="white-space:nowrap">${x.kind==='chg'?`<button class="btn red sm" data-act="syUse" data-i="${i}">Use resource sheet</button> <button class="btn ghost sm" data-act="syKeep" data-i="${i}">Keep People</button>`:x.kind==='add'?`<button class="btn red sm" data-act="syAdd" data-i="${i}">Add to People</button> <button class="btn ghost sm" data-act="sySkip" data-i="${i}">Skip</button>`:`<button class="btn ghost sm" data-act="syKeep" data-i="${i}">OK, leave it</button>`}</td></tr>`;
-  return `<h2>Sync with resource sheet</h2><p class="sub">Comparing People with <b>${esc(RS.title)}</b>${SY.next?' (next week)':''}, using what each person has for most of the week. Pick what's right for each line. ${SY.next?'Use resource sheet changes People now. Keep People means the sheet is wrong: fix the sheet, and the line stays off until it changes.':'Keep People stops a line coming back until the resource sheet changes.'}</p>
-  <div class="bar" ${!nChg&&!SY.msg?'style="display:none"':''}>${nChg?`<button class="btn red" data-act="syAll">Use resource sheet for all ${nChg} changes</button>`:''}<span class="spacer"></span><span class="sub" style="margin:0" id="syMsg">${esc(SY.msg)}</span></div>
+  const row=(x,i)=>`<tr class="${x.kind==='info'||x.kind==='sched'?'rinfo':x.kind==='chg'&&x.f!=='start'?'rbad':x.kind==='miss'?'':'rwarn'}"><td><b>${esc(x.name)}</b></td><td>${esc(x.what)}</td><td>${esc(x.ppl)}</td><td><b>${esc(x.res)}</b></td>
+    <td style="white-space:nowrap">${x.kind==='info'?'<span class="sub" style="margin:0">No change needed</span>':x.kind==='sched'?`<span class="sub" style="margin:0">Scheduled</span> <button class="btn ghost sm" data-act="syUnsched" data-i="${i}">Cancel</button>`:x.kind==='chg'?`<button class="btn red sm" data-act="syUse" data-i="${i}">${SY.next?'Change it Monday':'Use resource sheet'}</button> <button class="btn ghost sm" data-act="syKeep" data-i="${i}">Keep People</button>`:x.kind==='add'?`<button class="btn red sm" data-act="syAdd" data-i="${i}">Add to People</button> <button class="btn ghost sm" data-act="sySkip" data-i="${i}">Skip</button>`:`<button class="btn ghost sm" data-act="syKeep" data-i="${i}">OK, leave it</button>`}</td></tr>`;
+  return `<h2>Sync with resource sheet</h2><p class="sub">Comparing People with <b>${esc(RS.title)}</b>${SY.next?' (next week)':''}, using what each person has for most of the week. Pick what's right for each line. ${SY.next?'Change it Monday saves the change and the hub makes it on People when the week starts. Keep People means it stays as is. Floaters aren\'t checked for group, and a start time that changes during the week is shown but needs nothing.':'Keep People stops a line coming back until the resource sheet changes. A start time that changes during the week is shown but needs nothing.'}</p>
+  <div class="bar" ${!nChg&&!SY.msg?'style="display:none"':''}>${nChg?`<button class="btn red" data-act="syAll">${SY.next?'Change all '+nChg+' on Monday':'Use resource sheet for all '+nChg+' changes'}</button>`:''}<span class="spacer"></span><span class="sub" style="margin:0" id="syMsg">${esc(SY.msg)}</span></div>
   ${its.some(x=>!x.done)?`<div class="card scroll"><table class="t rt"><thead><tr><th>Name</th><th>What's different</th><th>People has</th><th>Resource sheet has</th><th></th></tr></thead><tbody>${its.map((x,i)=>x.done?'':row(x,i)).join('')}</tbody></table></div>`:'<div class="card empty" style="padding:24px">People matches the resource sheet. Nothing to change.</div>'}
   <div class="actions"><button class="btn ghost" data-act="closeDim">Done</button></div>`}
+/* ===== Scheduled People changes: accepted from next week's resource sheet, made on People when that week starts ===== */
+function scheds(){try{const a=JSON.parse((S.cfg&&S.cfg['scheduled changes'])||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
+function schedFor(p,f,val){return scheds().find(s=>s.pid===(p.id||p.name)&&s.f===f&&String(s.val)===String(val))}
+function schedDay(){const d=(R.resNext&&R.resNext.dates||[]).map(pd).filter(Boolean).sort((a,b)=>a-b)[0];return d?fd(d):''}
+async function schedAdd(x){const on=schedDay();if(!on)throw new Error('Can\'t tell when next week starts');const a=scheds().filter(s=>!(s.pid===(x.p.id||x.p.name)&&s.f===x.f));
+  a.push({pid:x.p.id||x.p.name,name:x.p.name,f:x.f,val:x.val,on,from:x.ppl,by:syBy(),at:todayStr()});await setCfg('Scheduled changes',JSON.stringify(a));
+  logAdd([['People',x.p.name,'Scheduled '+x.f,x.ppl,x.val+' on '+on]])}
+async function syUnsched(i){const x=SY.items[i];if(!x||!x.sc)return;const a=scheds().filter(s=>!(s.pid===x.sc.pid&&s.f===x.sc.f));
+  try{await setCfg('Scheduled changes',JSON.stringify(a));x.done=true;SY.msg=`Canceled: ${x.name}`;logAdd([['People',x.name,'Canceled scheduled '+x.sc.f,'','']])}catch(e){SY.msg='Not saved: '+e.message}syRedraw();render()}
+/* runs when the hub loads: anything due today or earlier gets made on People, then comes off the list */
+let SCHED_BUSY=false;
+async function schedApply(){if(SCHED_BUSY||PREVIEW||!(isAdmin()||canTab('people')))return;const due=scheds().filter(s=>pd(s.on)&&pd(s.on)<=pd(todayStr()));if(!due.length)return;SCHED_BUSY=true;
+  try{const done=[];for(const s of due){const p=S.people.find(x=>(x.id||x.name)===s.pid)||S.people.find(x=>x.name===s.name);if(!p){done.push(s);continue}
+      const row=p.row,data=[];let txt='';
+      if(s.f==='group'){txt=`Group ${p.group||'blank'} to ${s.val}`;p.group=s.val;data.push({range:`People!D${row}`,values:[[s.val]]})}
+      else if(s.f==='start'){txt=`Start ${p.start||'blank'} to ${s.val}`;p.start=s.val;data.push({range:`People!F${row}`,values:[[s.val]]})}
+      else if(s.f==='active'){txt=`Status ${p.status} to Active`;p.status='Active';data.push({range:`People!C${row}`,values:[['Active']]})}
+      else if(s.f==='term'){txt='Status Active to Terminated';p.status='Terminated';data.push({range:`People!C${row}`,values:[['Terminated']]})}
+      p.notes=(p.notes?p.notes+'\n':'')+`${todayStr()} hub: ${txt} (scheduled ${s.at} by ${s.by} from next week's resource sheet)`;data.push({range:`People!Z${row}`,values:[[p.notes]]});
+      await write(data);done.push(s)}
+    const ids=new Set(done.map(s=>s.pid+'|'+s.f));await setCfg('Scheduled changes',JSON.stringify(scheds().filter(s=>!ids.has(s.pid+'|'+s.f))));
+    if(done.length)toast(`Made ${done.length} scheduled People change${done.length>1?'s':''} from the resource sheet.`);render()}catch(e){}SCHED_BUSY=false}
 function syRedraw(){const b=document.getElementById('syncBox');if(b)b.innerHTML=syncBody()}
 const syBy=()=>(me||'').split('@')[0]||'hub';
 function syNote(p,txt){return (p.notes?p.notes+'\n':'')+`${todayStr()} ${syBy()}: ${txt} (resource sheet sync)`}
 async function syUse(i,quiet){
-  const x=SY.items[i];if(!x||x.done)return;const p=x.p,row=p.row,data=[];let txt='';
+  const x=SY.items[i];if(!x||x.done)return;
+  if(SY.next){try{await schedAdd(x);x.done=true;SY.msg=`${x.p.name}: ${x.what.toLowerCase()} changes ${schedDay()}`}catch(e){SY.msg='Not saved: '+e.message}if(!quiet){syRedraw();render()}return}const p=x.p,row=p.row,data=[];let txt='';
   if(x.f==='group'){txt=`Group ${p.group||'blank'} to ${x.r.group}`;p.group=x.r.group;data.push({range:`People!D${row}`,values:[[p.group]]})}
   else if(x.f==='start'){txt=`Start ${p.start||'blank'} to ${x.r.start}`;p.start=x.r.start;data.push({range:`People!F${row}`,values:[[p.start]]})}
   else if(x.f==='term'){txt=`Status Active to Terminated, last day ${x.r.term}`;p.status='Terminated';p.term=x.r.term;p.reason=p.reason||'Other';data.push({range:`People!C${row}`,values:[['Terminated']]},{range:`People!K${row}:L${row}`,values:[[p.term,p.reason]]})}
@@ -248,6 +276,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(
   if(k==='syncOpen')syncOpen();
   else if(k==='syncGrant'){closeDim();grantDrive();const w=setInterval(()=>{if(R.res||R.resState==='err'){clearInterval(w);syncOpen()}},500);setTimeout(()=>clearInterval(w),60000)}
   else if(k==='syUse')syUse(i);
+  else if(k==='syUnsched')syUnsched(i);
   else if(k==='syKeep')syKeep(i);
   else if(k==='sySkip'){SY.items[i].done=true;syRedraw()}
   else if(k==='syAll')syAll();
