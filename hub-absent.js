@@ -1,30 +1,68 @@
-/* ===== T-191: 3 unexcused absences in a row =====
-   Counts Call Out, No Call / No Show and Sick that are not ticked Excused, on the days the driver was on the schedule.
-   Scheduled Off and blank days are skipped (they don't count and don't break the run).
-   Any worked day, excused absence, or other time off (Vacation, FMLA, Appointment...) ends the run.
-   A T-191 counts as done once an Issues log entry for that driver mentions T-191, dated on or after the first missed day. */
-const T191_CODES=['Call Out','No Call / No Show','Sick'],T191_SKIP=['Scheduled Off',''],T191_SEEN=new Set();
-const t191Miss=a=>T191_CODES.includes(a.code)&&!a.exc;
+/* ===== T-191: out of work 3+ days, and the return to work =====
+   Employees only (People Source and other contractors don't get T-191s).
+   Out days: Call Out, No Call / No Show and Sick that are not ticked Excused, plus FMLA.
+   Scheduled Off and blank days are skipped: they don't count and don't end the run.
+   Anything else ends the run: a day worked (Routed, Available, Late, Training...), an excused day, Vacation, Appointment...
+   3+ out days in a row = a T-191 is due. The first day worked after that run = the return to work (Section C) is due.
+   Each one counts as done once an Issues log entry for the driver mentions T-191 (and "return to work" for Section C),
+   dated on or after the first day out / the day back. Making the T-191 in Forms logs that entry by itself. */
+const T191_OUT=['Call Out','No Call / No Show','Sick'],T191_SKIP=['Scheduled Off',''],T191_SEEN=new Set();
+const t191Emp=n=>{const p=person(n);return !!p&&!/people source|contractor/i.test(p.via||'')};
+const t191Out=a=>a.code==='FMLA'||(T191_OUT.includes(a.code)&&!a.exc);
+const t191Worked=a=>!!(((S.lists&&S.lists.codes)||{})[a.code]||{}).worked;
+/* runs of 3+ out days, each with the day he came back (if he has) */
 function t191Runs(name){
   const rows=S.att.filter(a=>a.name===name&&pd(a.date)).sort((a,b)=>pd(a.date)-pd(b.date)),out=[];let run=[];
-  const end=()=>{if(run.length>=3)out.push(run);run=[]};
-  rows.forEach(a=>{if(a.code==='Terminated'){end();return}if(T191_SKIP.includes(a.code||''))return;if(t191Miss(a))run.push(a);else end()});end();
+  const end=back=>{if(run.length>=3)out.push({days:run,back:back||null});run=[]};
+  rows.forEach(a=>{if(a.code==='Terminated'){end();return}if(T191_SKIP.includes(a.code||''))return;if(t191Out(a))run.push(a);else end(t191Worked(a)?a:null)});end();
   return out}
-function t191Done(name,run){const from=pd(run[0].date);return S.issues.some(i=>i.name===name&&/t-?\s?191/i.test(i.what+' '+i.action+' '+(i.note||''))&&pd(i.date)&&pd(i.date)>=from)}
-/* open T-191s: runs of 3+ whose third day was in the last 30 days, with no T-191 logged */
-function t191Due(){const cut=new Date();cut.setHours(0,0,0,0);cut.setDate(cut.getDate()-30);const L=[];
-  S.people.filter(p=>p.status==='Active'||p.status==='On leave').forEach(p=>t191Runs(p.name).forEach(run=>{if(pd(run[2].date)>=cut&&!t191Done(p.name,run))L.push({p,run})}));
-  return L.sort((a,b)=>pd(b.run[2].date)-pd(a.run[2].date))}
-const t191Txt=run=>run.map(a=>`${pd(a.date).toLocaleDateString('en-US',{weekday:'short'})} ${a.date} ${a.code==='No Call / No Show'?'NC/NS':a.code}`).join(', ');
-/* after a code or Excused change on Attendance: if this day makes a third in a row, say so */
-function t191Check(a){if(!a||!t191Miss(a))return;
-  const run=t191Runs(a.name).find(r=>r.includes(a));if(!run||t191Done(a.name,run))return;
-  const key=a.name+'|'+run[0].date;if(T191_SEEN.has(key))return;T191_SEEN.add(key);
-  openDim(`<div class="dim" data-act="closeDim"><div class="drawer t191" data-stop><h2>T-191 needed: ${esc(a.name)}</h2>
-    <p class="sub">${run.length} scheduled days in a row out without an excuse. A T-191 needs to be done.</p>
-    <ul class="t191l">${run.map(x=>`<li><b>${esc(pd(x.date).toLocaleDateString('en-US',{weekday:'long'}))} ${esc(x.date)}</b> ${esc(x.code)}</li>`).join('')}</ul>
-    <p class="sub" style="margin:0">If one of these days was excused, tick Excused on that day and this goes away. Once the T-191 is done, log it in the Issues log so it comes off the to-do list.</p>
-    <div class="actions"><button class="btn ghost" data-act="closeDim">Later</button><button class="btn red" data-t191="${esc(a.name)}" data-t191from="${esc(run[0].date)}">Log the T-191</button></div></div></div>`)}
-function t191Log(name,from){const run=t191Runs(name).find(r=>r[0].date===from)||[];
-  document.querySelectorAll('.dim').forEach(d=>d.remove());
-  openDim(issueForm({name,type:'Driver issue',what:`T-191 done: ${run.length||3} unexcused days in a row (${run.length?t191Txt(run):'from '+from})`,open:'Closed'}))}
+const t191Iss=(name,from,re)=>S.issues.some(i=>i.name===name&&/t-?\s?191/i.test(i.what+' '+i.action+' '+(i.note||''))&&(!re||re.test(i.what+' '+(i.note||'')))&&pd(i.date)&&pd(i.date)>=from);
+const t191Done=(name,r)=>t191Iss(name,pd(r.days[0].date));
+const rtwDone=(name,r)=>t191Iss(name,pd(r.back.date),/return to work/i);
+function t191Lists(){const cut=new Date();cut.setHours(0,0,0,0);cut.setDate(cut.getDate()-30);const due=[],rtw=[];
+  S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&t191Emp(p.name)).forEach(p=>t191Runs(p.name).forEach(r=>{
+    if(pd(r.days[2].date)>=cut&&!t191Done(p.name,r))due.push({p,r});
+    if(r.back&&pd(r.back.date)>=cut&&!rtwDone(p.name,r))rtw.push({p,r})}));
+  return {due:due.sort((a,b)=>pd(b.r.days[2].date)-pd(a.r.days[2].date)),rtw:rtw.sort((a,b)=>pd(b.r.back.date)-pd(a.r.back.date))}}
+const t191Due=()=>t191Lists().due;
+const t191Short=c=>c==='No Call / No Show'?'NC/NS':c;
+const t191Txt=r=>r.days.map(a=>`${pd(a.date).toLocaleDateString('en-US',{weekday:'short'})} ${a.date} ${t191Short(a.code)}`).join(', ');
+const t191Span=r=>`${r.days[0].date} to ${r.days[r.days.length-1].date} (${r.days.length} days)`;
+function t191Cause(r){const c=r.days.map(a=>a.code);return c.includes('FMLA')?{cause:'',nature:''}:c.includes('Sick')?{cause:'cIllness',nature:'Illness'}:{cause:'',nature:''}}
+/* after a code or Excused change on Attendance */
+function t191Check(a){if(!a||!t191Emp(a.name))return;
+  const runs=t191Runs(a.name);
+  if(t191Out(a)){const r=runs.find(x=>x.days.includes(a));if(!r||t191Done(a.name,r))return;
+    const key='out|'+a.name+'|'+r.days[0].date;if(T191_SEEN.has(key))return;T191_SEEN.add(key);
+    openDim(`<div class="dim" data-act="closeDim"><div class="drawer t191" data-stop><h2>T-191 needed: ${esc(a.name)}</h2>
+      <p class="sub">${r.days.length} scheduled days in a row out. A T-191 needs to be done and sent to Benefits.</p>
+      <ul class="t191l">${r.days.map(x=>`<li><b>${esc(pd(x.date).toLocaleDateString('en-US',{weekday:'long'}))} ${esc(x.date)}</b> ${esc(x.code)}</li>`).join('')}</ul>
+      <p class="sub" style="margin:0">If one of these days was excused, tick Excused on that day and this goes away (FMLA days always count).</p>
+      <div class="actions"><button class="btn ghost" data-act="closeDim">Later</button><button class="btn ghost" data-t191="${esc(a.name)}" data-t191from="${esc(r.days[0].date)}">Already done, log it</button><button class="btn red" data-t191make="out" data-t191name="${esc(a.name)}" data-t191from="${esc(r.days[0].date)}">Make the T-191</button></div></div></div>`);return}
+  if(t191Worked(a)){const r=runs.find(x=>x.back===a);if(!r||rtwDone(a.name,r))return;
+    const key='rtw|'+a.name+'|'+r.days[0].date;if(T191_SEEN.has(key))return;T191_SEEN.add(key);
+    openDim(`<div class="dim" data-act="closeDim"><div class="drawer t191" data-stop><h2>Return to work: ${esc(a.name)}</h2>
+      <p class="sub">Back ${esc(a.date)} after being out ${esc(t191Span(r))}. Finish Section C of his T-191.</p>
+      <ul class="t191l">
+        <li>Get the <b>physician's release</b>. He can't come back without it.</li>
+        <li>Section C: <b>first day back</b>, and <b>released for full duty</b> yes or no. If no, the hours he is working per week.</li>
+        <li>Send the <b>original T-191 and the physician's release to Benefits</b>.</li>
+        <li>If it was an on the job injury (workers' comp): send a <b>copy to Safety</b>, and make sure the First Report of Injury was done.</li>
+        <li>Terminal Manager <b>signs and dates</b> it.</li>
+        <li>Any <b>light duty or restrictions</b> on the release: note them and tell dispatch before routing him.</li>
+      </ul>
+      <div class="actions"><button class="btn ghost" data-act="closeDim">Later</button><button class="btn ghost" data-t191rtw="${esc(a.name)}" data-t191from="${esc(r.days[0].date)}">Already done, log it</button><button class="btn red" data-t191make="rtw" data-t191name="${esc(a.name)}" data-t191from="${esc(r.days[0].date)}">Open the T-191</button></div></div></div>`)}}
+function t191Run(name,from){return t191Runs(name).find(r=>r.days[0].date===from)}
+/* "Already done, log it": the Issues log form, filled in */
+function t191Log(name,from,rtw){const r=t191Run(name,from);closeDim();
+  openDim(issueForm({name,type:'Driver issue',open:'Closed',what:rtw?`T-191 return to work done: back ${r&&r.back?r.back.date:''}, out ${r?t191Span(r):'from '+from}`:`T-191 done: out ${r?t191Span(r):'from '+from}`}))}
+/* "Make the T-191": Drivers › Forms with the T-191 picked and the dates in */
+function t191Make(mode,name,from){const r=t191Run(name,from);closeDim();if(!r)return;const c=t191Cause(r);
+  const yr=new Date();yr.setFullYear(yr.getFullYear()-1);const prev=t191Runs(name).filter(x=>pd(x.days[0].date)<pd(r.days[0].date)&&pd(x.days[0].date)>=yr);
+  fmOpen({name,form:'t191',t191:{mode,firstOut:r.days[0].date,returned:r.back?r.back.date:'',cause:c.cause,nature:c.nature,out12:prev.length?'Yes: '+prev.map(t191Span).join('; '):'No'}})}
+/* a T-191 made in Forms logs itself in the Issues log, so it drops off the to-do */
+async function t191Made(name,t9){if(!name||!t9)return;
+  const what=t9.mode==='rtw'?`T-191 return to work done: back ${t9.returned||''}, first day out ${t9.firstOut||''}`:`T-191 done: first day out ${t9.firstOut||''}`,date=todayStr();
+  try{const row=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[date,name]]);
+    if(!PREVIEW)await write([{range:`'Driver Issues'!D${row}:I${row}`,values:[['Driver issue',what,'','','Closed',date]]}]);
+    S.issues.push({row,date,name,type:'Driver issue',what,action:'',mgr:'',open:'Closed',closed:date});render()}catch(e){toast('T-191 made, but not logged in the Issues log: '+e.message)}}

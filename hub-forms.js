@@ -35,8 +35,9 @@ async function fmScript(body,again){
   if(!j.ok)throw new Error(j.err||'The forms script did not answer.');return j}
 function fmTpl(name){if(!FM.tpl[name]){FM.tpl[name]=fmScript({act:'tpl',name}).then(j=>j.b64);FM.tpl[name].catch(()=>delete FM.tpl[name])}return FM.tpl[name]}
 async function fmMade(m){
+  if(m.form==='t191'&&typeof t191Made==='function')t191Made(m.who,m.t9);
   const label=FM_NAMES[m.form]||m.form||'Form',file=String(m.name||'');
-  if(!m.b64){logAdd([['Forms',m.who||'',label,'','Made (download only)']]);toast('Downloaded. This one is never saved to Drive.');return}
+  if(!m.b64||['ad','auth','t191'].includes(m.kind)){logAdd([['Forms',m.who||'',label,'','Made (download only)']]);toast('Downloaded. This one is never saved to Drive.');return}
   toast('Downloaded. Saving a copy to Drive…');
   try{await fmScript({act:'save',name:file,kind:m.kind||'',b64:m.b64});logAdd([['Forms',m.who||'',label,'','Made, saved to Drive']]);toast('Saved to the 640 Forms folder')}
   catch(e){logAdd([['Forms',m.who||'',label,'','Made, not saved to Drive']]);toast('Downloaded, but not saved to Drive: '+e.message)}}

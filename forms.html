@@ -111,6 +111,7 @@ button.primary{background:var(--gold)!important;border-color:var(--gold)!importa
       <optgroup label="Discipline">
         <option value="verbal">Verbal Counseling (T-170)</option>
         <option value="written">Written Warning (T-175)</option>
+        <option value="t191">Out of Work / Return to Work (T-191)</option>
       </optgroup>
       <optgroup label="Incident">
         <option value="pkgAccident">Accident packet: Accident Report + MIF + Post-Accident Authorization</option>
@@ -253,6 +254,43 @@ button.primary{background:var(--gold)!important;border-color:var(--gold)!importa
     <p class="hint" style="margin:8px 0 0">Supervisor initials and the Terminal Manager signature are done by hand.</p>
   </div>
 
+  <div class="card hidden" data-card="t191">
+    <h2>Out of Work and Return to Work Notification (T-191)</h2>
+    <div class="row"><div class="seg" id="t9Mode"><button data-v="out" class="on">Out of work</button><button data-v="rtw">Return to work</button></div>
+      <span class="hint" id="t9ModeHint"></span></div>
+    <div class="sub">Continue his T-191 (optional)</div>
+    <div class="inl"><input type="file" id="t9Upload" accept=".pdf,application/pdf" style="width:auto"></div>
+    <div class="hint" id="t9UpStatus" style="margin-top:4px">For a return to work, upload the T-191 you downloaded when he went out. Everything except the SSN carries over.</div>
+    <div class="sub">Section A: employee</div>
+    <div class="grid">
+      <div><label>Social Security # *</label><input id="t9Ssn" autocomplete="off" inputmode="numeric" placeholder="###-##-####" spellcheck="false"></div>
+      <div><label>Phone</label><input id="t9Phone"></div>
+      <div><label>Location</label><input id="t9Loc"></div>
+      <div><label>Occupation</label><input id="t9Occ"></div>
+      <div><label>Hire date</label><input type="date" id="t9Hire"></div>
+      <div><label>Employee is</label><select id="t9Pay"><option value=""></option><option>Hourly</option><option>Salary</option><option>Mileage</option></select></div>
+      <div class="wide"><label>Out of work in the past 12 months?</label><input id="t9Out12" placeholder="No, or the dates"></div>
+    </div>
+    <div class="sub">Section B: why he is out</div>
+    <label>Absence is caused by *</label><div class="cats" id="t9Causes"></div>
+    <div class="grid" style="margin-top:10px">
+      <div class="wide"><label>Nature of disability *</label><input id="t9Nature" placeholder="Illness, surgery, family member in hospital..."></div>
+      <div><label>First day out *</label><input type="date" id="t9FirstOut"></div>
+      <div><label>Estimated time out</label><input id="t9EstOut" placeholder="2 weeks"></div>
+      <div><label>Estimated intermittent leave</label><input id="t9EstInt"></div>
+    </div>
+    <div class="t9rtw">
+      <div class="sub">Section C: release to return to work</div>
+      <div class="grid">
+        <div><label>First day back at work *</label><input type="date" id="t9Returned"></div>
+        <div><label>Released for full duty? *</label><select id="t9Full"><option value=""></option><option>Yes</option><option>No</option></select></div>
+        <div><label>If not, hours working per week</label><input id="t9Hours" inputmode="numeric"></div>
+      </div>
+    </div>
+    <div class="grid" style="margin-top:10px"><div><label>Date signed</label><input type="date" id="t9Date"></div></div>
+    <p class="hint" style="margin:8px 0 0">Employees only, not People Source or other contractors. The SSN is typed each time: it is never saved, never in the email, never in the file name, and this form only downloads. The signature line is left blank for the Terminal Manager.</p>
+  </div>
+
   <div class="card hidden" data-card="written">
     <h2>Notice of Written Warning (T-175)</h2>
     <div class="grid">
@@ -391,6 +429,8 @@ button.primary{background:var(--gold)!important;border-color:var(--gold)!importa
   <label>To</label><input id="setDiscTo" placeholder="HR"><label>Cc</label><input id="setDiscCc">
   <h3 style="font-size:13px">Accident report / MIF email</h3>
   <label>To</label><input id="setAccTo" placeholder="Safety"><label>Cc <span class="hint">(Beth Gillespie is copied on every accident)</span></label><input id="setAccCc">
+  <h3 style="font-size:13px">T-191 out of work / return to work email</h3>
+  <label>To</label><input id="setT9To" placeholder="Benefits"><label>Cc</label><input id="setT9Cc">
   <h3 style="font-size:13px">First Report of Injury email</h3>
   <label>To</label><input id="setInjTo"><label>Cc</label><input id="setInjCc">
   <h3 style="font-size:13px">Concentra authorization email</h3>
@@ -1223,6 +1263,7 @@ function openSettings() {
   }).join('');
   drawSups();
   $('setJobs').value = S.jobs.join('\n'); $('setTo').value = S.mailTo; $('setCc').value = S.mailCc; $('setPsTo').value = S.psTo; $('setPsCc').value = S.psCc; $('setDiscTo').value = S.discTo; $('setDiscCc').value = S.discCc; $('setAccTo').value = S.accTo; $('setAccCc').value = S.accCc; $('setAuthTo').value = S.authTo; $('setAuthCc').value = S.authCc; $('setInjTo').value = S.injTo; $('setInjCc').value = S.injCc; $('setAdTo').value = S.adTo; $('setAdCc').value = S.adCc;
+  $('setT9To').value = S.t191To || ''; $('setT9Cc').value = S.t191Cc || '';
   $('dlg').showModal();
 }
 function drawSups() {
@@ -1249,16 +1290,18 @@ $('dlgSave').onclick = function () {
   readSups();
   S.jobs = $('setJobs').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
   S.mailTo = $('setTo').value.trim(); S.mailCc = $('setCc').value.trim(); S.psTo = $('setPsTo').value.trim(); S.psCc = $('setPsCc').value.trim(); S.discTo = $('setDiscTo').value.trim(); S.discCc = $('setDiscCc').value.trim(); S.accTo = $('setAccTo').value.trim(); S.accCc = $('setAccCc').value.trim(); S.authTo = $('setAuthTo').value.trim(); S.authCc = $('setAuthCc').value.trim(); S.injTo = $('setInjTo').value.trim(); S.injCc = $('setInjCc').value.trim(); S.adTo = $('setAdTo').value.trim(); S.adCc = $('setAdCc').value.trim();
+  S.t191To = $('setT9To').value.trim(); S.t191Cc = $('setT9Cc').value.trim();
   toHub({ t: 'settings', s: sharedSettings() }); HUB.saved = sharedSettings(); refreshLists(); mode = null;
   $('dlg').close(); update();
 };
 
 /* ================= discipline & incident forms ================= */
 var xform = 'pcf';
-var XCARDS = { injury: ['injury'], verbal: ['verbal'], written: ['written'], accident: ['accident'], mif: ['mif'], auth: ['auth'], pkgAccident: ['accident', 'mif', 'auth'] };
-var XMAIL = { injury: 'inj', verbal: 'disc', written: 'disc', accident: 'acc', mif: 'acc', pkgAccident: 'acc', auth: 'auth' };
-var XLABEL = { injury: 'First Report of Injury', verbal: 'Verbal Counseling', written: 'Written Warning', accident: 'Vehicle Accident Report', mif: 'MIF', auth: 'Concentra Authorization', pkgAccident: 'Accident packet' };
+var XCARDS = { t191: ['t191'], injury: ['injury'], verbal: ['verbal'], written: ['written'], accident: ['accident'], mif: ['mif'], auth: ['auth'], pkgAccident: ['accident', 'mif', 'auth'] };
+var XMAIL = { t191: 't191', injury: 'inj', verbal: 'disc', written: 'disc', accident: 'acc', mif: 'acc', pkgAccident: 'acc', auth: 'auth' };
+var XLABEL = { t191: 'T-191', injury: 'First Report of Injury', verbal: 'Verbal Counseling', written: 'Written Warning', accident: 'Vehicle Accident Report', mif: 'MIF', auth: 'Concentra Authorization', pkgAccident: 'Accident packet' };
 var XHINT = {
+  t191: 'Estes T-191 for an employee out 3 or more days (FMLA, illness, leave, injury). Section C when he comes back. Goes to Benefits.',
   pcf: 'Termination, pay or status change, new hire / rehire. People Source drivers switch to the "no longer with us" email automatically.',
   ad: 'Big E form to add a contractor driver to the Big E contract or delete one from it. No PCF for contractors.',
   verbal: 'Estes T-170. Not for People Source drivers: they are counseled through People Source.',
@@ -1578,6 +1621,24 @@ function xChecks() {
     if (w.cats.indexOf('Other') > -1 && words(w.misconduct) < 12) add('warn', '"Other" is checked. Say plainly in the description which policy he broke.', 'wMisconduct');
     if (!w.supTitle) add('warn', 'Supervisor title is blank.', 'wSupTitle');
   }
+  if (xform === 't191') {
+    var t9 = t191Data();
+    if (/contractor/i.test($('empType').value)) { add('err', '<b>Contractor.</b> T-191s are for employees only, not People Source or other contractors.', 'empType'); return out; }
+    var sd = t9.ssn.replace(/\D/g, '');
+    if (!sd) add('err', 'SSN is required on the T-191. Type it each time: it is never saved.', 't9Ssn'); else if (sd.length !== 9) add('err', 'SSN must be 9 digits.', 't9Ssn');
+    if (!t9.causes.length) add('err', 'Check what the absence is caused by.', 't9Causes');
+    pickd('t9Nature', '', 'Nature of disability is required.');
+    pickd('t9FirstOut', '', 'First day out is required.');
+    if (!t9.pay) add('warn', 'Employee is: Hourly, Salary or Mileage is blank.', 't9Pay');
+    if (t9.mode === 'rtw') {
+      pickd('t9Returned', '', 'First day back at work is required for a return to work.');
+      pickd('t9Full', '', 'Say whether he is released for full duty.');
+      if (t9.full === 'No' && !t9.hours) add('err', 'Not released for full duty: list the hours he is working per week.', 't9Hours');
+      if (xv('t9Returned') && xv('t9FirstOut') && xv('t9Returned') <= xv('t9FirstOut')) add('err', 'First day back is on or before the first day out. Check the two dates.', 't9Returned');
+      add('info', 'He needs a physician\'s release to come back. Send the original T-191 and the release to Benefits' + (t9.causes.indexOf('cOnJob') > -1 ? ', and a copy to Safety (workers\' comp)' : '') + '.');
+    } else if (t9.causes.indexOf('cOnJob') > -1) add('info', 'On the job injury: also do the First Report of Injury for Safety.');
+    add('info', 'Download only: it has the SSN, so it is never saved to Drive. Keep the PDF for his return to work.');
+  }
   if (xHas('injury')) {
     if (!eid) add('err', 'Employee # (EID) is required. It goes in "Employee ID or SSN".', 'employeeNumber');
     INJ_UI.forEach(function (r) { if (r[0] !== 'h' && !xv('inj_' + r[1])) add('err', r[2].replace(' *', '') + ' is blank' + (r[3] ? '. Click "' + r[3] + '" if that\'s the answer.' : '.'), 'inj_' + r[1]); });
@@ -1667,6 +1728,13 @@ function xMail() {
     var w = writtenData();
     subj = mk + ' - Written Warning - ' + name;
     body = 'Written warning for ' + name + ' is attached.\n\n' + head + '\nDate: ' + w.date + '\nFor: ' + w.cats.join(', ') + '\n\nWhat happened: ' + w.misconduct + '\n\nTo improve: ' + w.improve;
+  } else if (xform === 't191') {
+    var t9 = t191Data(), rtw = t9.mode === 'rtw';
+    subj = mk + ' - T-191 ' + (rtw ? 'Return to Work' : 'Out of Work') + ' - ' + name;
+    body = 'T-191 ' + (rtw ? 'return to work' : 'out of work notification') + ' for ' + name + ' is attached.\n\n' + head +
+      '\nCaused by: ' + (t9.causeText || '-') + '\nNature: ' + (t9.nature || '-') + '\nFirst day out: ' + (t9.firstOut || '-') +
+      (rtw ? '\nFirst day back: ' + (t9.returned || '-') + '\nReleased for full duty: ' + (t9.full || '-') + (t9.full === 'No' ? ' (' + (t9.hours || '?') + ' hours per week)' : '') + (rtw ? '\nPhysician release attached.' : '')
+           : '\nEstimated time out: ' + (t9.estOut || '-') + (t9.estInt ? '\nIntermittent leave: ' + t9.estInt : ''));
   } else if (xform === 'injury') {
     var j = injData();
     subj = mk + ' - First Report of Injury - ' + name + (j.incDate ? ' - ' + j.incDate : '');
@@ -1703,7 +1771,7 @@ function xFile(label) {
   var name = xName(), d = { 'First Report of Injury': xv('inj_incDate'), 'Verbal Counseling': vEntries().map(function (e) { return e.date; }).sort().pop(), 'Written Warning': xv('wDate'), 'Vehicle Accident Report': xv('acc_date'), 'MIF': xv('mifDate') || xv('acc_date'), 'Concentra Authorization': xv('aDate') }[label] || isoToday();
   return [$('market').value, label, name, xv('employeeNumber'), d ? fmtDate(d).replace(/\//g, '-') : ''].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]/g, '') + '.pdf';
 }
-function xFileNames() { return (XCARDS[xform] || []).map(function (c) { return xFile({ injury: 'First Report of Injury', verbal: 'Verbal Counseling', written: 'Written Warning', accident: 'Vehicle Accident Report', mif: 'MIF', auth: 'Concentra Authorization' }[c]); }); }
+function xFileNames() { if (xform === 't191') { var t9 = t191Data(); return [[$('market').value, 'T-191 ' + (t9.mode === 'rtw' ? 'Return to Work' : 'Out of Work'), xName(), xv('employeeNumber'), fmtDate(t9.mode === 'rtw' ? xv('t9Returned') : xv('t9FirstOut')).replace(/\//g, '-')].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]/g, '') + '.pdf']; } return (XCARDS[xform] || []).map(function (c) { return xFile({ injury: 'First Report of Injury', verbal: 'Verbal Counseling', written: 'Written Warning', accident: 'Vehicle Accident Report', mif: 'MIF', auth: 'Concentra Authorization' }[c]); }); }
 function b64bytes(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
 function saveBlob(bytes, name, kind) {
   var a = document.createElement('a');
@@ -1712,13 +1780,14 @@ function saveBlob(bytes, name, kind) {
   // Add/Delete and the drug/alcohol authorization carry the SSN and date of birth: download only, never to Drive
   var keep = NEVER_SAVE.indexOf(kind) < 0, b64 = '';
   if (keep) { var bin = '', u = new Uint8Array(bytes); for (var i = 0; i < u.length; i += 32768) bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); b64 = btoa(bin); }
-  toHub({ t: 'made', name: name, kind: kind, form: $('formSel').value, who: (picked && picked.name) || (xv('firstName') + ' ' + xv('lastName')).trim(), b64: b64 });
+  toHub({ t: 'made', name: name, kind: kind, form: $('formSel').value, who: (picked && picked.name) || (xv('firstName') + ' ' + xv('lastName')).trim(), b64: b64, t9: kind === 't191' ? { mode: t9Mode, firstOut: fmtDate(xv('t9FirstOut')), returned: fmtDate(xv('t9Returned')) } : null });
 }
 async function xBuild(btn) {
   btn.disabled = true; btn.textContent = 'Building…';
   try {
     var jobs = [], names = xFileNames();
     (XCARDS[xform] || []).forEach(function (c, i) {
+      if (c === 't191') jobs.push([async function () { return fillT191(PDFLib, await tpl('T191'), t191Data()); }, names[i], c]);
       if (c === 'injury') jobs.push([async function () { return fillInjury(PDFLib, await tpl('INJ'), injData()); }, names[i], c]);
       if (c === 'verbal') jobs.push([async function () { return fillVerbal(PDFLib, vUp ? vUp.bytes.slice() : await tpl('VERBAL'), verbalData()); }, names[i], c]);
       if (c === 'written') jobs.push([async function () { return fillWritten(PDFLib, await tpl('WRITTEN'), writtenData()); }, names[i], c]);
@@ -1784,8 +1853,84 @@ function xInit() {
 }
 
 
+
+/* ---------- T-191: out of work / return to work ---------- */
+var T191POS = {"t": {"name": [81.5, 557.0, 217.6, 9.5], "ssn": [406.5, 557.0, 155.5, 9.5], "phone": [117.6, 533.0, 181.4, 9.5], "location": [362.6, 533.0, 199.4, 9.5], "occupation": [105.4, 509.0, 193.6, 9.5], "hireDate": [367.0, 509.0, 195.0, 9.5], "out12": [101.5, 472.0, 92.5, 9.5], "nature": [137.0, 379.0, 207.0, 9.5], "firstOut": [423.8, 379.0, 138.2, 9.5], "estOut": [137.6, 355.0, 136.4, 9.5], "estInt": [422.2, 355.0, 139.8, 9.5], "returned": [214.3, 243.8, 109.7, 9.5], "hours": [448.3, 243.8, 56, 9.5], "signature": [91.6, 59.0, 236.4, 9.5], "date": [429.9, 59.0, 140.1, 9.5]}, "b": {"hourly": [381.2, 483.5], "salary": [434.1, 483.5], "mileage": [486.5, 483.5], "cIllness": [154.1, 418.5], "cLeave": [206.4, 418.5], "cPregnancy": [310.4, 418.5], "cOffJob": [382.2, 418.5], "cThird": [465.7, 418.5], "cFamily": [154.1, 403.5], "cOnJob": [321.4, 403.5], "fullYes": [444.7, 263.3], "fullNo": [485.9, 263.3]}};
+var T9C = [['cIllness', 'Illness'], ['cLeave', 'Leave of Absence'], ['cPregnancy', 'Pregnancy'], ['cOffJob', 'Off Job Injury'], ['cThird', 'Third Party Liability'], ['cFamily', 'Immediate family medical illness'], ['cOnJob', 'On the job injury']];
+var t9Mode = 'out';
+function t191Data() {
+  var causes = Array.prototype.map.call(document.querySelectorAll('#t9Causes input:checked'), function (e) { return e.value; });
+  return { mode: t9Mode, name: xName(), ssn: xv('t9Ssn'), phone: xv('t9Phone'), location: xv('t9Loc'), occupation: xv('t9Occ'), hireDate: fmtDate(xv('t9Hire')),
+    out12: xv('t9Out12'), pay: xv('t9Pay'), causes: causes, causeText: T9C.filter(function (c) { return causes.indexOf(c[0]) > -1; }).map(function (c) { return c[1]; }).join(', '),
+    nature: xv('t9Nature'), firstOut: fmtDate(xv('t9FirstOut')), estOut: xv('t9EstOut'), estInt: xv('t9EstInt'),
+    returned: t9Mode === 'rtw' ? fmtDate(xv('t9Returned')) : '', full: t9Mode === 'rtw' ? xv('t9Full') : '', hours: t9Mode === 'rtw' && xv('t9Full') === 'No' ? xv('t9Hours') : '', date: fmtDate(xv('t9Date')) };
+}
+function t191SetMode(m) {
+  t9Mode = m === 'rtw' ? 'rtw' : 'out';
+  document.querySelectorAll('#t9Mode button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === t9Mode); });
+  document.querySelectorAll('.t9rtw').forEach(function (e) { e.classList.toggle('hidden', t9Mode !== 'rtw'); });
+  $('t9ModeHint').textContent = t9Mode === 'rtw' ? 'Fill Section C. Sections A and B stay the same as when he went out.' : 'Sections A and B. Section C is done when he comes back.';
+}
+async function fillT191(PDFLib, bytes, d) {
+  var doc = await PDFLib.PDFDocument.load(bytes), pg = doc.getPages()[0], font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  var ssn = d.ssn.replace(/\D/g, ''); ssn = ssn.length === 9 ? ssn.slice(0, 3) + '-' + ssn.slice(3, 5) + '-' + ssn.slice(5) : d.ssn;
+  var vals = { name: d.name, ssn: ssn, phone: fmtPhone(d.phone), location: d.location, occupation: d.occupation, hireDate: d.hireDate, out12: d.out12, nature: d.nature,
+    firstOut: d.firstOut, estOut: d.estOut, estInt: d.estInt, returned: d.returned, hours: d.hours, date: d.date };
+  Object.keys(vals).forEach(function (k) {
+    var v = String(vals[k] || ''), p = T191POS.t[k]; if (!v || !p) return;
+    var size = p[3]; while (size > 6 && font.widthOfTextAtSize(v, size) > p[2]) size -= 0.5;
+    pg.drawText(pdfSafe(v), { x: p[0], y: p[1], size: size, font: font });
+  });
+  var bx = d.causes.slice(); if (d.pay) bx.push(d.pay.toLowerCase()); if (d.full) bx.push(d.full === 'Yes' ? 'fullYes' : 'fullNo');
+  bx.forEach(function (k) { var p = T191POS.b[k]; if (p) pg.drawText('X', { x: p[0] + 1.3, y: p[1] + 1.2, size: 8, font: font }); });
+  // everything except the SSN rides along in the file, so the return to work can pick it up
+  var keep = JSON.parse(JSON.stringify(d)); delete keep.ssn; doc.setKeywords(['hubT191', JSON.stringify(keep)]);
+  return doc.save();
+}
+async function t191Load(file) {
+  try {
+    var doc = await PDFLib.PDFDocument.load(new Uint8Array(await file.arrayBuffer())), kw = doc.getKeywords() || '';
+    var i = kw.indexOf('{'); if (kw.indexOf('hubT191') < 0 || i < 0) throw new Error('this T-191 wasn\'t made in the hub. Fill it in by hand.');
+    var d = JSON.parse(kw.slice(i, kw.lastIndexOf('}') + 1));
+    var last = function (n) { return String(n || '').toLowerCase().trim().split(/\s+/).pop(); };
+    if (xName() && d.name && last(d.name) !== last(xName())) throw new Error('it is for ' + d.name + ', not ' + xName() + '.');
+    if (!xName() && d.name) { var e = roster.filter(function (r) { return r.name.toLowerCase() === d.name.toLowerCase(); })[0]; if (e) pick(e); }
+    var iso = function (s) { var m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2) : ''; };
+    $('t9Phone').value = d.phone || ''; $('t9Loc').value = d.location || ''; $('t9Occ').value = d.occupation || ''; $('t9Hire').value = iso(d.hireDate);
+    $('t9Out12').value = d.out12 || ''; $('t9Pay').value = d.pay || ''; $('t9Nature').value = d.nature || ''; $('t9FirstOut').value = iso(d.firstOut);
+    $('t9EstOut').value = d.estOut || ''; $('t9EstInt').value = d.estInt || '';
+    document.querySelectorAll('#t9Causes input').forEach(function (c) { c.checked = (d.causes || []).indexOf(c.value) > -1; });
+    t191SetMode('rtw'); if (!$('t9Date').value) $('t9Date').value = isoToday();
+    $('t9UpStatus').textContent = 'Picked up his T-191 from ' + (d.firstOut || 'when he went out') + '. Type the SSN again, then fill Section C.';
+  } catch (err) { $('t9UpStatus').textContent = 'Could not use that PDF: ' + err.message; }
+  update();
+}
+function t191Fill(e) {
+  if (!e) return;
+  if (e.phone) $('t9Phone').value = fmtPhone(e.phone);
+  if (e.position) $('t9Occ').value = e.position;
+  if (e.hire) $('t9Hire').value = e.hire;
+  if (!$('t9Loc').value) $('t9Loc').value = '640 - Dallas THD';
+}
+function t191Prefill(o) {
+  t191SetMode(o.mode);
+  if (o.firstOut) $('t9FirstOut').value = isoOf(o.firstOut);
+  if (o.returned) $('t9Returned').value = isoOf(o.returned);
+  if (o.cause) document.querySelectorAll('#t9Causes input').forEach(function (c) { c.checked = c.value === o.cause; });
+  if (o.nature && !$('t9Nature').value) $('t9Nature').value = o.nature;
+  if (o.out12 !== undefined && !$('t9Out12').value) $('t9Out12').value = o.out12;
+}
+(function () {
+  $('t9Causes').innerHTML = T9C.map(function (c) { return '<label><input type="checkbox" value="' + c[0] + '"> ' + esc(c[1]) + '</label>'; }).join('');
+  document.querySelectorAll('#t9Mode button').forEach(function (b) { b.onclick = function () { t191SetMode(b.dataset.v); update(); }; });
+  $('t9Upload').addEventListener('change', function () { if (this.files[0]) t191Load(this.files[0]); });
+  $('t9Date').value = isoToday(); $('t9Loc').value = '640 - Dallas THD';
+  t191SetMode('out');
+  var basePick = pick; pick = function (e) { basePick(e); t191Fill(e); };
+})();
+
 /* ---------- hub bridge: roster, settings, blank forms, saving ---------- */
-var NEVER_SAVE = ['ad', 'auth'];
+var NEVER_SAVE = ['ad', 'auth', 't191'];
 var TPL = {}, TPLN = 0, TPLW = {};
 function toHub(m) { try { parent.postMessage(Object.assign({ hubForms: 1 }, m), location.origin); } catch (e) {} }
 function tpl(name) {
@@ -1794,11 +1939,11 @@ function tpl(name) {
   TPL[name].catch(function () { delete TPL[name]; });
   return TPL[name];
 }
-var NEED = { pcf: ['BLANK', 'AD'], ad: ['AD'], verbal: ['VERBAL'], written: ['WRITTEN'], accident: ['ACC'], mif: ['MIF'], injury: ['INJ'], auth: ['AUTH_U'], pkgAccident: ['ACC', 'MIF', 'AUTH_U'] };
+var NEED = { t191: ['T191'], pcf: ['BLANK', 'AD'], ad: ['AD'], verbal: ['VERBAL'], written: ['WRITTEN'], accident: ['ACC'], mif: ['MIF'], injury: ['INJ'], auth: ['AUTH_U'], pkgAccident: ['ACC', 'MIF', 'AUTH_U'] };
 function warm() { (NEED[$('formSel').value] || []).forEach(function (n) { tpl(n).catch(function () {}); }); }
 function driveNote() {
-  var f = $('formSel').value, never = f === 'ad' || f === 'auth' || (f === 'pcf' && isAD());
-  $('driveNote').textContent = never ? 'Download only. This form has the SSN and date of birth, so it is never saved to Drive.'
+  var f = $('formSel').value, never = f === 'ad' || f === 'auth' || f === 't191' || (f === 'pcf' && isAD());
+  $('driveNote').textContent = never ? (f === 't191' ? 'Download only. This form has the SSN' : 'Download only. This form has the SSN and date of birth') + ', so it is never saved to Drive.'
     : (f === 'pkgAccident' ? 'The accident report and MIF also save to the 640 Forms folder in Drive. The authorization is download only.' : 'Also saves a copy to the 640 Forms folder in Drive.');
 }
 function isoOf(d) { var m = String(d || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2) : (/^\d{4}-\d\d-\d\d/.test(d) ? String(d).slice(0, 10) : ''); }
@@ -1812,6 +1957,7 @@ function hubPrefill(p) {
     if (p.form === 'verbal' && $('vDate_0')) { $('vDate_0').value = d; $('vDetail_0').value = i.what || ''; if (!$('vRow_0').value) { var fr = vFree(); if (fr.length) $('vRow_0').value = fr[0]; } }
     if (p.form === 'written') { $('wDate').value = d || isoToday(); $('wMisconduct').value = i.what || ''; }
   }
+  if (p.form === 't191' && p.t191) t191Prefill(p.t191);
   update(); window.scrollTo(0, 0);
 }
 window.addEventListener('message', function (ev) {
