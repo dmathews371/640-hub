@@ -11,6 +11,11 @@ function workOf(login){const W=workEmails(),l=String(login||'').trim().toLowerCa
 function addrList(s){return String(s||'').split(/[,;]+/).map(x=>x.trim()).filter(Boolean)}
 function mergeAddr(...lists){const seen=new Set(),out=[];lists.forEach(l=>(Array.isArray(l)?l:addrList(l)).forEach(a=>{const k=a.toLowerCase();if(a&&!seen.has(k)){seen.add(k);out.push(a)}}));return out.join(', ')}
 function bossCc(){return addrList(mergeAddr(admins().map(workOf).filter(Boolean)))}
+/* everyone with a work email (not Dave and Erik, who are always on Cc), one line per person: for the pick lists */
+function workPeople(){const W=workEmails(),boss=new Set(bossCc().map(x=>x.toLowerCase())),seen=new Set(),out=[];
+  Object.entries(W).forEach(([lg,e])=>{const k=String(e).toLowerCase();if(!e||boss.has(k)||seen.has(k))return;seen.add(k);
+    out.push({n:(typeof maName==='function'?maName(lg):lg.split('@')[0]).replace(/\s*\(.*\)$/,''),e,mgr:isMgr(lg)})});
+  return out.sort((a,b)=>(b.mgr-a.mgr)||a.n.localeCompare(b.n))}
 function mgrWork(){const pa=pageAccess(),adm=admins();return addrList(mergeAddr(Object.keys(pa).filter(em=>!adm.includes(em)&&(pa[em]||[]).includes('mgr')).map(workOf).filter(Boolean)))}
 /* Cc with Dave and Erik added, minus anyone already on To */
 function ccBoss(cc,to){const t=new Set(addrList(to).map(x=>x.toLowerCase()));return mergeAddr(addrList(cc),bossCc()).split(', ').filter(a=>a&&!t.has(a.toLowerCase())).join(', ')}
@@ -47,12 +52,13 @@ function fuOpen(kind,id){let R=[],units=[];
   FU.rows=R;FU.sender=fuSenders(units);FU.all=false;FU.to=FU.sender.join(', ');
   FU.subj=`Estes 640 Dallas | Repair status needed${R.length>1?' ('+R.length+' units)':': '+R[0].unit}`;
   openDim(fuDialog())}
-function fuDialog(){const to=FU.all?mergeAddr(FU.to,mgrWork()):FU.to,cc=ccBoss('',to),miss=!FU.sender.length;
+function fuDialog(){const to=FU.to,cc=ccBoss('',to),miss=!FU.sender.length,on=new Set(addrList(to).map(x=>x.toLowerCase()));
   return `<div class="dim" data-act="closeDim"><div class="drawer t191" data-stop><h2>Ask for an update: ${FU.mode==='gen'?esc(FU.title):FU.rows.length+' unit'+(FU.rows.length===1?'':'s')}</h2>
   <p class="sub">Opens in Outlook. Click in the body and press Ctrl+V for the table, then Send. ${FU.mode==='gen'?esc(FU_INTRO[FU.k]||'It lists what needs doing in the hub today.'):'It asks them to put the status and a ready date in the unit\'s note on the Repairs page today.'}</p>
-  <label class="sub" style="display:block;margin:8px 0 2px">To ${FU.mode==='gen'?'(type who it goes to, or tick Add all managers)':miss?'<span style="color:var(--red)">(no sender on file for these, add who you want)</span>':'(who sent the repair email)'}</label>
+  <label class="sub" style="display:block;margin:8px 0 2px">To ${FU.mode==='gen'?'(tick who it goes to)':miss?'<span style="color:var(--red)">(no sender on file for these, add who you want)</span>':'(who sent the repair email)'}</label>
   <input class="in" id="fuTo" value="${esc(to)}" style="width:100%">
-  <label class="axcb" style="margin:8px 0"><input type="checkbox" id="fuAll" ${FU.all?'checked':''}> Add all managers</label>
+  <div class="fupick">${workPeople().map(p=>`<label class="axcb"><input type="checkbox" data-fupick="${esc(p.e)}" ${on.has(p.e.toLowerCase())?'checked':''}> ${esc(p.n)}</label>`).join('')}<button type="button" class="btn ghost sm" data-fuall="1">All managers</button></div>
+  <p class="sub" style="margin:2px 0 6px">Anyone else: type their email in the box.</p>
   <p class="sub" style="margin:0">Cc: ${esc(cc||'Dave and Erik (add their work emails on Settings › Access)')}</p>
   <ul class="t191l">${FU.mode==='gen'?FU.items.slice(0,12).map(i=>`<li><b>${esc(i.b)}</b> ${esc(i.m)}</li>`).join('')+(FU.items.length>12?`<li>…and ${FU.items.length-12} more</li>`:''):''}${FU.mode==='gen'?'':FU.rows.slice(0,12).map(r=>`<li><b>${esc(r.unit)}</b> ${esc(r.stat||'')}</li>`).join('')}${FU.mode!=='gen'&&FU.rows.length>12?`<li>…and ${FU.rows.length-12} more</li>`:''}</ul>
   <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-fusend="1">Open in Outlook</button></div></div></div>`}
@@ -106,6 +112,8 @@ function fuGenHtml(intro,items){const F="font-family:Arial,sans-serif;mso-ascii-
   return head+`<p style="${F};margin:14px 0">${sp('Hello,')}<br><br>${sp(esc(intro))}</p><table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse"><tr>${th('')+th('What needs doing')}</tr>${items.map(i=>`<tr>${td(sp('<b>'+esc(i.b)+'</b>'))}${td(sp(esc(i.m),';font-size:10pt'))}</tr>`).join('')}</table><p style="${F};margin:14px 0 0">${sp('Hub: https://dmathews371.github.io/640-hub/',';font-size:10pt')}</p>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-askupd],[data-fusend]');if(!b)return;e.stopPropagation();e.preventDefault();
   if(b.dataset.fusend){fuSend();return}if(!isAdmin())return;const k=b.dataset.askupd;if(k.startsWith('sec:'))return fuSecOpen(k.slice(4));FU.mode='';fuOpen(k==='loves'||k==='out'?k:'one',k==='loves'||k==='out'?'':k)},true);
-document.addEventListener('change',e=>{if(e.target.id==='fuAll'){FU.to=document.getElementById('fuTo').value;FU.all=e.target.checked;
-  if(!FU.all){const m=new Set(mgrWork().map(x=>x.toLowerCase()));FU.to=addrList(FU.to).filter(a=>!m.has(a.toLowerCase())||FU.sender.map(s=>s.toLowerCase()).includes(a.toLowerCase())).join(', ')}
-  const d=document.querySelector('.dim .drawer.t191');if(d)d.closest('.dim').outerHTML=fuDialog()}});
+function fuRedraw(){const d=document.querySelector('.dim .drawer.t191');if(d)d.closest('.dim').outerHTML=fuDialog()}
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.fupick){FU.to=document.getElementById('fuTo').value;const a=t.dataset.fupick;
+  FU.to=t.checked?mergeAddr(FU.to,[a]):addrList(FU.to).filter(x=>x.toLowerCase()!==a.toLowerCase()).join(', ');fuRedraw()}
+  else if(t.id==='fuTo'){FU.to=t.value;fuRedraw()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fuall]');if(!b)return;e.stopPropagation();FU.to=mergeAddr(document.getElementById('fuTo').value,mgrWork());fuRedraw()},true);
