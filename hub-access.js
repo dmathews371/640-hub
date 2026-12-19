@@ -33,7 +33,7 @@ function accPanel(){const isNew=AX.sel==='__new',P=accPeople(),p=isNew?null:P.fi
   <div class="note" style="margin-top:6px"><b>Managers can:</b><ul style="margin:4px 0 0 18px;padding:0">${MGR_RIGHTS.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><div style="margin-top:4px">Manager doesn't add pages; pages come only from the boxes above.</div></div>
   <div class="axlab">Work email (Estes, for Outlook)</div><input class="in" id="axWork" value="${esc(E.work)}" placeholder="First.Last@estes-express.com" style="width:100%"><p class="sub" style="margin:2px 0 0">Used to fill To on update requests, and Dave and Erik's go on Cc of every email the hub opens.</p>
   <div class="axlab">Estes contact on vendor emails</div><input class="in" id="axCon" value="${esc(E.con)}" placeholder="Name · phone · email (blank = their Outlook signature)" style="width:100%">
-  <div class="axbar" style="margin:16px 0 0">${isNew||(p&&(p.a||p.owner))?'':`<button class="btn ghost sm" data-axdo="remove" style="color:var(--red);border-color:var(--red)">${E.arm?'Tap again to remove':'Remove access'}</button>`}<span style="flex:1"></span><button class="btn red" data-axdo="save" ${AX.busy?'disabled':''}>${AX.busy?'Saving…':isNew?'Add':'Save'}</button></div>
+  <div class="axbar" style="margin:16px 0 0">${isNew||(p&&(p.a||p.owner))?'':(E.arm?`<span style="color:var(--red);font-weight:600;margin-right:8px">Remove ${esc(AX.sel)} from the hub?</span><button class="btn red sm" data-axdo="remove">Yes, remove</button> <button class="btn ghost sm" data-axdo="norm">Cancel</button>`:`<button class="btn ghost sm" data-axdo="remove" style="color:var(--red);border-color:var(--red)">Remove access</button>`)}<span style="flex:1"></span><button class="btn red" data-axdo="save" ${AX.busy?'disabled':''}>${AX.busy?'Saving…':isNew?'Add':'Save'}</button></div>
   <p class="sub" style="margin:8px 0 0">${esc(AX.msg||(isNew?'Adding shares the 640 – Operations sheet with them, emails them a link, and sets their pages.':'Save updates their pages, the sheet locks and their inbox view right away. Remove takes away their pages and their access to the sheet.'))}</p></div>`}
 function axGrab(){const E=AX.ed;if(!E)return;const g=id=>document.getElementById(id);if(g('axEmail'))E.email=g('axEmail').value.trim().toLowerCase();if(g('axCon'))E.con=g('axCon').value;if(g('axWork'))E.work=g('axWork').value.trim();if(g('axMgr'))E.mgr=g('axMgr').checked;if(g('axMail'))E.mail=g('axMail').checked;
   document.querySelectorAll('[data-axpg]').forEach(c=>{if(!c.disabled){c.checked?E.pages.add(c.dataset.axpg):E.pages.delete(c.dataset.axpg)}})}
@@ -50,7 +50,7 @@ async function axSave(){axGrab();const E=AX.ed,isNew=AX.sel==='__new',em=isNew?E
     let lk='';try{lk=await syncLocks()}catch(e){lk='err:'+e.message}
     AX.busy=false;AX.sel=em;AX.ed=null;AX.msg=lk==='ok'||lk==='preview'?'Saved. They see the change the next time they load the hub.':lk.startsWith('err:')?'Saved, but the sheet locks didn\'t update: '+lk.slice(4):'Saved.';render()}
   catch(e){AX.busy=false;AX.msg=e.message==='need'?'Allow managing access first.':'Not saved: '+e.message;render()}}
-async function axRemove(){const E=AX.ed;if(!E.arm){E.arm=true;render();setTimeout(()=>{if(AX.ed===E){E.arm=false;render()}},5000);return}
+async function axRemove(){const E=AX.ed;if(!E.arm){E.arm=true;render();return}
   const em=AX.sel;AX.busy=true;render();
   try{const sh=(ACC.list||[]).find(x=>String(x.emailAddress).toLowerCase()===em);if(sh&&!PREVIEW){await accFetch('/'+sh.id+'?supportsAllDrives=true',{method:'DELETE'});logAccess(em,sh.role==='writer'?'Can use the hub':'View only','Removed')}else if(sh&&PREVIEW)ACC.list=ACC.list.filter(x=>x!==sh);
     const o=pageAccess();delete o[em];await setCfg('Page access',JSON.stringify(o));const C=rpContacts();if(C[em]){delete C[em];await setCfg('Repair contacts',JSON.stringify(C))}
@@ -59,7 +59,7 @@ async function axRemove(){const E=AX.ed;if(!E.arm){E.arm=true;render();setTimeou
 document.addEventListener('click',e=>{const b=e.target.closest('[data-axsel],[data-axf],[data-axdo]');if(!b)return;e.stopPropagation();e.preventDefault();
   if(b.dataset.axsel!==undefined){AX.sel=b.dataset.axsel;AX.ed=null;AX.msg='';render();return}
   if(b.dataset.axf){AX.f=b.dataset.axf;render();return}
-  if(b.dataset.axdo==='save')axSave();else if(b.dataset.axdo==='remove')axRemove()},true);
+  if(b.dataset.axdo==='save')axSave();else if(b.dataset.axdo==='remove')axRemove();else if(b.dataset.axdo==='norm'){AX.ed.arm=false;render()}},true);
 document.addEventListener('change',e=>{const t=e.target;if(!AX.ed)return;
   if(t.id==='axCopy'&&t.value){axGrab();AX.ed.pages=new Set(pagesFor(t.value).filter(k=>k!=='mgr'));AX.ed.mgr=isMgr(t.value);render()}
   else if(t.dataset&&t.dataset.axpg||t.id==='axMgr'||t.id==='axMail')axGrab()});
