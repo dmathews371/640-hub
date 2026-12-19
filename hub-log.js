@@ -42,7 +42,7 @@ function logCard(){
   return `<div class="card spad"><div class="bar" style="margin:0 0 8px"><h2 class="sh" style="margin:0;flex:1">Change log</h2><button class="btn ghost sm" data-lg="reload">↻ Refresh</button></div>
   <p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Click a driver or unit to see all of its history. Driver Lookup, Points and Weekly Pay save into Attendance and Driver Issues, so their changes show under those.</p>
   <div class="lgf"><select class="in" data-lg="page"><option value="">All pages (${base.length})</option>${[...LG_PAGES.map(x=>x[0]).filter(p=>isAdmin()||!['Settings','Staff Attendance','Approvals'].includes(p)),...Object.keys(cnt).filter(p=>!LG_PAGES.some(x=>x[0]===p))].map(p=>`<option value="${esc(p)}" ${LG.page===p?'selected':''}>${esc(p)} (${cnt[p]||0})</option>`).join('')}</select>
-    <select class="in" data-lg="who"><option value="">Anyone</option>${who.map(w=>`<option ${LG.who===w?'selected':''}>${esc(w)}</option>`).join('')}</select>
+    <select class="in" data-lg="who"><option value="">Anyone</option>${who.map(w=>`<option value="${esc(w)}" ${LG.who===w?'selected':''}>${esc(w.startsWith('Claude')?w:whoName(w))}</option>`).join('')}</select>
     ${logRngCtl(LG,'lg')}
     <input class="in" type="search" id="lgQ" placeholder="Driver, unit or word" value="${esc(LG.q)}"></div>
   <p class="sub" style="margin:8px 0 6px">${L.length} change${L.length===1?'':'s'}${L.length>shown.length?` · showing newest ${shown.length}`:''}</p>

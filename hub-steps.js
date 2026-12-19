@@ -13,6 +13,9 @@ function stepFrom(k){const l=((S.lists&&S.lists.levels)||[]).find(x=>x.level===k
 const isStep=i=>i&&i.type==='Attendance'&&STEPS.includes(i.action);
 /* ctx: {att, iss, pts(name)} so the same rules work for drivers and for staff */
 const DRV_CTX={get att(){return S.att},get iss(){return S.issues},pts:n=>pointsFor(n)};
+/* What to do follows the steps (no skipping): the step due now, or nothing until the next occurrence. Termination review only once a Final was given. */
+function stepTodo(st,lv){if(!st)return lv?lv.todo:'';const t=k=>k==='Final'?'Final warning':((((S.lists&&S.lists.levels)||[]).find(l=>l.level===k)||{}).todo||k);
+  if(st.due.length)return t(st.due[st.due.length-1]);if(st.wait==='Final given')return lv&&lv.level==='Final'?lv.todo:'Watch';if(st.wait)return 'Nothing now · '+st.wait;return lv?lv.todo:''}
 function stepState(name,ctx=DRV_CTX){
   const lb=((S.lists&&S.lists.lookback)||365),from=new Date();from.setHours(0,0,0,0);from.setDate(from.getDate()-lb);
   const codes=(S.lists&&S.lists.codes)||{};

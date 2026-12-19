@@ -88,7 +88,7 @@ function stDay(){const d=ST.date,ppl=stActive().sort((a,b)=>a.role.localeCompare
     <td><select class="in sm ${a.code?'tag '+stCls(a.code):''}" data-stf="code" data-k="${k}">${opt(a.code||'')}</select></td>
     <td>${a.code==='Late'?`<input class="in" type="number" min="1" style="width:70px" data-stf="min" data-k="${k}" value="${esc(a.min)}">`:''}</td>
     <td>${a.code?`<input type="checkbox" data-stf="exc" data-k="${k}" ${a.exc?'checked':''}>`:''}</td>
-    <td>${a.code?`<input class="in" data-stf="note" data-k="${k}" value="${esc(a.note)}" placeholder="Note">`:''}</td><td class="sub">${esc(String(a.by||'').split('@')[0])}</td></tr>`}).join('')||'<tr><td colspan="9" class="empty">No staff yet. Add them on the Staff list.</td></tr>'}</tbody></table></div>`}
+    <td>${a.code?`<input class="in" data-stf="note" data-k="${k}" value="${esc(a.note)}" placeholder="Note">`:''}</td><td class="sub">${esc(whoName(a.by))}</td></tr>`}).join('')||'<tr><td colspan="9" class="empty">No staff yet. Add them on the Staff list.</td></tr>'}</tbody></table></div>`}
 
 function stWeek(){const end=pd(weekEndOf(ST.date)),days=[];for(let i=6;i>=0;i--){const x=new Date(end);x.setDate(x.getDate()-i);days.push(fd(x))}
   const ppl=stActive().sort((a,b)=>a.role.localeCompare(b.role)||a.name.localeCompare(b.name));
@@ -101,7 +101,7 @@ function stPoints(){const L=S.lists;const rows=stActive().map(p=>{const pts=stPt
   const n=rows.filter(x=>x.pts>=3).length;
   return `<div class="attn ${n?'bad':''}">${n?`<b>${n} need action</b><span>Coaching or higher.</span>`:'<span class="ok">No one at Coaching or higher</span>'}<span class="sub" style="margin:0">Last ${L.lookback} days. Unexcused Late 0.5, Call Out 1, No Call / No Show 1.</span></div>
   <div class="card scroll"><table class="t sticky"><thead><tr><th>Name</th><th>Role</th><th>Points</th><th>Level</th><th>Last step done</th><th>Step due now</th><th>What to do</th><th>Last occurrence</th></tr></thead><tbody>
-  ${rows.map(x=>{const s=stepState(x.p.name,ST_CTX);return `<tr class="click" data-st="who" data-k="${esc(x.p.name)}"><td><b>${esc(x.p.name)}</b></td><td>${esc(x.p.role)}</td><td><b>${x.pts.toFixed(1)}</b></td><td><span class="lv ${esc(x.lv.level)}">${esc(x.lv.level)}</span></td><td>${stepLast(s)}</td><td>${stepNow(x.p.name,'staff',s)}</td><td>${esc(x.lv.todo)}</td><td>${x.last?fd(x.last):''}</td></tr>`}).join('')}</tbody></table></div>`}
+  ${rows.map(x=>{const s=stepState(x.p.name,ST_CTX);return `<tr class="click" data-st="who" data-k="${esc(x.p.name)}"><td><b>${esc(x.p.name)}</b></td><td>${esc(x.p.role)}</td><td><b>${x.pts.toFixed(1)}</b></td><td><span class="lv ${esc(x.lv.level)}">${esc(x.lv.level)}</span></td><td>${stepLast(s)}</td><td>${stepNow(x.p.name,'staff',s)}</td><td>${esc(stepTodo(s,x.lv))}</td><td>${x.last?fd(x.last):''}</td></tr>`}).join('')}</tbody></table></div>`}
 
 function stIssueRows(list,showName){return list.map(i=>`<tr>${showName?`<td><button class="lnk" data-st="who" data-k="${esc(i.name)}"><b>${esc(i.name)}</b></button></td>`:''}<td>${esc(i.date)}</td><td>${esc(i.type)}</td><td class="nt">${esc(i.what)}</td><td>${esc(i.action)}</td>
   <td>${i.open==='Open'?`<span class="tag warn">Open</span> <button class="btn ghost sm" data-st="iclose" data-k="${i.row}">Close it</button>`:'<span class="tag">Closed</span>'}</td><td><button class="btn ghost sm" data-st="iedit" data-k="${i.row}">Edit</button></td></tr>`).join('')}

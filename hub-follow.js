@@ -34,11 +34,11 @@ function fuInfo(unit,since){const n=fuLastNote(unit),nd=n?pd(n.date):null,s=sinc
   return {note:n&&(!s||nd>=s)?n:null,last,stale:last?fuAgo(last)>=FU_STALE:true,quiet:last?fuAgo(last):''}}
 function outDown(){return (CI.defs||[]).filter(x=>x.status==='Sent'&&x.vendor&&x.vendor!==LOVES&&fuDay(x.sentAt)).map(x=>{const s=fuDay(x.sentAt);return {x,sent:s,days:fuAgo(s),...fuInfo(x.unit,s)}})
   .filter(o=>o.days>=FU_DAYS).sort((a,b)=>b.days-a.days)}
-const fuLine=o=>`${o.x.vendor} · sent ${String(o.x.sentAt).split(',')[0]} (${o.days} day${o.days===1?'':'s'})${o.x.sentBy?' by '+o.x.sentBy:''} · ${o.note?'last note '+o.note.date+': '+o.note.note:'no note yet'}${o.stale?' · NO UPDATE '+o.quiet+' DAYS':''}`;
+const fuLine=o=>`${o.x.vendor} · sent ${String(o.x.sentAt).split(',')[0]} (${o.days} day${o.days===1?'':'s'})${o.x.sentBy?' by '+whoName(o.x.sentBy):''} · ${o.note?'last note '+o.note.date+': '+o.note.note:'no note yet'}${o.stale?' · NO UPDATE '+o.quiet+' DAYS':''}`;
 
 /* ---- the update request email ---- */
 const FU={rows:[],to:'',all:false,subj:'',sender:[]};
-function fuRowsOut(list){return list.map(o=>({...rpDefRow(o.x),stat:`Sent to ${o.x.vendor} ${String(o.x.sentAt).split(',')[0]}${o.x.sentBy?' by '+o.x.sentBy:''}. ${o.note?'Last note '+o.note.date+': '+o.note.note:'No update in the hub yet.'}`}))}
+function fuRowsOut(list){return list.map(o=>({...rpDefRow(o.x),stat:`Sent to ${o.x.vendor} ${String(o.x.sentAt).split(',')[0]}${o.x.sentBy?' by '+whoName(o.x.sentBy):''}. ${o.note?'Last note '+o.note.date+': '+o.note.note:'No update in the hub yet.'}`}))}
 function fuRowsLoves(list){return list.map(r=>{const row=rpTrkRow(r),u=String(r['Unit #']).toUpperCase(),i=fuInfo(u,pd(r['Date Down']));
   return {...row,stat:[row.stat,i.note?'Last note '+i.note.date+': '+i.note.note:'No update in the hub yet.'].filter(Boolean).join('. ')}})}
 /* who sent each one: the Defects record for that unit */
