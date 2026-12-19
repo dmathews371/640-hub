@@ -115,3 +115,25 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-askupd],[d
 function fuRedraw(){const i=document.getElementById('fuTo');if(i)FU.to=i.value;const d=document.querySelector('.dim .drawer.t191');if(d)d.closest('.dim').outerHTML=fuDialog()}
 document.addEventListener('change',e=>{if(e.target.id==='fuTo'){FU.to=e.target.value;fuRedraw()}});
 function pkHub(){try{pkSet(JSON.parse((S.cfg&&S.cfg['email groups'])||'[]'))}catch(e){pkSet([])}PK.redraw=id=>{if(id==='fuTo')fuRedraw()}}
+
+/* ===== Email button (top bar): a blank Outlook email to people picked from the email groups. Nothing about the hub, no auto Cc.
+   Dave and Erik always; anyone else when ticked on Settings › Access ("Email button"). ===== */
+const canMail=()=>isAdmin()||(pagesFor(me)||[]).includes('mail');
+const ML={to:'',cc:'',subj:''};
+function mlGrab(){const g=id=>document.getElementById(id);if(g('mlTo'))ML.to=g('mlTo').value;if(g('mlCc'))ML.cc=g('mlCc').value;if(g('mlSubj'))ML.subj=g('mlSubj').value}
+function mlDialog(){const side=pkPanel('mlTo')||pkPanel('mlCc');
+  return `<div class="dim" data-act="closeDim">${side?`<div class="pkside" data-stop>${side}</div>`:''}<div class="drawer ml" data-stop><h2>Email</h2>
+  <p class="sub">Pick people, then Open in Outlook. It opens a blank email: write it and send it from Outlook.</p>
+  <label class="sub" style="display:block;margin:10px 0 2px">To</label><input class="in" id="mlTo" value="${esc(ML.to)}" style="width:100%">${pkBar('mlTo')}
+  <label class="sub" style="display:block;margin:14px 0 2px">Cc</label><input class="in" id="mlCc" value="${esc(ML.cc)}" style="width:100%">${pkBar('mlCc')}
+  <label class="sub" style="display:block;margin:14px 0 2px">Subject (optional)</label><input class="in" id="mlSubj" value="${esc(ML.subj)}" style="width:100%">
+  <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn ghost" data-ml="clear">Clear</button><button class="btn red" data-ml="send">Open in Outlook</button></div></div></div>`}
+function mlRedraw(){mlGrab();const d=document.querySelector('.dim .drawer.ml');if(d)d.closest('.dim').outerHTML=mlDialog()}
+function mlOpen(){if(!canMail())return;closeDim();try{pkSet(JSON.parse((S.cfg&&S.cfg['email groups'])||'[]'))}catch(e){pkSet([])}PK.open=null;PK.redraw=()=>mlRedraw();openDim(mlDialog())}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ml]');if(!b)return;e.preventDefault();e.stopPropagation();const a=b.dataset.ml;
+  if(a==='open')return mlOpen();mlGrab();
+  if(a==='clear'){ML.to=ML.cc=ML.subj='';PK.open=null;mlRedraw();return}
+  if(a==='send'){if(!addrList(ML.to).length&&!addrList(ML.cc).length)return toast('Pick at least one person.');
+    const enc=s=>addrList(s).map(x=>encodeURIComponent(x).replace(/%40/g,'@')).join(',');const q=[ML.cc?'cc='+enc(ML.cc):'',ML.subj?'subject='+encodeURIComponent(ML.subj):''].filter(Boolean).join('&');
+    location.href='mailto:'+enc(ML.to)+(q?'?'+q:'');closeDim();ML.to=ML.cc=ML.subj='';toast('Email opened in Outlook.')}},true);
+document.addEventListener('change',e=>{if(e.target.id==='mlTo'||e.target.id==='mlCc')mlRedraw()});

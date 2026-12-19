@@ -6,7 +6,7 @@ const AX={sel:'',q:'',f:'all',ed:null,busy:false,msg:''};
 const pgLabel=k=>(PAGES.find(p=>p[0]===k)||[k,k])[1];
 function accPeople(){const pa=pageAccess(),adm=admins(),sh=new Map((ACC.list||[]).map(x=>[String(x.emailAddress||'').toLowerCase(),x]));
   const ems=[...new Set([...adm,...sh.keys(),...Object.keys(pa)].map(x=>String(x).toLowerCase()).filter(Boolean))];
-  return ems.map(em=>{const s=sh.get(em),a=adm.includes(em),pages=(pagesFor(em)||[]).filter(k=>k!=='mgr'),flags=[];
+  return ems.map(em=>{const s=sh.get(em),a=adm.includes(em),pages=(pagesFor(em)||[]).filter(k=>k!=='mgr'&&k!=='mail'),flags=[];
     if(!a&&!s&&ACC.list)flags.push('not shared on the sheet');if(!a&&s&&!pages.length&&s.role!=='owner')flags.push('has the sheet but no pages');if(s&&s.role==='reader'&&pages.length)flags.push('view-only on the sheet');
     return {em,a,s,owner:s&&s.role==='owner',pages,mgr:isMgr(em),flags}}).sort((x,y)=>(y.a-x.a)||x.em.localeCompare(y.em))}
 function peopleCard(){if(!ACC.state){let had='';try{had=localStorage.getItem('hubAcc')||''}catch(e){}if(had||PREVIEW)setTimeout(loadAccess,0);else ACC.state='need'}
@@ -22,19 +22,20 @@ function peopleCard(){if(!ACC.state){let had='';try{had=localStorage.getItem('hu
   <div class="axbar" style="margin:0 0 8px"><input class="in" id="axQ" placeholder="Search email" value="${esc(AX.q)}" style="width:220px">${[['all','All'],['mgr','Managers'],['att','Needs attention'+(att?' '+att:'')]].map(([k,l])=>`<button class="chip ${AX.f===k?'on':''}" data-axf="${k}">${l}</button>`).join('')}</div>
   <div class="axlist">${L.map(row).join('')}${ng.map(ngRow).join('')}${!L.length?'<p class="sub" style="padding:10px">Nobody matches.</p>':''}</div></div>${AX.sel?accPanel():''}`}
 function accPanel(){const isNew=AX.sel==='__new',P=accPeople(),p=isNew?null:P.find(x=>x.em===AX.sel);if(!isNew&&!p)return '';
-  if(!AX.ed||AX.ed.em!==AX.sel)AX.ed={em:AX.sel,email:'',pages:new Set(p?p.pages:[]),mgr:p?p.mgr&&!p.a:false,con:(rpContacts()[AX.sel]||''),work:(workEmails()[AX.sel]||''),arm:false};
+  if(!AX.ed||AX.ed.em!==AX.sel)AX.ed={em:AX.sel,email:'',pages:new Set(p?p.pages:[]),mgr:p?p.mgr&&!p.a:false,mail:p?(pagesFor(p.em)||[]).includes('mail'):false,con:(rpContacts()[AX.sel]||''),work:(workEmails()[AX.sel]||''),arm:false};
   const E=AX.ed,a=p&&p.a,cb=(k,dis)=>`<label class="axcb"><input type="checkbox" data-axpg="${k}" ${E.pages.has(k)||(a&&k!=='thd')?'checked':''} ${dis?'disabled':''}> ${esc(pgLabel(k))}</label>`;
   return `<div class="axpanel" role="dialog" aria-label="Access"><div class="axbar" style="margin:0"><span class="sm" style="flex:1">${isNew?'New person':a?'Admin':''}</span><button class="btn ghost sm" data-axsel="">Close</button></div>
   ${isNew?`<h2 style="margin:4px 0 2px">Add a person</h2><input class="in" id="axEmail" placeholder="their Gmail: name@gmail.com" value="${esc(E.email)}" style="width:100%">`:`<h2 style="margin:4px 0 2px;word-break:break-all">${esc(p.em)}</h2>${p.flags.length?`<p class="sub" style="margin:0;color:var(--red)">${esc(p.flags.join(' · '))}</p>`:''}`}
   ${a?'<p class="note" style="margin-top:10px">Admins see every page and have manager rights. Only THD FDC Call is optional.</p>':`<label class="sub" style="display:block;margin:12px 0 0">Copy pages from<select class="in" id="axCopy" style="width:100%;margin-top:4px"><option value="">Pick someone…</option>${P.filter(x=>!x.a&&x.em!==AX.sel&&x.pages.length).map(x=>`<option value="${esc(x.em)}">${esc(x.em)} (${x.pages.length} page${x.pages.length===1?'':'s'}${x.mgr?', manager':''})</option>`).join('')}</select></label>`}
   <div class="axlab">Pages</div>${ACC_GROUPS.map(([g,ks])=>`<div class="axgh">${g}</div>${ks.map(k=>cb(k,a&&k!=='thd')).join('')}`).join('')}
+  <div class="axlab">Email button</div>${a?'<p class="sub" style="margin:0">Always, as an admin.</p>':`<label class="axcb" style="font-weight:600"><input type="checkbox" id="axMail" ${E.mail?'checked':''}> Email button in the top bar</label><p class="sub" style="margin:2px 0 0">Opens a blank Outlook email with people picked from the email groups.</p>`}
   <div class="axlab">Manager</div>${a?'<p class="sub" style="margin:0">Always, as an admin.</p>':`<label class="axcb" style="font-weight:600"><input type="checkbox" id="axMgr" ${E.mgr?'checked':''}> Manager</label>`}
   <div class="note" style="margin-top:6px"><b>Managers can:</b><ul style="margin:4px 0 0 18px;padding:0">${MGR_RIGHTS.map(r=>`<li>${esc(r)}</li>`).join('')}</ul><div style="margin-top:4px">Manager doesn't add pages; pages come only from the boxes above.</div></div>
   <div class="axlab">Work email (Estes, for Outlook)</div><input class="in" id="axWork" value="${esc(E.work)}" placeholder="First.Last@estes-express.com" style="width:100%"><p class="sub" style="margin:2px 0 0">Used to fill To on update requests, and Dave and Erik's go on Cc of every email the hub opens.</p>
   <div class="axlab">Estes contact on vendor emails</div><input class="in" id="axCon" value="${esc(E.con)}" placeholder="Name · phone · email (blank = their Outlook signature)" style="width:100%">
   <div class="axbar" style="margin:16px 0 0">${isNew||(p&&(p.a||p.owner))?'':`<button class="btn ghost sm" data-axdo="remove" style="color:var(--red);border-color:var(--red)">${E.arm?'Tap again to remove':'Remove access'}</button>`}<span style="flex:1"></span><button class="btn red" data-axdo="save" ${AX.busy?'disabled':''}>${AX.busy?'Saving…':isNew?'Add':'Save'}</button></div>
   <p class="sub" style="margin:8px 0 0">${esc(AX.msg||(isNew?'Adding shares the 640 – Operations sheet with them, emails them a link, and sets their pages.':'Save updates their pages, the sheet locks and their inbox view right away. Remove takes away their pages and their access to the sheet.'))}</p></div>`}
-function axGrab(){const E=AX.ed;if(!E)return;const g=id=>document.getElementById(id);if(g('axEmail'))E.email=g('axEmail').value.trim().toLowerCase();if(g('axCon'))E.con=g('axCon').value;if(g('axWork'))E.work=g('axWork').value.trim();if(g('axMgr'))E.mgr=g('axMgr').checked;
+function axGrab(){const E=AX.ed;if(!E)return;const g=id=>document.getElementById(id);if(g('axEmail'))E.email=g('axEmail').value.trim().toLowerCase();if(g('axCon'))E.con=g('axCon').value;if(g('axWork'))E.work=g('axWork').value.trim();if(g('axMgr'))E.mgr=g('axMgr').checked;if(g('axMail'))E.mail=g('axMail').checked;
   document.querySelectorAll('[data-axpg]').forEach(c=>{if(!c.disabled){c.checked?E.pages.add(c.dataset.axpg):E.pages.delete(c.dataset.axpg)}})}
 async function axSave(){axGrab();const E=AX.ed,isNew=AX.sel==='__new',em=isNew?E.email:AX.sel,adm=admins().includes(em);
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){AX.msg='Type their full email, like name@gmail.com.';return render()}
@@ -42,7 +43,7 @@ async function axSave(){axGrab();const E=AX.ed,isNew=AX.sel==='__new',em=isNew?E
   AX.busy=true;AX.msg='';render();
   try{const sh=(ACC.list||[]).find(x=>String(x.emailAddress).toLowerCase()===em);
     if(!sh&&!adm&&!PREVIEW){await accFetch('?sendNotificationEmail=true&emailMessage='+encodeURIComponent('You now have access to the 640 Operations hub: https://dmathews371.github.io/640-hub/ . Sign in with this email.'),{method:'POST',body:JSON.stringify({type:'user',role:'writer',emailAddress:em})});logAccess(em,'','Can use the hub');await loadAccess()}
-    const o=pageAccess();o[em]=adm?(E.pages.has('thd')?['thd']:[]):[...E.pages,...(E.mgr?['mgr']:[])].filter((k,i,A)=>A.indexOf(k)===i);await setCfg('Page access',JSON.stringify(o));
+    const o=pageAccess();o[em]=adm?(E.pages.has('thd')?['thd']:[]):[...E.pages,...(E.mgr?['mgr']:[]),...(E.mail?['mail']:[])].filter((k,i,A)=>A.indexOf(k)===i);await setCfg('Page access',JSON.stringify(o));
     const C=rpContacts();if(String(E.con||'').trim())C[em]=String(E.con).trim();else delete C[em];await setCfg('Repair contacts',JSON.stringify(C));
     if(E.work&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(E.work))throw new Error('Work email doesn\'t look right: '+E.work);
     const W=workEmails();if(E.work)W[em]=E.work;else delete W[em];await setCfg('Work emails',JSON.stringify(W));
@@ -61,7 +62,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-axsel],[da
   if(b.dataset.axdo==='save')axSave();else if(b.dataset.axdo==='remove')axRemove()},true);
 document.addEventListener('change',e=>{const t=e.target;if(!AX.ed)return;
   if(t.id==='axCopy'&&t.value){axGrab();AX.ed.pages=new Set(pagesFor(t.value).filter(k=>k!=='mgr'));AX.ed.mgr=isMgr(t.value);render()}
-  else if(t.dataset&&t.dataset.axpg||t.id==='axMgr')axGrab()});
+  else if(t.dataset&&t.dataset.axpg||t.id==='axMgr'||t.id==='axMail')axGrab()});
 document.addEventListener('input',e=>{if(e.target.id==='axQ'){AX.q=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById('axQ');if(n){n.focus();n.setSelectionRange(pos,pos)}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&AX.sel&&view.tab==='settings'){AX.sel='';AX.ed=null;render()}});
 
