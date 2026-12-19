@@ -307,7 +307,7 @@ async function h1Pull(loud){if(PREVIEW||H1.busy||!mailOn())return;H1.busy='Check
     const sj=(((m.payload&&m.payload.headers)||[]).find(x=>/^subject$/i.test(x.name))||{}).value||'';
     const e=await gmAttach(m),f=e&&(e.files||[]).find(z=>/\.xlsx$/i.test(z.name));if(!f)throw new Error('no Excel file on the plan email');
     await h1Save(await h1Parse(f.bytes,h1Label(sj+' '+f.name)),got,f.name);toast(h1Label(sj+' '+f.name)+' plan saved.')}
-  catch(e){toast('Half-year plan: '+e.message)}finally{H1.busy='';try{localStorage.setItem('h1Checked',String(Date.now()))}catch(e){}render()}}
+  catch(e){bgErr('Half-year plan',e,loud)}finally{H1.busy='';try{localStorage.setItem('h1Checked',String(Date.now()))}catch(e){}render()}}
 async function h1FromFile(f){if(!f)return;H1.busy='Reading '+f.name+'…';render();
   try{let bytes=new Uint8Array(await f.arrayBuffer()),name=f.name,got=new Date(f.lastModified||Date.now()),sj='';
     if(/\.eml$/i.test(f.name)){const e=emlOpen(lat(bytes)),x=e.files.find(z=>/\.xlsx$/i.test(z.name));if(!x)throw new Error('No Excel file in that email.');bytes=x.bytes;name=x.name;sj=e.subject||'';const d=new Date(e.date);if(!isNaN(d))got=d}

@@ -26,7 +26,7 @@ async function pullGmail(loud){if(PREVIEW||gmPulling)return;gmPulling=true;R.bus
     const before=R.date+'|'+R.files.join();R.busy='Reading dispatch emails…';render();
     await readRouteFiles(files);await shareRoutes();R.res=null;R.resState='';await loadRes();
     if(loud||before!==R.date+'|'+R.files.join())toast('Routes for '+R.date+' pulled from Gmail');
-  }catch(e){toast('Gmail: '+e.message)}finally{gmPulling=false;gmLast=Date.now();R.busy='';render()}}
+  }catch(e){bgErr('Gmail',e,loud)}finally{gmPulling=false;gmLast=Date.now();R.busy='';render()}}
 
 /* ===== THD Call page (only the people in Settings "THD call page"; Dave by default) ===== */
 /* the hub owner (first admin email on Settings) runs the THD Call pulls; no address is kept in this public code */
@@ -161,7 +161,7 @@ async function thdPull(loud){if(PREVIEW||T.busy)return;T.busy='Checking Gmail…
     if(toStore.length&&!T.storeErr&&own){try{const r=await dapi('/values/'+encodeURIComponent('Data!A:AD')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:toStore.map(id=>thdStoreRow(id,T.msgs[id]))})});
       const m=String(r.updates&&r.updates.updatedRange||'').match(/!A(\d+)/),r0=m?+m[1]:0;toStore.forEach((id,i)=>{const x=T.msgs[id];T.store[id]={row:r0+i,kind:x.kind,subj:x.subj,at:x.at}})}catch(e){toast('Read from Gmail, but not saved to your data sheet: '+e.message)}}
     thdSave();T.state='ok';if(loud)toast(n?`Loaded ${n} report${n>1?'s':''}`:'Nothing new in Gmail');
-  }catch(e){toast('Gmail: '+e.message)}finally{T.busy='';T.last=Date.now();render()}
+  }catch(e){bgErr('Gmail',e,loud)}finally{T.busy='';T.last=Date.now();render()}
   if(!T.trk&&!T.trkErr)thdTracker();if(!T.notes)thdNotesLoad()}
 /* --- your notes and edits (THD Notes tab on the hub sheet) --- */
 async function thdNotesLoad(){try{const v=(await api('/values/'+encodeURIComponent("'THD Notes'!A2:H3000"))).values||[];const o={};
