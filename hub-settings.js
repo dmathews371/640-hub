@@ -184,25 +184,25 @@ let SY={items:[],busy:false,msg:''};
 function resWeek(){
   const by={};
   Object.entries((R.res&&R.res.map)||{}).forEach(([d,list])=>list.forEach(x=>{const k=x.name.toLowerCase();const o=by[k]=by[k]||{name:x.name,tabs:{},times:{},term:'',work:0};
-    o.tabs[x.tab]=(o.tabs[x.tab]||0)+1;const t=normTime(x.val);if(t){o.times[t]=(o.times[t]||0)+1;o.work++}
+    const t=normTime(x.val);o.all=o.all||{};o.all[x.tab]=(o.all[x.tab]||0)+1;if(t){o.tabs[x.tab]=(o.tabs[x.tab]||0)+1;o.times[t]=(o.times[t]||0)+1;o.work++}
     if(/\bterm/i.test(x.val)&&(!o.term||pd(d)<pd(o.term)))o.term=d}));
-  return Object.values(by).map(o=>{const top=m=>Object.entries(m).sort((a,b)=>b[1]-a[1])[0];const tb=top(o.tabs),tm=top(o.times);
-    return {...o,group:tb?tabGroup(tb[0]):'',start:tm?tm[0]:''}})}
+  return Object.values(by).map(o=>{const top=m=>Object.entries(m).sort((a,b)=>b[1]-a[1])[0];const tb=top(o.tabs)||top(o.all||{}),tm=top(o.times);
+    return {...o,tab:tb?tb[0]:'',group:tb?tabGroup(tb[0]):'',start:tm?tm[0]:''}})}
 const resName=n=>{const m=String(n).match(/^\s*([^,]+),\s*(.+)$/);return m?(m[2]+' '+m[1]).replace(/\s+/g,' ').trim():String(n).trim()};
 function keptHas(p,key){return String(p.keep||'').split(';').map(s=>s.trim()).includes(key)}
 function syncBuild(){
   const items=[],seen=new Set(),wk=resWeek();
   wk.forEach(r=>{
     const c=S.people.filter(p=>nameMatch(p.name,r.name)),p=c.find(x=>x.status==='Active')||c[0];
-    if(!p){if(r.work)items.push({kind:'add',name:resName(r.name),what:'On the resource sheet, not on People',ppl:'Not on People',res:`${r.group}${r.start?', '+r.start:''}`,r});return}
+    if(!p){if(r.work)items.push({kind:'add',name:resName(r.name),what:'On the resource sheet, not on People',ppl:'Not on People',res:`${r.group}${r.start?', '+r.start:''} (${r.tab} tab)`,r});return}
     seen.add(p.row);
     const add=(f,what,ppl,res,key)=>{if(!keptHas(p,key))items.push({kind:'chg',f,p,name:p.name,what,ppl,res,key,r})};
-    if(r.work&&r.group&&p.group!==r.group)add('group','Group',p.group||'blank',r.group,'group='+r.group);
+    if(r.work&&r.group&&p.group!==r.group)add('group','Group',p.group||'blank',r.group+' ('+r.tab+' tab)','group='+r.group);
     if(r.start&&mins(r.start)!==mins(p.start))add('start','Start time',p.start||'blank',r.start,'start='+r.start);
     if(r.term&&!r.work&&p.status==='Active')add('term','Status','Active','Term ('+r.term+')','status=Term');
     else if(r.work&&['Terminated','Never started','Offered'].includes(p.status))add('active','Status',p.status,'Working '+(r.start||''),'status=Working');
   });
-  const gs=new Set(wk.map(r=>r.group));S.people.filter(p=>p.status==='Active'&&gs.has(p.group)&&!seen.has(p.row)&&!keptHas(p,'listed=no')).forEach(p=>items.push({kind:'miss',p,name:p.name,what:'Not on the resource sheet',ppl:`Active, ${p.group}`,res:'Not listed',key:'listed=no'}));
+  const gs=new Set(wk.map(r=>r.group));S.people.filter(p=>p.status==='Active'&&gs.has(p.group)&&!seen.has(p.row)&&!keptHas(p,'listed=no')).forEach(p=>items.push({kind:'miss',p,name:p.name,what:'Not on the resource sheet',ppl:`Active, ${p.group}`,res:'Not listed on any 640 tab',key:'listed=no'}));
   const ord={chg:0,add:1,miss:2};items.sort((a,b)=>ord[a.kind]-ord[b.kind]||a.name.localeCompare(b.name));
   return items}
 async function syncOpen(){

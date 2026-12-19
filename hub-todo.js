@@ -31,7 +31,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   const old=S.issues.filter(i=>i.open==='Open'&&tdDays(i.date)>14).sort((a,b)=>pd(a.date)-pd(b.date));
   if(old.length)L.push({k:'iss',t:'Driver Issues open 14+ days',n:old.length,go:['tab','issues','Open Driver Issues'],items:old.map(i=>({b:i.name,m:`${i.type}: ${i.what} · open since ${i.date} (${tdDays(i.date)} days)`,go:['who',i.name]}))});
   /* resource sheet */
-  if(R.res){const its=syncBuild();if(its.length)L.push({k:'res',t:'Resource sheet',n:its.length,go:['sync','','Sync with resource sheet'],items:its.map(x=>({b:x.name,m:x.what+(x.kind==='chg'?`: People ${x.ppl}, resource sheet ${x.res}`:''),go:['sync']}))})}
+  if(R.res){const its=syncBuild();if(its.length)L.push({k:'res',t:'Resource sheet',n:its.length,go:['sync','','Sync with resource sheet'],note:'Checking People against '+R.res.title,src:R.res.title,items:its.map(x=>({b:x.name,m:x.what+(x.kind==='chg'?`: People ${x.ppl}, resource sheet ${x.res}`:''),go:['sync']}))})}
   else if(TD.busy.res)L.push({k:'res',t:'Resource sheet',n:'…',items:[],wait:'Loading the resource sheet…'});
   else if(R.resState==='needDrive'||R.resState==='err')L.push({k:'res',t:'Resource sheet',n:'?',items:[],wait:R.resState==='needDrive'?'The hub needs folder access to read the resource sheet. Use Sync with resource sheet on People once.':'Could not read the resource sheet: '+(R.resMsg||'')});
   /* equipment */
