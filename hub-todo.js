@@ -37,10 +37,13 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* equipment */
   if(T.trk){const dd=s=>tdDays(s),pend=r=>/pend|wait/i.test(r['THD Approval']+' '+r['Repair Status'])&&/approv|pending/i.test(r['THD Approval']+' '+r['Repair Status']);
     const all=T.trk.slice().sort((a,b)=>dd(b['Date Down'])-dd(a['Date Down'])),hot=all.filter(r=>dd(r['Date Down'])>2),show=TD.allEq?all:hot;
-    if(all.length)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:hot.length,bad:hot.length>0,go:['tab','thd','Open THD FDC Call'],toggle:`<button class="btn ghost sm" data-td="alleq">${TD.allEq?'Show down 3+ days only':'Show all '+all.length+' down'}</button>`,
+    if(all.length)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:hot.length,bad:hot.length>0,go:['tab','thd','Open THD FDC Call'],toggle:`${hot.length?'<button class="btn red sm" data-askupd="loves">Ask for updates</button>':''}<button class="btn ghost sm" data-td="alleq">${TD.allEq?'Show down 3+ days only':'Show all '+all.length+' down'}</button>`,
       items:show.map(r=>({b:'Unit '+r['Unit #'],m:`Down ${dd(r['Date Down'])} day${dd(r['Date Down'])===1?'':'s'}${r['Repair Category']?' · '+r['Repair Category']:''}${r['Repair Status']?' · '+r['Repair Status']:''}${pd(r['ETC Date'])?' · ETC '+r['ETC Date']:' · no ETC'}${pend(r)?' · waiting on THD':''}`,go:['tab','thd']})),note:`${hot.length} down more than 2 days · ${all.length} down in all`})}
   else if(T.trkErr)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:'?',items:[],wait:'Loves tracker: '+T.trkErr});
   else if(TD.busy.eq)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:'…',items:[],wait:'Loading the Loves tracker…'});
+  /* outside repairs (tires, Moffetts, Penske, Ryder, day cabs): emailed, not Fixed, 1+ day */
+  if(CI.defs){const od=outDown();if(od.length)L.push({k:'outrep',t:'Outside repairs still down',n:od.length,bad:true,go:['tab','repairs','Open Repairs'],toggle:'<button class="btn red sm" data-askupd="out">Ask for updates</button>',
+    note:`Emailed to a vendor 1+ day ago and not marked Fixed · ${od.filter(o=>o.stale).length} with no update in ${FU_STALE}+ days`,items:od.map(o=>({b:o.x.type+' '+o.x.unit,m:fuLine(o),go:['tab','repairs']}))})}
   /* trailers swapped off on Routing (last 7 days) */
   {const sw=rcSwaps();if(sw.L.length){const rep=Object.keys(sw.n).filter(k=>sw.n[k]>1);
     L.push({k:'swap',t:'Equipment: trailers swapped off',n:sw.L.length,bad:rep.length>0,go:['tab','routes','Open Routing'],note:rep.length?`${rep.length} trailer${rep.length===1?'':'s'} swapped off more than once this week`:'Last 7 days, from Change on Routing',

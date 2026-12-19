@@ -49,7 +49,7 @@ window.addEventListener('message',ev=>{
   if(m.t==='ready'){FM.ready=true;fmInit();if(FM.q){fmPost({t:'prefill',...FM.q});FM.q=null}}
   else if(m.t==='h')FM.el.style.height=Math.max(500,(+m.h||0)+16)+'px';
   else if(m.t==='tpl')fmTpl(String(m.name||'')).then(b64=>fmPost({t:'tpl',id:m.id,b64})).catch(e=>fmPost({t:'tpl',id:m.id,err:e.message}));
-  else if(m.t==='mailto'){if(/^mailto:/i.test(String(m.url||'')))location.href=m.url}
+  else if(m.t==='mailto'){if(/^mailto:/i.test(String(m.url||'')))location.href=mailtoBoss(m.url)}
   else if(m.t==='made')fmMade(m);
   else if(m.t==='settings'&&isAdmin()){const v=JSON.stringify(m.s||{});
     setCfg('Forms',v).then(()=>{S.cfg['forms']=v;FM.sent=fmKey();toast('Form settings saved for everyone');logAdd([['Settings','Forms','Form settings','','Changed']])}).catch(e=>toast('Not saved: '+e.message))}
