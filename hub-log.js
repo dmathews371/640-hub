@@ -102,7 +102,9 @@ function maStats(){
     else if(/^(Loves tracker|Equipment notes)$/.test(x.sheet))s.eq++});
   Object.keys(P).forEach(em=>one(em));
   const med=a=>{if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y);return b[Math.floor(b.length/2)]};
-  const hrRange=a=>{if(!a.length)return '';const b=a.slice().sort((x,y)=>x-y),lo=b[Math.floor(b.length*.1)],hi=b[Math.min(b.length-1,Math.floor(b.length*.9))];return lo===hi?maHr(lo):maHr(lo)+' to '+maHr(hi)};
+  /* 10th to 90th percentile hour; night owls wrap past midnight (11 PM to 12 AM, not 12 AM to 11 PM) */
+  const hrRange=a=>{if(!a.length)return '';let best=null;[0,12].forEach(sh=>{const b=a.map(h=>(h+sh)%24).sort((x,y)=>x-y),lo=b[Math.floor(b.length*.1)],hi=b[Math.min(b.length-1,Math.floor(b.length*.9))];if(!best||hi-lo<best[1]-best[0])best=[lo,hi,sh]});
+    const lo=(best[0]-best[2]+24)%24,hi=(best[1]-best[2]+24)%24;return lo===hi?maHr(lo):maHr(lo)+' to '+maHr(hi)};
   return Object.values(P).map(s=>({...s,n:s.acts.size,nd:s.days.size,hr:hrRange(s.hrs),lagM:med(s.lag),adm:adm.includes(s.em)}))
     .sort((a,b)=>(a.adm-b.adm)||(b.n-a.n))}
 function actCard(){
