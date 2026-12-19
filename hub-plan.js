@@ -127,12 +127,14 @@ function planChanges(W){const out=[];
 function planChecks(w,R,later){const L=[],add=(g,st,what,plan,sheet,todo)=>L.push({g,st,what,plan,sheet,todo});
   if(!R||R.err)return L;const F=w.FDC,D=w.DFS,f=R.fdc,d=R.dfs;
   const act=x=>x.drivers.filter(r=>!/TERMINAT|INJUR/.test(r.sec));
+  /* "Extra" (and Off, SDO, Training…) days have no start time: a driver only counts as running a truck on days with a start time */
+  const works=r=>r.days.some(v=>normTime(v)),core=x=>act(x).filter(works);
   const wkFc=fc=>{const v=fc.slice(0,5).filter(Boolean);return v.length?Math.max(...v):0};
   if(F){const need=fdcNeed(F),sat=need-plNum(F.satCut),fc=wkFc(f.fc),odd=f.fc.slice(0,5).map((v,i)=>v&&v!==need?DAYS[i]+' '+v:'').filter(Boolean);
     add('FDC',fc===need&&!odd.length?'ok':'bad','FDC weekday forecast',`${need} drivers (${plNum(F.dFdc)} FDC + ${plNum(F.dExt)} extended + ${plNum(F.dIntra)} intra)`,odd.length?odd.join(', '):String(fc),fc===need&&!odd.length?'':`Forecast should be ${need}.`);
     if(f.fc[5])add('FDC',f.fc[5]===sat?'ok':'bad','FDC Saturday forecast',`${need} − ${plNum(F.satCut)} cut = ${sat}`,String(f.fc[5]),f.fc[5]===sat?'':`Saturday should be ${sat}.`);
     const nm=f.note.match(/(\d+)\s*\/\s*(\d+)/);if(nm){const ok=+nm[1]===plNum(F.dFdc)&&+nm[2]===plNum(F.dExt)+plNum(F.dIntra);add('FDC',ok?'ok':'bad','FDC split note',`${plNum(F.dFdc)} FDC / ${plNum(F.dExt)+plNum(F.dIntra)} relay`,`"${esc(f.note.split('(')[0].trim())}"`,ok?'':`Note should start ${plNum(F.dFdc)} / ${plNum(F.dExt)+plNum(F.dIntra)}.`)}
-    const day=act(f).filter(r=>!/SHUTTLE|ADL/.test(r.sec)&&!r.days.every(x=>/training/i.test(x)));
+    const day=core(f).filter(r=>!/SHUTTLE|ADL/.test(r.sec)&&!r.days.every(x=>/training/i.test(x)));
     [['47',F.f47],['22',F.f22]].forEach(([ft,pl])=>{const has=day.filter(r=>r.type.startsWith(ft));if(!has.length&&!plNum(pl))return;const ok=has.length===plNum(pl);
       add('FDC',ok?'ok':'bad',`FDC ${ft}' trucks`,String(plNum(pl)),`${has.length}${has.length?' ('+has.map(r=>r.name.split(',')[0]).join(', ')+')':''}`,ok?'':(has.length>plNum(pl)?`${has.length-plNum(pl)} should be 36ft, or THD's plan is short a ${ft}'.`:`Plan has ${plNum(pl)}; sheet shows ${has.length}.`))});
     const sh=act(f).filter(r=>/SHUTTLE/.test(r.sec)),pend=sh.filter(r=>r.days.some(x=>/pending/i.test(x))).length;
@@ -140,14 +142,14 @@ function planChecks(w,R,later){const L=[],add=(g,st,what,plan,sheet,todo)=>L.pus
   if(D){const t=plNum(D.trucks),s=plNum(D.satTrucks),fc=wkFc(d.fc),odd=d.fc.slice(0,5).map((v,i)=>v&&v!==t?DAYS[i]+' '+v:'').filter(Boolean);
     add('DFS',fc===t&&!odd.length?'ok':'bad','DFS weekday forecast',String(t),odd.length?odd.join(', '):String(fc),fc===t&&!odd.length?'':`Forecast should be ${t}.`);
     if(d.fc[5])add('DFS',d.fc[5]===s?'ok':'bad','DFS Saturday forecast',String(s),String(d.fc[5]),d.fc[5]===s?'':`Saturday should be ${s}.`);
-    const dr=act(d),c22=dr.filter(r=>r.type.startsWith('22'));if(c22.length||plNum(D.f22))add('DFS',c22.length===plNum(D.f22)?'ok':'bad',"DFS 22' trucks",String(plNum(D.f22)),`${c22.length}${c22.length?' ('+c22.map(r=>r.name.split(',')[0]+(r.dom?', '+r.dom:'')).join('; ')+')':''}`,c22.length===plNum(D.f22)?'':'Match the truck type to the plan.');
+    const dr=core(d),c22=dr.filter(r=>r.type.startsWith('22'));if(c22.length||plNum(D.f22))add('DFS',c22.length===plNum(D.f22)?'ok':'bad',"DFS 22' trucks",String(plNum(D.f22)),`${c22.length}${c22.length?' ('+c22.map(r=>r.name.split(',')[0]+(r.dom?', '+r.dom:'')).join('; ')+')':''}`,c22.length===plNum(D.f22)?'':'Match the truck type to the plan.');
     const ss=plStores(D.satStores),base=x=>String(x).split('-')[0].trim(),hit=dr.filter(r=>ss.includes(base(r.dom)));
     if(ss.length){const satBlank=dr.every(r=>!r.days[5]),wrong=hit.filter(r=>!/off|sdo/i.test(r.days[5]));
       add('DFS',satBlank?'wait':wrong.length?'bad':'ok','Saturday stores off',ss.join(', '),satBlank?'Saturday not filled in yet':wrong.length?wrong.map(r=>`${r.name.split(',')[0]} (${r.dom}) is ${r.days[5]}`).join('; '):'All off',
         satBlank||wrong.length?hit.map(r=>`${r.name.split(',')[0]} (${r.dom})`).join(', ')+' should be Off or SDO Saturday.':'');
       const missing=ss.filter(s=>!dr.some(r=>base(r.dom)===s));if(missing.length)add('DFS','bad','Saturday stores with no driver',ss.join(', '),`No driver on ${missing.join(', ')}`,'Check the store numbers on the DFS tab.')}
-    const nod=dr.filter(r=>!r.dom);if(nod.length)add('DFS','bad','DFS drivers with no store','Every truck has a store',`${nod.length} blank: ${nod.map(r=>r.name.split(',')[0]).join(', ')}`,'Add their store, or move them off the DFS tab.')}
-  if(F&&D){const two=act(f).filter(a=>act(d).some(b=>nameMatch(a.name,b.name)));if(two.length)add('','bad','On two tabs','—',`${two.map(r=>r.name.split(',')[0]).join(', ')} on both 640 FDC and 640 DFS`,'Keep each driver on one tab.')}
+    const nod=dr.filter(r=>!r.dom);if(nod.length)add('DFS','bad','DFS drivers with no store','Every driver with a start time has a store',`${nod.length} blank: ${nod.map(r=>r.name.split(',')[0]+' ('+r.days.map((v,i)=>normTime(v)?DAYS[i]:'').filter(Boolean).join(', ')+')').join('; ')}`,'Add their store for the days they run, or mark those days Extra. Extras don\'t need a store.')}
+  if(F&&D){const two=core(f).filter(a=>core(d).some(b=>nameMatch(a.name,b.name)));if(two.length)add('','bad','On two tabs','—',`${two.map(r=>r.name.split(',')[0]).join(', ')} on both 640 FDC and 640 DFS`,'Keep each driver on one tab.')}
   [['FDC',f],['DFS',d]].forEach(([g,x])=>{if(!(g==='FDC'?F:D))return;const live=x.fc.map((v,i)=>v?i:-1).filter(i=>i>=0);if(!live.length)return;
     const filled=live.filter(i=>x.act[i]),short=live.filter(i=>x.act[i]&&x.under[i]<0);
     if(!filled.length)add(g,'wait',`${g} daily start times`,`${live.map(i=>x.fc[i]).join(' / ')} a day`,'Not filled in yet','Re-checks every time the page opens.');

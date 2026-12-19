@@ -55,7 +55,7 @@ function fuOpen(kind,id){let R=[],units=[];
 function fuDialog(){const to=FU.to,cc=ccBoss('',to),miss=!FU.sender.length,on=new Set(addrList(to).map(x=>x.toLowerCase()));
   const side=pkPanel('fuTo');
   return `<div class="dim" data-act="closeDim">${side?`<div class="pkside" data-stop>${side}</div>`:''}<div class="drawer t191" data-stop><h2>Ask for an update: ${FU.mode==='gen'?esc(FU.title):FU.rows.length+' unit'+(FU.rows.length===1?'':'s')}</h2>
-  <p class="sub">Opens in Outlook. Click in the body and press Ctrl+V for the table, then Send. ${FU.mode==='gen'?esc(FU_INTRO[FU.k]||'It lists what needs doing in the hub today.'):'It asks them to put the status and a ready date in the unit\'s note on the Repairs page today.'}</p>
+  <p class="sub">Opens in Outlook. Click in the body and press Ctrl+V for the table, then Send. ${FU.mode==='gen'?esc((FU_INTRO[FU.k]||'It lists what needs doing in the hub today.')+(FU.src?' Resource sheet: '+FU.src+'.':'')):'It asks them to put the status and a ready date in the unit\'s note on the Repairs page today.'}</p>
   <label class="sub" style="display:block;margin:8px 0 2px">To ${FU.mode==='gen'?'(pick from a group, or type an email)':miss?'<span style="color:var(--red)">(no sender on file for these, add who you want)</span>':'(who sent the repair email)'}</label>
   <input class="in" id="fuTo" value="${esc(to)}" style="width:100%">
   ${pkBar('fuTo')}
@@ -64,7 +64,7 @@ function fuDialog(){const to=FU.to,cc=ccBoss('',to),miss=!FU.sender.length,on=ne
   <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-fusend="1">Open in Outlook</button></div></div></div>`}
 function fuIntro(n){return `Update the note on ${n>1?'each of these '+n+' units':'this unit'} on the hub's Repairs page today: where the repair stands and the ready date. https://dmathews371.github.io/640-hub/`}
 async function fuSend(){const to=(document.getElementById('fuTo')||{}).value||'',R=FU.rows;
-  if(FU.mode==='gen'){const intro=FU_INTRO[FU.k]||'These need to be done in the hub today.',html=fuGenHtml(intro,FU.items),text=intro+'\n\n'+FU.items.map(i=>`${i.b}: ${i.m}`).join('\n')+'\n\nHub: https://dmathews371.github.io/640-hub/';
+  if(FU.mode==='gen'){const intro=(FU_INTRO[FU.k]||'These need to be done in the hub today.')+(FU.src?' Resource sheet: '+FU.src+'.':''),html=fuGenHtml(intro,FU.items),text=intro+'\n\n'+FU.items.map(i=>`${i.b}: ${i.m}`).join('\n')+'\n\nHub: https://dmathews371.github.io/640-hub/';
     const got=await rpClip({html,text}),cc=ccBoss('',to),enc=s=>encodeURIComponent(s).replace(/%40/g,'@').replace(/%2C%20/g,',').replace(/%2C/g,',');
     let u=`mailto:${enc(to)}?${cc?'cc='+enc(cc)+'&':''}subject=${encodeURIComponent(FU.subj)}`;if(got!=='html'&&(u+text).length<1800)u+='&body='+encodeURIComponent(text);
     location.href=u;logAdd([['To-do',FU.title,'Asked for update',FU.items.length+' items',to]]);closeDim();
@@ -103,7 +103,7 @@ function fuSecItems(k){const L=tdSections().filter(x=>x.k===k);
   if(k==='eqfix')return fuEqItems();
   if(k==='att'){const s=L.find(x=>x.rows);if(s)return s.rows.slice().sort((a,b)=>pd(a.date)-pd(b.date)||a.name.localeCompare(b.name)).map(a=>({b:a.name,m:`${a.date} · ${(person(a.name)||{}).group||''} · not coded`}))}
   return L.flatMap(x=>(x.items||[]).map(i=>({b:i.b,m:i.m})))}
-function fuSecOpen(k){const s=tdSections().find(x=>x.k===k),items=fuSecItems(k);if(!items.length)return toast('Nothing to ask about right now.');
+function fuSecOpen(k){const s=tdSections().find(x=>x.k===k),items=fuSecItems(k);FU.src=s&&s.src||'';if(!items.length)return toast('Nothing to ask about right now.');
   FU.mode='gen';FU.k=k;FU.title=s?s.t:k;FU.items=items;FU.rows=[];FU.sender=[];FU.to='';FU.all=false;pkHub();PK.open=null;
   FU.subj=`Estes 640 Dallas | ${FU.title}: update needed today`;openDim(fuDialog())}
 function fuGenHtml(intro,items){const F="font-family:Arial,sans-serif;mso-ascii-font-family:Arial;mso-hansi-font-family:Arial;font-size:11pt;color:#2B2B2B",sp=(t,x)=>`<span style="${F}${x||''}">${t}</span>`;
