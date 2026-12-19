@@ -1876,13 +1876,21 @@ async function fillT191(PDFLib, bytes, d) {
   var ssn = d.ssn.replace(/\D/g, ''); ssn = ssn.length === 9 ? ssn.slice(0, 3) + '-' + ssn.slice(3, 5) + '-' + ssn.slice(5) : d.ssn;
   var vals = { name: d.name, ssn: ssn, phone: fmtPhone(d.phone), location: d.location, occupation: d.occupation, hireDate: d.hireDate, out12: d.out12, nature: d.nature,
     firstOut: d.firstOut, estOut: d.estOut, estInt: d.estInt, returned: d.returned, hours: d.hours, date: d.date };
+  // the blank T-191 has real fill-in fields: fill those so it stays editable in Acrobat, and the
+  // Terminal Manager signature stays an empty Click to Sign box. (Old field-less blank: draw the text.)
+  var form = null; try { form = doc.getForm(); if (!form.getFields().length) form = null; } catch (e) { form = null; }
   Object.keys(vals).forEach(function (k) {
-    var v = String(vals[k] || ''), p = T191POS.t[k]; if (!v || !p) return;
+    var v = pdfSafe(String(vals[k] || '')), p = T191POS.t[k]; if (!v || !p) return;
     var size = p[3]; while (size > 6 && font.widthOfTextAtSize(v, size) > p[2]) size -= 0.5;
-    pg.drawText(pdfSafe(v), { x: p[0], y: p[1], size: size, font: font });
+    if (form) { try { var tf = form.getTextField(k); tf.setText(v); return; } catch (e) {} }
+    pg.drawText(v, { x: p[0], y: p[1], size: size, font: font });
   });
   var bx = d.causes.slice(); if (d.pay) bx.push(d.pay.toLowerCase()); if (d.full) bx.push(d.full === 'Yes' ? 'fullYes' : 'fullNo');
-  bx.forEach(function (k) { var p = T191POS.b[k]; if (p) pg.drawText('X', { x: p[0] + 1.3, y: p[1] + 1.2, size: 8, font: font }); });
+  bx.forEach(function (k) {
+    if (form) { try { form.getCheckBox(k).check(); return; } catch (e) {} }
+    var p = T191POS.b[k]; if (p) pg.drawText('X', { x: p[0] + 1.3, y: p[1] + 1.2, size: 8, font: font });
+  });
+  if (form) form.updateFieldAppearances(font);
   // everything except the SSN rides along in the file, so the return to work can pick it up
   var keep = JSON.parse(JSON.stringify(d)); delete keep.ssn; doc.setKeywords(['hubT191', JSON.stringify(keep)]);
   return doc.save();
