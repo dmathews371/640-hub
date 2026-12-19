@@ -48,24 +48,64 @@ function fuOpen(kind,id){let R=[],units=[];
   FU.subj=`Estes 640 Dallas | Repair status needed${R.length>1?' ('+R.length+' units)':': '+R[0].unit}`;
   openDim(fuDialog())}
 function fuDialog(){const to=FU.all?mergeAddr(FU.to,mgrWork()):FU.to,cc=ccBoss('',to),miss=!FU.sender.length;
-  return `<div class="dim" data-act="closeDim"><div class="drawer t191" data-stop><h2>Ask for an update: ${FU.rows.length} unit${FU.rows.length===1?'':'s'}</h2>
-  <p class="sub">Opens in Outlook. Click in the body and press Ctrl+V for the table, then Send. It asks them to put the status and a ready date in the unit's note on the Repairs page today.</p>
-  <label class="sub" style="display:block;margin:8px 0 2px">To ${miss?'<span style="color:var(--red)">(no sender on file for these, add who you want)</span>':'(who sent the repair email)'}</label>
+  return `<div class="dim" data-act="closeDim"><div class="drawer t191" data-stop><h2>Ask for an update: ${FU.mode==='gen'?esc(FU.title):FU.rows.length+' unit'+(FU.rows.length===1?'':'s')}</h2>
+  <p class="sub">Opens in Outlook. Click in the body and press Ctrl+V for the table, then Send. ${FU.mode==='gen'?esc(FU_INTRO[FU.k]||'It lists what needs doing in the hub today.'):'It asks them to put the status and a ready date in the unit\'s note on the Repairs page today.'}</p>
+  <label class="sub" style="display:block;margin:8px 0 2px">To ${FU.mode==='gen'?'(type who it goes to, or tick Add all managers)':miss?'<span style="color:var(--red)">(no sender on file for these, add who you want)</span>':'(who sent the repair email)'}</label>
   <input class="in" id="fuTo" value="${esc(to)}" style="width:100%">
   <label class="axcb" style="margin:8px 0"><input type="checkbox" id="fuAll" ${FU.all?'checked':''}> Add all managers</label>
   <p class="sub" style="margin:0">Cc: ${esc(cc||'Dave and Erik (add their work emails on Settings › Access)')}</p>
-  <ul class="t191l">${FU.rows.slice(0,12).map(r=>`<li><b>${esc(r.unit)}</b> ${esc(r.stat||'')}</li>`).join('')}${FU.rows.length>12?`<li>…and ${FU.rows.length-12} more</li>`:''}</ul>
+  <ul class="t191l">${FU.mode==='gen'?FU.items.slice(0,12).map(i=>`<li><b>${esc(i.b)}</b> ${esc(i.m)}</li>`).join('')+(FU.items.length>12?`<li>…and ${FU.items.length-12} more</li>`:''):''}${FU.mode==='gen'?'':FU.rows.slice(0,12).map(r=>`<li><b>${esc(r.unit)}</b> ${esc(r.stat||'')}</li>`).join('')}${FU.mode!=='gen'&&FU.rows.length>12?`<li>…and ${FU.rows.length-12} more</li>`:''}</ul>
   <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-fusend="1">Open in Outlook</button></div></div></div>`}
 function fuIntro(n){return `Update the note on ${n>1?'each of these '+n+' units':'this unit'} on the hub's Repairs page today: where the repair stands and the ready date. https://dmathews371.github.io/640-hub/`}
 async function fuSend(){const to=(document.getElementById('fuTo')||{}).value||'',R=FU.rows;
+  if(FU.mode==='gen'){const intro=FU_INTRO[FU.k]||'These need to be done in the hub today.',html=fuGenHtml(intro,FU.items),text=intro+'\n\n'+FU.items.map(i=>`${i.b}: ${i.m}`).join('\n')+'\n\nHub: https://dmathews371.github.io/640-hub/';
+    const got=await rpClip({html,text}),cc=ccBoss('',to),enc=s=>encodeURIComponent(s).replace(/%40/g,'@').replace(/%2C%20/g,',').replace(/%2C/g,',');
+    let u=`mailto:${enc(to)}?${cc?'cc='+enc(cc)+'&':''}subject=${encodeURIComponent(FU.subj)}`;if(got!=='html'&&(u+text).length<1800)u+='&body='+encodeURIComponent(text);
+    location.href=u;logAdd([['To-do',FU.title,'Asked for update',FU.items.length+' items',to]]);closeDim();
+    toast(got==='html'?'Email opened. Click in the body and press Ctrl+V, then Send.':'Email opened. Send it.',9000);return}
   const html=rpRich(R,fuIntro(R.length),true,rpPoc(),null);
   const text=`${fuIntro(R.length)}\n\n${R.map(r=>`${r.kind} ${r.unit}: ${r.prob||'Repair'}${r.desc?' - '+r.desc:''}\n${r.stat||''}`).join('\n\n')}`;
   const got=await rpClip({html,text}),cc=ccBoss('',to),enc=s=>encodeURIComponent(s).replace(/%40/g,'@').replace(/%2C%20/g,',').replace(/%2C/g,',');
   location.href=`mailto:${enc(to)}?${cc?'cc='+enc(cc)+'&':''}subject=${encodeURIComponent(FU.subj)}${got==='html'?'':'&body='+encodeURIComponent(text)}`;
   logAdd(R.map(r=>['Repairs',r.kind+' '+r.unit,'Asked for update','',to]));closeDim();
   toast(got==='html'?'Email opened. Click in the body and press Ctrl+V, then Send.':'Email opened with the list in it. Send it.',9000)}
+/* ---- every other to-do section: one email listing what's open, To left for you unless the hub knows who ---- */
+const FU_SKIP=['appr','inbox'];
+const FU_INTRO={att:'These attendance days are still blank in the hub. Code every one of them on the Attendance page today.',
+  start:'These new hires were scheduled and nothing is coded. Confirm on Attendance today whether each one started, and update the start date if it moved.',
+  steps:'These write-up steps are due. Do them today and log each one in Driver Issues.',
+  term:'Termination paperwork is not done for these. Make it on Drivers › Forms today.',
+  t191:'A T-191 is due for each of these drivers (out 3+ days in a row). Make them on Drivers › Forms today.',
+  rtw:'These drivers are back to work. Get the physician\'s release and finish Section C of the T-191 today.',
+  iss:'These Driver Issues have been open 14+ days. Close them out or update them in the hub today.',
+  res:'The resource sheet and People don\'t match on these. Fix the resource sheet today.',
+  swap:'These trailers were swapped off routes. Put a note on each unit on the Equipment page today: why, and whether it is down.',
+  ci:'These drivers were routed but never checked in. Check them in or note why on the Check-in page today.',
+  ng:'These people still need a Gmail to get into the hub. Get it to me today.',
+  eqfix:'Fleetio, the Loves tracker and THD don\'t match on these units. Fix each one today and note what you did on the Equipment page.',
+  thd:'These THD reports are missing in the hub. Find them and forward them today.',
+  plan:'Review the weekly plan in the hub today.',
+  ppl:'These People records need fixing. Update them in the hub today.',
+  staff:'These Staff Attendance items need to be done today.'};
+function fuEqItems(){const D=eqData(),o=[];
+  D.dfs.filter(z=>!z.done).forEach(z=>o.push({b:z.x.unit,m:`${z.x.type}: used by DFS or assigned to a DFS driver (${z.x.op||'no driver'}) but in the FDC pool. Fix the assignment in Fleetio or THD.`}));
+  D.going.forEach(z=>o.push({b:z.u,m:`Down on the Loves tracker since ${z.o['Date Down']}, but THD still sent it out ${z.days.map(y=>y.date).join(', ')}. Still down, or fixed?`}));
+  D.fvl.forEach(z=>o.push({b:z.u,m:z.what}));
+  D.nf.filter(z=>!z.done).forEach(z=>o.push({b:z.u,m:`Used ${z.n} time${z.n===1?'':'s'} in the last 14 days but not in Fleetio's 640 list. Add it to Fleetio.`}));
+  D.rep.forEach(z=>o.push({b:z.u,m:`${z.type}: ${z.prob} reported ${z.L.length} times in 7 days and not fixed.`}));return o}
+function fuSecItems(k){const L=tdSections().filter(x=>x.k===k);
+  if(k==='eqfix')return fuEqItems();
+  if(k==='att'){const s=L.find(x=>x.rows);if(s)return s.rows.slice().sort((a,b)=>pd(a.date)-pd(b.date)||a.name.localeCompare(b.name)).map(a=>({b:a.name,m:`${a.date} · ${(person(a.name)||{}).group||''} · not coded`}))}
+  return L.flatMap(x=>(x.items||[]).map(i=>({b:i.b,m:i.m})))}
+function fuSecOpen(k){const s=tdSections().find(x=>x.k===k),items=fuSecItems(k);if(!items.length)return toast('Nothing to ask about right now.');
+  FU.mode='gen';FU.k=k;FU.title=s?s.t:k;FU.items=items;FU.rows=[];FU.sender=[];FU.to='';FU.all=false;
+  FU.subj=`Estes 640 Dallas | ${FU.title}: update needed today`;openDim(fuDialog())}
+function fuGenHtml(intro,items){const F="font-family:Arial,sans-serif;mso-ascii-font-family:Arial;mso-hansi-font-family:Arial;font-size:11pt;color:#2B2B2B",sp=(t,x)=>`<span style="${F}${x||''}">${t}</span>`;
+  const head=`<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr><td bgcolor="#FFB81C" style="background:#FFB81C;padding:12px 16px">${sp('<b>Estes 640 Dallas &nbsp;|&nbsp; '+esc(FU.title)+'</b>',';font-size:14pt;font-weight:bold')}<br>${sp(items.length+' item'+(items.length===1?'':'s')+' · '+todayStr(),';font-size:10pt')}</td></tr></table>`;
+  const th=t=>`<td bgcolor="#FFE3A3" style="background:#FFE3A3;padding:7px 9px;border:1px solid #D0CCC4;border-bottom:2px solid #FFB81C">${sp('<b>'+t+'</b>',';font-size:9.5pt;font-weight:bold')}</td>`,td=t=>`<td style="padding:7px 9px;border:1px solid #D0CCC4;vertical-align:top">${t}</td>`;
+  return head+`<p style="${F};margin:14px 0">${sp('Hello,')}<br><br>${sp(esc(intro))}</p><table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse"><tr>${th('')+th('What needs doing')}</tr>${items.map(i=>`<tr>${td(sp('<b>'+esc(i.b)+'</b>'))}${td(sp(esc(i.m),';font-size:10pt'))}</tr>`).join('')}</table><p style="${F};margin:14px 0 0">${sp('Hub: https://dmathews371.github.io/640-hub/',';font-size:10pt')}</p>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-askupd],[data-fusend]');if(!b)return;e.stopPropagation();e.preventDefault();
-  if(b.dataset.fusend){fuSend();return}if(!isAdmin())return;const k=b.dataset.askupd;fuOpen(k==='loves'||k==='out'?k:'one',k==='loves'||k==='out'?'':k)},true);
+  if(b.dataset.fusend){fuSend();return}if(!isAdmin())return;const k=b.dataset.askupd;if(k.startsWith('sec:'))return fuSecOpen(k.slice(4));FU.mode='';fuOpen(k==='loves'||k==='out'?k:'one',k==='loves'||k==='out'?'':k)},true);
 document.addEventListener('change',e=>{if(e.target.id==='fuAll'){FU.to=document.getElementById('fuTo').value;FU.all=e.target.checked;
   if(!FU.all){const m=new Set(mgrWork().map(x=>x.toLowerCase()));FU.to=addrList(FU.to).filter(a=>!m.has(a.toLowerCase())||FU.sender.map(s=>s.toLowerCase()).includes(a.toLowerCase())).join(', ')}
   const d=document.querySelector('.dim .drawer.t191');if(d)d.closest('.dim').outerHTML=fuDialog()}});
