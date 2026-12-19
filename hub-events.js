@@ -1,6 +1,6 @@
 document.addEventListener('click',e=>{
   if(!e.target.closest('.xmenu'))document.querySelectorAll('.xmenu.open').forEach(x=>x.classList.remove('open'));else if(e.target.closest('.xdd'))setTimeout(()=>document.querySelectorAll('.xmenu.open').forEach(x=>x.classList.remove('open')),0);
-  const t=e.target.closest('[data-fmd],[data-fmi],[data-appr],[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel],[data-fg],[data-flt],[data-sec],[data-fclr]');
+  const t=e.target.closest('[data-t191],[data-fmd],[data-fmi],[data-appr],[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel],[data-fg],[data-flt],[data-sec],[data-fclr]');
   if(!t)return;
   if(t.dataset.act==='closeDim'&&e.target.closest('[data-stop]')&&!e.target.closest('button'))return;
   if(t.dataset.incf){view.inc=t.dataset.incf;render();return}
@@ -35,6 +35,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset.close){closeIssue(+t.dataset.close)}
   else if(t.dataset.issue){openDim(issueForm(S.issues.find(x=>x.row===+t.dataset.issue)))}
   else if(t.dataset.clearrev){const p=S.people.find(x=>x.row===+t.dataset.clearrev);p.review='';write([{range:`People!AA${p.row}`,values:[['']]}]).then(()=>toast('Marked reviewed: '+p.name)).catch(er=>toast('Not saved: '+er.message));render()}
+  else if(t.dataset.t191){t191Log(t.dataset.t191,t.dataset.t191from)}
   else if(t.dataset.fmd){fmOpen({name:t.dataset.fmd})}
   else if(t.dataset.fmi){const i=S.issues.find(x=>String(x.row)===t.dataset.fmi);if(i)fmOpen({name:i.name,form:fmFormOf(i),issue:{date:i.date,what:i.what,type:i.type}})}
   else if(t.dataset.look){view.who=t.dataset.look;view.tab='lookup';render();window.scrollTo(0,0)}
@@ -85,8 +86,8 @@ document.addEventListener('change',e=>{
   if(row&&t.dataset.f){const a=S.att.find(x=>x.row===+row.dataset.row);
     if(t.dataset.f==='code'&&!offOk(a,t.value)){render();return}
     if(t.dataset.f==='exc'||t.dataset.f==='doc')a[t.dataset.f]=t.checked; else a[t.dataset.f]=t.value;
-    if(t.dataset.f==='code'){if(a.code!=='Late')a.min='';saveAtt(a.row);if(a.code==='Terminated')termFromAtt(a);render();return}
-    saveAtt(a.row); return}
+    if(t.dataset.f==='code'){if(a.code!=='Late')a.min='';saveAtt(a.row);if(a.code==='Terminated')termFromAtt(a);render();t191Check(a);return}
+    saveAtt(a.row);if(t.dataset.f==='exc')t191Check(a); return}
   if(t.dataset.offb){offbToggle(+t.dataset.offb,t.dataset.k,t.checked);return}
   if(t.id==='rDay'){showRouteDay(t.value);return}
   if(t.id==='attDate'){view.date=fromIso(t.value)||todayStr();render()}

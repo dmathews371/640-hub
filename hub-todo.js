@@ -20,6 +20,8 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* steps */
   const due=S.people.filter(p=>p.status==='Active'||p.status==='On leave').map(p=>({p,s:stepState(p.name)})).filter(x=>x.s.due.length).sort((a,b)=>b.s.pts-a.s.pts);
   if(due.length)L.push({k:'steps',t:'Write-up steps due',n:due.length,bad:true,go:['pts','due','Open Points'],items:due.map(x=>({b:x.p.name,m:`${x.s.pts.toFixed(1)} pts · ${x.s.due.join(' + ')} due${x.s.behind?' · behind':''}`,go:['who',x.p.name]}))});
+  /* T-191: 3 unexcused days out in a row */
+  const t1=t191Due();if(t1.length)L.push({k:'t191',t:'T-191 due (3 days out in a row)',n:t1.length,bad:true,go:['tab','att','Open Attendance'],items:t1.map(x=>({b:x.p.name,m:t191Txt(x.run),go:['who',x.p.name]}))});
   /* old open issues */
   const old=S.issues.filter(i=>i.open==='Open'&&tdDays(i.date)>14).sort((a,b)=>pd(a.date)-pd(b.date));
   if(old.length)L.push({k:'iss',t:'Driver Issues open 14+ days',n:old.length,go:['tab','issues','Open Driver Issues'],items:old.map(i=>({b:i.name,m:`${i.type}: ${i.what} · open since ${i.date} (${tdDays(i.date)} days)`,go:['who',i.name]}))});
