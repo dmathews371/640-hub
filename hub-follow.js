@@ -85,6 +85,7 @@ const FU_INTRO={att:'These attendance days are still blank in the hub. Code ever
   rtw:'These drivers are back to work. Get the physician\'s release and finish Section C of the T-191 today.',
   iss:'These Driver Issues have been open 14+ days. Close them out or update them in the hub today.',
   res:'The resource sheet and People don\'t match on these. Fix the resource sheet today.',
+  resn:'Next week\'s resource sheet and People don\'t match on these. Fix them before the week starts.',
   swap:'These trailers were swapped off routes. Put a note on each unit on the Equipment page today: why, and whether it is down.',
   ci:'These drivers were routed but never checked in. Check them in or note why on the Check-in page today.',
   ng:'These people still need a Gmail to get into the hub. Get it to me today.',
