@@ -401,7 +401,7 @@ function issueForm(it){
   <div class="form"><label>Date<input class="in" type="date" data-if="date" value="${isoOf(it.date||todayStr())}"></label>
   <label>Name${sel('name',names,it.name||'')}</label><label>Type${sel('type',L.itype,it.type||'Driver issue')}</label><label>Action taken${sel('action',L.action,it.action||'')}</label>
   <label class="full">What happened<input class="in" data-if="what" value="${esc(it.what||'')}"></label><label>Manager${sel('mgr',L.managers,it.mgr||'')}</label><label>Status${sel('open',L.oc,it.open||'Open')}</label></div>
-  <div class="err" id="iErr"></div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="saveIssue" data-irow="${it.row||''}">Save</button></div></div></div>`;
+  <div class="err" id="iErr"></div><div class="actions" id="iAct">${it.row&&isAdmin()?`<button class="btn ghost" data-idel="${it.row}" style="color:var(--red);border-color:var(--red);margin-right:auto">Delete issue</button>`:''}<button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="saveIssue" data-irow="${it.row||''}">Save</button></div></div></div>`;
 }
 
 function rPoints(){
