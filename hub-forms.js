@@ -16,7 +16,7 @@ function fmMount(){const h=document.getElementById('formsHost');if(!h)return;
   if(!FM.el){FM.el=document.createElement('iframe');FM.el.className='fmframe';FM.el.title='Forms';FM.el.src='forms.html?v='+encodeURIComponent(typeof VERSION==='string'?VERSION:'');h.appendChild(FM.el)}
   else if(FM.ready&&FM.sent!==fmKey())fmInit()}
 const fmIso=d=>{const x=pd(d);return x?x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'):''};
-function fmKey(){return (S.cfg&&S.cfg['forms']||'')+'|'+S.people.length+'|'+S.att.length+'|'+isAdmin()}
+function fmKey(){return (S.cfg&&S.cfg['forms']||'')+(S.cfg&&S.cfg['email groups']||'').length+'|'+S.people.length+'|'+S.att.length+'|'+isAdmin()}
 function fmInit(){
   const codes=(S.lists&&S.lists.codes)||{},last={};
   S.att.forEach(a=>{if(!a.code||!(codes[a.code]||{}).worked)return;const d=fmIso(a.date);if(d&&(!last[a.name]||d>last[a.name].date))last[a.name]={date:d,days:[]}});
@@ -24,7 +24,7 @@ function fmInit(){
     return {name:p.name,first:parts[0]||'',last:parts.slice(1).join(' '),suffix:'',id:String(p.empId||'').replace(/\.0+$/,''),loc:p.group||'',position:p.position||'',
       type:/people source/i.test(p.via||'')?'People Source':(p.via||''),status:p.status||'',key:p.name,archived:p.status==='Terminated',hire:fmIso(p.hire),dob:'',cdl:'',domicile:'',phone:String(p.phone||'')}});
   FM.sent=fmKey();
-  fmPost({t:'init',settings:fmSettings(),roster,lastWorked:last,admin:isAdmin(),people:typeof workPeople==='function'?workPeople():[]})}
+  fmPost({t:'init',settings:fmSettings(),roster,lastWorked:last,admin:isAdmin(),groups:(()=>{try{return JSON.parse((S.cfg&&S.cfg['email groups'])||'[]')}catch(e){return []}})()})}
 function fmOpen(p){view.tab='forms';render();window.scrollTo(0,0);if(FM.ready)fmPost({t:'prefill',...p});else FM.q=p}
 /* calls Dave's Apps Script with the person's hub sign-in; the script checks it against the sheet's sharing */
 async function fmScript(body,again){

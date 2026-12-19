@@ -60,7 +60,7 @@ body.ps .pcfonly,body.ad .pcfonly,body.ad .notad,body.ps .notps{display:none!imp
 body.ad .adonly{display:block}
 .adonly{display:none}
 details summary{cursor:pointer;font-size:13px;color:var(--ink2);margin:8px 0}
-.pick{display:flex;flex-wrap:wrap;gap:2px 12px;margin:4px 0 2px;font-size:12px}.pick label{display:inline-flex;gap:4px;align-items:center;font-weight:400;margin:0;cursor:pointer}
+.pkbar{margin:6px 0 0}.pktags{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.pkt{display:inline-flex;align-items:center;gap:4px;background:#F1EFEA;border-radius:6px;padding:2px 4px 2px 8px;font-size:12px}.pkt button{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 2px;color:#666}.pkgs{display:flex;flex-wrap:wrap;gap:6px}.pkb{border:1px solid #D0CCC4;background:#fff;border-radius:6px;padding:4px 10px;font-size:12.5px;cursor:pointer;font-family:inherit}.pkb.has{background:#FFF4D6;border-color:#FFB81C}.pkb.open{outline:2px solid #2B2B2B}.pkb b{background:#FFB81C;color:#2B2B2B;border-radius:9px;padding:0 6px;font-size:11px;margin-left:2px}.pkpanel{background:#fff;border:1px solid #D0CCC4;border-radius:10px;padding:10px 12px;width:280px;max-height:75vh;overflow:auto}.pkhd{display:flex;align-items:center;margin-bottom:4px}.pkhd b{flex:1}.pkhd button{border:0;background:none;font-size:18px;cursor:pointer}.pkrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #EEEAE2;font-size:13px;cursor:pointer;font-weight:400;margin:0}.pkrow span{flex:1}.pkrow i{font-style:normal;color:#777;font-size:11.5px}.pkall{font-weight:600}.pkfoot{font-size:11.5px;color:#777;margin-top:6px}.pick .pkpanel{width:auto;margin-top:8px;max-height:none}
 .psonly{display:none}
 body.ps .psonly{display:block}
 .banner{background:#fff6e0;border:1px solid var(--gold);border-left:4px solid var(--gold);border-radius:4px;padding:10px 12px;margin-bottom:14px;font-size:13px}
@@ -875,6 +875,7 @@ if (typeof module !== 'undefined') module.exports = {
 };
 
 </script>
+<script src="hub-pick.js?v=2026-12-19-153"></script>
 <script>
 
 /* ---------- settings ---------- */
@@ -1961,22 +1962,13 @@ function t191Prefill(o) {
   var basePick = pick; pick = function (e) { basePick(e); t191Fill(e); };
 })();
 
-/* ---------- pick people for To: tick a name, its work email goes in the To box ---------- */
-var PICK = [];
-function addrs(s) { return String(s || '').split(/[,;]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+/* ---------- pick people for To: group buttons, a box with Select all and a tick per person (hub-pick.js) ---------- */
 function drawPicks() {
-  document.querySelectorAll('.pick').forEach(function (d) {
-    var box = $(d.dataset.pickfor), on = addrs(box.value).map(function (x) { return x.toLowerCase(); });
-    d.innerHTML = PICK.map(function (p) { return '<label><input type="checkbox" data-pe="' + esc(p.e) + '"' + (on.indexOf(p.e.toLowerCase()) >= 0 ? ' checked' : '') + '> ' + esc(p.n) + '</label>'; }).join('');
-  });
+  if (typeof pkBar !== 'function') return;
+  document.querySelectorAll('.pick').forEach(function (d) { var id = d.dataset.pickfor; d.innerHTML = pkBar(id) + pkPanel(id); });
 }
-document.addEventListener('change', function (e) {
-  var t = e.target; if (!t.dataset || !t.dataset.pe) return;
-  var box = $(t.closest('.pick').dataset.pickfor), L = addrs(box.value), a = t.dataset.pe;
-  L = L.filter(function (x) { return x.toLowerCase() !== a.toLowerCase(); }); if (t.checked) L.push(a);
-  box.value = L.join(', ');
-});
-document.addEventListener('input', function (e) { if (e.target.id === 'mailTo' || e.target.id === 'psMailTo') drawPicks(); });
+if (typeof PK !== 'undefined') PK.redraw = function () { drawPicks(); };
+document.addEventListener('change', function (e) { if (e.target.id === 'mailTo' || e.target.id === 'psMailTo') drawPicks(); });
 
 /* ---------- hub bridge: roster, settings, blank forms, saving ---------- */
 var NEVER_SAVE = ['ad', 'auth', 't191'];
@@ -2030,7 +2022,7 @@ window.addEventListener('message', function (ev) {
     S.markets = { '640': Object.assign({ name: 'Dallas', terminal: '', department: '', verified: false }, (m.settings && m.settings.markets && m.settings.markets['640']) || {}) };
     MINE.forEach(function (k) { if (keep[k]) S[k] = keep[k]; });
     HUB.saved = sharedSettings(); HUB.admin = !!m.admin; HUB.ready = true;
-    roster = m.roster || []; lastWorked = m.lastWorked || {}; PICK = m.people || []; drawPicks();
+    roster = m.roster || []; lastWorked = m.lastWorked || {}; if (typeof pkSet === 'function') pkSet(m.groups || []); drawPicks();
     $('btnSettings').classList.toggle('hidden', !HUB.admin);
     $('rosterStatus').textContent = 'from the hub roster (' + roster.filter(function (r) { return !r.archived; }).length + ' active)';
     refreshLists(); $('market').value = '640';

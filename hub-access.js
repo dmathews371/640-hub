@@ -64,3 +64,27 @@ document.addEventListener('change',e=>{const t=e.target;if(!AX.ed)return;
   else if(t.dataset&&t.dataset.axpg||t.id==='axMgr')axGrab()});
 document.addEventListener('input',e=>{if(e.target.id==='axQ'){AX.q=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById('axQ');if(n){n.focus();n.setSelectionRange(pos,pos)}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&AX.sel&&view.tab==='settings'){AX.sel='';AX.ed=null;render()}});
+
+/* ===== Email groups (Settings › Access): who shows up in the pick lists under To, everywhere the hub writes an email ===== */
+const EG={ed:null,msg:'',busy:false,arm:-1};
+function egLoad(){try{const g=JSON.parse((S.cfg&&S.cfg['email groups'])||'[]');return Array.isArray(g)?g:[]}catch(e){return []}}
+function egCard(){if(!EG.ed)EG.ed=JSON.parse(JSON.stringify(egLoad()));const G=EG.ed;
+  return `<div class="card spad"><div class="axbar" style="margin:0"><h2 class="sh" style="margin:0;flex:1">Email groups <span style="font-size:13px;color:#777;font-weight:400">(${G.length})</span></h2><button class="btn ghost sm" data-eg="addg">+ Group</button><button class="btn red sm" data-eg="save" ${EG.busy?'disabled':''}>${EG.busy?'Saving…':'Save groups'}</button></div>
+  <p class="sub" style="margin:4px 0 10px">The group buttons under To on every email the hub opens. Someone can be in more than one group. ${esc(EG.msg)}</p>
+  <div class="eggrid">${G.map((g,i)=>`<div class="egg"><div class="axbar" style="margin:0 0 6px"><input class="in" data-egn="${i}" value="${esc(g.name)}" style="flex:1;font-weight:600"><button class="btn ghost sm" data-eg="delg" data-i="${i}" style="color:var(--red)">${EG.arm===i?'Tap again':'Remove group'}</button></div>
+    <table class="t stab"><thead><tr><th>Name</th><th>Email</th><th>What they do</th><th></th></tr></thead><tbody>${g.people.map((p,j)=>`<tr><td><input class="in" data-egp="${i},${j},n" value="${esc(p.n)}"></td><td><input class="in" data-egp="${i},${j},e" value="${esc(p.e)}" style="min-width:220px"></td><td><input class="in" data-egp="${i},${j},r" value="${esc(p.r||'')}"></td><td><button class="btn ghost sm" data-eg="delp" data-i="${i}" data-j="${j}" aria-label="Remove">×</button></td></tr>`).join('')}</tbody></table>
+    <button class="btn ghost sm" data-eg="addp" data-i="${i}" style="margin-top:6px">+ Person</button></div>`).join('')}</div></div>`}
+document.addEventListener('input',e=>{const t=e.target;if(!EG.ed||!t.dataset)return;
+  if(t.dataset.egn!==undefined){const g=EG.ed[+t.dataset.egn];if(g)g.name=t.value}
+  else if(t.dataset.egp){const [i,j,f]=t.dataset.egp.split(',');const p=(EG.ed[+i]||{people:[]}).people[+j];if(p)p[f]=t.value}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-eg]');if(!b||!EG.ed)return;e.stopPropagation();const a=b.dataset.eg,i=+b.dataset.i,G=EG.ed;
+  if(a==='addg'){G.push({name:'New group',people:[{n:'',e:'',r:''}]})}
+  else if(a==='addp'){G[i].people.push({n:'',e:'',r:''})}
+  else if(a==='delp'){G[i].people.splice(+b.dataset.j,1)}
+  else if(a==='delg'){if(EG.arm!==i){EG.arm=i;render();setTimeout(()=>{if(EG.arm===i){EG.arm=-1;render()}},4000);return}G.splice(i,1);EG.arm=-1}
+  else if(a==='save'){egSave();return}
+  EG.msg='Not saved yet.';render()},true);
+async function egSave(){const G=EG.ed.map(g=>({name:String(g.name||'').trim(),people:g.people.map(p=>({n:String(p.n||'').trim(),e:String(p.e||'').trim(),r:String(p.r||'').trim()})).filter(p=>p.e)})).filter(g=>g.name);
+  const bad=[];G.forEach(g=>g.people.forEach(p=>{if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.e))bad.push(p.e)}));
+  if(bad.length){EG.msg='Fix these emails first: '+bad.join(', ');return render()}
+  EG.busy=true;render();try{const v=JSON.stringify(G);await setCfg('Email groups',v);S.cfg['email groups']=v;EG.ed=JSON.parse(v);EG.msg='Saved. Everyone sees the new groups the next time they open an email.';logAdd([['Settings','Email groups','Groups','',G.length+' groups']])}catch(e){EG.msg='Not saved: '+e.message}EG.busy=false;render()}

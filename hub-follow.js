@@ -49,16 +49,16 @@ function fuOpen(kind,id){let R=[],units=[];
   else if(kind==='one'){const x=(CI.defs||[]).find(y=>y.id===id);if(!x)return;const s=fuDay(x.sentAt),o={x,sent:s,days:fuAgo(s),...fuInfo(x.unit,s)};R=fuRowsOut([o]);units=[x.unit]}
   else if(kind==='loves'){const L=(T.trk||[]).filter(r=>fuAgo(pd(r['Date Down']))>2);R=fuRowsLoves(L);units=L.map(r=>r['Unit #'])}
   if(!R.length)return toast('Nothing to ask about right now.');
-  FU.rows=R;FU.sender=fuSenders(units);FU.all=false;FU.to=FU.sender.join(', ');
+  FU.rows=R;FU.sender=fuSenders(units);FU.all=false;FU.to=FU.sender.join(', ');pkHub();PK.open=null;
   FU.subj=`Estes 640 Dallas | Repair status needed${R.length>1?' ('+R.length+' units)':': '+R[0].unit}`;
   openDim(fuDialog())}
 function fuDialog(){const to=FU.to,cc=ccBoss('',to),miss=!FU.sender.length,on=new Set(addrList(to).map(x=>x.toLowerCase()));
-  return `<div class="dim" data-act="closeDim"><div class="drawer t191" data-stop><h2>Ask for an update: ${FU.mode==='gen'?esc(FU.title):FU.rows.length+' unit'+(FU.rows.length===1?'':'s')}</h2>
+  const side=pkPanel('fuTo');
+  return `<div class="dim" data-act="closeDim">${side?`<div class="pkside" data-stop>${side}</div>`:''}<div class="drawer t191" data-stop><h2>Ask for an update: ${FU.mode==='gen'?esc(FU.title):FU.rows.length+' unit'+(FU.rows.length===1?'':'s')}</h2>
   <p class="sub">Opens in Outlook. Click in the body and press Ctrl+V for the table, then Send. ${FU.mode==='gen'?esc(FU_INTRO[FU.k]||'It lists what needs doing in the hub today.'):'It asks them to put the status and a ready date in the unit\'s note on the Repairs page today.'}</p>
-  <label class="sub" style="display:block;margin:8px 0 2px">To ${FU.mode==='gen'?'(tick who it goes to)':miss?'<span style="color:var(--red)">(no sender on file for these, add who you want)</span>':'(who sent the repair email)'}</label>
+  <label class="sub" style="display:block;margin:8px 0 2px">To ${FU.mode==='gen'?'(pick from a group, or type an email)':miss?'<span style="color:var(--red)">(no sender on file for these, add who you want)</span>':'(who sent the repair email)'}</label>
   <input class="in" id="fuTo" value="${esc(to)}" style="width:100%">
-  <div class="fupick">${workPeople().map(p=>`<label class="axcb"><input type="checkbox" data-fupick="${esc(p.e)}" ${on.has(p.e.toLowerCase())?'checked':''}> ${esc(p.n)}</label>`).join('')}<button type="button" class="btn ghost sm" data-fuall="1">All managers</button></div>
-  <p class="sub" style="margin:2px 0 6px">Anyone else: type their email in the box.</p>
+  ${pkBar('fuTo')}
   <p class="sub" style="margin:0">Cc: ${esc(cc||'Dave and Erik (add their work emails on Settings › Access)')}</p>
   <ul class="t191l">${FU.mode==='gen'?FU.items.slice(0,12).map(i=>`<li><b>${esc(i.b)}</b> ${esc(i.m)}</li>`).join('')+(FU.items.length>12?`<li>…and ${FU.items.length-12} more</li>`:''):''}${FU.mode==='gen'?'':FU.rows.slice(0,12).map(r=>`<li><b>${esc(r.unit)}</b> ${esc(r.stat||'')}</li>`).join('')}${FU.mode!=='gen'&&FU.rows.length>12?`<li>…and ${FU.rows.length-12} more</li>`:''}</ul>
   <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-fusend="1">Open in Outlook</button></div></div></div>`}
@@ -104,7 +104,7 @@ function fuSecItems(k){const L=tdSections().filter(x=>x.k===k);
   if(k==='att'){const s=L.find(x=>x.rows);if(s)return s.rows.slice().sort((a,b)=>pd(a.date)-pd(b.date)||a.name.localeCompare(b.name)).map(a=>({b:a.name,m:`${a.date} · ${(person(a.name)||{}).group||''} · not coded`}))}
   return L.flatMap(x=>(x.items||[]).map(i=>({b:i.b,m:i.m})))}
 function fuSecOpen(k){const s=tdSections().find(x=>x.k===k),items=fuSecItems(k);if(!items.length)return toast('Nothing to ask about right now.');
-  FU.mode='gen';FU.k=k;FU.title=s?s.t:k;FU.items=items;FU.rows=[];FU.sender=[];FU.to='';FU.all=false;
+  FU.mode='gen';FU.k=k;FU.title=s?s.t:k;FU.items=items;FU.rows=[];FU.sender=[];FU.to='';FU.all=false;pkHub();PK.open=null;
   FU.subj=`Estes 640 Dallas | ${FU.title}: update needed today`;openDim(fuDialog())}
 function fuGenHtml(intro,items){const F="font-family:Arial,sans-serif;mso-ascii-font-family:Arial;mso-hansi-font-family:Arial;font-size:11pt;color:#2B2B2B",sp=(t,x)=>`<span style="${F}${x||''}">${t}</span>`;
   const head=`<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr><td bgcolor="#FFB81C" style="background:#FFB81C;padding:12px 16px">${sp('<b>Estes 640 Dallas &nbsp;|&nbsp; '+esc(FU.title)+'</b>',';font-size:14pt;font-weight:bold')}<br>${sp(items.length+' item'+(items.length===1?'':'s')+' · '+todayStr(),';font-size:10pt')}</td></tr></table>`;
@@ -112,8 +112,6 @@ function fuGenHtml(intro,items){const F="font-family:Arial,sans-serif;mso-ascii-
   return head+`<p style="${F};margin:14px 0">${sp('Hello,')}<br><br>${sp(esc(intro))}</p><table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse"><tr>${th('')+th('What needs doing')}</tr>${items.map(i=>`<tr>${td(sp('<b>'+esc(i.b)+'</b>'))}${td(sp(esc(i.m),';font-size:10pt'))}</tr>`).join('')}</table><p style="${F};margin:14px 0 0">${sp('Hub: https://dmathews371.github.io/640-hub/',';font-size:10pt')}</p>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-askupd],[data-fusend]');if(!b)return;e.stopPropagation();e.preventDefault();
   if(b.dataset.fusend){fuSend();return}if(!isAdmin())return;const k=b.dataset.askupd;if(k.startsWith('sec:'))return fuSecOpen(k.slice(4));FU.mode='';fuOpen(k==='loves'||k==='out'?k:'one',k==='loves'||k==='out'?'':k)},true);
-function fuRedraw(){const d=document.querySelector('.dim .drawer.t191');if(d)d.closest('.dim').outerHTML=fuDialog()}
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.fupick){FU.to=document.getElementById('fuTo').value;const a=t.dataset.fupick;
-  FU.to=t.checked?mergeAddr(FU.to,[a]):addrList(FU.to).filter(x=>x.toLowerCase()!==a.toLowerCase()).join(', ');fuRedraw()}
-  else if(t.id==='fuTo'){FU.to=t.value;fuRedraw()}});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-fuall]');if(!b)return;e.stopPropagation();FU.to=mergeAddr(document.getElementById('fuTo').value,mgrWork());fuRedraw()},true);
+function fuRedraw(){const i=document.getElementById('fuTo');if(i)FU.to=i.value;const d=document.querySelector('.dim .drawer.t191');if(d)d.closest('.dim').outerHTML=fuDialog()}
+document.addEventListener('change',e=>{if(e.target.id==='fuTo'){FU.to=e.target.value;fuRedraw()}});
+function pkHub(){try{pkSet(JSON.parse((S.cfg&&S.cfg['email groups'])||'[]'))}catch(e){pkSet([])}PK.redraw=id=>{if(id==='fuTo')fuRedraw()}}
