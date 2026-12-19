@@ -77,3 +77,49 @@ document.addEventListener('change',e=>{const t=e.target,a=t.dataset&&(t.dataset.
   if(['page','who','rng','from','to'].includes(a)){st[a]=t.value;st.n=st===LG?100:50;render()}});
 document.addEventListener('input',e=>{if(e.target.id!=='lgQ')return;LG.q=e.target.value;LG.n=100;clearTimeout(LG.t);
   LG.t=setTimeout(()=>{const pos=e.target.selectionStart;render();const n=document.getElementById('lgQ');if(n){n.focus();n.setSelectionRange(pos,pos)}},250)});
+
+/* ---------- Settings › Manager activity (Dave and Erik only) ----------
+   Built from the change log: who did what in the hub, how often, what time of day, and how soon after the day they code attendance.
+   Times are each person's own computer clock. Names come from Settings "Manager names" (email → name), set right here. */
+const MA={rng:'7',edit:''};
+function maNames(){try{return JSON.parse((S.cfg&&S.cfg['manager names'])||'{}')||{}}catch(e){return {}}}
+function maName(em){const n=maNames()[String(em).toLowerCase()];return n||String(em).split('@')[0]}
+const maHr=h=>h===0?'12 AM':h<12?h+' AM':h===12?'12 PM':(h-12)+' PM';
+function maStats(){
+  const inR=logInRange({rng:MA.rng}),L=S.log.filter(x=>inR(x)&&x.who&&!/^Claude/.test(x.who)),P={};
+  const acc=pageAccess(),adm=admins();
+  Object.keys(acc).forEach(em=>{const pg=acc[em]||[];if(pg.length&&!(pg.length===1&&['checkin','thd','plan'].includes(pg[0])))P[em.toLowerCase()]=null});
+  const one=em=>P[em]||(P[em]={em,acts:new Set(),days:new Set(),hrs:[],codes:0,notes:0,lag:[],iss:0,forms:0,rep:new Set(),ci:0,routes:new Set(),people:new Set(),eq:0,last:null});
+  L.forEach(x=>{const em=String(x.who).toLowerCase(),s=one(em),d=logWhen(x);
+    s.acts.add(x.when+'|'+x.sheet+'|'+x.rec);if(d){s.days.add(d.toDateString());s.hrs.push(d.getHours());if(!s.last||d>s.last)s.last=d}
+    if(/^Attendance/.test(x.sheet)){if(x.field==='Code'&&x.now){s.codes++;const m=String(x.rec).match(/\((\d+\/\d+\/\d{4})\)\s*$/);const day=m&&pd(m[1]);if(day&&d){const h=(d-day)/36e5;if(h>-24&&h<24*14)s.lag.push(h)}}if(x.field==='Note'&&x.now)s.notes++}
+    else if(x.sheet==='Driver Issues'&&x.field==='Name'&&!x.was&&x.now)s.iss++;
+    else if(x.sheet==='Forms')s.forms++;
+    else if(x.sheet==='Repairs')s.rep.add(x.rec+'|'+x.field);
+    else if(x.sheet==='Check-ins'&&x.field!=='Brought over')s.ci++;
+    else if(/^Route(s| changes)$/.test(x.sheet))s.routes.add(x.when+'|'+x.rec);
+    else if(x.sheet==='People'||x.sheet==='Incoming')s.people.add(x.when+'|'+x.rec);
+    else if(/^(Loves tracker|Equipment notes)$/.test(x.sheet))s.eq++});
+  Object.keys(P).forEach(em=>one(em));
+  const med=a=>{if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y);return b[Math.floor(b.length/2)]};
+  const hrRange=a=>{if(!a.length)return '';const b=a.slice().sort((x,y)=>x-y),lo=b[Math.floor(b.length*.1)],hi=b[Math.min(b.length-1,Math.floor(b.length*.9))];return lo===hi?maHr(lo):maHr(lo)+' to '+maHr(hi)};
+  return Object.values(P).map(s=>({...s,n:s.acts.size,nd:s.days.size,hr:hrRange(s.hrs),lagM:med(s.lag),adm:adm.includes(s.em)}))
+    .sort((a,b)=>(a.adm-b.adm)||(b.n-a.n))}
+function actCard(){
+  if(logNeedLoad(LG))return `<div class="card spad"><h2 class="sh">Manager activity</h2><p class="sub">${LG.err?'Could not load the change log: '+esc(LG.err):'Loading…'}</p></div>`;
+  const R=maStats(),c=v=>v?`<b>${v}</b>`:'<span class="ma0">0</span>',rngTxt=(LG_RNG.find(x=>x[0]===MA.rng)||[])[1]||'';
+  const lag=h=>h==null?'<span class="ma0">-</span>':h<1?'under 1 hr':h<24?Math.round(h)+' hrs':(Math.round(h/24*10)/10)+' days';
+  const row=s=>`<tr class="${s.adm?'maadm':''}"><td><b>${esc(maName(s.em))}</b>${MA.edit===s.em?`<div style="margin-top:4px;display:flex;gap:4px"><input class="in" id="maNm" value="${esc(maNames()[s.em]||'')}" placeholder="Name" style="width:140px"><button class="btn sm" data-ma="savename" data-em="${esc(s.em)}">Save</button></div>`:` <button class="btn ghost sm" data-ma="name" data-em="${esc(s.em)}" title="Set the name">✎</button>`}<div class="sub" style="margin:0;font-size:11px">${esc(s.em)}</div>${!s.n?'<span class="tag bad">Nothing '+(MA.rng==='all'?'yet':esc(rngTxt.toLowerCase()))+'</span>':''}</td>
+    <td>${c(s.nd)}</td><td class="nt">${esc(s.hr)||'<span class="ma0">-</span>'}</td><td>${c(s.codes)}</td><td>${lag(s.lagM)}</td><td>${c(s.notes)}</td><td>${c(s.iss)}</td><td>${c(s.forms)}</td><td>${c(s.rep.size)}</td><td>${c(s.ci)}</td><td>${c(s.routes.size)}</td><td>${c(s.people.size)}</td><td>${c(s.eq)}</td>
+    <td class="nt">${s.last?esc(s.last.toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'<span class="ma0">never</span>'}</td></tr>`;
+  return `<div class="card spad"><div class="bar" style="margin:0 0 8px"><h2 class="sh" style="margin:0;flex:1">Manager activity</h2>
+    <select class="in" data-ma="rng">${LG_RNG.filter(x=>x[0]!=='pick').map(([v,l])=>`<option value="${v}" ${MA.rng===v?'selected':''}>${l}</option>`).join('')}</select>
+    <button class="btn ghost sm" data-lg="reload">↻ Refresh</button></div>
+    <p class="sub" style="margin:0 0 10px">Who did what in the hub, from the change log. <b>Time to code</b> is how long after the day starts their attendance codes usually go in (night shuttle rows run about a day behind by design). Times come from each person's own computer clock.</p>
+    <div class="scroll"><table class="t matab"><thead><tr><th>Who</th><th>Days active</th><th>Usual hours</th><th>Attendance codes</th><th>Time to code</th><th>Notes</th><th>Issues logged</th><th>Forms</th><th>Repairs</th><th>Check-ins</th><th>Route changes</th><th>People edits</th><th>Equipment</th><th>Last active</th></tr></thead>
+    <tbody>${R.map(row).join('')||'<tr><td colspan="14" class="empty">No activity.</td></tr>'}</tbody></table></div></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ma]');if(!b||b.tagName==='SELECT')return;
+  if(b.dataset.ma==='name'){MA.edit=b.dataset.em;render();setTimeout(()=>{const i=document.getElementById('maNm');i&&i.focus()},0)}
+  else if(b.dataset.ma==='savename'){const em=b.dataset.em,v=(document.getElementById('maNm')||{}).value||'',o=maNames();if(v.trim())o[em]=v.trim();else delete o[em];const j=JSON.stringify(o);
+    setCfg('Manager names',j).then(()=>{S.cfg['manager names']=j;MA.edit='';render();toast('Saved')}).catch(er=>toast('Not saved: '+niceErr(er)))}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.ma==='rng'){MA.rng=t.value;render()}});
