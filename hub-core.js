@@ -68,6 +68,7 @@ function checkVersion(){
       document.body.insertAdjacentHTML('afterbegin','<div id="upd" class="upd">A newer version of the hub is ready. <button class="btn" onclick="location.replace(location.pathname+\'?v=\'+Date.now())">Reload now</button></div>')}}).catch(()=>{});
 }
 setInterval(()=>{if(!document.hidden)checkVersion()},10*60*1000);
+setInterval(()=>{if(token&&!document.hidden)try{peScan()}catch(e){}},31*60*1000);
 /* Pages left open: roll to the new day after midnight, and switch shuttles to tonight at 9 PM */
 let _dayKey=todayStr()+'|'+(new Date().getHours()>=21);
 setInterval(()=>{const k=todayStr()+'|'+(new Date().getHours()>=21);if(k===_dayKey)return;const was=_dayKey.split('|')[0];_dayKey=k;
@@ -255,7 +256,7 @@ async function loadAll(){
     if(view.tab==='settings'&&!isAdmin())view.tab='att';
     banner('');
     if(ROSTER_PG.some(canTab))await ensureToday();
-    render();renderWho();tdAuto();setTimeout(()=>{try{schedApply()}catch(e){}},1500);
+    render();renderWho();tdAuto();setTimeout(()=>{try{schedApply()}catch(e){}},1500);setTimeout(()=>{try{peScan()}catch(e){}},4000);
   }catch(e){banner('Could not load the sheet: '+e.message,true)}
 }
 function rowToPerson(r,row){

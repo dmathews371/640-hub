@@ -23,6 +23,9 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* termination paperwork (PCF / Big E Add/Delete / People Source emails) */
   const tm=termDue();
   if(tm.length)L.push({k:'term',t:'Termination paperwork not done',n:tm.length,bad:true,go:['tab','forms','Open Forms'],items:tm.map(p=>({b:p.name,m:`${TERM_LBL[termKind(p)]} · terminated ${p.term}`,go:['who',p.name]}))});
+  /* premium earlies from the end-of-day reports */
+  {const op=(S.issues||[]).filter(i=>i.type===PE_TYPE&&i.open==='Open'),pp=pePend();
+   if(op.length||pp.length)L.push({k:'pe',t:'Premium earlies to decide',n:op.length+pp.length,bad:true,go:['tab','issues','Open Driver Issues'],items:[...pp.map(x=>({b:'Order '+x.wo+' · '+x.day,m:x.ch+' · arrived '+x.arr+' · no driver on People, pick one',go:['pepick',x.wo]})),...op.map(i=>({b:i.name,m:i.date+' · '+i.what.slice(0,110),go:['pedo',i.row]}))]})}
   /* People Source payroll email: Saturday on, until sent */
   {const we=lastSat(),dow=new Date().getDay();if((dow===6||dow===0||dow===1)&&!psSentWeeks().includes(we)&&psWeek(we).rows.length)L.push({k:'psmail',t:'People Source payroll email not sent',n:1,bad:dow!==6,go:['psmail',we,'Open the email'],items:[{b:'Week ending '+we,m:psWeek(we).rows.length+' People Source drivers',go:['psmail',we]}]})}
   /* T-191: 3 unexcused days out in a row */
@@ -117,6 +120,7 @@ function tdGo(g){closeDim();const [k,v]=g;
   else if(k==='who'){view.who=v;view.tab='lookup';render()}else if(k==='sync'){view.tab='people';render();syncOpen()}else if(k==='syncnext'){view.tab='people';render();syncOpen(true)}
   else if(k==='ng'){ngDone(v);return}
   else if(k==='psmail'){psOpen(v);return}
+  else if(k==='pepick'){pePick(v);return}else if(k==='pedo'){peDecide(v);return}
   else if(k==='sc'){view.tab='att';render();setTimeout(()=>scForm(v),50)}else if(k==='stday'){view.tab='staff';ST.v='day';ST.who='';ST.date=v;render()}else if(k==='stwho'){view.tab='staff';ST.who=v;render()}scrollTo(0,0)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-td],[data-tdbg]');if(!b)return;
   if(b.dataset.tdbg){if(e.target===b)closeDim();return}e.stopPropagation();const a=b.dataset.td;
