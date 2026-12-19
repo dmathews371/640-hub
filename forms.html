@@ -133,7 +133,7 @@ button.primary{background:var(--gold)!important;border-color:var(--gold)!importa
     </div>
   </div>
 
-  <div class="banner psonly"><b>People Source driver — no PCF.</b> Just send the email on the right saying he is no longer with us, with his last day worked.</div>
+  <div class="banner psonly"><b>People Source driver — no PCF.</b> Send the two emails on the right, one to corporate and one to People Source, saying he is no longer with us.</div>
   <div class="banner adonly"><b>Contractor (EDS, etc.) — no PCF.</b> Fill out the Big E Add/Delete form below and send it in.</div>
   <div class="card pcfonly">
     <h2>Transaction</h2>
@@ -401,6 +401,13 @@ button.primary{background:var(--gold)!important;border-color:var(--gold)!importa
         <button id="btnCopy">Copy body</button>
         <button class="gold" id="btnMail">Open in Outlook</button>
       </div>
+      <div class="psonly" id="psMail2" style="margin-top:12px;border-top:1px solid #ddd;padding-top:10px">
+        <h2 style="margin-top:0">Email 2: to People Source</h2>
+        <label>To</label><input id="psMailTo">
+        <label style="margin-top:6px">Cc</label><input id="psMailCc">
+        <div class="row"><button class="gold" id="btnMailPs">Open email to People Source</button></div>
+        <p class="hint" id="psSentNote" style="margin:6px 0 0">Send both emails. Once both are opened, the hub marks his termination paperwork done.</p>
+      </div>
       <p class="hint adonly" style="margin:6px 0 0">Attach the Add/Delete form before you send</p>
       <p class="hint pcfonly" style="margin:6px 0 0">Attach the signed PDF before you send. Outlook can't attach it automatically.</p>
       <p class="hint xonly" style="margin:6px 0 0" id="xAttachHint">Attach the PDF before you send. Outlook can't attach it automatically.</p>
@@ -423,7 +430,9 @@ button.primary{background:var(--gold)!important;border-color:var(--gold)!importa
   <label>To</label><input id="setTo"><label>Cc</label><input id="setCc">
   <h3 style="font-size:13px">Contractor Add/Delete email</h3>
   <label>To</label><input id="setAdTo"><label>Cc</label><input id="setAdCc">
-  <h3 style="font-size:13px">People Source "no longer with us" email</h3>
+  <h3 style="font-size:13px">People Source "no longer with us": email to corporate</h3>
+  <label>To</label><input id="setPsCorpTo"><label>Cc</label><input id="setPsCorpCc">
+  <h3 style="font-size:13px">People Source "no longer with us": email to People Source</h3>
   <label>To</label><input id="setPsTo"><label>Cc</label><input id="setPsCc">
   <h3 style="font-size:13px">Verbal / written warning email</h3>
   <label>To</label><input id="setDiscTo" placeholder="HR"><label>Cc</label><input id="setDiscCc">
@@ -871,7 +880,7 @@ if (typeof module !== 'undefined') module.exports = {
 var DEFAULTS = {
   markets: { '640': { name: 'Dallas', terminal: '', department: '', verified: false } },
   supervisors: [], jobs: [],
-  mailTo: '', mailCc: '', psTo: '', psCc: '', adTo: '', adCc: '', adToName: '', adFrom: '', adTerminal: '',
+  mailTo: '', mailCc: '', psTo: '', psCc: '', psCorpTo: '', psCorpCc: '', adTo: '', adCc: '', adToName: '', adFrom: '', adTerminal: '',
   discTo: '', discCc: '', accTo: '', accCc: '', authTo: '', authCc: '', authBy: '', authPhone: '', supTitle: '', injTo: '', injCc: ''
 };
 var S = JSON.parse(JSON.stringify(DEFAULTS)), HUB = { admin: false, ready: false };
@@ -1085,7 +1094,7 @@ function checks() {
     if (ldw0 && ldw0 <= isoToday() && daysBetween(ldw0, isoToday()) > 3) add('warn', 'Last day worked was ' + daysBetween(ldw0, isoToday()) + ' days ago. Send this the day he leaves.', 'lastDayWorked');
     paidAfter(ldw0, add);
     if (picked && picked.status === 'Active') add('info', 'Still <b>Active</b> on the employee sheet. Archive him once this is sent.');
-    add('info', 'No PCF for People Source drivers — this email is all that\'s needed.');
+    add('info', 'No PCF for People Source drivers. The two emails are all that\'s needed.');
     return out;
   }
   var mk = $('market').value, m = S.markets[mk] || {};
@@ -1198,12 +1207,14 @@ function applyMode() {
   document.body.classList.toggle('ps', ps);
   document.body.classList.toggle('ad', ad);
   $('btnBuild').textContent = ad ? 'Download Add/Delete' : 'Download PCF';
+  $('btnMail').textContent = ps && xform === 'pcf' ? 'Open email to corporate' : 'Open in Outlook';
   $('adEffLabel').textContent = ($('adAction').value === 'Delete' ? 'Delete' : 'Add') + ' effective *';
   if (ps && tx !== 'termination') { document.querySelector('#txSeg [data-v=termination]').click(); }
   $('sec5Title').textContent = ps ? 'Separation' : 'Section 5 — Termination';
   if (m !== mode) {
-    $('mailTo').value = ps ? S.psTo : (ad ? S.adTo : S.mailTo); $('mailCc').value = ps ? S.psCc : (ad ? S.adCc : S.mailCc);
-    $('mailTitle').textContent = ps ? 'Email — no longer with us' : (ad ? 'Email — Add/Delete' : 'Email to send with it');
+    $('mailTo').value = ps ? (S.psCorpTo || '') : (ad ? S.adTo : S.mailTo); $('mailCc').value = ps ? (S.psCorpCc || '') : (ad ? S.adCc : S.mailCc);
+    $('mailTitle').textContent = ps ? 'Email 1: to corporate' : (ad ? 'Email — Add/Delete' : 'Email to send with it');
+    $('psMailTo').value = S.psTo || ''; $('psMailCc').value = S.psCc || '';
     mode = m;
   }
 }
@@ -1250,10 +1261,22 @@ $('btnCopy').onclick = function () {
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy body'; }, 1200); })
     .catch(function () { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); });
 };
-$('btnMail').onclick = function () {
-  var m = xform === 'pcf' ? mail() : xMail(), to = $('mailTo').value.replace(/\s/g, '').replace(/;/g, ','), cc = $('mailCc').value.replace(/\s/g, '').replace(/;/g, ',');
+function openMail(toId, ccId) {
+  var m = xform === 'pcf' ? mail() : xMail(), to = $(toId).value.replace(/\s/g, '').replace(/;/g, ','), cc = $(ccId).value.replace(/\s/g, '').replace(/;/g, ',');
   toHub({ t: 'mailto', url: 'mailto:' + to + '?cc=' + encodeURIComponent(cc) + '&subject=' + encodeURIComponent($('mailSubject').value) + '&body=' + encodeURIComponent(m.body) });
-};
+}
+/* People Source: both emails opened = his termination paperwork is done in the hub */
+var psSent = { who: '', corp: false, ps: false };
+function psMark(which) {
+  if (xform !== 'pcf' || !isPS()) return;
+  var who = (picked && picked.name) || (xv('firstName') + ' ' + xv('lastName')).trim();
+  if (psSent.who !== who) psSent = { who: who, corp: false, ps: false };
+  psSent[which] = true;
+  $('psSentNote').textContent = psSent.corp && psSent.ps ? 'Both emails opened. Marked done in the hub.' : (psSent.corp ? 'Corporate email opened. Now open the People Source one.' : 'People Source email opened. Now open the corporate one.');
+  if (psSent.corp && psSent.ps && !psSent.logged) { psSent.logged = true; toHub({ t: 'made', kind: 'ps', form: 'pcf', who: who, b64: '' }); }
+}
+$('btnMail').onclick = function () { openMail('mailTo', 'mailCc'); psMark('corp'); };
+$('btnMailPs').onclick = function () { openMail('psMailTo', 'psMailCc'); psMark('ps'); };
 
 /* ---------- settings dialog ---------- */
 function openSettings() {
@@ -1262,7 +1285,7 @@ function openSettings() {
     return '<tr data-k="' + k + '"><td>' + k + ' ' + esc(m.name) + '</td><td><input value="' + esc(m.terminal) + '" data-f="terminal"></td><td><input value="' + esc(m.department) + '" data-f="department"></td><td><input type="checkbox" data-f="verified"' + (m.verified ? ' checked' : '') + ' style="width:auto"></td></tr>';
   }).join('');
   drawSups();
-  $('setJobs').value = S.jobs.join('\n'); $('setTo').value = S.mailTo; $('setCc').value = S.mailCc; $('setPsTo').value = S.psTo; $('setPsCc').value = S.psCc; $('setDiscTo').value = S.discTo; $('setDiscCc').value = S.discCc; $('setAccTo').value = S.accTo; $('setAccCc').value = S.accCc; $('setAuthTo').value = S.authTo; $('setAuthCc').value = S.authCc; $('setInjTo').value = S.injTo; $('setInjCc').value = S.injCc; $('setAdTo').value = S.adTo; $('setAdCc').value = S.adCc;
+  $('setJobs').value = S.jobs.join('\n'); $('setTo').value = S.mailTo; $('setCc').value = S.mailCc; $('setPsTo').value = S.psTo; $('setPsCc').value = S.psCc; $('setPsCorpTo').value = S.psCorpTo || ''; $('setPsCorpCc').value = S.psCorpCc || ''; $('setDiscTo').value = S.discTo; $('setDiscCc').value = S.discCc; $('setAccTo').value = S.accTo; $('setAccCc').value = S.accCc; $('setAuthTo').value = S.authTo; $('setAuthCc').value = S.authCc; $('setInjTo').value = S.injTo; $('setInjCc').value = S.injCc; $('setAdTo').value = S.adTo; $('setAdCc').value = S.adCc;
   $('setT9To').value = S.t191To || ''; $('setT9Cc').value = S.t191Cc || '';
   $('dlg').showModal();
 }
@@ -1289,7 +1312,7 @@ $('dlgSave').onclick = function () {
   });
   readSups();
   S.jobs = $('setJobs').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
-  S.mailTo = $('setTo').value.trim(); S.mailCc = $('setCc').value.trim(); S.psTo = $('setPsTo').value.trim(); S.psCc = $('setPsCc').value.trim(); S.discTo = $('setDiscTo').value.trim(); S.discCc = $('setDiscCc').value.trim(); S.accTo = $('setAccTo').value.trim(); S.accCc = $('setAccCc').value.trim(); S.authTo = $('setAuthTo').value.trim(); S.authCc = $('setAuthCc').value.trim(); S.injTo = $('setInjTo').value.trim(); S.injCc = $('setInjCc').value.trim(); S.adTo = $('setAdTo').value.trim(); S.adCc = $('setAdCc').value.trim();
+  S.mailTo = $('setTo').value.trim(); S.mailCc = $('setCc').value.trim(); S.psTo = $('setPsTo').value.trim(); S.psCc = $('setPsCc').value.trim(); S.psCorpTo = $('setPsCorpTo').value.trim(); S.psCorpCc = $('setPsCorpCc').value.trim(); S.discTo = $('setDiscTo').value.trim(); S.discCc = $('setDiscCc').value.trim(); S.accTo = $('setAccTo').value.trim(); S.accCc = $('setAccCc').value.trim(); S.authTo = $('setAuthTo').value.trim(); S.authCc = $('setAuthCc').value.trim(); S.injTo = $('setInjTo').value.trim(); S.injCc = $('setInjCc').value.trim(); S.adTo = $('setAdTo').value.trim(); S.adCc = $('setAdCc').value.trim();
   S.t191To = $('setT9To').value.trim(); S.t191Cc = $('setT9Cc').value.trim();
   toHub({ t: 'settings', s: sharedSettings() }); HUB.saved = sharedSettings(); refreshLists(); mode = null;
   $('dlg').close(); update();
@@ -1780,7 +1803,7 @@ function saveBlob(bytes, name, kind) {
   // Add/Delete and the drug/alcohol authorization carry the SSN and date of birth: download only, never to Drive
   var keep = NEVER_SAVE.indexOf(kind) < 0, b64 = '';
   if (keep) { var bin = '', u = new Uint8Array(bytes); for (var i = 0; i < u.length; i += 32768) bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); b64 = btoa(bin); }
-  toHub({ t: 'made', name: name, kind: kind, form: $('formSel').value, who: (picked && picked.name) || (xv('firstName') + ' ' + xv('lastName')).trim(), b64: b64, t9: kind === 't191' ? { mode: t9Mode, firstOut: fmtDate(xv('t9FirstOut')), returned: fmtDate(xv('t9Returned')) } : null });
+  toHub({ t: 'made', name: name, kind: kind, tx: tx, adAct: $('adAction').value, form: $('formSel').value, who: (picked && picked.name) || (xv('firstName') + ' ' + xv('lastName')).trim(), b64: b64, t9: kind === 't191' ? { mode: t9Mode, firstOut: fmtDate(xv('t9FirstOut')), returned: fmtDate(xv('t9Returned')) } : null });
 }
 async function xBuild(btn) {
   btn.disabled = true; btn.textContent = 'Building…';
@@ -1955,6 +1978,17 @@ function driveNote() {
     : (f === 'pkgAccident' ? 'The accident report and MIF also save to the 640 Forms folder in Drive. The authorization is download only.' : 'Also saves a copy to the 640 Forms folder in Drive.');
 }
 function isoOf(d) { var m = String(d || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2) : (/^\d{4}-\d\d-\d\d/.test(d) ? String(d).slice(0, 10) : ''); }
+/* coded / marked Terminated in the hub: PCF set to Termination, dates in; Big E = Add/Delete set to Delete */
+function termPrefill(o) {
+  if (tx !== 'termination') document.querySelector('#txSeg [data-v=termination]').click();
+  var d = isoOf(o.date), lw = picked && lastWorked[picked.key];
+  $('lastDayWorked').value = lw && (!d || lw.date <= d) ? lw.date : d;
+  if (d) { $('effectiveDate').value = d; effManual = true; }
+  if (o.kind) $('empType').value = o.kind === 'ps' ? 'Contractor - People Source' : (o.kind === 'ad' ? 'Contractor - Other' : 'Employee');
+  if (o.kind === 'ad') { $('adAction').value = 'Delete'; if (d) $('adEff').value = d; }
+  if (o.reason && !/^other$/i.test(o.reason) && !$('summary').value.trim()) $('summary').value = o.reason;
+  applyMode();
+}
 function hubPrefill(p) {
   if (p.form && $('formSel').value !== p.form) { $('formSel').value = p.form; $('formSel').onchange(); }
   var e = p.name && roster.filter(function (r) { return r.name.toLowerCase() === String(p.name).toLowerCase(); })[0];
@@ -1966,6 +2000,7 @@ function hubPrefill(p) {
     if (p.form === 'written') { $('wDate').value = d || isoToday(); $('wMisconduct').value = i.what || ''; }
   }
   if (p.form === 't191' && p.t191) t191Prefill(p.t191);
+  if (p.form === 'pcf' && p.term) termPrefill(p.term);
   update(); window.scrollTo(0, 0);
 }
 window.addEventListener('message', function (ev) {

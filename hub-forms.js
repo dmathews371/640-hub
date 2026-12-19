@@ -36,6 +36,8 @@ async function fmScript(body,again){
 function fmTpl(name){if(!FM.tpl[name]){FM.tpl[name]=fmScript({act:'tpl',name}).then(j=>j.b64);FM.tpl[name].catch(()=>delete FM.tpl[name])}return FM.tpl[name]}
 async function fmMade(m){
   if(m.form==='t191'&&typeof t191Made==='function')t191Made(m.who,m.t9);
+  if(m.kind==='ps'){termMade(m.who,'ps');logAdd([['Forms',m.who||'','People Source emails','','Opened in Outlook']]);return}
+  if((m.kind==='pcf'&&m.tx==='termination')||(m.kind==='ad'&&m.adAct==='Delete'))termMade(m.who,m.kind);
   const label=FM_NAMES[m.form]||m.form||'Form',file=String(m.name||'');
   if(!m.b64||['ad','auth','t191'].includes(m.kind)){logAdd([['Forms',m.who||'',label,'','Made (download only)']]);toast('Downloaded. This one is never saved to Drive.');return}
   toast('Downloaded. Saving a copy to Drive…');

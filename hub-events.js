@@ -1,6 +1,6 @@
 document.addEventListener('click',e=>{
   if(!e.target.closest('.xmenu'))document.querySelectorAll('.xmenu.open').forEach(x=>x.classList.remove('open'));else if(e.target.closest('.xdd'))setTimeout(()=>document.querySelectorAll('.xmenu.open').forEach(x=>x.classList.remove('open')),0);
-  const t=e.target.closest('[data-t191],[data-t191rtw],[data-t191make],[data-fmd],[data-fmi],[data-appr],[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel],[data-fg],[data-flt],[data-sec],[data-fclr]');
+  const t=e.target.closest('[data-termmake],[data-termlog],[data-t191],[data-t191rtw],[data-t191make],[data-fmd],[data-fmi],[data-appr],[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel],[data-fg],[data-flt],[data-sec],[data-fclr]');
   if(!t)return;
   if(t.dataset.act==='closeDim'&&e.target.closest('[data-stop]')&&!e.target.closest('button'))return;
   if(t.dataset.incf){view.inc=t.dataset.incf;render();return}
@@ -35,6 +35,8 @@ document.addEventListener('click',e=>{
   else if(t.dataset.close){closeIssue(+t.dataset.close)}
   else if(t.dataset.issue){openDim(issueForm(S.issues.find(x=>x.row===+t.dataset.issue)))}
   else if(t.dataset.clearrev){const p=S.people.find(x=>x.row===+t.dataset.clearrev);p.review='';write([{range:`People!AA${p.row}`,values:[['']]}]).then(()=>toast('Marked reviewed: '+p.name)).catch(er=>toast('Not saved: '+er.message));render()}
+  else if(t.dataset.termmake){termMake(t.dataset.termmake)}
+  else if(t.dataset.termlog){termLog(t.dataset.termlog)}
   else if(t.dataset.t191){t191Log(t.dataset.t191,t.dataset.t191from)}
   else if(t.dataset.t191rtw){t191Log(t.dataset.t191rtw,t.dataset.t191from,true)}
   else if(t.dataset.t191make){t191Make(t.dataset.t191make,t.dataset.t191name,t.dataset.t191from)}

@@ -24,7 +24,7 @@ async function termFromAtt(a,quiet){const p=person(a.name);if(!p||attLocked(a.da
   const by=(me||'').split('@')[0],stamp=`Terminated in Attendance ${a.date}${by?' by '+by:''}${a.note?': '+a.note:''}`;
   if(first)p.notes=p.notes?p.notes+' | '+stamp:stamp;
   try{if(!PREVIEW)await write([{range:`People!C${p.row}`,values:[['Terminated']]},{range:`People!K${p.row}:L${p.row}`,values:[[p.term,p.reason||'']]},{range:`People!Z${p.row}`,values:[[p.notes||'']]}]);
-    if(!quiet)toast(first?`${p.name} is now Terminated on People (last day ${p.term}). Offboarding steps are on People → Offboarding.${a.note?'':' Type the reason in the note and it goes to People too.'}`:`Reason saved to People for ${p.name}`)}catch(e){toast('People not updated: '+e.message)}}
+    if(!quiet&&first)setTimeout(()=>termCheck(p),300);if(!quiet)toast(first?`${p.name} is now Terminated on People (last day ${p.term}). Offboarding steps are on People → Offboarding.${a.note?'':' Type the reason in the note and it goes to People too.'}`:`Reason saved to People for ${p.name}`)}catch(e){toast('People not updated: '+e.message)}}
 async function addNewPerson(){
   const v=id=>document.getElementById(id).value.trim(), err=document.getElementById('nwErr');
   const name=v('nwName').replace(/\s+/g,' '), group=v('nwGroup'), position=v('nwPos'), start=v('nwStart'), via=v('nwVia');
@@ -64,9 +64,11 @@ async function savePerson(rowNum){
   try{let data;if(!row){const first=mk(0)[0].values[0];if(PREVIEW)row=Math.max(1,...S.people.map(x=>x.row))+1;else row=await appendRows('People!A:X',[first]);
       data=mk(row).slice(1);data.push({range:`People!AB${row}`,values:[[crypto.randomUUID()]]})}else data=mk(row);
     await write(data)}catch(e){return err.textContent='Not saved: '+e.message}
+  const wasT=!!existing&&existing.status==='Terminated';
   const np={...(existing||{}),...p,row,id}; if(existing)Object.assign(existing,np);else S.people.push(np);
   if(!existing&&incAdding){const ir=incAdding;incAdding=0;await incDecide(ir,'Added to People as '+p.status)}
   closeDim(); toast('Saved.'+renamed); render();
+  if(p.status==='Terminated'&&!wasT)termCheck(S.people.find(x=>x.row===row));
 }
 async function saveIssue(editRow){
   const g=f=>{const e=document.querySelector(`[data-if="${f}"]`);return e.type==='date'?fromIso(e.value):e.value.trim()};
