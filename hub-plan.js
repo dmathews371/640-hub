@@ -259,9 +259,9 @@ function planSample(){const mon=plMonday(new Date()),wk=i=>{const d=new Date(mon
     out.push({...base,prod:2.9,hrs:78,slots:76.6,sales:31685,avgHrs:7.6,fw,mon:wk(i),type:'DFS',carrier:'ESTES EXPRESS LINES',routes:'',trucks:i>=2?25:26,sellable:i>=2?25:26,f22:1,f36:i>=2?24:25,f47:0,wow:i===2?'Change':i?'No Change':'',satTrucks:i>=2?19:20,satCut:6,satStores:i===3?'529, 539, 518, 6814, 6840':'529, 539, 518, 6814, 6840, 528',domLast:i?'':'6502'})});
   return out}
 function planSampleRes(mon){const m=pd(mon),now=plMonday(new Date());if(m-now>8*864e5)return null;
-  const drv=(name,dom,type,sec,days)=>({name,dom,type,sec,days:days||['','','','','','']});
+  const drv=(name,dom,type,sec,days)=>({name,dom,type,sec,days:days||['6:00 AM','6:00 AM','6:00 AM','6:00 AM','Off','6:00 AM']});
   const fdc={fc:[30,30,30,30,0,22],act:[0,0,0,0,0,0],under:[-30,-30,-30,-30,0,-22],note:'21 / 11 / 11(8 Flat / 3 Box)',drivers:[drv('Driver, Sample A','5824','47ft','FDC/RELAY INCLUDED'),drv('Driver, Sample B','5824','47ft','FDC/RELAY INCLUDED'),drv('Driver, Sample C','5824','47ft','FDC/RELAY INCLUDED'),drv('Both, Sample X','5824','36ft','FDC/RELAY INCLUDED'),drv('Shuttle, Sample S','5824','36ft','SHUTTLE')]};
-  const dfs={fc:[26,26,26,26,0,20],act:[0,0,0,0,0,0],under:[-26,-26,-26,-26,0,-20],note:'',drivers:[drv('Store, Sample 529','529','36ft',''),drv('Store, Sample 542','542','22ft',''),drv('Blank, Sample N','','36ft',''),drv('Both, Sample X','6502','36ft','')]};
+  const dfs={fc:[26,26,26,26,0,20],act:[0,0,0,0,0,0],under:[-26,-26,-26,-26,0,-20],note:'',drivers:[drv('Store, Sample 529','529','36ft',''),drv('Store, Sample 542','542','22ft',''),drv('Blank, Sample N','','36ft',''),drv('Both, Sample X','6502','36ft',''),drv('Extra, Sample E','','36ft','',['Extra','Extra','Extra','Extra','Extra','Extra'])]};
   return {title:'RESOURCES (sample)',id:'',changed:new Date().toISOString(),fdc,dfs}}
 /* --- "since you looked": which plan Dave and Erik each last opened, kept in Settings so it follows them across devices --- */
 function planSeen(){try{return JSON.parse((S.cfg&&S.cfg['plan reviewed'])||'{}')}catch(e){return {}}}
