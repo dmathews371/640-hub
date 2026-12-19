@@ -167,31 +167,32 @@ function grantDrive(){if(!tokenClient)return;let h='';try{h=localStorage.getItem
   tokenWait=new Promise(ok=>{window.__tokOk=ok});tokenClient.requestAccessToken({scope:SCOPES+' '+DRIVE_SCOPE,prompt:'',login_hint:h});
   tokenWait.then(()=>{R.res=null;R.resState='';return loadRes()}).then(render)}
 function weekOf(name){const m=String(name).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s*-\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return null;return {from:new Date(+m[3],m[1]-1,+m[2]),to:new Date(+m[6],m[4]-1,+m[5])}}
-async function pickResourceFile(){
+async function pickResourceFile(when,strict){
   const fid=folderId();if(!fid)throw new Error('No resource folder set. Dave or Erik can add it in Settings.');
   const q=encodeURIComponent(`'${fid}' in parents and trashed=false and mimeType='application/vnd.google-apps.spreadsheet'`);
   const r=await gfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true`);
   if(r.status===403||r.status===401){const t=await r.text();if(/insufficient|scope|PERMISSION/i.test(t)){R.resState='needDrive';return null}if(/has not been used|disabled/i.test(t))throw new Error('Drive access isn\'t switched on for the hub yet.');throw new Error('Can\'t open the resource folder.')}
   const files=((await r.json()).files||[]).map(f=>({...f,w:weekOf(f.name)})).filter(f=>f.w);
-  const d=pd(R.date)||new Date();d.setHours(12);
-  const hit=files.find(f=>d>=f.w.from&&d<=new Date(f.w.to.getTime()+86399000))||files.filter(f=>f.w.from<=d).sort((a,b)=>b.w.from-a.w.from)[0];
+  const d=pd(when||R.date)||new Date();d.setHours(12);
+  const hit=files.find(f=>d>=f.w.from&&d<=new Date(f.w.to.getTime()+86399000))||(strict?null:files.filter(f=>f.w.from<=d).sort((a,b)=>b.w.from-a.w.from)[0]);
+  if(!hit&&strict)return null;
   if(!hit)throw new Error('No resource sheet in the folder covers '+(R.date||'that day')+'.');
   return hit.id}
 
 
 /* ===== Sync People with the resource sheet (Dave and Erik only) ===== */
 let SY={items:[],busy:false,msg:''};
-function resWeek(){
+function resWeek(res){res=res||R.res;
   const by={};
-  Object.entries((R.res&&R.res.map)||{}).forEach(([d,list])=>list.forEach(x=>{const k=x.name.toLowerCase();const o=by[k]=by[k]||{name:x.name,tabs:{},times:{},term:'',work:0};
+  Object.entries((res&&res.map)||{}).forEach(([d,list])=>list.forEach(x=>{const k=x.name.toLowerCase();const o=by[k]=by[k]||{name:x.name,tabs:{},times:{},term:'',work:0};
     const t=normTime(x.val);o.all=o.all||{};o.all[x.tab]=(o.all[x.tab]||0)+1;if(t){o.tabs[x.tab]=(o.tabs[x.tab]||0)+1;o.times[t]=(o.times[t]||0)+1;o.work++}
     if(/\bterm/i.test(x.val)&&(!o.term||pd(d)<pd(o.term)))o.term=d}));
   return Object.values(by).map(o=>{const top=m=>Object.entries(m).sort((a,b)=>b[1]-a[1])[0];const tb=top(o.tabs)||top(o.all||{}),tm=top(o.times);
     return {...o,tab:tb?tb[0]:'',group:tb?tabGroup(tb[0]):'',start:tm?tm[0]:''}})}
 const resName=n=>{const m=String(n).match(/^\s*([^,]+),\s*(.+)$/);return m?(m[2]+' '+m[1]).replace(/\s+/g,' ').trim():String(n).trim()};
 function keptHas(p,key){return String(p.keep||'').split(';').map(s=>s.trim()).includes(key)}
-function syncBuild(){
-  const items=[],seen=new Set(),wk=resWeek();
+function syncBuild(res){
+  const items=[],seen=new Set(),wk=resWeek(res);
   wk.forEach(r=>{
     const c=S.people.filter(p=>nameMatch(p.name,r.name)),p=c.find(x=>x.status==='Active')||c[0];
     if(!p){if(r.work)items.push({kind:'add',name:resName(r.name),what:'On the resource sheet, not on People',ppl:'Not on People',res:`${r.group}${r.start?', '+r.start:''} (${r.tab} tab)`,r});return}
@@ -205,18 +206,21 @@ function syncBuild(){
   const gs=new Set(wk.map(r=>r.group));S.people.filter(p=>p.status==='Active'&&gs.has(p.group)&&!seen.has(p.row)&&!keptHas(p,'listed=no')).forEach(p=>items.push({kind:'miss',p,name:p.name,what:'Not on the resource sheet',ppl:`Active, ${p.group}`,res:'Not listed on any 640 tab',key:'listed=no'}));
   const ord={chg:0,add:1,miss:2};items.sort((a,b)=>ord[a.kind]-ord[b.kind]||a.name.localeCompare(b.name));
   return items}
-async function syncOpen(){
-  if(!isAdmin())return;
+async function syncOpen(next){
+  if(!isAdmin())return;SY.next=!!next;
+  if(next){if(!R.resNext){openDim(syncShell('<div class="empty" style="padding:24px">Loading next week\'s resource sheet…</div>'));await loadResNext();closeDim()}SY.items=R.resNext?syncBuild(R.resNext):[];SY.msg=R.resNext?'':(R.resNextMsg||'No resource sheet for next week yet.');openDim(syncShell(syncBody()));return}
   if(!R.res){openDim(syncShell('<div class="empty" style="padding:24px">Loading the resource sheet…</div>'));await loadRes();closeDim()}
-  SY.items=R.res?syncBuild():[];SY.msg='';openDim(syncShell(syncBody()))}
+  SY.items=R.res?syncBuild(R.res):[];SY.msg='';openDim(syncShell(syncBody()))}
 function syncShell(inner){return `<div class="dim" data-act="closeDim"><div class="drawer" data-stop style="width:min(860px,100%)" id="syncBox">${inner}</div></div>`}
 function syncBody(){
-  if(!R.res)return `<h2>Sync with resource sheet</h2>${R.resState==='needDrive'?`<p class="sub">The hub needs permission to see the file names in the Market Resources folder. One time only.</p><button class="btn red" data-act="syncGrant">Allow folder access</button>`:`<p class="sub">${esc(R.resMsg||'No resource sheet found.')}</p>`}<div class="actions"><button class="btn ghost" data-act="closeDim">Close</button></div>`;
+  const RS=SY.next?R.resNext:R.res;
+  if(SY.next&&!RS)return `<h2>Next week's resource sheet</h2><p class="sub">${esc(SY.msg)}</p><div class="actions"><button class="btn ghost" data-act="closeDim">Done</button></div>`;
+  if(!RS)return `<h2>Sync with resource sheet</h2>${R.resState==='needDrive'?`<p class="sub">The hub needs permission to see the file names in the Market Resources folder. One time only.</p><button class="btn red" data-act="syncGrant">Allow folder access</button>`:`<p class="sub">${esc(R.resMsg||'No resource sheet found.')}</p>`}<div class="actions"><button class="btn ghost" data-act="closeDim">Close</button></div>`;
   const its=SY.items,nChg=its.filter(x=>x.kind==='chg'&&!x.done).length;
   const row=(x,i)=>`<tr class="${x.kind==='chg'&&x.f!=='start'?'rbad':x.kind==='miss'?'':'rwarn'}"><td><b>${esc(x.name)}</b></td><td>${esc(x.what)}</td><td>${esc(x.ppl)}</td><td><b>${esc(x.res)}</b></td>
-    <td style="white-space:nowrap">${x.kind==='chg'?`<button class="btn red sm" data-act="syUse" data-i="${i}">Use resource sheet</button> <button class="btn ghost sm" data-act="syKeep" data-i="${i}">Keep People</button>`:x.kind==='add'?`<button class="btn red sm" data-act="syAdd" data-i="${i}">Add to People</button> <button class="btn ghost sm" data-act="sySkip" data-i="${i}">Skip</button>`:`<button class="btn ghost sm" data-act="syKeep" data-i="${i}">OK, leave it</button>`}</td></tr>`;
-  return `<h2>Sync with resource sheet</h2><p class="sub">Comparing People with <b>${esc(R.res.title)}</b>, using what each person has for most of the week. Pick what's right for each line. Keep People stops a line coming back until the resource sheet changes.</p>
-  <div class="bar">${nChg?`<button class="btn red" data-act="syAll">Use resource sheet for all ${nChg} changes</button>`:''}<span class="spacer"></span><span class="sub" style="margin:0" id="syMsg">${esc(SY.msg)}</span></div>
+    <td style="white-space:nowrap">${SY.next?'':x.kind==='chg'?`<button class="btn red sm" data-act="syUse" data-i="${i}">Use resource sheet</button> <button class="btn ghost sm" data-act="syKeep" data-i="${i}">Keep People</button>`:x.kind==='add'?`<button class="btn red sm" data-act="syAdd" data-i="${i}">Add to People</button> <button class="btn ghost sm" data-act="sySkip" data-i="${i}">Skip</button>`:`<button class="btn ghost sm" data-act="syKeep" data-i="${i}">OK, leave it</button>`}</td></tr>`;
+  return `<h2>Sync with resource sheet</h2><p class="sub">Comparing People with <b>${esc(RS.title)}</b>${SY.next?' (next week)':''}, using what each person has for most of the week. ${SY.next?'This is a look ahead: fix the resource sheet now, and People gets updated when the week starts.':'Pick what\'s right for each line. Keep People stops a line coming back until the resource sheet changes.'}</p>
+  <div class="bar">${nChg&&!SY.next?`<button class="btn red" data-act="syAll">Use resource sheet for all ${nChg} changes</button>`:''}<span class="spacer"></span><span class="sub" style="margin:0" id="syMsg">${esc(SY.msg)}</span></div>
   ${its.some(x=>!x.done)?`<div class="card scroll"><table class="t rt"><thead><tr><th>Name</th><th>What's different</th><th>People has</th><th>Resource sheet has</th><th></th></tr></thead><tbody>${its.map((x,i)=>x.done?'':row(x,i)).join('')}</tbody></table></div>`:'<div class="card empty" style="padding:24px">People matches the resource sheet. Nothing to change.</div>'}
   <div class="actions"><button class="btn ghost" data-act="closeDim">Done</button></div>`}
 function syRedraw(){const b=document.getElementById('syncBox');if(b)b.innerHTML=syncBody()}

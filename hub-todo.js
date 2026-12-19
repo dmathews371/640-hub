@@ -32,6 +32,8 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   if(old.length)L.push({k:'iss',t:'Driver Issues open 14+ days',n:old.length,go:['tab','issues','Open Driver Issues'],items:old.map(i=>({b:i.name,m:`${i.type}: ${i.what} · open since ${i.date} (${tdDays(i.date)} days)`,go:['who',i.name]}))});
   /* resource sheet */
   if(R.res){const its=syncBuild();if(its.length)L.push({k:'res',t:'Resource sheet',n:its.length,go:['sync','','Sync with resource sheet'],note:'Checking People against '+R.res.title,src:R.res.title,items:its.map(x=>({b:x.name,m:x.what+(x.kind==='chg'?`: People ${x.ppl}, resource sheet ${x.res}`:''),go:['sync']}))})}
+  if(R.resNext){const its=syncBuild(R.resNext);if(its.length)L.push({k:'resn',t:'Resource sheet: next week',n:its.length,go:['syncnext','','Open next week\'s check'],note:'Checking People against '+R.resNext.title+'. Fix these before the week starts.',src:R.resNext.title,items:its.map(x=>({b:x.name,m:x.what+(x.kind==='chg'?`: People ${x.ppl}, resource sheet ${x.res}`:''),go:['syncnext']}))})}
+  else if(TD.busy.resn)L.push({k:'resn',t:'Resource sheet: next week',n:'…',items:[],wait:'Loading next week\'s resource sheet…'});
   else if(TD.busy.res)L.push({k:'res',t:'Resource sheet',n:'…',items:[],wait:'Loading the resource sheet…'});
   else if(R.resState==='needDrive'||R.resState==='err')L.push({k:'res',t:'Resource sheet',n:'?',items:[],wait:R.resState==='needDrive'?'The hub needs folder access to read the resource sheet. Use Sync with resource sheet on People once.':'Could not read the resource sheet: '+(R.resMsg||'')});
   /* equipment */
@@ -100,6 +102,7 @@ function tdFetch(){if(PREVIEW)return;
   if(!CI.rows&&!TD.busy.ci){TD.busy.ci=1;ciLoad().finally(()=>{TD.busy.ci=0;tdRedraw()})}
   if(!EQ.fleet&&!EQ.busy&&!TD.busy.eqf&&mailOn()){TD.busy.eqf=1;eqLoad().finally(()=>{TD.busy.eqf=0;tdRedraw()})}
   if(!TR.rows&&!TD.busy.tr){TD.busy.tr=1;trLoad().finally(()=>{TD.busy.tr=0;tdRedraw()})}
+  if(!PREVIEW&&!R.resNext&&!TD.resNextTried&&!TD.busy.resn&&R.resState!=='needDrive'){TD.busy.resn=1;TD.resNextTried=1;loadResNext().catch(()=>{}).finally(()=>{TD.busy.resn=0;tdRedraw()})}
   if(!R.res&&!TD.busy.res&&R.resState!=='needDrive'&&R.resState!=='loading'){TD.busy.res=1;loadRes().catch(()=>{}).finally(()=>{TD.busy.res=0;tdRedraw()})}
   if(!T.trk&&!T.trkErr&&!TD.busy.eq){TD.busy.eq=1;thdTracker().catch(()=>{}).finally(()=>{TD.busy.eq=0;tdRedraw()})}
   if(!ST.loaded&&!ST.busy&&!ST.err){stLoad().finally(()=>tdRedraw())}
@@ -109,7 +112,7 @@ function tdFetch(){if(PREVIEW)return;
 function tdAuto(){if(!isAdmin()||!tdOn())return;let d='';try{d=sessionStorage.getItem('tdShown')||''}catch(e){}if(d===todayStr())return;try{sessionStorage.setItem('tdShown',todayStr())}catch(e){}setTimeout(tdOpen,400)}
 function tdGo(g){closeDim();const [k,v]=g;
   if(k==='tab'){view.tab=v;render()}else if(k==='att'){view.tab='att';view.date=v;render()}else if(k==='pts'){view.tab='points';view.pts=v;render()}
-  else if(k==='who'){view.who=v;view.tab='lookup';render()}else if(k==='sync'){view.tab='people';render();syncOpen()}
+  else if(k==='who'){view.who=v;view.tab='lookup';render()}else if(k==='sync'){view.tab='people';render();syncOpen()}else if(k==='syncnext'){view.tab='people';render();syncOpen(true)}
   else if(k==='ng'){ngDone(v);return}
   else if(k==='sc'){view.tab='att';render();setTimeout(()=>scForm(v),50)}else if(k==='stday'){view.tab='staff';ST.v='day';ST.who='';ST.date=v;render()}else if(k==='stwho'){view.tab='staff';ST.who=v;render()}scrollTo(0,0)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-td],[data-tdbg]');if(!b)return;

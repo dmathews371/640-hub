@@ -85,17 +85,23 @@ async function ocrRoutes(imgs){
 async function loadRes(){
   R.resState='loading';let id;
   try{id=await pickResourceFile()}catch(e){R.res=null;R.resState='err';R.resMsg=e.message;return}
-  if(!id){R.res=null;return}const map={},plan={};let dates=[],title='';
-  try{const meta=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=properties.title,sheets.properties.title`).then(r=>{if(!r.ok)throw new Error(r.status===403||r.status===404?'Your Google account can\'t open that resource sheet. Ask its owner to share it with you.':r.status===401?'Sign-in expired. Click Sign in, then try again.':'Resource sheet error '+r.status);return r.json()});
+  if(!id){R.res=null;return}
+  try{R.res=await fetchRes(id);R.resState='ok';R.resMsg=''}catch(e){R.res=null;R.resState='err';R.resMsg=e.message}
+}
+/* next week's sheet, for the to-do (so problems get worked before the week starts) */
+async function loadResNext(){const t=new Date(),rd=pd(R.date),base=rd&&rd>t?rd:t,d=new Date(base);d.setHours(12);do{d.setDate(d.getDate()+1)}while(d.getDay()!==1);let id;
+  try{id=await pickResourceFile(fd(d),true)}catch(e){R.resNext=null;R.resNextMsg=e.message;return}
+  if(!id){R.resNext=null;R.resNextMsg='No resource sheet for the week of '+fd(d)+' in the folder yet.';return}
+  try{R.resNext=await fetchRes(id);R.resNextMsg='';if(R.res&&R.resNext.title===R.res.title){R.resNext=null;R.resNextMsg='Next week\'s sheet isn\'t in the folder yet.'}}catch(e){R.resNext=null;R.resNextMsg=e.message}}
+async function fetchRes(id){const map={},plan={};let dates=[],title='';
+const meta=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=properties.title,sheets.properties.title`).then(r=>{if(!r.ok)throw new Error(r.status===403||r.status===404?'Your Google account can\'t open that resource sheet. Ask its owner to share it with you.':r.status===401?'Sign-in expired. Click Sign in, then try again.':'Resource sheet error '+r.status);return r.json()});
     title=meta.properties.title;const tabs=meta.sheets.map(s=>s.properties.title).filter(t=>/^640 /.test(t));
     const q=tabs.map(t=>'ranges='+encodeURIComponent(`'${t}'!A1:N200`)).join('&');
     const vr=(await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?${q}`).then(r=>r.json())).valueRanges||[];
     vr.forEach((v,ti)=>{const rows=v.values||[];const hi=rows.findIndex(r=>String(r[0]).trim()==='Driver Name');if(hi<0)return;const ds=rows[hi].slice(4,10);dates=ds;
       rows.slice(0,hi).forEach(r=>{const t=normTime(r[3]);if(!t)return;ds.forEach((d,j)=>{const k=fd(pd(d)),n=parseInt(r[4+j],10);if(!k||isNaN(n))return;const g=tabGroup(tabs[ti]);((plan[k]=plan[k]||{})[g]=plan[k][g]||{})[t]=n})});
       rows.slice(hi+1).forEach(r=>{if(!String(r[0]||'').includes(','))return;ds.forEach((d,j)=>{const k=fd(pd(d));if(!k)return;(map[k]=map[k]||[]).push({name:String(r[0]).trim(),tab:tabs[ti],val:String(r[4+j]||'').trim(),note:r[12]||''})})})});
-    R.res={title,map,dates,plan};R.resState='ok';R.resMsg=''}
-  catch(e){R.res=null;R.resState='err';R.resMsg=e.message}
-}
+  return {title,map,dates,plan}}
 function resFor(p,name,date){const day=R.res&&R.res.map[date];if(!day)return null;return day.find(x=>p?nameMatch(x.name,p.name):nameMatch(x.name,name))||'none'}
 
 /* checks */
