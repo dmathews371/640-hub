@@ -5,7 +5,8 @@ function pePend(){try{return JSON.parse(localStorage.getItem('pePend')||'[]')}ca
 function peSetPend(a){try{localStorage.setItem('pePend',JSON.stringify(a))}catch(e){}}
 function peHas(wo){const re=new RegExp('order '+String(wo).replace(/[^\w-]/g,'')+'\\b','i');return (S.issues||[]).some(i=>re.test(String(i.what||'')))}
 function peMatch(n){n=String(n||'').trim().toLowerCase().replace(/\s+/g,' ');if(!n)return null;const flip=n.includes(',')?n.split(',').map(x=>x.trim()).reverse().join(' '):n;
-  return (S.people||[]).find(p=>{const q=p.name.toLowerCase();return q===n||q===flip})||null}
+  const fl=x=>{const w=x.replace(/[^a-z ]/g,'').split(' ').filter(Boolean);return w.length>1?w[0]+' '+w[w.length-1]:x};
+  return (S.people||[]).find(p=>{const q=p.name.toLowerCase();return q===n||q===flip})||(S.people||[]).find(p=>fl(p.name.toLowerCase())===fl(flip))||null}
 function peText(x){return `Order ${x.wo} (${x.ord}) · ${x.ch} · arrived ${x.arr}, window closes ${x.win}${x.rc?' · THD reason: '+x.rc:''}${x.nt?' - '+x.nt:''}`}
 async function peAdd(x,name){if(peHas(x.wo))return;const r=await appendRows("'Driver Issues'!A:B",[[x.day,name]]);
   const what=peText(x);await write([{range:`'Driver Issues'!D${r}:I${r}`,values:[[PE_TYPE,what,'','','Open','']]}]);
