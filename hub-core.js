@@ -26,7 +26,19 @@ function shiftLabel(t){return t}
 function offByRule(p,d){const w=d.getDay();return isNight(p)?w===6:w===0}
 function offByPerson(p,d){const wd=d.toLocaleDateString('en-US',{weekday:'short'}).toLowerCase();return String(p.daysOff||'').toLowerCase().includes(wd)}
 function b(v){return v===true||String(v).toUpperCase()==='TRUE'}
-function toast(msg,ms){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),ms||2400)}
+/* errors in plain words: Google sends JSON, which reads like code on screen */
+function niceErr(e){let m=String((e&&e.message)||e||'');
+  if(/failed to fetch|networkerror|load failed/i.test(m))return 'Couldn\'t reach Google. Check the internet connection and try again.';
+  const st=+(m.match(/^(\d{3})\b/)||[])[1],j=m.indexOf('{');let g='';if(j>-1){try{g=JSON.parse(m.slice(j)).error.message}catch(x){const k=m.match(/"message":\s*"([^"]+)/);g=k?k[1]:''}}
+  if(st===401)return 'Your Google sign-in ran out. Click Refresh, or sign in again.';
+  if(st===403)return 'Google said no access'+(g?': '+g:'.');
+  if(st===429)return 'Google is busy. Wait a minute and try again.';
+  if(st>=500)return 'Google had a problem ('+st+'). Try again in a minute.';
+  if(j>-1)return (g||'Google returned an error')+(st?' ('+st+')':'');
+  return m}
+/* background checks fail quietly; only a button press shows the error */
+function bgErr(what,e,loud){console.warn(what+':',e);if(loud)toast(what+': '+niceErr(e),5000)}
+function toast(msg,ms){msg=String(msg);if(/\{\s*"error"/.test(msg))msg=msg.replace(/(\d{3}\s*)?\{[\s\S]*$/,m=>niceErr(new Error(m)));const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),ms||2400)}
 function banner(msg,err){document.getElementById('banner').innerHTML=msg?'<div class="banner'+(err?' err':'')+'">'+esc(msg)+'</div>':''}
 function person(name){return S.people.find(p=>p.name===name)}
 
@@ -76,7 +88,7 @@ function initAuth(){
 function signIn(){let h='';try{h=localStorage.getItem('hubWho')||''}catch(e){}tokenClient&&tokenClient.requestAccessToken(h?{prompt:'',login_hint:h}:{prompt:'select_account'})}
 async function api(path,opt={}){
   const r=await gfetch(API+path,{...opt,headers:{'Content-Type':'application/json'}});
-  if(!r.ok){const t=await r.text();throw new Error(r.status+' '+t.slice(0,200))}
+  if(!r.ok){const t=await r.text();throw new Error(niceErr(new Error(r.status+' '+t.slice(0,400))))}
   return r.json();
 }
 async function batchGet(ranges){
