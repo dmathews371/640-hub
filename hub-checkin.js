@@ -157,7 +157,7 @@ async function ciImport(){if(CI.imp)return;CI.imp='Reading the old app…';rende
     const out=rows.filter(x=>!have.has(x[0])).map(x=>{const p=person(nm(x[5]));const defs=['16','17','18'].filter(i=>/^y/i.test(x[+i]||'')).length;
       return [x[0],iso(x[1]),tm(x[2]),x[3]||'',x[4]||'',nm(x[5]),x[6]||'',p?p.group:(x[7]||''),'',x[8]||'',ciNum(x[13]),ciNum(x[14]),'',ciNum(x[15]),ciNum(x[21]),x[10]||'',x[11]||'',defs,'',String(x[22]||'').trim(),'Old app']});
     for(let i=0;i<out.length;i+=200){CI.imp=`Saving ${Math.min(i+200,out.length)} of ${out.length}…`;render();await appendRows("'Check-ins'!A:U",out.slice(i,i+200),{log:false})}
-    const od=(j.valueRanges[1].values||[]).filter(x=>x[0]&&x[4]).map(x=>[x[0],x[1]||'',iso(x[2]),x[3]||'',ciNum(x[4]),x[7]||'',x[8]||'',x[9]||'',x[10]||'',x[11]||'',x[13]||'Open','','','']);
+    const hd=new Set((CI.defs||[]).map(x=>x.id)),od=(j.valueRanges[1].values||[]).filter(x=>x[0]&&x[4]&&!hd.has(x[0])).map(x=>[x[0],x[1]||'',iso(x[2]),x[3]||'',ciNum(x[4]),x[7]||'',x[8]||'',x[9]||'',x[10]||'',x[11]||'',x[13]||'Open','','','']);
     if(od.length)await appendRows("'Defects'!A:N",od,{log:false});logAdd([['Check-ins','Old check-in app','Brought over','',out.length+' check-ins'+(od.length?', '+od.length+' defects':'')]]);
     CI.imp='';await ciLoad(true);toast(`Brought over ${out.length} old check-ins${od.length?' and '+od.length+' defects':''}`)}
   catch(e){CI.imp='';toast('Not brought over: '+e.message)}render()}
