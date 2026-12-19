@@ -24,6 +24,8 @@ function fetchNow(){
   const p=PropertiesService.getScriptProperties();let n=0,err='';
   try{
     const book=inboxBook_(),sh=book.getSheetByName('Inbox');
+    /* rows saved empty by the old version (no body, no file): remove them so they are fetched again */
+    if(sh.getLastRow()>1){const v=sh.getRange(2,1,sh.getLastRow()-1,6).getValues();for(let i=v.length-1;i>=0;i--)if(+v[i][4]===1&&String(v[i][5]).length<400)sh.deleteRow(i+2)}
     const have=new Set(sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,1).getValues().map(r=>String(r[0])):[]);
     const label=GmailApp.getUserLabelByName(LABEL)||GmailApp.createLabel(LABEL);
     GmailApp.search(QUERY,0,100).forEach(t=>{let any=false;
@@ -43,20 +45,20 @@ function fetchNow(){
 function kind_(s){return /640 ROUTES/i.test(s)?'routes':/FLAT Operational Plan/i.test(s)?'plan':/640 THD/i.test(s)?'thd':''}
 
 /* --- keep only the data parts: one small email per message, same shape the hub already reads --- */
-function slimEml_(m){const keep=[],st={html:'',inner:[]};
-  m.getAttachments({includeInlineImages:false}).forEach(a=>{const n=a.getName()||'',ct=String(a.getContentType()||'').toLowerCase();
-    if(/\.eml$/i.test(n)||ct==='message/rfc822')walk_(latin_(a.getBytes()),keep,st);
-    else if(/\.(csv|xlsx|xlsb|xls)$/i.test(n))keep.push({name:n,b64:Utilities.base64Encode(a.getBytes())})});
+function slimEml_(m){const keep=[],st={html:'',hd:-1,inner:[]};
+  /* Read the whole raw email. GmailApp's getAttachments() leaves out attached emails (dispatch.eml),
+     so reports that are only an email body (End of day, Morning recap, FDC Routes...) came through empty. */
+  walk_(m.getRawContent(),keep,st,0);
   const B='b640hub'+Date.now(),wrap=s=>s.replace(/(.{76})/g,'$1\r\n');
   let out='Subject: '+(st.inner[0]||m.getSubject())+'\r\nDate: '+m.getDate().toUTCString()+'\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary="'+B+'"\r\n\r\n';
   if(st.html)out+='--'+B+'\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'+wrap(st.html)+'\r\n';
   keep.forEach(f=>{out+='--'+B+'\r\nContent-Type: application/octet-stream; name="'+f.name+'"\r\nContent-Disposition: attachment; filename="'+f.name+'"\r\nContent-Transfer-Encoding: base64\r\n\r\n'+wrap(f.b64)+'\r\n'});
   return out+'--'+B+'--\r\n'}
-function walk_(raw,keep,st){const s=(raw.match(/^Subject:\s*(.*)$/im)||[])[1];if(s)st.inner.push(s.trim());
+function walk_(raw,keep,st,depth){depth=depth||0;const s=(raw.match(/^Subject:\s*(.*)$/im)||[])[1];if(s&&depth>0)st.inner.push(s.trim());
   parts_(raw,[]).forEach(p=>{
-    if(/\.eml$/i.test(p.name)||p.type==='message/rfc822')walk_(latin_(p.bytes()),keep,st);
+    if(/\.eml$/i.test(p.name)||p.type==='message/rfc822')walk_(latin_(p.bytes()),keep,st,depth+1);
     else if(/\.(csv|xlsx|xlsb|xls)$/i.test(p.name))keep.push({name:p.name,b64:Utilities.base64Encode(p.bytes())});
-    else if(p.type==='text/html'&&!st.html)st.html=Utilities.base64Encode(p.bytes())})}
+    else if(p.type==='text/html'&&depth>st.hd){st.html=Utilities.base64Encode(p.bytes());st.hd=depth}})} /* the attached original's body wins over the forward note */
 /* same splitting the hub uses (hub-routes.js mimeParts); bytes are decoded only for parts we keep */
 function parts_(raw,out){
   const cut=raw.search(/\r?\n\r?\n/),head=(cut<0?raw:raw.slice(0,cut)).replace(/\r?\n[ \t]+/g,' '),body=cut<0?'':raw.slice(cut).replace(/^\r?\n\r?\n/,'');

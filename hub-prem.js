@@ -18,7 +18,7 @@ async function peScan(force){if(PREVIEW||!isAdmin()||!mailOn()||typeof thdOwner!
     for(const {id} of (j.messages||[])){if(seen.has(id))continue;
       const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();const sj=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name));const subj=sj?sj.value:'';
       if(!/Dallas (FDC|DFS)/i.test(subj)){seen.add(id);continue}
-      const e=await gmAttach(m);if(!e){seen.add(id);continue}const d=parseEod(e),iso=subj.match(/(\d{4})-(\d{2})-(\d{2})/),day=iso?fd(new Date(+iso[1],iso[2]-1,+iso[3])):'';
+      const e=await gmAttach(m);if(!e||!e.html)continue; /* body not saved yet: try again next time */const d=parseEod(e),iso=subj.match(/(\d{4})-(\d{2})-(\d{2})/),day=iso?fd(new Date(+iso[1],iso[2]-1,+iso[3])):'';
       const ch=/Dallas DFS/i.test(subj)?'DFS':'FDC';
       for(const r of d.prem){const a=Date.parse(r.arr),w=Date.parse(r.win);if(!(a&&w&&a<w))continue; /* a premium violation before the window closes = early */
         const x={wo:r.wo,ord:r.ord,arr:r.arr,win:r.win,rc:r.rc,nt:r.nt,day,ch,drv:r.drv};if(peHas(x.wo)||pend.some(p=>p.wo===x.wo))continue;
