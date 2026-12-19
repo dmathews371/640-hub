@@ -1,5 +1,5 @@
 /* ===== Render ===== */
-const NAVG=[['Today',['att','checkin','routes','plan']],['Drivers',['people','lookup','issues','points']],['Equipment',['equip','repairs']],['THD',['thd']],['Pay',['pay']],['Admin',['staff','settings']]];
+const NAVG=[['Today',['att','checkin','routes','plan']],['Drivers',['people','lookup','forms','issues','points']],['Equipment',['equip','repairs']],['THD',['thd']],['Pay',['pay']],['Admin',['staff','settings']]];
 const FPAGES=['att','routes','people','lookup','issues','points','pay']; // pages the shared filters apply to
 const navClosed=()=>{try{const v=localStorage.getItem('navClosed');return v===null?[]:JSON.parse(v)}catch(e){return []}};
 function loadF(){const arr=x=>Array.isArray(x)?x:(x?[x]:[]);try{const o=JSON.parse(localStorage.getItem('hubFilt')||'{}');view.fg=o.g||'';view.fv=arr(o.v);view.fp=arr(o.p)}catch(e){view.fg='';view.fv=[];view.fp=[]}}
@@ -28,7 +28,7 @@ function navCount(k){try{
   if(k==='issues'){const n=(S.issues||[]).filter(i=>i.open==='Open'&&pOk(i.name)).length;return n?{n,g:1,t:n+' open issues'}:null}
   if(k==='settings'&&isAdmin()){const n=(S.appr||[]).filter(x=>x.status==='Pending').length;return n?{n,t:'Waiting for your approval'}:null}}catch(e){}return null}
 /* pages that share one sidebar item and switch with tabs at the top of the page (old page rights still decide who sees each tab) */
-const PMERGE=[['Drivers',[['people','Roster'],['lookup','Driver file']]],['Discipline',[['points','Points'],['issues','Issues log']]],['Equipment',[['equip','Equipment'],['repairs','Repairs']]]];
+const PMERGE=[['Drivers',[['people','Roster'],['lookup','Driver file'],['forms','Forms']]],['Discipline',[['points','Points'],['issues','Issues log']]],['Equipment',[['equip','Equipment'],['repairs','Repairs']]]];
 const PSTRIP=PMERGE.map(x=>x[1]);
 const PLAST={};
 function navItems(ks){const out=[],seen=new Set();ks.forEach(k=>{const m=PMERGE.find(x=>x[1].some(y=>y[0]===k));
@@ -65,13 +65,14 @@ function renderWho(){
 function render(){
   RT_GEN++;syncF();renderTabs();
   if(!canTab(view.tab)){const f=PAGES.map(x=>x[0]).find(canTab);if(!f){document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">You don\'t have any pages yet. Ask Dave or Erik to turn some on for you.</p></div>';return}view.tab=f}
-  const f={repairs:rRepairsPage,checkin:rCheckin,equip:rEquip,staff:rStaff,thd:rThd,plan:rPlan,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
+  const f={forms:rForms,repairs:rRepairsPage,checkin:rCheckin,equip:rEquip,staff:rStaff,thd:rThd,plan:rPlan,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
   document.body.classList.toggle('thdpres',view.tab==='thd'&&!!T.pres);
   document.getElementById('app').innerHTML=f().replace(/^\s*<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>/,'<div class="phead"><h1>$1</h1><p class="sub">$2</p></div>');
   fMount();
   {const ps=pageStrip();if(ps){const app=document.getElementById('app'),ph=app.querySelector('.phead'),m=PMERGE.find(x=>x[1].some(y=>y[0]===view.tab));
     if(ph&&m){const h=ph.querySelector('h1');if(h&&h.firstChild&&h.firstChild.nodeType===3)h.firstChild.nodeValue=m[0]}
     ph?ph.insertAdjacentHTML('afterend',ps):app.insertAdjacentHTML('afterbegin',ps)}}
+fmMount();
 if(view.tab==='settings')document.getElementById('app').insertAdjacentHTML('beforeend',`<p class="sub" style="margin:24px 0 8px;text-align:center">Version ${esc(VERSION.replace('v2026-',''))}</p>`);
 }
 
@@ -340,7 +341,7 @@ function rLookup(){
   const archNote=S.archLoaded?'':`<div class="mwarn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">Showing the last ${ARCH_DAYS} days.${S.archBusy?' Loading the rest…':''} <button class="btn ghost sm" data-act="loadArch">Load last 365 days</button></div>`;
   return archNote+`<div class="lkbar"><label for="whoSel" class="lbl">Driver${fLabel()?` <span class="sub" style="margin:0;font-weight:400">(${esc(fLabel())})</span>`:''}</label>
     <select class="in" id="whoSel" style="min-width:300px">${!view.who?'<option value="">Pick a driver</option>':''}${[['Active',x=>x.status!=='Terminated'],['Terminated',x=>x.status==='Terminated']].map(([g,f])=>{const l=names.filter(x=>f(x)&&(x.name===view.who||pOk(x.name)));return l.length?`<optgroup label="${g} (${l.length})">${l.map(x=>`<option ${x.name===view.who?'selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`:''}).join('')}</select>
-    <span class="spacer"></span>${p.row?`<button class="btn ghost" data-act="copyDriver">Copy for email</button><button class="btn dark" data-person="${p.row}">Edit this person</button>`:''}</div>
+    <span class="spacer"></span>${p.row?`<button class="btn ghost" data-fmd="${esc(p.name)}">Forms</button><button class="btn ghost" data-act="copyDriver">Copy for email</button><button class="btn dark" data-person="${p.row}">Edit this person</button>`:''}</div>
   ${!p.name?'<div class="empty">Pick a driver.</div>':`
   <section class="hero card ${pts>=3||p.status==='Terminated'?'bad':''}">
     <div class="hl"><div class="av">${esc((p.name||'?').split(' ').map(w=>w[0]).slice(0,2).join(''))}</div>
@@ -390,7 +391,7 @@ function rIssues(){
     <span class="spacer"></span><input class="in" type="search" id="iQ" placeholder="Find a name" value="${esc(view.q)}" style="width:180px"><button class="btn red" data-act="newIssue">Log an issue</button></div>
   <div class="card scroll tall"><table class="t sticky"><thead><tr><th>Date</th><th>Name</th><th>Type</th><th>What happened</th><th>Action</th><th>Manager</th><th>Status</th><th></th></tr></thead><tbody>
   ${is.map(i=>`<tr><td>${esc(i.date)}</td><td><b>${esc(i.name)}</b></td><td><span class="tag ${i.type==='Compliance'?'bad':''}">${esc(i.type)}</span></td><td class="nt" style="max-width:420px">${esc(i.what)}</td><td>${esc(i.action)}</td><td>${esc(i.mgr)}</td>
-  <td>${i.open==='Open'?`<span class="tag ${pd(i.date)&&(new Date()-pd(i.date))/864e5>14?'bad':'warn'}">Open</span> <button class="btn ghost sm" data-close="${i.row}">Close it</button>`:'<span class="tag">Closed</span>'}</td><td><button class="btn ghost sm" data-issue="${i.row}">Edit</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nothing here.</td></tr>'}</tbody></table></div>`;
+  <td>${i.open==='Open'?`<span class="tag ${pd(i.date)&&(new Date()-pd(i.date))/864e5>14?'bad':'warn'}">Open</span> <button class="btn ghost sm" data-close="${i.row}">Close it</button>`:'<span class="tag">Closed</span>'}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-issue="${i.row}">Edit</button>${fmFormOf(i)?` <button class="btn ghost sm" data-fmi="${i.row}">Make form</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nothing here.</td></tr>'}</tbody></table></div>`;
 }
 function issueForm(it){
   it=it||{};
@@ -447,7 +448,7 @@ function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(
 function isMgr(em){em=String(em||me||'').toLowerCase();if(admins().includes(em))return true;const pa=pageAccess(),any=Object.values(pa).some(v=>Array.isArray(v)&&v.includes('mgr'));
   const on=pagesFor(em);return any?on.includes('mgr'):on.some(k=>k!=='checkin'&&k!=='mgr')}
 function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return oldThd(em)?['thd']:[]}
-function canTab(k){if(k==='settings'||k==='staff')return isAdmin();if(k==='repairs')return canTab('checkin')||canTab('equip');if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
+function canTab(k){if(k==='settings'||k==='staff')return isAdmin();if(k==='repairs')return canTab('checkin')||canTab('equip');if(k==='forms')return canTab('lookup')||canTab('people');if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
 async function setCfg(key,val){const [rows]=await batchGet(['Settings!A2:B']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).length;}
   await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}]);S.cfg[key.toLowerCase()]=val}
 /* sheet tab locks that follow page access */

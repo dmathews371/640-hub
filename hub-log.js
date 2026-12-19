@@ -5,7 +5,7 @@ const LH={page:'',rng:'7',n:50};                                   // Driver Loo
 function logWhen(x){const d=new Date(String(x.when||'').replace(',',''));return isNaN(d)?null:d}
 /* every hub page that saves changes, in sidebar order, and the log sheets each one writes */
 const LG_PAGES=[['Attendance',/^Attendance/],['Check-in',/^Check-ins$/],['Routing',/^Route(s| changes)$/],['Weekly Plan',/^Weekly Plan$/],['People',/^(People|Incoming)$/],['Driver Issues',/^Driver Issues$/],
-  ['Equipment',/^(Loves tracker|Equipment notes)$/],['Repairs',/^Repairs$/],['THD FDC Call',/^THD Notes$/],['Staff Attendance',/^(Staff|Issues)$/],['Approvals',/^Approvals$/],['Settings',/^(Settings|Hub access|Lists)$/]];
+  ['Equipment',/^(Loves tracker|Equipment notes)$/],['Repairs',/^Repairs$/],['Forms',/^Forms$/],['THD FDC Call',/^THD Notes$/],['Staff Attendance',/^(Staff|Issues)$/],['Approvals',/^Approvals$/],['Settings',/^(Settings|Hub access|Lists)$/]];
 function logPage(s){s=String(s||'');const m=LG_PAGES.find(([,re])=>re.test(s));return m?m[0]:s}
 function logWho(w){return String(w||'').split('@')[0]}
 /* managers see the day-to-day; Dave and Erik see everything */

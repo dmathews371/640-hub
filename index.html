@@ -143,6 +143,7 @@ nav.tabs button .ct.g{background:#5A5A5A}
 .h1t td,.h1t th{text-align:center;white-space:nowrap}.h1t td:first-child,.h1t th:first-child{text-align:left}.h1t .h1g{background:#FFE3A3;color:#2B2B2B}.h1t .h1b{font-weight:700}
 .h1t tr.h1q td{background:#2B2B2B;color:#FFB81C;font-weight:700;text-align:left;font-size:12px;padding:4px 10px}.h1t tr.h1now td{background:#FFF3CC}
 .h1d{font-size:10px;margin-left:3px}.h1d.up{color:#1a7f37}.h1d.dn{color:#C8102E}.h1chg{outline:2px solid #FFB81C;outline-offset:-2px}.h1was{font-size:10px;color:#8a6d00}
+#formsHost{max-width:1280px;margin:-12px auto 0;padding:0 20px 24px}#formsHost[hidden]{display:none}.fmframe{width:100%;min-height:500px;border:0;display:block;background:transparent}
 </style>
 </head>
 <body>
@@ -347,6 +348,7 @@ body.thdpres .t{font-size:16px}body.thdpres .t td{padding:12px}body.thdpres .tk 
  body.printthd main{margin:0!important;padding:0!important;max-width:none!important}body.printthd .card.scroll{max-height:none!important;overflow:visible!important}body.printthd .t th{position:static!important}}
 </style>
 <main id="app"><div class="empty">Loading…</div></main>
+<div id="formsHost" hidden></div>
 
 <style>
 /* drawer */
@@ -406,32 +408,33 @@ td.nt{font-size:13px;color:#444}
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-const VERSION = 'v2026-12-18-139';
+const VERSION = 'v2026-12-18-141';
 </script>
 <script>/* if a hub file fails to download (GitHub publishing), reload once instead of showing a broken page */
 addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='SCRIPT'||!/hub-/.test(t.src||''))return;let n=0;try{n=+sessionStorage.getItem('hubRetry')||0}catch(x){}if(n<2){try{sessionStorage.setItem('hubRetry',String(n+1))}catch(x){}setTimeout(()=>location.reload(),2500)}},true);
 addEventListener('load',()=>setTimeout(()=>{try{sessionStorage.removeItem('hubRetry')}catch(x){}},30000));</script>
-<script src="hub-core.js?v=2026-12-18-139"></script>
-<script src="hub-pages.js?v=2026-12-18-139"></script>
-<script src="hub-log.js?v=2026-12-18-139"></script>
-<script src="hub-fiscal.js?v=2026-12-18-139"></script>
-<script src="hub-reports.js?v=2026-12-18-139"></script>
-<script src="hub-saving.js?v=2026-12-18-139"></script>
-<script src="hub-settings.js?v=2026-12-18-139"></script>
-<script src="hub-inbox.js?v=2026-12-18-139"></script>
-<script src="hub-thd.js?v=2026-12-18-139"></script>
-<script src="hub-plan.js?v=2026-12-18-139"></script>
-<script src="hub-routes.js?v=2026-12-18-139"></script>
-<script src="hub-staff.js?v=2026-12-18-139"></script>
-<script src="hub-steps.js?v=2026-12-18-139"></script>
-<script src="hub-trailers.js?v=2026-12-18-139"></script>
-<script src="hub-newstart.js?v=2026-12-18-139"></script>
-<script src="hub-checkin.js?v=2026-12-18-139"></script>
-<script src="hub-equip.js?v=2026-12-18-139"></script>
-<script src="hub-repairs.js?v=2026-12-18-139"></script>
-<script src="hub-access.js?v=2026-12-18-139"></script>
-<script src="hub-todo.js?v=2026-12-18-139"></script>
-<script src="hub-events.js?v=2026-12-18-139"></script>
-<script src="hub-start.js?v=2026-12-18-139"></script>
+<script src="hub-core.js?v=2026-12-18-141"></script>
+<script src="hub-pages.js?v=2026-12-18-141"></script>
+<script src="hub-log.js?v=2026-12-18-141"></script>
+<script src="hub-fiscal.js?v=2026-12-18-141"></script>
+<script src="hub-forms.js?v=2026-12-18-141"></script>
+<script src="hub-reports.js?v=2026-12-18-141"></script>
+<script src="hub-saving.js?v=2026-12-18-141"></script>
+<script src="hub-settings.js?v=2026-12-18-141"></script>
+<script src="hub-inbox.js?v=2026-12-18-141"></script>
+<script src="hub-thd.js?v=2026-12-18-141"></script>
+<script src="hub-plan.js?v=2026-12-18-141"></script>
+<script src="hub-routes.js?v=2026-12-18-141"></script>
+<script src="hub-staff.js?v=2026-12-18-141"></script>
+<script src="hub-steps.js?v=2026-12-18-141"></script>
+<script src="hub-trailers.js?v=2026-12-18-141"></script>
+<script src="hub-newstart.js?v=2026-12-18-141"></script>
+<script src="hub-checkin.js?v=2026-12-18-141"></script>
+<script src="hub-equip.js?v=2026-12-18-141"></script>
+<script src="hub-repairs.js?v=2026-12-18-141"></script>
+<script src="hub-access.js?v=2026-12-18-141"></script>
+<script src="hub-todo.js?v=2026-12-18-141"></script>
+<script src="hub-events.js?v=2026-12-18-141"></script>
+<script src="hub-start.js?v=2026-12-18-141"></script>
 </body>
 </html>

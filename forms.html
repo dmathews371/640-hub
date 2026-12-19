@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Employee Forms Builder</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<style>
+:root{--red:#C8102E;--gold:#FFB81C;--ink:#23272b;--ink2:#3a3f45;--line:#d9dcdf;--bg:#f4f4f2;--card:#fff;--muted:#6b7177;--ok:#2e7d32;--warn:#b26a00;--err:#C8102E}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--ink);color:#fff;padding:12px 20px;display:flex;align-items:center;gap:14px;border-bottom:4px solid var(--red)}
+header .logo{background:var(--gold);color:var(--ink);font-weight:800;font-style:italic;padding:2px 10px;border-radius:3px;letter-spacing:.5px}
+header h1{font-size:18px;margin:0;font-weight:600}
+header .sp{flex:1}
+header button{background:transparent;color:#fff;border:1px solid #666}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:2px;max-width:1400px;margin:0}
+body{background:transparent}
+
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;margin:0 0 10px;color:var(--ink2);border-left:4px solid var(--red);padding-left:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.grid.two{grid-template-columns:240px 1fr 1fr}
+.grid.two.term{grid-template-columns:240px 1fr}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px}
+input,select,textarea{width:100%;padding:7px 8px;border:1px solid #c5c9cd;border-radius:4px;font:inherit;background:#fff;color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold)}
+button{font:inherit;padding:8px 14px;border-radius:4px;border:1px solid #b9bdc1;background:#fff;cursor:pointer}
+button.primary{background:var(--red);color:#fff;border-color:var(--red);font-weight:600}
+button.primary:disabled{opacity:.45;cursor:not-allowed}
+button.gold{background:var(--gold);border-color:var(--gold);color:var(--ink);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;border:1px solid #b9bdc1;border-radius:4px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid #b9bdc1}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff}
+.hint{font-size:12px;color:var(--muted)}
+.rowlabel{font-size:13px;padding-top:7px}
+.hdr{font-size:12px;font-weight:600;color:var(--ink2)}
+#empList{max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:4px;margin-top:6px;display:none}
+#empList div{padding:6px 10px;border-bottom:1px solid #eee;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+#empList div:hover{background:#fff6e0}
+#empList .tag{font-size:11px;color:var(--muted)}
+.reasons{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 14px}
+.reasons h4{grid-column:1/-1;margin:8px 0 2px;font-size:12px;color:var(--ink2)}
+.reasons label{display:flex;gap:6px;align-items:center;color:var(--ink);font-size:13px;margin:0;cursor:pointer}
+.reasons input{width:auto}
+.checks div{padding:7px 9px;border-radius:4px;margin-bottom:6px;font-size:13px;border-left:4px solid}
+.checks .err{background:#fdecee;border-color:var(--err)}
+.checks .warn{background:#fff6e0;border-color:var(--gold)}
+.checks .ok{background:#eaf5ea;border-color:var(--ok)}
+.checks .info{background:#eef0f2;border-color:#8a9096}
+pre.mail{white-space:pre-wrap;background:#f7f7f6;border:1px solid var(--line);border-radius:4px;padding:10px;font:12.5px/1.45 Consolas,monospace;margin:6px 0}
+.small{font-size:12px}
+.sticky{position:sticky;top:12px}
+.hidden{display:none!important}
+body.ps .pcfonly,body.ad .pcfonly,body.ad .notad,body.ps .notps{display:none!important}
+body.ad .adonly{display:block}
+.adonly{display:none}
+details summary{cursor:pointer;font-size:13px;color:var(--ink2);margin:8px 0}
+.psonly{display:none}
+body.ps .psonly{display:block}
+.banner{background:#fff6e0;border:1px solid var(--gold);border-left:4px solid var(--gold);border-radius:4px;padding:10px 12px;margin-bottom:14px;font-size:13px}
+dialog{border:1px solid var(--line);border-radius:6px;max-width:760px;width:94%;padding:0}
+dialog .in{padding:16px}
+dialog table{width:100%;border-collapse:collapse;font-size:13px}
+dialog td,dialog th{border-bottom:1px solid #eee;padding:4px;text-align:left}
+dialog td input{padding:4px 6px}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:#eee;color:var(--ink2)}
+.pill.red{background:#fdecee;color:var(--red)}
+body.xf .pcfonly,body.xf .notad,body.xf .adonly,body.xf .psonly,body.xf #sec5{display:none!important}
+body.ps:not(.xf) .eeno,body.ad:not(.xf) .eeno{display:none}
+.xonly{display:none}
+body.xf .xonly{display:block}
+.formpick select{font-size:15px;font-weight:600;padding:9px 10px}
+.formpick .hint{margin-top:6px}
+.sub{font-size:12px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.4px;margin:14px 0 6px;border-bottom:1px solid var(--line);padding-bottom:3px}
+.sub:first-of-type{margin-top:4px}
+.wide{grid-column:1/-1}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 14px}
+.cats label{display:flex;gap:6px;align-items:center;color:var(--ink);font-size:13px;margin:0;cursor:pointer}
+.cats input,.inl input{width:auto}
+.inl{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.inl label{display:flex;gap:5px;align-items:center;color:var(--ink);font-size:13px;margin:0;cursor:pointer}
+.ask{font-size:12px;color:var(--muted);margin:2px 0 4px}
+input.bad,select.bad,textarea.bad,div.bad{border-color:var(--red)!important;box-shadow:0 0 0 2px rgba(200,16,46,.15)}
+div.bad{border:1px solid var(--red);border-radius:6px;padding:4px}
+.flash{animation:flash 1.2s}
+@keyframes flash{0%,60%{box-shadow:0 0 0 4px #FFB81C}100%{box-shadow:none}}
+#checks [data-f]{cursor:pointer}
+.quick{font-size:11px;padding:1px 7px;margin-left:6px;border-radius:10px;background:#f4f4f4;border:1px solid var(--line);cursor:pointer;font-weight:500}
+.quick:hover{background:#FFB81C33}
+#checks [data-f]:hover{filter:brightness(.96)}
+.card h2{border-left-color:var(--gold)!important}
+button.primary{background:var(--gold)!important;border-color:var(--gold)!important;color:var(--ink)!important}
+</style>
+</head>
+<body>
+
+<main>
+<div>
+  <div class="card formpick">
+    <h2>What do you need?</h2>
+    <div class="row" style="flex-wrap:nowrap"><select id="formSel" style="flex:1">
+      <optgroup label="Pay &amp; employment">
+        <option value="pcf">Payroll &amp; Employment Change (PCF) / separation</option>
+        <option value="ad">Big E Add / Delete (contractor driver)</option>
+      </optgroup>
+      <optgroup label="Discipline">
+        <option value="verbal">Verbal Counseling (T-170)</option>
+        <option value="written">Written Warning (T-175)</option>
+      </optgroup>
+      <optgroup label="Incident">
+        <option value="pkgAccident">Accident packet: Accident Report + MIF + Post-Accident Authorization</option>
+        <option value="accident">Vehicle Accident Report</option>
+        <option value="mif">Manager Investigation Form (MIF)</option>
+        <option value="injury">First Report of Injury (workers' comp)</option>
+        <option value="auth">Drug / Alcohol &amp; Exam Authorization (Concentra)</option>
+      </optgroup>
+    </select><button id="btnSettings" class="hidden" title="Form settings">Settings</button></div>
+    <div class="hint" id="formHint"></div>
+  </div>
+
+  <div class="card">
+    <h2>Employee</h2>
+    <div>
+      <label>Find employee <span class="hint" id="rosterStatus">from the hub roster</span></label>
+      <input id="empSearch" placeholder="Type a name or employee #">
+      <div id="empList"></div>
+    </div>
+  </div>
+
+  <div class="banner psonly"><b>People Source driver — no PCF.</b> Just send the email on the right saying he is no longer with us, with his last day worked.</div>
+  <div class="banner adonly"><b>Contractor (EDS, etc.) — no PCF.</b> Fill out the Big E Add/Delete form below and send it in.</div>
+  <div class="card pcfonly">
+    <h2>Transaction</h2>
+    <div class="row">
+      <div class="seg" id="txSeg">
+        <button data-v="termination" class="on">Termination</button>
+        <button data-v="change">Current Employee Change</button>
+        <button data-v="newhire">New Hire / Rehire</button>
+      </div>
+      <span class="hint" id="txHint"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Section 1 — Employee</h2>
+    <div class="grid">
+      <div><label>First name *</label><input id="firstName"></div>
+      <div class="pcfonly"><label>Middle initial</label><input id="middleInitial" maxlength="2"></div>
+      <div><label>Last name *</label><input id="lastName"></div>
+      <div class="pcfonly"><label>Suffix</label><input id="suffix"></div>
+      <div class="eeno"><label>Employee # (EID) *</label><input id="employeeNumber" inputmode="numeric"></div>
+      <div><label>Market *</label><select id="market"></select></div>
+      <div class="pcfonly"><label>Terminal number</label><input id="terminal"></div>
+      <div class="xonly"><label>Terminal / Dept. (prints on the form)</label><input id="xTerminal"></div>
+      <div><label>Employee type</label><select id="empType"><option>Employee</option><option>Contractor - People Source</option><option>Contractor - Other</option></select></div>
+      <div class="pcfonly"><label>Effective date *</label><input type="date" id="effectiveDate"></div>
+    </div>
+  </div>
+
+  <div class="card pcfonly">
+    <h2>Section 2 — Status</h2>
+    <div class="grid two" id="sec2">
+      <div></div><div class="hdr">Current value</div><div class="hdr newcol">New value</div>
+    </div>
+    <p class="hint" style="margin:8px 0 0">Account Code is for Corporate Office only. Leave it blank for field drivers.</p>
+  </div>
+
+  <div class="card pcfonly">
+    <h2>Section 3 — Pay</h2>
+    <div class="grid">
+      <div><label>Reason for change</label><select id="payReason">
+        <option value=""></option><option>New Hire</option><option>Promotion</option><option>Transfer</option><option>Rehire</option><option>Merit</option><option>Demotion</option><option>Termination</option><option>Other</option></select></div>
+      <div><label>If other</label><input id="payReasonOther"></div>
+      <div><label>Current hourly rate</label><input id="curHourly"></div>
+      <div class="newcol"><label>New hourly rate</label><input id="newHourly"></div>
+      <div><label>Current annual salary</label><input id="curSalary"></div>
+      <div class="newcol"><label>New annual salary</label><input id="newSalary"></div>
+      <div><label>Current rate per mile</label><input id="curCpm"></div>
+      <div class="newcol"><label>New rate per mile</label><input id="newCpm"></div>
+    </div>
+  </div>
+
+  <div class="card pcfonly">
+    <h2>Section 4 — Additional comments</h2>
+    <textarea id="additionalComments"></textarea>
+  </div>
+
+  <div class="card notad" id="sec5">
+    <h2 id="sec5Title">Section 5 — Termination</h2>
+    <div class="grid">
+      <div><label>Last day worked *</label><input type="date" id="lastDayWorked"></div>
+      <div><label>Eligible for rehire *</label><select id="rehire"><option value=""></option><option>Yes</option><option>No</option></select></div>
+    </div>
+    <div class="pcfonly" style="margin-top:10px"><label>Reason (check one) *</label><div class="reasons" id="reasons"></div></div>
+    <div style="margin-top:10px">
+      <label>What happened * <span class="hint">— plain facts: what the driver did or said, and the dates</span></label>
+      <textarea id="summary" placeholder="Example: Driver texted on 10/13/2026 and said he was quitting. Last day worked was 9/24/2026."></textarea>
+      <div class="hint pcfonly" id="commentPreview"></div>
+    </div>
+  </div>
+
+  <div class="card adonly" id="adCard">
+    <h2>Big E Add / Delete form</h2>
+    <div class="grid">
+      <div><label>Add or delete *</label><select id="adAction"><option>Delete</option><option>Add</option></select></div>
+      <div><label id="adEffLabel">Delete effective *</label><input type="date" id="adEff"></div>
+      <div><label>Contractor company</label><input id="adCompany" placeholder="EDS"></div>
+      <div><label>To</label><input id="adToName"></div>
+      <div><label>From</label><input id="adFrom"></div>
+      <div><label>Date</label><input type="date" id="adDate"></div>
+      <div><label>Terminal name &amp; #</label><input id="adTerminal"></div>
+      <div><label>New driver or change?</label><input id="adNewOrChange"></div>
+      <div><label>Type of driver</label><select id="adDriverType"><option>Contractor</option><option>Owner</option><option>Lease/Purchase</option></select></div>
+      <div><label>Driving unit #</label><input id="adUnit"></div>
+    </div>
+    <div style="margin-top:10px"><label>Address</label><input id="adAddress"></div>
+    <div class="grid" style="margin-top:10px">
+      <div><label>License #</label><input id="adLicense"></div>
+      <div><label>License expiration</label><input id="adLicenseExp"></div>
+      <div><label>Social Security #</label><input id="adSsn" autocomplete="off"></div>
+      <div><label>DOB</label><input id="adDob" autocomplete="off"></div>
+    </div>
+    <p class="hint" style="margin:6px 0 0">License, SSN and DOB are only needed for an <b>Add</b> — leave them N/A on a delete. Nothing typed here is saved.</p>
+    <details id="adEquip"><summary>Equipment information (N/A unless the contractor brings his own truck)</summary>
+      <div class="grid">
+        <div><label>New vehicle or change?</label><input id="adNewVehicle" value="N/A"></div>
+        <div><label>Year, make, model</label><input id="adEquipment" value="N/A"></div>
+        <div><label>VIN #</label><input id="adVin" value="N/A"></div>
+        <div><label>Unit #</label><input id="adUnitNo" value="N/A"></div>
+        <div><label>Value of unit</label><input id="adUnitValue" value="N/A"></div>
+        <div><label>Straight truck or tractor</label><input id="adTruckOrTractor" value="N/A"></div>
+        <div><label>License plate</label><input id="adPlate" value="N/A"></div>
+        <div><label>State of registration</label><input id="adStateReg" value="N/A"></div>
+      </div>
+    </details>
+    <div style="margin-top:10px"><label>Comments * <span class="hint">— why, and the dates</span></label><textarea id="adComments" placeholder="Example: Service no longer needed. Driver unavailable since 10/17/2026. EDS notified 10/23/2026."></textarea></div>
+  </div>
+
+
+  <div class="card hidden" data-card="verbal">
+    <h2>Verbal Counseling Statement (T-170)</h2>
+    <div class="sub">Continue an existing T-170 (optional)</div>
+    <div class="inl"><input type="file" id="vUpload" accept=".pdf,application/pdf" style="width:auto"><button id="vClear" class="hidden">Start a new form instead</button></div>
+    <div class="hint" id="vUploadStatus" style="margin-top:4px">Upload his last T-170 to add the next conference to the same form. Leave it empty to start a new one.</div>
+    <div id="vExisting"></div>
+    <div id="vEntries"></div>
+    <button id="vAdd" style="margin-top:8px">+ Add another conference</button>
+    <p class="hint" style="margin:8px 0 0">Supervisor initials and the Terminal Manager signature are done by hand.</p>
+  </div>
+
+  <div class="card hidden" data-card="written">
+    <h2>Notice of Written Warning (T-175)</h2>
+    <div class="grid">
+      <div><label>Date *</label><input type="date" id="wDate"></div>
+      <div><label>Supervisor title</label><input id="wSupTitle" placeholder="Operations Manager"></div>
+      <div><label>Witness title</label><input id="wWitTitle" placeholder="Driver Supervisor"></div>
+    </div>
+    <div style="margin-top:10px"><label>What it falls under (check all that apply) *</label><div class="cats" id="wCats"></div></div>
+    <div style="margin-top:10px"><label>Describe the misconduct and the negative impact on the employee and the company *</label>
+      <div class="ask">What he did, when, and what it caused. If he had a verbal for this already, say when.</div>
+      <textarea id="wMisconduct" style="min-height:90px"></textarea></div>
+    <div style="margin-top:10px"><label>What the employee must do to improve *</label><textarea id="wImprove"></textarea></div>
+    <p class="hint" style="margin:8px 0 0">Supervisor, witness and employee signatures, and the employee's comments, are done by hand when you meet with him.</p>
+  </div>
+
+  <div class="card hidden" data-card="accident">
+    <h2>Vehicle Accident Report</h2>
+    <p class="hint" style="margin:0 0 6px">Due to Safety within 24 hours with photos and paperwork. Driver name, unit and today's date fill in for you. Signatures are done by hand.</p>
+    <div id="accBody"></div>
+  </div>
+
+  <div class="card hidden" data-card="mif">
+    <h2>Manager Investigation Form</h2>
+    <div class="ask" style="margin-bottom:8px">Don't restate what happened. Look at the evidence, find the cause, say what the driver should have done, decide preventability, and set the corrective training.</div>
+    <div class="grid">
+      <div><label>Date of incident *</label><input type="date" id="mifDate"></div>
+      <div><label>Customer / other party</label><input id="mifCustomer"></div>
+      <div><label>Customer phone</label><input id="mifPhone"></div>
+      <div class="wide"><label>Customer address (street)</label><input id="mifAddr1"></div>
+      <div class="wide"><label>City, state, ZIP</label><input id="mifAddr2"></div>
+    </div>
+    <div style="margin-top:10px"><label>What happened *</label><textarea id="mifWhat" style="min-height:50px"></textarea></div>
+    <div style="margin-top:8px"><label>Evidence reviewed *</label><div class="ask">Samsara video, photos, POD, statements, route / Ops Hub record.</div><textarea id="mifEvidence" style="min-height:50px"></textarea></div>
+    <div style="margin-top:8px"><label>Driver history (Idelic / Safety Suite)</label><div class="ask">Prior events and current risk level. Incidents aren't judged on their own.</div><textarea id="mifHistory" style="min-height:44px"></textarea></div>
+    <div style="margin-top:8px"><label>Cause *</label><div class="ask">Why it happened, not what happened.</div><textarea id="mifCause" style="min-height:44px"></textarea></div>
+    <div style="margin-top:8px"><label>What the driver should have done *</label><textarea id="mifShould" style="min-height:44px"></textarea></div>
+    <div class="grid" style="margin-top:8px">
+      <div><label>Preventable by driver? *</label><select id="mifPrev"><option value=""></option><option value="yes">Yes</option><option value="no">No</option></select></div>
+      <div><label>Chargeback to driver? *</label><select id="mifCharge"><option value=""></option><option value="yes">Yes</option><option value="no">No</option></select></div>
+    </div>
+    <div style="margin-top:8px"><label>Corrective training *</label><div class="ask">What will be trained, who trains him, and the date.</div><textarea id="mifTraining" style="min-height:44px"></textarea></div>
+    <div style="margin-top:8px"><label>Follow-up *</label><div class="ask">Dates you will observe him again and what you'll look for, so you know the training worked.</div><textarea id="mifFollow" style="min-height:44px"></textarea></div>
+    <div class="hint" id="mifPreview" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card hidden" data-card="injury">
+    <h2>First Report of Injury</h2>
+    <p class="hint" style="margin:0 0 6px">Every box is required. Send it the same day: the workers' comp claim doesn't start until Safety has it. Name, EID and market come from the employee section above.</p>
+    <div id="injBody"></div>
+  </div>
+
+  <div class="card hidden" data-card="auth">
+    <h2>Employer's Authorization for Examination or Treatment (Concentra)</h2>
+    <div class="grid">
+      <div><label>Company *</label><select id="aCompany"><option value="universal">Universal Logistics of VA</option><option value="bige">Big E Transportation</option></select></div>
+      <div><label>CDL #</label><input id="aCdl" autocomplete="off"></div>
+      <div><label>SSN</label><input id="aSsn" autocomplete="off" inputmode="numeric" placeholder="###-##-####" spellcheck="false"></div>
+      <div><label>Date of birth</label><input id="aDob" placeholder="mm/dd/yyyy" autocomplete="off"></div>
+      <div><label>Reason for test *</label><select id="aReason"><option value=""></option></select></div>
+      <div><label>If other</label><input id="aOther"></div>
+      <div><label>Observed collection</label><select id="aObserved"><option value="no">No</option><option value="yes">Yes</option></select></div>
+    </div>
+    <div class="sub">Testing</div>
+    <div class="grid">
+      <div><label>Urine drug test</label><select id="aUrine"><option value="">None</option><option value="reg">Regulated (DOT)</option><option value="nonreg">Non-regulated (non-DOT)</option></select></div>
+      <div><label>Agency (DOT only)</label><select id="aAgency"><option>FMCSA</option><option>FAA</option><option>FTA</option><option>PHMSA</option><option>FRA</option><option>USCG</option></select></div>
+      <div><label>Breath alcohol test</label><select id="aBreath"><option value="">None</option><option value="dot">DOT</option><option value="non">Non-DOT</option></select></div>
+    </div>
+    <div class="sub">Additional services (billed to us)</div>
+    <div class="inl" id="aServices"></div>
+    <div class="sub">Authorized by</div>
+    <div class="grid">
+      <div><label>Name *</label><input id="aBy"></div>
+      <div><label>Phone</label><input id="aPhone"></div>
+      <div><label>Date</label><input type="date" id="aDate"></div>
+    </div>
+    <p class="hint" style="margin:8px 0 0">SSN and EID both print in the SSN/EID box. Type the SSN each time: it is never saved, and it stays out of the email and the file name. CDL # and date of birth come from the employee sheet when it has them, and aren't saved either.</p>
+  </div>
+
+  <div class="card pcfonly">
+    <h2>Section 6 — Signature</h2>
+    <div class="grid">
+      <div><label>Manager signature date</label><input type="date" id="tmDate"></div>
+    </div>
+    <p class="hint" style="margin:8px 0 0">The signature boxes are left blank on purpose. Open the downloaded PDF in Acrobat and click <b>Click to Sign and Request Approvals</b> with <b>your own</b> Digital ID. Payroll rejects forms with no signature, a signature with no timestamp, or someone else's signature.</p>
+  </div>
+</div>
+
+<div>
+  <div class="sticky">
+    <div class="card">
+      <h2>Checks</h2>
+      <div class="checks" id="checks"></div>
+      <div class="row notps" style="margin-top:8px">
+        <button class="primary" id="btnBuild">Download PCF</button>
+        <span class="hint" id="buildNote"></span>
+      </div>
+      <div class="hint" id="driveNote" style="margin-top:6px">
+      </div>
+    </div>
+    <div class="card">
+      <h2 id="mailTitle">Email to send with it</h2>
+      <label>To</label><input id="mailTo">
+      <label style="margin-top:6px">Cc</label><input id="mailCc">
+      <label style="margin-top:6px">Subject</label><input id="mailSubject">
+      <pre class="mail" id="mailBody"></pre>
+      <div class="row">
+        <button id="btnCopy">Copy body</button>
+        <button class="gold" id="btnMail">Open in Outlook</button>
+      </div>
+      <p class="hint adonly" style="margin:6px 0 0">Attach the Add/Delete form before you send</p>
+      <p class="hint pcfonly" style="margin:6px 0 0">Attach the signed PDF before you send. Outlook can't attach it automatically.</p>
+      <p class="hint xonly" style="margin:6px 0 0" id="xAttachHint">Attach the PDF before you send. Outlook can't attach it automatically.</p>
+    </div>
+  </div>
+</div>
+</main>
+
+<dialog id="dlg"><div class="in">
+  <h2 style="margin-top:0;font-size:16px">Settings</h2>
+  <p class="hint">Saved to the hub for everyone. Only you and Erik can change these. Managers can still add people in Outlook before sending.</p>
+  <h3 style="font-size:13px">Markets</h3>
+  <table id="tMarkets"><thead><tr><th>Market</th><th>Terminal number</th><th>Department</th><th>Verified</th></tr></thead><tbody></tbody></table>
+  <h3 style="font-size:13px">Supervisors</h3>
+  <table id="tSups"><thead><tr><th>Name</th><th>Employee #</th><th>Market</th><th></th></tr></thead><tbody></tbody></table>
+  <button id="addSup" style="margin-top:6px">+ Supervisor</button>
+  <h3 style="font-size:13px">Job titles (one per line)</h3>
+  <textarea id="setJobs" style="min-height:80px"></textarea>
+  <h3 style="font-size:13px">Email defaults</h3>
+  <label>To</label><input id="setTo"><label>Cc</label><input id="setCc">
+  <h3 style="font-size:13px">Contractor Add/Delete email</h3>
+  <label>To</label><input id="setAdTo"><label>Cc</label><input id="setAdCc">
+  <h3 style="font-size:13px">People Source "no longer with us" email</h3>
+  <label>To</label><input id="setPsTo"><label>Cc</label><input id="setPsCc">
+  <h3 style="font-size:13px">Verbal / written warning email</h3>
+  <label>To</label><input id="setDiscTo" placeholder="HR"><label>Cc</label><input id="setDiscCc">
+  <h3 style="font-size:13px">Accident report / MIF email</h3>
+  <label>To</label><input id="setAccTo" placeholder="Safety"><label>Cc <span class="hint">(Beth Gillespie is copied on every accident)</span></label><input id="setAccCc">
+  <h3 style="font-size:13px">First Report of Injury email</h3>
+  <label>To</label><input id="setInjTo"><label>Cc</label><input id="setInjCc">
+  <h3 style="font-size:13px">Concentra authorization email</h3>
+  <label>To</label><input id="setAuthTo"><label>Cc</label><input id="setAuthCc">
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button id="dlgCancel">Cancel</button><button class="primary" id="dlgSave">Save</button></div>
+</div></dialog>
+
+<script>
+// ===== PCF core: fills the Estes Payroll & Employment Change form (v08092023) =====
+// Works in the browser (window.PDFLib) and in Node (require('pdf-lib')).
+var PCF_REASONS = {
+  // value -> [form checkbox field, group]
+  'Attendance': ['Attendance', 'Discharge'],
+  'Dishonesty/Lying': ['Dishonesty/Lying', 'Discharge'],
+  'Disruption of Production': ['Disruption of Production', 'Discharge'],
+  'Drugs, Controlled Substances, Alcohol': ['Drugs, Controlled Substances, Alcohol', 'Discharge'],
+  'Falsification of Application': ['Falsification of Application', 'Discharge'],
+  'Insubordination': ['Insubordination', 'Discharge'],
+  'No Call/No Show': ['No Call/No Show', 'Discharge'],
+  'Policy Violation': ['Policy Violation', 'Discharge'],
+  'Poor Performance': ['Poor Performance', 'Discharge'],
+  'Safety Violation': ['Safety Violation', 'Discharge'],
+  'Security': ['Security', 'Discharge'],
+  'Theft': ['Theft', 'Discharge'],
+  'Unacceptable Behavior': ['Unacceptable Behavior', 'Discharge'],
+  'Other (Discharge)': ['Other - Discharge', 'Discharge'],
+  'Better Opportunity': ['Better Opportunity', 'Resignation'],
+  'Dissatisfied w/ Work Hours': ['Dissatisfied w/ Work Hours', 'Resignation'],
+  'Family Reasons': ['Family Reasons', 'Resignation'],
+  'Lack of Career Advancement': ['Lack of Career Advancement', 'Resignation'],
+  'Personal Reasons': ['Personal Reasons', 'Resignation'],
+  'Quit/Walk Off': ['Quit/Walk Off', 'Resignation'],
+  'Relocation': ['Relocation', 'Resignation'],
+  'Return to School': ['Return to School', 'Resignation'],
+  'Work Location': ['Work Location', 'Resignation'],
+  'Other (Resignation)': ['Other - Resignation', 'Resignation'],
+  'Death': ['Death', 'Death'],
+  'Retirement': ['Retirement', 'Retirement'],
+  'Reduction In Force': ['Reduction in Force', 'Release'],
+  'Not Available After Leave': ['Position/Employee Not Available', 'Release']
+};
+
+async function fillPcf(PDFLib, blankBytes, d) {
+  var pdf = await PDFLib.PDFDocument.load(blankBytes);
+  var form = pdf.getForm();
+  var helv = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
+  function tx(name, val) {
+    if (val === undefined || val === null) return;
+    val = (typeof pdfSafe === 'function' ? pdfSafe(val) : String(val)).trim();
+    var f = form.getTextField(name);
+    f.setText(val);
+    if (!val) return;
+    var rect = f.acroField.getWidgets()[0].getRectangle();
+    var size;
+    if (f.isMultiline()) {
+      // shrink until the wrapped text fits the box height
+      size = 10;
+      while (size > 6) {
+        var perLine = Math.max(1, Math.floor((rect.width - 6) / (helv.widthOfTextAtSize('n', size))));
+        var lines = Math.ceil(val.length / perLine) + (val.match(/\n/g) || []).length;
+        if (lines * size * 1.2 <= rect.height - 2) break;
+        size -= 0.5;
+      }
+    } else {
+      size = Math.min(10, (rect.height - 3) * 0.8, (rect.width - 6) / helv.widthOfTextAtSize(val, 1));
+      size = Math.max(5, size);
+    }
+    f.setFontSize(size);
+  }
+  var typeMap = { termination: 'Termination', change: 'Change', newhire: 'New' };
+  form.getRadioGroup('Transaction Type').select(typeMap[d.txType]);
+
+  // Section 1
+  tx('First Name', d.firstName); tx('Middle Initial', d.middleInitial);
+  tx('Last Name', d.lastName); tx('Suffix', d.suffix);
+  tx('Effective Date', d.effectiveDate); tx('Terminal Number', d.terminal);
+  tx('Employee Number', d.employeeNumber);
+
+  // Section 2 (current / new) -- one row at a time so nothing can shift
+  var rows = [
+    ['Current Location', 'New Location', 'location'],
+    ['Current Account Code', 'New Account Code', 'accountCode'],
+    ['Current Department', 'New Department', 'department'],
+    ['Current Supervisor', 'New Supervisor', 'supervisor'],
+    ['Current Employment Status', 'New Employment Status', 'status'],
+    ['Current Pay Type', 'New Pay Type', 'payType'],
+    ['Current Job Code', 'New Job Code', 'jobCode']
+  ];
+  rows.forEach(function (r) {
+    tx(r[0], (d.current || {})[r[2]]);
+    if (d.txType !== 'termination') tx(r[1], (d.next || {})[r[2]]);
+  });
+
+  // Section 3
+  if (d.payReason) form.getDropdown('Pay Change Type').select(d.payReason);
+  tx('Pay Change Comment', d.payReasonOther);
+  tx('Current Hourly Rate', d.curHourly); tx('New Hourly Rate', d.newHourly);
+  tx('Current Annual Salary', d.curSalary); tx('New Annual Salary', d.newSalary);
+  tx('Current Rate Per Mile', d.curCpm); tx('New Rate Per Mile', d.newCpm);
+  tx('Exception Rate', d.exceptionRate);
+
+  // Section 4
+  tx('Addtl Comments', d.additionalComments);
+
+  // Section 5
+  if (d.txType === 'termination') {
+    if (d.reason && PCF_REASONS[d.reason]) form.getCheckBox(PCF_REASONS[d.reason][0]).check();
+    tx('Termination Comments', d.terminationComments);
+    tx('Last Day Worked', d.lastDayWorked);
+  }
+
+  // Section 6 -- date only. Signature fields are left untouched so the manager signs in Acrobat.
+  tx('Date Field - TM', d.tmDate);
+
+  form.updateFieldAppearances(helv);
+  return await pdf.save({ updateFieldAppearances: false });
+}
+
+
+// ===== Big E Transportation contractor Add/Delete form (rebuilt clean copy, not fillable) =====
+// Text is drawn at the same spots the team uses (positions taken from a filled copy).
+var AD_POS = {
+  to: [124.2, 637.3], from: [314.2, 637.0], date: [131.5, 614.0], terminal: [213.3, 539.6],
+  newOrChange: [397.8, 498.1, 9.5], name: [155.1, 474.8], address: [156.3, 451.8], address2: [156.6, 428.5],
+  addEffective: [181.9, 405.2], deleteEffective: [390.9, 405.0], license: [161.2, 382.2], licenseExp: [428.2, 381.9],
+  ssn: [198.4, 358.9], dob: [412.4, 358.9], driverType: [187.7, 335.6], unit: [174.9, 312.6],
+  newVehicle: [348.5, 266.2], equipment: [285.8, 243.2], vin: [146.0, 220.6], unitNo: [457.0, 220.4],
+  unitValue: [178.2, 197.4], truckOrTractor: [428.3, 197.1], plate: [180.5, 174.1], stateReg: [443.5, 174.1],
+  comments: [104.2, 137.4], comments2: [104.2, 117.0], comments3: [104.4, 96.6]
+};
+var AD_MAXW = { to: 160, from: 165, date: 170, terminal: 330, newOrChange: 165, name: 330, address: 330, address2: 370,
+  addEffective: 105, deleteEffective: 135, license: 175, licenseExp: 105, ssn: 165, dob: 110, driverType: 115, unit: 75,
+  newVehicle: 175, equipment: 240, vin: 270, unitNo: 70, unitValue: 100, truckOrTractor: 95, plate: 140, stateReg: 85,
+  comments: 420, comments2: 420, comments3: 420 };
+
+async function fillAddDelete(PDFLib, blankBytes, d) {
+  var pdf = await PDFLib.PDFDocument.load(blankBytes);
+  var page = pdf.getPages()[0];
+  var font = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
+  // split comments across the three comment lines
+  var words = String(d.comments || '').trim().split(/\s+/).filter(Boolean), lines = ['', '', ''], li = 0;
+  words.forEach(function (w) {
+    var trial = lines[li] ? lines[li] + ' ' + w : w;
+    var max = li === 0 ? AD_MAXW.comments : AD_MAXW.comments2;
+    if (font.widthOfTextAtSize(trial, 11) > max && lines[li] && li < 2) { li++; trial = w; }
+    lines[li] = trial;
+  });
+  var vals = Object.assign({}, d, { comments: lines[0], comments2: lines[1], comments3: lines[2] });
+  Object.keys(AD_POS).forEach(function (k) {
+    var v = vals[k]; if (v === undefined || v === null || String(v).trim() === '') return;
+    v = String(v).trim();
+    var p = AD_POS[k], size = p[2] || 11, max = AD_MAXW[k];
+    while (size > 6 && font.widthOfTextAtSize(v, size) > max) size -= 0.5;
+    page.drawText(v, { x: p[0], y: p[1], size: size, font: font, color: PDFLib.rgb(0, 0, 0) });
+  });
+  return await pdf.save();
+}
+
+if (typeof module !== 'undefined') module.exports = { fillPcf: fillPcf, PCF_REASONS: PCF_REASONS, fillAddDelete: fillAddDelete };
+
+</script>
+<script>
+// ===== Discipline / incident forms: Verbal (T-170), Written (T-175), MIF, Vehicle Accident Report, Concentra authorization =====
+// Works in the browser (window.PDFLib) and in Node (require('pdf-lib')).
+// Long text that will not fit its box at a readable size goes on a "continued" page at the end.
+
+function pdfSafe(v) {
+  // Helvetica can only print plain Windows characters; Outlook/Word paste curly quotes, dashes, bullets.
+  return String(v == null ? '' : v)
+    .replace(/[‘’‚′]/g, "'").replace(/[“”„″]/g, '"')
+    .replace(/[–—−]/g, '-').replace(/…/g, '...').replace(/[•●▪]/g, '-')
+    .replace(/→/g, '->').replace(/ /g, ' ').replace(/\r\n?/g, '\n')
+    .replace(/[^\n\x20-\x7E¡-ÿ]/g, '');
+}
+
+async function openForm(PDFLib, bytes, title, who) {
+  var pdf = await PDFLib.PDFDocument.load(bytes);
+  var helv = await pdf.embedFont(PDFLib.StandardFonts.Helvetica);
+  var bold = await pdf.embedFont(PDFLib.StandardFonts.HelveticaBold);
+  return { L: PDFLib, pdf: pdf, form: pdf.getForm(), helv: helv, bold: bold, title: title, who: who, more: [] };
+}
+
+function wrapLines(font, text, size, width) {
+  var out = [];
+  pdfSafe(text).split('\n').forEach(function (para) {
+    var words = para.split(/\s+/).filter(Boolean), line = '';
+    if (!words.length) { out.push(''); return; }
+    words.forEach(function (w) {
+      var t = line ? line + ' ' + w : w;
+      if (line && font.widthOfTextAtSize(t, size) > width) { out.push(line); line = w; }
+      else line = t;
+    });
+    out.push(line);
+  });
+  return out;
+}
+
+function boxOf(field) {
+  var w = field.acroField.getWidgets()[0], r = w.getRectangle(), mk = w.getAppearanceCharacteristics();
+  var rot = mk && mk.getRotation ? (mk.getRotation() || 0) : 0;
+  return (rot % 180) ? { w: r.height, h: r.width } : { w: r.width, h: r.height };
+}
+
+function sizeTo(f, size) {
+  try { f.setFontSize(size); } catch (e) { f.acroField.setDefaultAppearance('/Helv ' + size + ' Tf 0 g'); }
+}
+
+// Fill a text box. Multi-line boxes shrink to fit; past 6.5 pt the rest goes on the continued page.
+function put(c, name, val, label, opts) {
+  opts = opts || {};
+  var f = c.form.getTextField(name);
+  var v = pdfSafe(val).trim();
+  if (opts.lead && v) v = '\n' + v;
+  if (!v) { f.setText(''); return; }
+  var b = boxOf(f);
+  if (opts.multi) f.enableMultiline();
+  if (!f.isMultiline()) {
+    v = v.replace(/\s*\n\s*/g, ' ');
+    var size = Math.min(10, (b.h - 3) * 0.8, (b.w - 6) / c.helv.widthOfTextAtSize(v, 1));
+    f.setText(v); sizeTo(f, Math.max(5, size)); return;
+  }
+  var width = Math.min(b.w, opts.width || b.w) - 6, size = opts.max || 10, lines;
+  for (; size >= 6.5; size -= 0.5) {
+    lines = wrapLines(c.helv, v, size, width);
+    if (lines.length * size * 1.18 <= b.h - 4) { f.setText(lines.join('\n')); sizeTo(f, size); return; }
+  }
+  size = 7;
+  var room = Math.max(1, Math.floor((b.h - 4) / (size * 1.18)));
+  lines = wrapLines(c.helv, v, size, width);
+  var keep = lines.slice(0, room - 1);
+  keep.push('(continued on the last page)');
+  f.setText(keep.join('\n')); sizeTo(f, size);
+  c.more.push([label || name, v.trim()]);
+}
+
+// Check boxes / pick a radio button. The check mark is drawn as lines so every viewer and printer shows it
+// (the form's own ZapfDingbats mark disappears on some printers).
+function mark(c, name, want) {
+  var L = c.L, af = c.form.getField(name).acroField, chosen = null;
+  af.getWidgets().forEach(function (w) {
+    var on = w.getOnValue(); if (!on) return;
+    var hit = want === true ? true : (want ? on.decodeText() === want : false);
+    if (hit) {
+      chosen = on;
+      var r = w.getRectangle(), wd = r.width, ht = r.height;
+      var ap = w.dict.lookup(L.PDFName.of('AP'), L.PDFDict);
+      var n = ap && ap.lookup(L.PDFName.of('N'));
+      // keep the empty box/circle the form draws, and add the check on top of it
+      var base = '', bbox = [0, 0, wd, ht], res = null, off = n instanceof L.PDFDict ? n.lookup(L.PDFName.of('Off')) : null;
+      if (off instanceof L.PDFRawStream) {
+        try {
+          var raw = L.decodePDFRawStream(off).decode();
+          for (var i = 0; i < raw.length; i++) base += String.fromCharCode(raw[i]);
+          base = 'q ' + base + ' Q ';
+          var bb = off.dict.lookup(L.PDFName.of('BBox'));
+          if (bb && bb.size && bb.size() === 4) bbox = bb.asArray().map(function (x) { return x.asNumber(); });
+          res = off.dict.get(L.PDFName.of('Resources')) || null;
+        } catch (e) { base = ''; }
+      }
+      var bw = bbox[2] - bbox[0], bh = bbox[3] - bbox[1], x0 = bbox[0], y0 = bbox[1];
+      var px = function (f) { return (x0 + bw * f).toFixed(2); }, py = function (f) { return (y0 + bh * f).toFixed(2); };
+      var dict = { Type: 'XObject', Subtype: 'Form', BBox: bbox };
+      var s = c.pdf.context.stream(base +
+        'q 0 g 0 G ' + (Math.min(bw, bh) / 7).toFixed(2) + ' w 1 J 1 j ' +
+        px(.22) + ' ' + py(.50) + ' m ' + px(.42) + ' ' + py(.20) + ' l ' + px(.80) + ' ' + py(.85) + ' l S Q', dict);
+      if (res) s.dict.set(L.PDFName.of('Resources'), res);
+      if (n instanceof L.PDFDict) n.set(on, c.pdf.context.register(s));
+    }
+    w.setAppearanceState(hit ? on : L.PDFName.of('Off'));
+  });
+  af.dict.set(L.PDFName.of('V'), chosen || L.PDFName.of('Off'));
+}
+
+async function finish(c) {
+  c.form.updateFieldAppearances(c.helv);
+  if (c.more.length) {
+    var L = c.L, page = null, y = 0, M = 54, W = 612 - 2 * M;
+    var newPage = function () {
+      page = c.pdf.addPage([612, 792]); y = 792 - M;
+      page.drawText(pdfSafe(c.title + ' - continued'), { x: M, y: y, size: 13, font: c.bold }); y -= 17;
+      if (c.who) { page.drawText(pdfSafe(c.who), { x: M, y: y, size: 10, font: c.helv, color: L.rgb(.3, .3, .3) }); y -= 22; }
+    };
+    newPage();
+    c.more.forEach(function (m) {
+      if (y < M + 40) newPage();
+      page.drawText(pdfSafe(m[0]), { x: M, y: y, size: 10.5, font: c.bold }); y -= 15;
+      wrapLines(c.helv, m[1], 10, W).forEach(function (ln) {
+        if (y < M) newPage();
+        page.drawText(ln, { x: M, y: y, size: 10, font: c.helv }); y -= 13;
+      });
+      y -= 10;
+    });
+  }
+  return await c.pdf.save({ updateFieldAppearances: false });
+}
+
+/* ---------- Verbal Counseling Statement (T-170) ---------- */
+// Three conference rows. Each row: [date, detail of conduct, future corrective action].
+var T170_ROWS = { 1: ['Text4', 'Text5', 'Text6'], 2: ['Text11', 'Text7', 'Text8'], 3: ['Text12', 'Text9', 'Text10'] };
+// Read a T-170 that was filled before (by this tool or typed in Acrobat). Returns null if it isn't a fillable T-170.
+async function readVerbal(PDFLib, bytes) {
+  var pdf = await PDFLib.PDFDocument.load(bytes), form = pdf.getForm();
+  var get = function (n) { try { return String(form.getTextField(n).getText() || '').replace(/\s*\n\s*/g, ' ').trim(); } catch (e) { return null; } };
+  if ([1, 2, 3].some(function (r) { return T170_ROWS[r].some(function (n) { return get(n) === null; }); }) || get('Text1') === null) return null;
+  var out = { name: get('Text1'), eid: get('Text2').replace(/^EID\s*/i, ''), terminal: get('Text3'), rows: {} };
+  [1, 2, 3].forEach(function (r) {
+    var f = T170_ROWS[r], v = { date: get(f[0]), detail: get(f[1]), corrective: get(f[2]) };
+    out.rows[r] = (v.date || v.detail || v.corrective) ? v : null;
+  });
+  return out;
+}
+// d = { name, eid, terminal, rows: [{ row: 1-3, date, detail, corrective }], keepHeader }
+// When continuing an uploaded form, rows that aren't being written are left exactly as they are.
+async function fillVerbal(PDFLib, bytes, d) {
+  var c = await openForm(PDFLib, bytes, 'Verbal Counseling Statement', d.name + (d.eid ? '  -  EID ' + d.eid : ''));
+  var head = function (n, v) { if (!d.keepHeader || !String(c.form.getTextField(n).getText() || '').trim()) put(c, n, v); };
+  head('Text1', d.name); head('Text2', d.eid ? 'EID ' + d.eid : ''); head('Text3', d.terminal);
+  (d.rows || []).forEach(function (r) {
+    var f = T170_ROWS[r.row]; if (!f) return;
+    put(c, f[0], r.date);
+    put(c, f[1], r.detail, 'Conference ' + r.row + ' (' + r.date + ') - detail of conduct and impact on the workplace');
+    put(c, f[2], r.corrective, 'Conference ' + r.row + ' (' + r.date + ') - future corrective action');
+  });
+  return await finish(c);
+}
+
+/* ---------- Notice of Written Warning (T-175) ---------- */
+var WW_CATS = [
+  ['Theft', 'CheckBox1', 'Personal conduct'], ['Dishonesty and Lying', 'CheckBox2', 'Personal conduct'],
+  ['Disruption of Production', 'CheckBox3', 'Personal conduct'], ['Poor Performance', 'CheckBox4', 'Personal conduct'],
+  ['Unacceptable Behavior / Insubordination', 'CheckBox5', 'Personal conduct'],
+  ['Violation of Company Policy or Work Standards', 'CheckBox6', 'Personal conduct'],
+  ['Violation of Safety Policies and Procedures', 'CheckBox7', 'Safety and health'],
+  ['Drugs, Controlled Substances and Alcohol', 'CheckBox8', 'Safety and health'],
+  ['Other', 'CheckBox9', 'Other'], ['Firearms', 'CheckBox10', 'Security']
+];
+async function fillWritten(PDFLib, bytes, d) {
+  var c = await openForm(PDFLib, bytes, 'Notice of Written Warning', d.name + (d.eid ? '  -  EID ' + d.eid : ''));
+  put(c, 'Text1', d.name); put(c, 'Text2', d.eid); put(c, 'Text3', d.date); put(c, 'Text4', d.terminal);
+  WW_CATS.forEach(function (k) { mark(c, k[1], (d.cats || []).indexOf(k[0]) > -1); });
+  put(c, 'Text5', d.misconduct, 'Describe the misconduct and explain the negative impact on the employee and the Company', { multi: true });
+  put(c, 'Text6', d.improve, 'Actions to be taken by the employee to improve', { multi: true });
+  put(c, 'Text7', d.supTitle); put(c, 'Text8', d.witnessTitle);
+  return await finish(c);
+}
+
+/* ---------- Manager Investigation Form ---------- */
+// Same boxes the claims program fills: Text1 customer, Text2 date, Text3/4 address, Text5 phone, Text6 driver,
+// CheckBox1/2 preventable yes/no, CheckBox3/4 chargeback yes/no, Text8 summary, Text7 date.
+function mifSummary(d) {
+  var gap = 'Not determined.', g = function (k) { return String(d[k] || '').trim(); };
+  return [
+    'WHAT HAPPENED: ' + (g('what') || gap),
+    'EVIDENCE REVIEWED: ' + (g('evidence') || gap),
+    'DRIVER HISTORY: ' + (g('history') || gap),
+    'CAUSE: ' + (g('cause') || gap),
+    'WHAT THE DRIVER SHOULD HAVE DONE: ' + (g('shouldHave') || gap),
+    'PREVENTABLE: ' + (d.preventable === 'yes' ? 'Yes.' : d.preventable === 'no' ? 'No.' : gap),
+    'CORRECTIVE TRAINING: ' + (g('training') || gap),
+    'FOLLOW-UP: ' + (g('followUp') || gap)
+  ].join('\n');
+}
+async function fillMif(PDFLib, bytes, d) {
+  var c = await openForm(PDFLib, bytes, 'Manager Investigation Form', 'Driver: ' + d.driver + (d.date ? '  -  Incident ' + d.date : ''));
+  put(c, 'Text1', d.customer); put(c, 'Text2', d.date); put(c, 'Text3', d.addr1); put(c, 'Text4', d.addr2);
+  put(c, 'Text5', d.phone); put(c, 'Text6', d.driver);
+  mark(c, 'CheckBox1', d.preventable === 'yes'); mark(c, 'CheckBox2', d.preventable === 'no');
+  mark(c, 'CheckBox3', d.chargeback === 'yes'); mark(c, 'CheckBox4', d.chargeback === 'no');
+  put(c, 'Text8', mifSummary(d), 'Summary of incident', { lead: true, max: 10, width: 480 });
+  put(c, 'Text7', d.sigDate);
+  return await finish(c);
+}
+
+/* ---------- Vehicle Accident Report (Universal Logistics of Virginia) ---------- */
+// d.text = { fieldName: value }, d.checks = { fieldName: true }. Big narrative boxes are made multi-line.
+var ACC_MULTI = { Text67: "Driver's description of accident", Text68: 'How the accident occurred', Text70: 'Comments of manager & damage to unit' };
+async function fillAccident(PDFLib, bytes, d) {
+  var c = await openForm(PDFLib, bytes, 'Vehicle Accident Report', d.who || '');
+  Object.keys(d.text || {}).forEach(function (k) {
+    if (ACC_MULTI[k]) put(c, k, d.text[k], ACC_MULTI[k], { multi: true });
+    else put(c, k, d.text[k]);
+  });
+  Object.keys(d.checks || {}).forEach(function (k) { if (d.checks[k]) mark(c, k, true); });
+  return await finish(c);
+}
+
+/* ---------- Concentra Employer's Authorization (Universal or Big E template) ---------- */
+// Company, address, Quest DOT / non-DOT accounts and DER are already on each template and are left alone.
+var AUTH_REASONS = { 'Pre-Employment': 'Pre', 'Random': 'Ran', 'Post-Accident': 'Acc', 'Reasonable Cause': 'Cau', 'Return to Duty': 'RTD', 'Follow-up': 'Fol', 'Other': 'Oth' };
+var AUTH_AGENCY = { FMCSA: 'FMCSA', FAA: 'FAA', FTA: 'Check Box4', PHMSA: 'PHMSA', FRA: 'FRA', USCG: 'USCG' };
+var AUTH_SERVICES = { 'DOT Physical': 'DOT Physical', 'Non-DOT Physical': 'Non-DOT Physical', 'Human Performance Evaluation (HPE)': 'HPE', 'Injury Care': 'Injury Care' };
+async function fillAuth(PDFLib, bytes, d) {
+  var c = await openForm(PDFLib, bytes, 'Employer Authorization', d.name);
+  put(c, 'Pt Name', d.name); put(c, 'CDL#', d.cdl); put(c, 'DOB', d.dob);
+  // both numbers in the one SSN/EID box when the SSN is given
+  var ssn = String(d.ssn || '').replace(/\D/g, '');
+  ssn = ssn.length === 9 ? ssn.slice(0, 3) + '-' + ssn.slice(3, 5) + '-' + ssn.slice(5) : '';
+  put(c, 'SSN/EID', [ssn ? 'SSN ' + ssn : '', d.eid ? (ssn ? 'EID ' : '') + d.eid : ''].filter(Boolean).join(' / '));
+  mark(c, 'NonRegUDS', d.urine === 'nonreg'); mark(c, 'RegUDS', d.urine === 'reg');
+  Object.keys(AUTH_AGENCY).forEach(function (k) { mark(c, AUTH_AGENCY[k], d.urine === 'reg' && d.agency === k); });
+  mark(c, 'BAT', !!d.breath); mark(c, 'BATReg', d.breath === 'dot' ? 'DOT' : d.breath === 'non' ? 'NON' : false);
+  Object.keys(AUTH_REASONS).forEach(function (k) { mark(c, AUTH_REASONS[k], d.reason === k); });
+  put(c, 'Other Text', d.reason === 'Other' ? d.otherText : '');
+  mark(c, 'Observed', d.observed === 'yes' ? 'Yes' : d.observed === 'no' ? 'No' : false);
+  Object.keys(AUTH_SERVICES).forEach(function (k) { mark(c, AUTH_SERVICES[k], (d.services || []).indexOf(k) > -1); });
+  put(c, 'Authorized By', d.authBy); put(c, 'Auth by Phone', d.authPhone); put(c, 'Date', d.date);
+  return await finish(c);
+}
+
+/* ---------- First Report of Injury (Universal Logistics of Virginia) ---------- */
+// Box names on the form, in order. Big boxes wrap; anything that won't fit goes on a continued page.
+var INJ_FIELDS = [
+  ['Market Number', 'market'], ['Employee Involved', 'name'], ['Employee Job Description', 'job'], ['Employee ID or SSN', 'eid'],
+  ['Employee Phone Number', 'phone'], ['Employee Email', 'email'], ['Employee Home Address', 'address'], ['Employee Date of Birth', 'dob'],
+  ['Incident Date', 'incDate'], ['Incident Time', 'incTime'], ['Employer Notified Date', 'notDate'], ['Employer Notified Time', 'notTime'],
+  ['Incident Description', 'description', 1], ['Incident Location', 'location', 1], ['If Questionable Explain Why', 'questionable', 1],
+  ['First Day off Due to Injury', 'firstDayOff', 1], ['Description of First Aid Provided', 'firstAid', 1], ['Location of OffSite Treatment', 'offsite', 1],
+  ['Name and Contact Info for Witnesses', 'witnesses', 1], ['Safe Work Practice was Violated', 'safePractice', 1],
+  ['Conditions that Contributed to Incident', 'conditions', 1], ['Describe Potential ThirdParty Liability', 'thirdParty', 1],
+  ['Changes to Existing Policy - Practice', 'mPolicy', 1], ['Changes to Employee Training', 'mTraining', 1],
+  ['Changes to Employee Supervision', 'mSupervision', 1], ['Changes to Equipment - Resources', 'mEquipment', 1], ['Other Changes - Improvements', 'mOther', 1]
+];
+async function fillInjury(PDFLib, bytes, d) {
+  var c = await openForm(PDFLib, bytes, 'First Report of Injury', d.name + (d.incDate ? '  -  injury ' + d.incDate : ''));
+  INJ_FIELDS.forEach(function (f) { put(c, f[0], d[f[1]], f[0], f[2] ? { multi: true } : null); });
+  return await finish(c);
+}
+
+if (typeof module !== 'undefined') module.exports = {
+  pdfSafe: pdfSafe, fillInjury: fillInjury, INJ_FIELDS: INJ_FIELDS, fillVerbal: fillVerbal, readVerbal: readVerbal, T170_ROWS: T170_ROWS, fillWritten: fillWritten, fillMif: fillMif, mifSummary: mifSummary,
+  fillAccident: fillAccident, fillAuth: fillAuth, WW_CATS: WW_CATS, AUTH_REASONS: AUTH_REASONS, AUTH_SERVICES: AUTH_SERVICES
+};
+
+</script>
+<script>
+
+/* ---------- settings ---------- */
+var DEFAULTS = {
+  markets: { '640': { name: 'Dallas', terminal: '', department: '', verified: false } },
+  supervisors: [], jobs: [],
+  mailTo: '', mailCc: '', psTo: '', psCc: '', adTo: '', adCc: '', adToName: '', adFrom: '', adTerminal: '',
+  discTo: '', discCc: '', accTo: '', accCc: '', authTo: '', authCc: '', authBy: '', authPhone: '', supTitle: '', injTo: '', injCc: ''
+};
+var S = JSON.parse(JSON.stringify(DEFAULTS)), HUB = { admin: false, ready: false };
+var MINE = ['authBy', 'authPhone', 'supTitle'];
+try { var mine = JSON.parse(localStorage.getItem('hubFormsMine')) || {}; MINE.forEach(function (k) { if (mine[k]) S[k] = mine[k]; }); } catch (e) {}
+function saveSettings() { var o = {}; MINE.forEach(function (k) { o[k] = S[k] || ''; }); try { localStorage.setItem('hubFormsMine', JSON.stringify(o)); } catch (e) {} }
+function sharedSettings() { var o = JSON.parse(JSON.stringify(S)); MINE.forEach(function (k) { delete o[k]; }); return o; }
+
+/* ---------- helpers ---------- */
+var $ = function (id) { return document.getElementById(id); };
+function fmtDate(iso) { if (!iso) return ''; var p = iso.split('-'); return (+p[1]) + '/' + (+p[2]) + '/' + p[0]; }
+function isoToday() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+function daysBetween(a, b) { return Math.round((new Date(b) - new Date(a)) / 86400000); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function cleanId(v) { if (v === undefined || v === null) return ''; var s = String(v).trim(); return /^\d+(\.0+)?$/.test(s) ? String(parseInt(s, 10)) : ''; }
+function excelDate(v) { if (v instanceof Date) return isNaN(v.getTime()) ? '' : v.toISOString().slice(0, 10); if (typeof v === 'number') { var d = new Date(Math.round((v - 25569) * 86400000)); return isNaN(d.getTime()) || v < 1 || v > 80000 ? '' : d.toISOString().slice(0, 10); } if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0, 10); return ''; }
+
+var tx = 'termination';
+var roster = [];        // {name, first, last, suffix, id, loc, position, type, status, key, archived}
+var lastWorked = {};    // key -> {date, paidDays: [...]}
+var picked = null;
+
+/* ---------- build section 2 rows ---------- */
+var S2 = [
+  ['location', 'Location (Terminal/Shop #)'], ['accountCode', 'Account Code (Corp Office only)'],
+  ['department', 'Department'], ['supervisor', 'Supervisor (Name and Employee #)'],
+  ['status', 'Status'], ['payType', 'Pay Type'], ['jobCode', 'Job Code / Job Title']
+];
+(function () {
+  var g = $('sec2');
+  S2.forEach(function (r) {
+    var l = document.createElement('div'); l.className = 'rowlabel'; l.textContent = r[1]; g.appendChild(l);
+    ['cur', 'new'].forEach(function (side) {
+      var c = document.createElement('div'); if (side === 'new') c.className = 'newcol';
+      var id = side + '_' + r[0], el;
+      if (r[0] === 'status') { el = document.createElement('select'); ['', 'Full-Time', 'Part-Time', 'Light Duty', 'LTD'].forEach(function (o) { el.add(new Option(o, o)); }); }
+      else if (r[0] === 'payType') { el = document.createElement('select'); ['', 'Hourly', 'Salary'].forEach(function (o) { el.add(new Option(o, o)); }); }
+      else { el = document.createElement('input'); }
+      if (r[0] === 'supervisor') el.setAttribute('list', 'supList');
+      if (r[0] === 'jobCode') el.setAttribute('list', 'jobList');
+      el.id = id; c.appendChild(el); g.appendChild(c);
+    });
+  });
+  var dl1 = document.createElement('datalist'); dl1.id = 'supList'; document.body.appendChild(dl1);
+  var dl2 = document.createElement('datalist'); dl2.id = 'jobList'; document.body.appendChild(dl2);
+})();
+function refreshLists() {
+  $('supList').innerHTML = S.supervisors.map(function (s) { return '<option value="' + esc(s.name + (s.ee ? ' - ' + s.ee : '')) + '">'; }).join('');
+  $('jobList').innerHTML = S.jobs.map(function (j) { return '<option value="' + esc(j) + '">'; }).join('');
+  var m = $('market'), cur = m.value;
+  m.innerHTML = Object.keys(S.markets).map(function (k) { return '<option value="' + k + '">' + k + ' - ' + esc(S.markets[k].name) + '</option>'; }).join('');
+  m.value = cur || '640';
+}
+
+/* ---------- reasons ---------- */
+(function () {
+  var groups = {};
+  Object.keys(PCF_REASONS).forEach(function (k) { var g = PCF_REASONS[k][1]; (groups[g] = groups[g] || []).push(k); });
+  var html = '';
+  [['Discharge', 'Discharge / Code of Conduct (company let them go)'], ['Resignation', 'Resignation (driver chose to leave)'], ['Release', 'Release (needs HR / Benefits pre-approval)'], ['Death', 'Death'], ['Retirement', 'Retirement']].forEach(function (g) {
+    html += '<h4>' + g[1] + '</h4>';
+    groups[g[0]].forEach(function (r) { html += '<label><input type="radio" name="reason" value="' + esc(r) + '"> ' + esc(r) + '</label>'; });
+  });
+  $('reasons').innerHTML = html;
+})();
+
+/* ---------- transaction toggle ---------- */
+document.querySelectorAll('#txSeg button').forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll('#txSeg button').forEach(function (x) { x.classList.remove('on'); });
+    b.classList.add('on'); tx = b.dataset.v; applyTx(); update();
+  };
+});
+function applyTx() {
+  var term = tx === 'termination';
+  $('sec5').classList.toggle('hidden', !term);
+  $('sec2').classList.toggle('term', term);
+  document.querySelectorAll('.newcol').forEach(function (e) { e.classList.toggle('hidden', term); });
+  $('txHint').textContent = { termination: 'Complete Sections 1, 2, 3, 5 and 6', change: 'Complete Sections 1, 2 and 6', newhire: 'Complete Sections 1, 2, 3 and 6' }[tx];
+  if (term) $('payReason').value = 'Termination';
+  else if ($('payReason').value === 'Termination') $('payReason').value = tx === 'newhire' ? 'New Hire' : '';
+}
+
+/* ---------- market defaults ---------- */
+function applyMarket(force) {
+  var m = S.markets[$('market').value]; if (!m) return;
+  if (force || !$('xTerminal').value) $('xTerminal').value = $('market').value + ' - ' + m.name;
+  if (force || !$('terminal').value) $('terminal').value = m.terminal;
+  if (force || !$('cur_location').value) $('cur_location').value = m.terminal;
+  if (force || !$('cur_department').value) $('cur_department').value = m.department;
+}
+$('market').onchange = function () { applyMarket(true); update(); };
+
+/* ---------- roster loading ---------- */
+$('empSearch').oninput = function () {
+  var q = this.value.trim().toLowerCase(), box = $('empList');
+  if (!q || !roster.length) { box.style.display = 'none'; return; }
+  var hits = roster.filter(function (e) { return e.name.toLowerCase().indexOf(q) > -1 || (e.id && e.id.indexOf(q) > -1); }).slice(0, 30);
+  box.innerHTML = hits.map(function (e, i) {
+    return '<div data-i="' + roster.indexOf(e) + '"><span><b>' + esc(e.name) + '</b> ' + (e.id ? '#' + e.id : '<span class="pill red">no EE#</span>') + '</span><span class="tag">' + esc([e.loc, e.position, e.type].filter(Boolean).join(' · ')) + (e.archived ? ' · archived' : '') + '</span></div>';
+  }).join('') || '<div class="tag">No match</div>';
+  box.style.display = 'block';
+  box.querySelectorAll('[data-i]').forEach(function (d) { d.onclick = function () { pick(roster[+d.dataset.i]); box.style.display = 'none'; }; });
+};
+function pick(e) {
+  picked = e;
+  var first = e.first, last = e.last;
+  if (!first || !last) { var parts = e.name.split(/\s+/); first = first || parts[0]; last = last || parts.slice(1).join(' '); }
+  $('firstName').value = first; $('lastName').value = last; $('suffix').value = e.suffix;
+  $('employeeNumber').value = e.id;
+  $('empType').value = /people source/i.test(e.type) ? 'Contractor - People Source' : (/contractor/i.test(e.type) ? 'Contractor - Other' : 'Employee');
+  $('empSearch').value = e.name;
+  var lw = lastWorked[e.key];
+  effManual = false;
+  if (tx === 'termination' && lw) { $('lastDayWorked').value = lw.date; $('effectiveDate').value = lw.date; }
+  if (lw) $('adEff').value = lw.date;
+  if (!$('cur_status').value) $('cur_status').value = 'Full-Time';
+  if (!$('cur_payType').value) $('cur_payType').value = 'Hourly';
+  if (!$('cur_jobCode').value && /driver|floater|relay/i.test(e.position)) $('cur_jobCode').value = S.jobs[0] || '';
+  // new forms: details from the sheet (DOB / CDL are only kept on this page, never saved)
+  $('aDob').value = e.dob ? fmtDate(e.dob) : ''; $('aCdl').value = e.cdl || ''; $('aSsn').value = '';
+  $('inj_dob').value = e.dob ? fmtDate(e.dob) : ''; $('inj_phone').value = e.phone ? fmtPhone(e.phone) : ''; $('inj_email').value = ''; $('inj_address').value = '';
+  if (e.position) $('inj_job').value = e.position;
+  if (e.domicile) $('acc_Text5').value = e.domicile;
+  if (e.phone) $('acc_Text6').value = fmtPhone(e.phone);
+  applyMarket(false); update();
+}
+
+/* ---------- gather ---------- */
+function reason() { var r = document.querySelector('input[name=reason]:checked'); return r ? r.value : ''; }
+function terminationComments() {
+  var s = $('summary').value.trim(), rh = $('rehire').value;
+  var pre = rh === 'Yes' ? 'Eligible for Rehire - ' : (rh === 'No' ? 'Not Eligible for Rehire - ' : '');
+  return pre + s;
+}
+function gather() {
+  var cur = {}, nxt = {};
+  S2.forEach(function (r) { cur[r[0]] = $('cur_' + r[0]).value.trim(); nxt[r[0]] = $('new_' + r[0]).value.trim(); });
+  return {
+    txType: tx, firstName: $('firstName').value.trim(), middleInitial: $('middleInitial').value.trim(),
+    lastName: $('lastName').value.trim(), suffix: $('suffix').value.trim(),
+    employeeNumber: $('employeeNumber').value.trim(), terminal: $('terminal').value.trim(),
+    effectiveDate: fmtDate($('effectiveDate').value), current: cur, next: nxt,
+    payReason: $('payReason').value, payReasonOther: $('payReasonOther').value.trim(),
+    curHourly: $('curHourly').value.trim(), newHourly: $('newHourly').value.trim(),
+    curSalary: $('curSalary').value.trim(), newSalary: $('newSalary').value.trim(),
+    curCpm: $('curCpm').value.trim(), newCpm: $('newCpm').value.trim(),
+    additionalComments: $('additionalComments').value.trim(),
+    reason: tx === 'termination' ? reason() : '', terminationComments: tx === 'termination' ? terminationComments() : '',
+    lastDayWorked: tx === 'termination' ? fmtDate($('lastDayWorked').value) : '',
+    tmDate: fmtDate($('tmDate').value)
+  };
+}
+
+/* ---------- checks ---------- */
+function isPS() { return $('empType').value === 'Contractor - People Source'; }
+function paidAfter(ldw, add) {
+  if (!picked || !lastWorked[picked.key] || !ldw) return;
+  var lw = lastWorked[picked.key], after = lw.days.filter(function (x) { return x.d > ldw; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+  if (after.length) {
+    var NOPAY = /no call|call out|sick|vacation|fmla|appointment/i;
+    var miscoded = after.filter(function (x) { return NOPAY.test(x.why); }), real = after.filter(function (x) { return !NOPAY.test(x.why); });
+    var sum = function (a) { return '$' + a.reduce(function (s, x) { return s + x.pay; }, 0).toFixed(2); };
+    if (miscoded.length) add('err', 'Timesheet error: ' + miscoded.map(function (x) { return fmtDate(x.d) + ' is coded ' + esc(x.why); }).join(', ') + ', but <b>Worked?</b> is still checked, so it\'s paying ' + sum(miscoded) + '. Uncheck Worked? on those days before payroll goes in.');
+    if (real.length) add('err', 'The timesheet shows pay <b>after</b> this last day worked: ' + real.map(function (x) { return fmtDate(x.d) + ' (' + esc(x.why) + ')'; }).join(', ') + ' — ' + sum(real) + '. Either the last day worked is wrong or the timesheet is. Fix one before sending.');
+  } else if (lw.date && lw.date < ldw) add('warn', 'Timesheet shows the last paid day as ' + fmtDate(lw.date) + ', not ' + fmtDate(ldw) + '. Confirm the last day worked.');
+  else if (lw.date === ldw) add('ok', 'Last day worked matches the timesheet (' + fmtDate(ldw) + ').');
+}
+function isAD() { return $('empType').value === 'Contractor - Other'; }
+function adData() {
+  var del = $('adAction').value === 'Delete', eff = fmtDate($('adEff').value);
+  var name = ($('firstName').value.trim() + ' ' + $('lastName').value.trim()).trim();
+  var v = function (id) { return $(id).value.trim(); };
+  return {
+    to: v('adToName'), from: v('adFrom'), date: fmtDate($('adDate').value), terminal: v('adTerminal'),
+    newOrChange: v('adNewOrChange'), name: name, address: v('adAddress'),
+    addEffective: del ? '' : eff, deleteEffective: del ? eff : '',
+    license: v('adLicense'), licenseExp: v('adLicenseExp'), ssn: v('adSsn'), dob: v('adDob'),
+    driverType: v('adDriverType'), unit: v('adUnit'), newVehicle: v('adNewVehicle'), equipment: v('adEquipment'),
+    vin: v('adVin'), unitNo: v('adUnitNo'), unitValue: v('adUnitValue'), truckOrTractor: v('adTruckOrTractor'),
+    plate: v('adPlate'), stateReg: v('adStateReg'), comments: v('adComments')
+  };
+}
+function checks() {
+  var out = [], d = gather();
+  function add(lvl, msg, id) { out.push([lvl, msg, id || '']); }
+  if (isAD()) {
+    var a = adData(), del = $('adAction').value === 'Delete', effIso = $('adEff').value;
+    if (!d.firstName || !d.lastName) add('err', 'First and last name are required.', 'firstName lastName');
+    if (!effIso) add('err', (del ? 'Delete' : 'Add') + ' effective date is required.', 'adEff');
+    if (!a.comments) add('err', 'Comments are required — say why, with the dates.', 'adComments');
+    else if (a.comments.split(/\s+/).length < 4) add('warn', 'Comments are very short. Say why, with the dates.', 'adComments');
+    if (!a.to || !a.from) add('warn', 'To and From should both be filled in.', 'adToName');
+    if (!a.unit) add('warn', 'Driving unit # is blank.', 'adUnit');
+    if (!del) {
+      ['license', 'licenseExp', 'ssn', 'dob'].forEach(function (k) { if (!a[k] || /^n\/?a$/i.test(a[k])) add('err', 'An Add needs ' + { license: 'license #', licenseExp: 'license expiration', ssn: 'Social Security #', dob: 'DOB' }[k] + '.', { license: 'adLicense', licenseExp: 'adLicenseExp', ssn: 'adSsn', dob: 'adDob' }[k]); });
+      add('info', 'For an Add, attach a copy of the driver\'s license, MVR and COC with the form.');
+    } else {
+      if (effIso && effIso <= isoToday() && daysBetween(effIso, isoToday()) > 3) add('warn', 'Delete effective was ' + daysBetween(effIso, isoToday()) + ' days ago. Send this the day he\'s done.', 'adEff');
+      paidAfter(effIso, add);
+      if (picked && picked.status === 'Active') add('info', 'Still <b>Active</b> on the employee sheet. Archive him once this is sent.');
+    }
+    add('info', 'No PCF for contractors — this form and email are all that\'s needed.');
+    return out;
+  }
+  if (isPS()) {
+    var ldw0 = $('lastDayWorked').value;
+    if (!d.firstName || !d.lastName) add('err', 'First and last name are required.', 'firstName lastName');
+    if (!ldw0) add('err', 'Last day worked is required.', 'lastDayWorked');
+    if (!$('summary').value.trim()) add('err', 'Say briefly why — quit, didn\'t return, assignment ended, etc.', 'summary');
+    if (ldw0 && ldw0 <= isoToday() && daysBetween(ldw0, isoToday()) > 3) add('warn', 'Last day worked was ' + daysBetween(ldw0, isoToday()) + ' days ago. Send this the day he leaves.', 'lastDayWorked');
+    paidAfter(ldw0, add);
+    if (picked && picked.status === 'Active') add('info', 'Still <b>Active</b> on the employee sheet. Archive him once this is sent.');
+    add('info', 'No PCF for People Source drivers — this email is all that\'s needed.');
+    return out;
+  }
+  var mk = $('market').value, m = S.markets[mk] || {};
+  if ($('empType').value !== 'Employee') add('err', 'This person is a <b>' + esc($('empType').value) + '</b>. Contractors don\'t get a PCF — send the add/delete form instead.', 'empType');
+  if (!d.firstName || !d.lastName) add('err', 'First and last name are required.', 'firstName lastName');
+  if (!d.employeeNumber || /n\/?a/i.test(d.employeeNumber)) add('err', 'Employee # is missing. Payroll can\'t process it without one — get it from the employee sheet or ADP.', 'employeeNumber');
+  else if (!/^\d{5,7}$/.test(d.employeeNumber)) add('warn', 'Employee # "' + esc(d.employeeNumber) + '" doesn\'t look like a normal employee number.', 'employeeNumber');
+  if (!$('effectiveDate').value) add('err', 'Effective date is required.', 'effectiveDate');
+  if (d.current.accountCode) add('warn', 'Account Code is filled in. It\'s for Corporate Office only — leave it blank for field drivers.', 'cur_accountCode');
+  if (!d.current.department) add('err', 'Department is blank.', 'cur_department');
+  else if (/^\d{4}[A-Za-z]/.test(d.current.department) || /Dpot/i.test(d.current.department)) add('err', 'Department "' + esc(d.current.department) + '" looks mistyped. Use the format "7640 - OTHER-Dallas TX".', 'cur_department');
+  if (mk === '640' && /77011/.test(d.current.department)) add('err', 'Department uses ZIP 77011 — that\'s the Houston ZIP. Confirm the Dallas department code with payroll.', 'cur_department');
+  if (m && !m.verified && d.current.department === m.department) add('warn', 'The ' + mk + ' department code hasn\'t been confirmed with payroll yet. Confirm it once, then tick Verified in Settings.', 'cur_department');
+  if (!d.current.supervisor) add('err', 'Supervisor is blank. Use the driver\'s direct manager, with their employee #.', 'cur_supervisor');
+  else {
+    if (/person name/i.test(d.current.supervisor)) add('err', 'Supervisor is Person Name. Use the driver\'s direct manager, not the director.', 'cur_supervisor');
+    if (!/\d{4,}/.test(d.current.supervisor)) add('warn', 'Supervisor has no employee # — the form asks for name <b>and</b> employee #. Add it once in Settings.', 'cur_supervisor');
+  }
+  // values that look like they landed one row off
+  if (/^(full|part)[\s-]*time$/i.test(d.current.supervisor) || /^(hourly|salary)$/i.test(d.current.status) || /^(full|part)[\s-]*time$/i.test(d.current.payType) || /mathews|finch|bell|turner|spencer/i.test(d.current.department))
+    add('err', 'Section 2 values are in the wrong rows (status showing in Supervisor, pay type in Status, etc.). Check each row against its label.', 'cur_supervisor');
+  if (!d.current.location) add('err', 'Section 2: Location is blank.', 'cur_location');
+  if (!d.current.status) add('err', 'Section 2: Status is blank.', 'cur_status');
+  if (!d.current.payType) add('err', 'Section 2: Pay type is blank.', 'cur_payType');
+  if (!d.current.jobCode) add('err', 'Section 2: Job code / title is blank.', 'cur_jobCode');
+  var pr = d.payReason;
+  if (!pr) add('err', 'Section 3: Reason for change is required.', 'payReason');
+  else if (tx === 'termination' && pr !== 'Termination') add('err', 'Section 3: this is a termination, so Reason for change must be Termination.', 'payReason');
+  else if (tx === 'newhire' && pr !== 'New Hire' && pr !== 'Rehire') add('err', 'Section 3: this is a new hire / rehire, so Reason for change must be New Hire or Rehire.', 'payReason');
+  else if (tx === 'change' && /^(Termination|New Hire|Rehire)$/.test(pr)) add('err', 'Section 3: this is a current employee change, so Reason for change can\'t be ' + pr + '. Pick Promotion, Transfer, Merit, Demotion or Other.', 'payReason');
+  if (pr === 'Other' && !d.payReasonOther) add('err', 'Section 3: Reason is Other. Fill in If other.', 'payReasonOther');
+  else if (d.current.jobCode.length < 20 && /CAFlatbed|HD-EL/i.test(d.current.jobCode)) add('warn', 'Job title is abbreviated. Write it out: "Driver, Class A Flatbed Home Delivery-Estes Logistics".', 'cur_jobCode');
+
+  if (tx === 'termination') {
+    var r = reason(), s = $('summary').value.trim(), ldw = $('lastDayWorked').value, eff = $('effectiveDate').value;
+    if (!ldw) add('err', 'Last day worked is required.', 'lastDayWorked');
+    if (!r) add('err', 'Check one termination reason.', 'reasons');
+    if (!$('rehire').value) add('err', 'Pick Eligible for Rehire Yes or No.', 'rehire');
+    if (!s) add('err', 'Section 5: write what happened — the facts and dates. Payroll asks for this on every term.', 'summary');
+    else if (s.split(/\s+/).length < 5) add('warn', 'Section 5: "What happened" is very short. Give the facts and the dates.', 'summary');
+    if (/^Other/.test(r) && s.split(/\s+/).length < 8) add('warn', 'Section 5: "Other" is checked. Explain the reason fully in What happened.', 'summary');
+    if (ldw && eff && ldw !== eff) add('warn', 'Effective date (' + fmtDate(eff) + ') doesn\'t match last day worked (' + fmtDate(ldw) + '). Payroll sent Zuniga\'s back for this — they want them to match.', 'effectiveDate');
+    if (r === 'Quit/Walk Off' && /(never|did not|didn't|didnt|not)\s+(return|report|come back|show)|no call|ncns/i.test(s))
+      add('warn', 'Comments say the driver stopped showing up, but the reason is Quit/Walk Off. If he never called and just didn\'t come back, the reason is <b>No Call/No Show</b>.', 'summary');
+    if (PCF_REASONS[r] && PCF_REASONS[r][1] === 'Discharge' && /\b(quit|resign|walked off|turned in (his|her) badge)\b/i.test(s))
+      add('warn', 'Comments say the driver quit, but the reason is a discharge. Use a Resignation reason (Quit/Walk Off).', 'summary');
+    if (/(did not|didn't|not)\s+(return|report)/i.test(s) && r === 'No Call/No Show' && !/\d+\/\d+/.test(s)) add('warn', 'List the no call / no show dates in the comments.', 'summary');
+    if (ldw) {
+      var today = isoToday(), late = daysBetween(ldw, today);
+      if (ldw > today) add('warn', 'Last day worked is in the future.', 'lastDayWorked');
+      else if (late > 3) add('warn', 'Last day worked was ' + late + ' days ago. PCFs are supposed to go in the day of termination.', 'lastDayWorked');
+      paidAfter(ldw, add);
+    }
+  }
+  if (picked && picked.status === 'Active' && tx === 'termination') add('info', 'Still <b>Active</b> on the employee sheet. Archive him once the PCF is in.');
+  add('info', 'Signature is left blank. Sign it yourself in Acrobat after you download it — don\'t copy someone else\'s signed form.');
+  return out;
+}
+
+/* ---------- email ---------- */
+function mail() {
+  var d = gather(), mk = $('market').value, name = (d.firstName + ' ' + d.lastName).trim();
+  var subj, body;
+  if (isAD()) {
+    var ad = adData(), del = $('adAction').value === 'Delete', co = $('adCompany').value.trim();
+    subj = mk + ' - Add/Delete - ' + (del ? 'Delete' : 'Add') + ' - ' + name;
+    body = 'Attached is the Add/Delete form ' + (del ? 'removing ' : 'adding ') + name + '.\n\nName: ' + name +
+      '\nType: Contractor' + (co ? ' (' + co + ')' : '') + '\nMarket: ' + mk +
+      '\n' + (del ? 'Delete' : 'Add') + ' effective: ' + (ad.deleteEffective || ad.addEffective) +
+      (ad.unit ? '\nDriving unit #: ' + ad.unit : '') + '\nReason: ' + ad.comments;
+    return { subj: subj, body: body };
+  }
+  if (isPS()) {
+    var s = $('summary').value.trim();
+    subj = mk + ' - People Source - ' + name + ' - No Longer With Us';
+    body = name + ' (People Source) is no longer with the company.\n\nName: ' + name + '\nMarket: ' + mk +
+      '\nLast day worked: ' + fmtDate($('lastDayWorked').value) +
+      ($('rehire').value ? '\nEligible for rehire: ' + $('rehire').value : '') +
+      (s ? '\nReason: ' + s : '') + '\n\nPlease remove him from Salesforce and his logins.';
+    return { subj: subj, body: body };
+  }
+  if (tx === 'termination') {
+    subj = mk + ' - Termination - ' + name;
+    body = 'Name: ' + name + '\nType: ' + $('empType').value + '\nMarket: ' + mk +
+      '\nEmployee #: ' + d.employeeNumber +
+      '\nLast Day worked: ' + d.lastDayWorked + '\nTerminated: ' + d.effectiveDate +
+      '\nTerminated due to: ' + d.reason + '\nEligible for Rehire: ' + $('rehire').value +
+      '\n\nSummary: ' + $('summary').value.trim();
+  } else {
+    subj = mk + ' - PCF - ' + (tx === 'newhire' ? 'New Hire' : 'Change') + ' - ' + name;
+    body = 'Name: ' + name + '\nType: ' + $('empType').value + '\nMarket: ' + mk + '\nEmployee #: ' + d.employeeNumber +
+      '\nEffective: ' + d.effectiveDate + '\nReason: ' + (d.payReason || '') + (d.payReasonOther ? ' - ' + d.payReasonOther : '');
+    S2.forEach(function (r) { if (d.next[r[0]] && d.next[r[0]] !== d.current[r[0]]) body += '\n' + r[1] + ': ' + (d.current[r[0]] || '—') + ' → ' + d.next[r[0]]; });
+    if (d.newHourly) body += '\nHourly rate: ' + (d.curHourly || '—') + ' → ' + d.newHourly;
+    if (d.additionalComments) body += '\n\nComments: ' + d.additionalComments;
+  }
+  return { subj: subj, body: body };
+}
+function fileName() {
+  if (isAD()) return ([$('market').value, 'Add-Delete', $('adAction').value.toUpperCase(), ($('firstName').value.trim() + ' ' + $('lastName').value.trim()).trim()].join(' - ').replace(/[\\/:*?"<>|]/g, '')) + '.pdf';
+  var d = gather(), label = { termination: 'TERMINATION', change: 'CHANGE', newhire: 'NEW HIRE' }[tx];
+  return [$('market').value, 'PCF', label, (d.firstName + ' ' + d.lastName).trim(), d.employeeNumber].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]/g, '') + '.pdf';
+}
+
+/* ---------- render ---------- */
+var mode = null;
+function applyMode() {
+  if (xApplyMode()) return;
+  var ps = isPS(), ad = isAD(), m = ps ? 'ps' : (ad ? 'ad' : 'pcf');
+  document.body.classList.toggle('ps', ps);
+  document.body.classList.toggle('ad', ad);
+  $('btnBuild').textContent = ad ? 'Download Add/Delete' : 'Download PCF';
+  $('adEffLabel').textContent = ($('adAction').value === 'Delete' ? 'Delete' : 'Add') + ' effective *';
+  if (ps && tx !== 'termination') { document.querySelector('#txSeg [data-v=termination]').click(); }
+  $('sec5Title').textContent = ps ? 'Separation' : 'Section 5 — Termination';
+  if (m !== mode) {
+    $('mailTo').value = ps ? S.psTo : (ad ? S.adTo : S.mailTo); $('mailCc').value = ps ? S.psCc : (ad ? S.adCc : S.mailCc);
+    $('mailTitle').textContent = ps ? 'Email — no longer with us' : (ad ? 'Email — Add/Delete' : 'Email to send with it');
+    mode = m;
+  }
+}
+function update() {
+  applyMode();
+  var cs = xform === 'pcf' ? checks() : xChecks(), errs = cs.filter(function (c) { return c[0] === 'err'; }).length;
+  if (!errs && cs.filter(function (c) { return c[0] === 'warn'; }).length === 0) cs.unshift(['ok', 'Everything required is filled in.']);
+  $('checks').innerHTML = cs.map(function (c) { return '<div class="' + c[0] + '"' + (c[2] ? ' data-f="' + c[2] + '" title="Click to go to this box"' : '') + '>' + c[1] + '</div>'; }).join('');
+  if (typeof xMarkBoxes === 'function') xMarkBoxes(cs);
+  $('btnBuild').disabled = errs > 0;
+  $('buildNote').textContent = errs ? errs + ' item' + (errs > 1 ? 's' : '') + ' to fix' : (xform === 'pcf' ? fileName() : xFileNames().join('  |  '));
+  var m = xform === 'pcf' ? mail() : xMail(); $('mailSubject').value = m.subj; $('mailBody').textContent = m.body;
+  $('commentPreview').textContent = tx === 'termination' && terminationComments() ? 'On the form: "' + terminationComments() + '"' : '';
+}
+document.addEventListener('input', function (e) { if (e.target.id !== 'empSearch' && !e.target.closest('dialog')) update(); });
+document.addEventListener('change', function (e) { if (!e.target.closest('dialog') && true) update(); });
+var effManual = false;
+function syncEff() { if (tx === 'termination' && !effManual) $('effectiveDate').value = $('lastDayWorked').value; update(); }
+$('lastDayWorked').addEventListener('input', syncEff);
+$('lastDayWorked').addEventListener('change', syncEff);
+$('effectiveDate').addEventListener('input', function () { effManual = !!this.value && this.value !== $('lastDayWorked').value; });
+
+/* ---------- build PDF ---------- */
+$('btnBuild').onclick = async function () {
+  if (xform !== 'pcf') return xBuild(this);
+  var btn = this; btn.disabled = true; btn.textContent = 'Building…';
+  try {
+    var out;
+    if (isAD()) {
+      out = await fillAddDelete(PDFLib, await tpl('AD'), adData());
+      
+    } else {
+      var bytes = await tpl('BLANK');
+      out = await fillPcf(PDFLib, bytes, gather());
+    }
+    saveBlob(out, fileName(), isAD() ? 'ad' : 'pcf');
+    var j = $('cur_jobCode').value.trim();
+    
+  } catch (err) { alert('Could not build the PDF: ' + err.message); }
+  update();
+};
+$('btnCopy').onclick = function () {
+  var t = $('mailBody').textContent, b = this;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy body'; }, 1200); })
+    .catch(function () { var ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); });
+};
+$('btnMail').onclick = function () {
+  var m = xform === 'pcf' ? mail() : xMail(), to = $('mailTo').value.replace(/\s/g, '').replace(/;/g, ','), cc = $('mailCc').value.replace(/\s/g, '').replace(/;/g, ',');
+  toHub({ t: 'mailto', url: 'mailto:' + to + '?cc=' + encodeURIComponent(cc) + '&subject=' + encodeURIComponent($('mailSubject').value) + '&body=' + encodeURIComponent(m.body) });
+};
+
+/* ---------- settings dialog ---------- */
+function openSettings() {
+  $('tMarkets').querySelector('tbody').innerHTML = Object.keys(S.markets).map(function (k) {
+    var m = S.markets[k];
+    return '<tr data-k="' + k + '"><td>' + k + ' ' + esc(m.name) + '</td><td><input value="' + esc(m.terminal) + '" data-f="terminal"></td><td><input value="' + esc(m.department) + '" data-f="department"></td><td><input type="checkbox" data-f="verified"' + (m.verified ? ' checked' : '') + ' style="width:auto"></td></tr>';
+  }).join('');
+  drawSups();
+  $('setJobs').value = S.jobs.join('\n'); $('setTo').value = S.mailTo; $('setCc').value = S.mailCc; $('setPsTo').value = S.psTo; $('setPsCc').value = S.psCc; $('setDiscTo').value = S.discTo; $('setDiscCc').value = S.discCc; $('setAccTo').value = S.accTo; $('setAccCc').value = S.accCc; $('setAuthTo').value = S.authTo; $('setAuthCc').value = S.authCc; $('setInjTo').value = S.injTo; $('setInjCc').value = S.injCc; $('setAdTo').value = S.adTo; $('setAdCc').value = S.adCc;
+  $('dlg').showModal();
+}
+function drawSups() {
+  $('tSups').querySelector('tbody').innerHTML = S.supervisors.map(function (s, i) {
+    return '<tr data-i="' + i + '"><td><input value="' + esc(s.name) + '" data-f="name"></td><td><input value="' + esc(s.ee) + '" data-f="ee"></td><td><input value="' + esc(s.market) + '" data-f="market" style="width:60px"></td><td><button data-del="' + i + '">✕</button></td></tr>';
+  }).join('');
+  $('tSups').querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { readSups(); S.supervisors.splice(+b.dataset.del, 1); drawSups(); }; });
+}
+function readSups() {
+  S.supervisors = Array.prototype.map.call($('tSups').querySelectorAll('tbody tr'), function (tr) {
+    return { name: tr.querySelector('[data-f=name]').value.trim(), ee: tr.querySelector('[data-f=ee]').value.trim(), market: tr.querySelector('[data-f=market]').value.trim() };
+  }).filter(function (s) { return s.name; });
+}
+$('btnSettings').onclick = openSettings;
+$('addSup').onclick = function () { readSups(); S.supervisors.push({ name: '', ee: '', market: $('market').value }); drawSups(); };
+$('dlgCancel').onclick = function () { if (HUB.saved) { var keep = {}; MINE.forEach(function (k) { keep[k] = S[k]; }); S = JSON.parse(JSON.stringify(HUB.saved)); MINE.forEach(function (k) { S[k] = keep[k]; }); } $('dlg').close(); };
+$('dlgSave').onclick = function () {
+  $('tMarkets').querySelectorAll('tbody tr').forEach(function (tr) {
+    var m = S.markets[tr.dataset.k];
+    m.terminal = tr.querySelector('[data-f=terminal]').value.trim();
+    m.department = tr.querySelector('[data-f=department]').value.trim();
+    m.verified = tr.querySelector('[data-f=verified]').checked;
+  });
+  readSups();
+  S.jobs = $('setJobs').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+  S.mailTo = $('setTo').value.trim(); S.mailCc = $('setCc').value.trim(); S.psTo = $('setPsTo').value.trim(); S.psCc = $('setPsCc').value.trim(); S.discTo = $('setDiscTo').value.trim(); S.discCc = $('setDiscCc').value.trim(); S.accTo = $('setAccTo').value.trim(); S.accCc = $('setAccCc').value.trim(); S.authTo = $('setAuthTo').value.trim(); S.authCc = $('setAuthCc').value.trim(); S.injTo = $('setInjTo').value.trim(); S.injCc = $('setInjCc').value.trim(); S.adTo = $('setAdTo').value.trim(); S.adCc = $('setAdCc').value.trim();
+  toHub({ t: 'settings', s: sharedSettings() }); HUB.saved = sharedSettings(); refreshLists(); mode = null;
+  $('dlg').close(); update();
+};
+
+/* ================= discipline & incident forms ================= */
+var xform = 'pcf';
+var XCARDS = { injury: ['injury'], verbal: ['verbal'], written: ['written'], accident: ['accident'], mif: ['mif'], auth: ['auth'], pkgAccident: ['accident', 'mif', 'auth'] };
+var XMAIL = { injury: 'inj', verbal: 'disc', written: 'disc', accident: 'acc', mif: 'acc', pkgAccident: 'acc', auth: 'auth' };
+var XLABEL = { injury: 'First Report of Injury', verbal: 'Verbal Counseling', written: 'Written Warning', accident: 'Vehicle Accident Report', mif: 'MIF', auth: 'Concentra Authorization', pkgAccident: 'Accident packet' };
+var XHINT = {
+  pcf: 'Termination, pay or status change, new hire / rehire. People Source drivers switch to the "no longer with us" email automatically.',
+  ad: 'Big E form to add a contractor driver to the Big E contract or delete one from it. No PCF for contractors.',
+  verbal: 'Estes T-170. Not for People Source drivers: they are counseled through People Source.',
+  written: 'Estes T-175. Not for People Source drivers: they are counseled through People Source.',
+  pkgAccident: 'All three in one pass. Driver, dates and the other party carry across, and you get three PDFs.',
+  accident: 'Universal Logistics of Virginia vehicle accident report. Due to Safety within 24 hours.',
+  mif: 'Investigation to your standard: evidence, cause, what he should have done, preventability, corrective training, follow-up.',
+  auth: 'Concentra employer authorization, Universal or Big E template. SSN and EID both print in the SSN/EID box.',
+  injury: 'Workers\' comp first report for any work-related injury. Goes to Safety the same day.'
+};
+function fmtPhone(p) { var d = String(p || '').replace(/\D/g, ''); if (d.length === 11 && d[0] === '1') d = d.slice(1); return d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : String(p || ''); }
+function xv(id) { var e = $(id); return e ? String(e.value || '').trim() : ''; }
+function xName() { return ($('firstName').value.trim() + ' ' + $('lastName').value.trim()).trim(); }
+function xIsPkg() { return xform === 'pkgAccident'; }
+function xHas(card) { return (XCARDS[xform] || []).indexOf(card) > -1; }
+
+/* ---------- accident report layout: [type, key, label, extra] ---------- */
+// types: h = heading, t = text, w = wide text, a = big text box, yn = Y/N text, yb = Yes/No check boxes [yes, no],
+//        pick = one of several check boxes, d = date, tm = time
+var ACC_UI = [
+  ['h', 'When and where'],
+  ['d', 'date', 'Date of accident *'], ['tm', 'time', 'Time *'],
+  ['t', 'Text5', 'Domicile location #'], ['t', 'Text6', 'Driver contact #'],
+  ['t', 'Text7', 'Origin'], ['t', 'Text8', 'Destination'],
+  ['w', 'Text9', 'Location of accident: address, city, state *'],
+  ['h', 'Our equipment'],
+  ['t', 'Text10', 'Tractor / truck #'], ['yn', 'Text11', 'Damaged?'], ['w', 'Text12', 'Damage to tractor / truck'],
+  ['t', 'Text13', 'Trailer #'], ['yn', 'Text14', 'Damaged?'], ['w', 'Text15', 'Damage to trailer'],
+  ['t', 'Text16', 'Moffett #'], ['yn', 'Text17', 'Damaged?'], ['w', 'Text18', 'Damage to Moffett'],
+  ['h', 'Towing, cargo, spills'],
+  ['yn', 'Text19', 'Wrecker called?'], ['t', 'Text20', 'Wrecker company / phone'], ['t', 'Text21', 'Towed to / phone #'],
+  ['t', 'Text22', 'Owner of unit if not Universal'], ['t', 'Text23', 'Cargo weight / manifest #'], ['t', 'Text24', 'Freight damaged'],
+  ['yn', 'Text25', 'Fuel spill / hazmat?'], ['yn', 'Text26', 'Clean-up called?'], ['t', 'Text27', 'Clean-up company / phone'],
+  ['h', 'Other vehicle / property'],
+  ['t', 'Text28', "Owner's name"], ['t', 'Text30', 'Phone #'], ['w', 'Text29', 'Address'],
+  ['t', 'Text31', 'Vehicle year'], ['t', 'Text32', 'Make / model'], ['t', 'Text33', 'License plate'], ['yn', 'Text34', 'Towed?'],
+  ['w', 'Text35', 'Description of damage'],
+  ['t', 'Text36', 'Insurance company'], ['t', 'Text37', 'Policy #'], ['yn', 'Text38', 'Citation issued?'],
+  ['h', 'Other vehicle: operator'],
+  ['t', 'Text39', 'Name'], ['w', 'Text40', 'Address'],
+  ['pick', 'p1sex', 'Sex', [['M', 'CheckBox3'], ['F', 'CheckBox4']]], ['t', 'Text41', 'Age'], ['yn', 'Text42', 'Injured?'],
+  ['yb', 'p1hosp', 'Taken to hospital?', ['CheckBox5', 'CheckBox6']], ['t', 'Text43', 'Hospital name'], ['t', 'Text44', 'Injury type'],
+  ['h', 'Other vehicle: passenger'],
+  ['t', 'Text45', 'Name'], ['w', 'Text46', 'Address'],
+  ['pick', 'p2sex', 'Sex', [['M', 'CheckBox7'], ['F', 'CheckBox8']]], ['t', 'Text47', 'Age'], ['yn', 'Text48', 'Injured?'],
+  ['yb', 'p2hosp', 'Taken to hospital?', ['CheckBox9', 'CheckBox10']], ['t', 'Text49', 'Hospital name'], ['t', 'Text50', 'Injury type'],
+  ['h', 'Conditions and safety'],
+  ['yb', 'fatal', 'Fatalities? *', ['CheckBox11', 'CheckBox12']], ['t', 'Text51', 'Safety Dept notified (who / when)'], ['t', 'Text72', 'Unit mileage'],
+  ['t', 'Text53', 'Weather conditions'], ['t', 'Text54', 'Road conditions'],
+  ['pick', 'district', 'Type of district', [['Residential', 'CheckBox13'], ['Rural', 'CheckBox14'], ['Business', 'CheckBox15']]],
+  ['pick', 'highway', 'Type of highway', [['Divided', 'CheckBox16'], ['Undivided', 'CheckBox17']]], ['t', 'Text55', '# of lanes'],
+  ['h', 'Witnesses'],
+  ['t', 'Text56', 'Witness name'], ['t', 'Text57', 'Address / phone #'], ['t', 'Text58', 'Witness name'], ['t', 'Text59', 'Address / phone #'],
+  ['h', 'Police, hours, testing'],
+  ['yb', 'police', 'Reported to police? *', ['CheckBox18', 'CheckBox19']], ['t', 'Text60', 'Police dept name'], ['t', 'Text61', 'Report #'], ['d', 'Text62', 'Date reported'],
+  ['yb', 'cited', 'Citation issued to our driver?', ['CheckBox20', 'CheckBox21']], ['t', 'Text63', 'Cited for'],
+  ['t', 'Text64', 'Hours actually driven for trip'], ['t', 'Text65', 'Consecutive days worked'],
+  ['yb', 'test', 'Alcohol / drug test done? *', ['CheckBox22', 'CheckBox23']],
+  ['pick', 'testWhy', 'Test reason', [['(1) Fatality', 'CheckBox24'], ['(2) Driver cited + injuries', 'CheckBox25']]],
+  ['w', 'Text66', 'If yes: date of test and testing facility'],
+  ['h', 'What happened'],
+  ['a', 'Text67', "Driver's description of the accident *"],
+  ['a', 'Text68', 'How the accident occurred, step by step (the form asks for a drawing; describe it here or sketch on the printout)'],
+  ['yb', 'photos', 'Photos taken / accident kit used?', ['CheckBox26', 'CheckBox27']],
+  ['a', 'Text70', 'Manager comments and damage to unit (check the unit before you submit)']
+];
+function accHtml() {
+  var h = '', open = false;
+  ACC_UI.forEach(function (r) {
+    var t = r[0], id = 'acc_' + r[1];
+    if (t === 'h') { if (open) h += '</div>'; h += '<div class="sub">' + esc(r[1]) + '</div><div class="grid">'; open = true; return; }
+    var cls = (t === 'w' || t === 'a') ? ' class="wide"' : '', lab = '<label>' + esc(r[2]) + '</label>', el;
+    if (t === 't' || t === 'w') el = '<input id="' + id + '">';
+    else if (t === 'a') el = '<textarea id="' + id + '"></textarea>';
+    else if (t === 'd') el = '<input type="date" id="' + id + '">';
+    else if (t === 'tm') el = '<input type="time" id="' + id + '">';
+    else if (t === 'yn') el = '<select id="' + id + '"><option value=""></option><option>Y</option><option>N</option></select>';
+    else if (t === 'yb') el = '<select id="' + id + '"><option value=""></option><option>Yes</option><option>No</option></select>';
+    else if (t === 'pick') el = '<select id="' + id + '"><option value=""></option>' + r[3].map(function (o) { return '<option>' + esc(o[0]) + '</option>'; }).join('') + '</select>';
+    h += '<div' + cls + '>' + lab + el + '</div>';
+  });
+  return h + (open ? '</div>' : '');
+}
+
+/* ---------- First Report of Injury layout: [type, key, label, quick answer] ---------- */
+var INJ_UI = [
+  ['h', 'Employee information'],
+  ['t', 'job', 'Job description *'], ['t', 'phone', 'Phone number *'], ['t', 'email', 'Email *'], ['t', 'dob', 'Date of birth *'],
+  ['w', 'address', 'Home address *'],
+  ['h', 'Incident details'],
+  ['d', 'incDate', 'Incident date *'], ['tm', 'incTime', 'Incident time *'], ['d', 'notDate', 'Date we were told *'], ['tm', 'notTime', 'Time we were told *'],
+  ['a', 'description', 'What happened, in detail *', '', 'What he was doing, what went wrong, what part of the body, and what he said right after.'],
+  ['w', 'location', 'Where it happened *', '', 'Address, store #, or customer address.'],
+  ['a', 'questionable', 'Is anything questionable about it? *', 'Not Questionable', 'Late report, no witness, story changed, prior injury, etc. If not, use "Not Questionable".'],
+  ['w', 'firstDayOff', 'First day off because of the injury *', 'No Lost Time'],
+  ['h', 'Treatment'],
+  ['w', 'firstAid', 'First aid given *', 'None'], ['w', 'offsite', 'Where he was treated off site *', 'No Off-Site Treatment'],
+  ['h', 'Investigation'],
+  ['a', 'witnesses', 'Witnesses: names and phone numbers *', 'None'],
+  ['a', 'safePractice', 'Safe work practice that was broken *', 'None'],
+  ['a', 'conditions', 'Conditions that helped cause it *', 'None', 'Weather, ground, equipment, customer site, rushing, etc.'],
+  ['a', 'thirdParty', 'Could someone else be liable? *', 'None', 'Customer\'s property, another driver, a defective product.'],
+  ['h', 'Mitigation: what management will change so it doesn\'t happen again'],
+  ['a', 'mPolicy', 'Changes to policy / practice *', 'None'], ['a', 'mTraining', 'Changes to training *', 'None'],
+  ['a', 'mSupervision', 'Changes to supervision *', 'None'], ['a', 'mEquipment', 'Changes to equipment / resources *', 'None'],
+  ['a', 'mOther', 'Other changes / improvements *', 'None']
+];
+function injHtml() {
+  var h = '', open = false;
+  INJ_UI.forEach(function (r) {
+    var t = r[0], id = 'inj_' + r[1];
+    if (t === 'h') { if (open) h += '</div>'; h += '<div class="sub">' + esc(r[1]) + '</div><div class="grid">'; open = true; return; }
+    var quick = r[3] ? ' <button type="button" class="quick" data-quick="' + id + '" data-text="' + esc(r[3]) + '">' + esc(r[3]) + '</button>' : '';
+    var lab = '<label>' + esc(r[2]) + quick + '</label>' + (r[4] ? '<div class="ask">' + esc(r[4]) + '</div>' : ''), el;
+    if (t === 'a') el = '<textarea id="' + id + '" style="min-height:52px"></textarea>';
+    else if (t === 'd') el = '<input type="date" id="' + id + '">';
+    else if (t === 'tm') el = '<input type="time" id="' + id + '">';
+    else el = '<input id="' + id + '">';
+    h += '<div' + ((t === 'a' || t === 'w') ? ' class="wide"' : '') + '>' + lab + el + '</div>';
+  });
+  return h + (open ? '</div>' : '');
+}
+function fmtTime(v) { if (!v) return ''; var hh = +v.split(':')[0]; return ((hh % 12) || 12) + ':' + v.split(':')[1] + (hh < 12 ? ' AM' : ' PM'); }
+function injData() {
+  var o = { market: $('market').value, name: xName(), eid: xv('employeeNumber') };
+  INJ_UI.forEach(function (r) { if (r[0] !== 'h') o[r[1]] = xv('inj_' + r[1]); });
+  o.incDate = fmtDate(o.incDate); o.notDate = fmtDate(o.notDate); o.incTime = fmtTime(o.incTime); o.notTime = fmtTime(o.notTime);
+  o.phone = o.phone ? fmtPhone(o.phone) : '';
+  return o;
+}
+
+/* ---------- gather ---------- */
+function accData() {
+  var text = {}, checks = {}, name = xName();
+  ACC_UI.forEach(function (r) {
+    var t = r[0], v = xv('acc_' + r[1]);
+    if (t === 'h' || !v) return;
+    if (/^Text\d+$/.test(r[1])) text[r[1]] = t === 'd' ? fmtDate(v) : v;
+    else if (t === 'yb') checks[r[3][v === 'Yes' ? 0 : 1]] = true;
+    else if (t === 'pick') r[3].forEach(function (o) { if (o[0] === v) checks[o[1]] = true; });
+  });
+  var d = xv('acc_date');
+  if (d) { text.Text1 = fmtDate(d); text.Text2 = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(d + 'T12:00').getDay()]; }
+  var tm = xv('acc_time');
+  if (tm) { var hh = +tm.split(':')[0], mm = tm.split(':')[1]; text.Text3 = ((hh % 12) || 12) + ':' + mm; checks[hh < 12 ? 'CheckBox1' : 'CheckBox2'] = true; }
+  text.Text4 = name;
+  text.Text52 = [name, xv('acc_Text10')].filter(Boolean).join(' / ');
+  text.Text71 = fmtDate(isoToday());
+  return { who: name + (text.Text1 ? '  -  accident ' + text.Text1 : ''), text: text, checks: checks };
+}
+function mifData() {
+  var pk = xIsPkg();
+  return {
+    customer: xv('mifCustomer') || (pk ? xv('acc_Text28') : ''), date: fmtDate(xv('mifDate') || (pk ? xv('acc_date') : '')),
+    addr1: xv('mifAddr1') || (pk ? xv('acc_Text29') : ''), addr2: xv('mifAddr2'), phone: xv('mifPhone') || (pk ? xv('acc_Text30') : ''),
+    driver: xName(), preventable: xv('mifPrev'), chargeback: xv('mifCharge'),
+    what: xv('mifWhat'), evidence: xv('mifEvidence'), history: xv('mifHistory'), cause: xv('mifCause'),
+    shouldHave: xv('mifShould'), training: xv('mifTraining'), followUp: xv('mifFollow'), sigDate: fmtDate(isoToday())
+  };
+}
+function authData() {
+  return {
+    company: xv('aCompany'), name: xName(), cdl: xv('aCdl'), eid: xv('employeeNumber'), ssn: xv('aSsn'), dob: xv('aDob'),
+    urine: xv('aUrine'), agency: xv('aAgency'), breath: xv('aBreath'), reason: xv('aReason'), otherText: xv('aOther'),
+    observed: xv('aObserved'), services: Array.prototype.map.call(document.querySelectorAll('#aServices input:checked'), function (e) { return e.value; }),
+    authBy: xv('aBy'), authPhone: xv('aPhone'), date: fmtDate(xv('aDate'))
+  };
+}
+/* ---------- T-170: several conferences, continue an uploaded form ---------- */
+var vUp = null;      // { bytes, info: readVerbal() result, file }
+var vCount = 1;
+function vFree() { return [1, 2, 3].filter(function (r) { return !(vUp && vUp.info.rows[r]); }); }
+function vEntry(i) { return { row: +xv('vRow_' + i), date: xv('vDate_' + i), detail: xv('vDetail_' + i), corrective: xv('vCorrective_' + i) }; }
+function vEntries() { var a = []; for (var i = 0; i < vCount; i++) a.push(vEntry(i)); return a; }
+function verbalData() {
+  return {
+    name: xName(), eid: xv('employeeNumber'), terminal: xv('xTerminal'), keepHeader: !!vUp,
+    rows: vEntries().map(function (e) { return { row: e.row, date: fmtDate(e.date), detail: e.detail, corrective: e.corrective }; })
+  };
+}
+function vRender() {
+  // keep what's typed while redrawing
+  var keep = []; for (var i = 0; i < 3; i++) keep.push($('vDate_' + i) ? vEntry(i) : null);
+  var free = vFree(), h = '';
+  for (var k = 0; k < vCount; k++) {
+    var e = keep[k] || { row: free[k] || '', date: k === 0 ? isoToday() : '', detail: '', corrective: '' };
+    if (!keep[k] && !e.row) e.row = '';
+    var opts = [1, 2, 3].map(function (r) {
+      var used = vUp && vUp.info.rows[r];
+      return '<option value="' + r + '"' + (+e.row === r ? ' selected' : '') + '>Row ' + r + (used ? ' - already has ' + esc(used.date || 'an entry') + ' (replace)' : ' - empty') + '</option>';
+    }).join('');
+    h += '<div class="sub" style="display:flex;justify-content:space-between;align-items:center">Conference ' + (k + 1) +
+      (k > 0 ? '<button data-vdel="' + k + '" style="font-size:11px;padding:2px 8px">Remove</button>' : '') + '</div>' +
+      '<div class="grid"><div><label>Goes in row *</label><select id="vRow_' + k + '"><option value=""></option>' + opts + '</select></div>' +
+      '<div><label>Date of conference *</label><input type="date" id="vDate_' + k + '" value="' + esc(e.date) + '"></div></div>' +
+      '<div style="margin-top:8px"><label>What happened, and how it affected the work *</label>' +
+      (k === 0 ? '<div class="ask">Plain facts with dates: what the driver did or didn\'t do, and what it cost (late customer, complaint, CSAT, extra miles, a store waiting).</div>' : '') +
+      '<textarea id="vDetail_' + k + '">' + esc(e.detail) + '</textarea></div>' +
+      '<div style="margin-top:8px"><label>What the driver must do from now on *</label>' +
+      (k === 0 ? '<div class="ask">Specific actions you can check, and what happens next time.</div>' : '') +
+      '<textarea id="vCorrective_' + k + '">' + esc(e.corrective) + '</textarea></div>';
+  }
+  $('vEntries').innerHTML = h;
+  $('vAdd').classList.toggle('hidden', vCount >= 3);
+  // what's already on the uploaded form
+  var x = '';
+  if (vUp) {
+    x = '<div class="sub">Already on this form</div>' + [1, 2, 3].map(function (r) {
+      var v = vUp.info.rows[r];
+      return '<div class="hint" style="margin:2px 0"><b>Row ' + r + ':</b> ' + (v ? esc(v.date || '(no date)') + ' - ' + esc((v.detail || '').slice(0, 110)) + ((v.detail || '').length > 110 ? '...' : '') : '<i>empty</i>') + '</div>';
+    }).join('');
+  }
+  $('vExisting').innerHTML = x;
+}
+async function vLoad(file) {
+  try {
+    var bytes = new Uint8Array(await file.arrayBuffer());
+    var info = await readVerbal(PDFLib, bytes);
+    if (!info) { vUp = null; $('vUploadStatus').innerHTML = '<span style="color:var(--red)">' + esc(file.name) + ' isn\'t a fillable T-170.</span> If it\'s a scanned or printed copy, start a new form and put the earlier talks in the description.'; $('vUpload').value = ''; return vRender(); }
+    vUp = { bytes: bytes, info: info, file: file.name };
+    var used = [1, 2, 3].filter(function (r) { return info.rows[r]; });
+    $('vUploadStatus').innerHTML = '<span class="pill">' + esc(file.name) + '</span> ' + (info.name ? 'For <b>' + esc(info.name) + '</b>' + (info.eid ? ' (EID ' + esc(info.eid) + ')' : '') + '. ' : '') +
+      (used.length ? 'Rows used: ' + used.join(', ') + '.' : 'No conferences on it yet.') + (used.length === 3 ? ' <b>All 3 rows are full.</b>' : '');
+    // fill the employee from the form if nothing is picked yet
+    if (!xName() && info.name) { var parts = info.name.split(/\s+/); $('firstName').value = parts[0]; $('lastName').value = parts.slice(1).join(' '); }
+    if (!xv('employeeNumber') && info.eid) $('employeeNumber').value = info.eid;
+    if (info.terminal) $('xTerminal').value = info.terminal;
+    $('vClear').classList.remove('hidden');
+    // point the new entries at the empty rows
+    var free = vFree(); vCount = Math.max(1, Math.min(vCount, free.length || 1));
+    for (var i = 0; i < vCount; i++) if ($('vRow_' + i)) $('vRow_' + i).value = free[i] || '';
+  } catch (err) { vUp = null; $('vUploadStatus').textContent = 'Could not read that PDF: ' + err.message; }
+  vRender(); update();
+}
+function writtenData() {
+  return {
+    name: xName(), eid: xv('employeeNumber'), date: fmtDate(xv('wDate')), terminal: xv('xTerminal'),
+    cats: Array.prototype.map.call(document.querySelectorAll('#wCats input:checked'), function (e) { return e.value; }),
+    misconduct: xv('wMisconduct'), improve: xv('wImprove'), supTitle: xv('wSupTitle'), witnessTitle: xv('wWitTitle')
+  };
+}
+
+/* ---------- mode ---------- */
+function xApplyMode() {
+  var xf = xform !== 'pcf';
+  if (!xf) $('formSel').value = isAD() ? 'ad' : 'pcf';  // picking a contractor from the sheet switches the dropdown too
+  document.body.classList.toggle('xf', xf);
+  document.querySelectorAll('[data-card]').forEach(function (el) { el.classList.toggle('hidden', !xHas(el.dataset.card)); });
+  $('formHint').textContent = XHINT[xform === 'pcf' && isAD() ? 'ad' : xform] || '';
+  if (!xf) return false;
+  document.body.classList.remove('ps'); document.body.classList.remove('ad');
+  $('btnBuild').textContent = xIsPkg() ? 'Download all 3 PDFs' : 'Download ' + XLABEL[xform];
+  $('xAttachHint').textContent = xIsPkg() ? 'Attach all three PDFs before you send. Outlook can\'t attach them automatically.' : 'Attach the PDF before you send. Outlook can\'t attach it automatically.';
+  if (mode !== xform) {
+    var g = XMAIL[xform];
+    $('mailTo').value = S[g + 'To'] || ''; $('mailCc').value = S[g + 'Cc'] || '';
+    $('mailTitle').textContent = 'Email: ' + XLABEL[xform];
+    if (xIsPkg() && !$('aReason').value) $('aReason').value = 'Post-Accident';
+    mode = xform;
+  }
+  return true;
+}
+
+/* ---------- checks ---------- */
+// err = blocks the download, and only fires when a box is empty or a hard rule is broken.
+// warn = worth a look, never blocks. Every message carries the id of its box so a click takes you there.
+var DATE_RX = /\d{1,2}\/\d{1,2}|\d{1,2}-\d{1,2}|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b|\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*day\b|\b(today|yesterday)\b/i;
+function words(s) { return String(s || '').trim().split(/\s+/).filter(Boolean).length; }
+function xChecks() {
+  var out = [], name = xName(), eid = xv('employeeNumber');
+  function add(lvl, msg, id) { out.push([lvl, msg, id || '']); }
+  var tag = function (p) { return xIsPkg() ? '<b>' + p + ':</b> ' : ''; };
+  // required box: error if empty; gentle warning if it's very thin
+  function need(id, p, emptyMsg, minWords, thinMsg) {
+    var v = xv(id);
+    if (!v) { add('err', p + emptyMsg, id); return false; }
+    if (minWords && words(v) < minWords) add('warn', p + thinMsg + ' (only ' + words(v) + ' word' + (words(v) > 1 ? 's' : '') + ').', id);
+    return true;
+  }
+  function pickd(id, p, msg) { if (!xv(id)) { add('err', p + msg, id); return false; } return true; }
+  if (!$('firstName').value.trim()) add('err', 'First name is required. Pick him from the employee sheet or type it in.', 'firstName');
+  if (!$('lastName').value.trim()) add('err', 'Last name is required.', 'lastName');
+  var to = $('mailTo').value.trim();
+
+  if (xform === 'verbal' || xform === 'written') {
+    if (isPS()) { add('err', '<b>People Source driver.</b> Estes doesn\'t counsel or write up temp drivers. Send it to People Source and let them handle it.', 'empType'); return out; }
+    if (!eid) add('warn', 'No employee # (EID). ' + (xform === 'verbal' ? 'It prints in the Social Security box as "EID ####".' : 'The form has an Employee ID box.'), 'employeeNumber');
+    if (!xv('xTerminal')) add('warn', 'Terminal / Dept. is blank.', 'xTerminal');
+  }
+  if (xform === 'verbal') {
+    var seen = {}, ents = vEntries();
+    if (vUp && vFree().length === 0 && ents.every(function (e) { return !e.row || vUp.info.rows[e.row]; }))
+      add('warn', 'All 3 rows on the uploaded T-170 are full. Pick a row to replace, or start a new form.', 'vUpload');
+    var lastOf = function (n) { return String(n || '').toLowerCase().replace(/,.*$/, '').trim().split(/\s+/).pop(); };
+    if (vUp && vUp.info.name && xName() && lastOf(vUp.info.name) !== lastOf(xName()))
+      add('err', 'The uploaded T-170 is for <b>' + esc(vUp.info.name) + '</b>, not ' + esc(xName()) + '. Upload his form or start a new one.', 'vUpload');
+    ents.forEach(function (e, i) {
+      var p = vCount > 1 ? '<b>Conference ' + (i + 1) + ':</b> ' : '';
+      if (pickd('vRow_' + i, p, 'Pick which row it goes in.')) {
+        if (seen[e.row]) add('err', p + 'Row ' + e.row + ' is already used by conference ' + seen[e.row] + '. Pick a different row.', 'vRow_' + i);
+        seen[e.row] = i + 1;
+        if (vUp && vUp.info.rows[e.row]) add('warn', p + 'Row ' + e.row + ' already has the ' + esc(vUp.info.rows[e.row].date || 'earlier') + ' conference. This will replace it.', 'vRow_' + i);
+      }
+      pickd('vDate_' + i, p, 'Date of conference is required.');
+      if (need('vDetail_' + i, p, 'Write what happened and how it affected the work.', 6, 'What happened is very short. Say what he did, when, and what it caused') && !DATE_RX.test(e.detail))
+        add('warn', p + 'Put the date it happened in the description.', 'vDetail_' + i);
+      need('vCorrective_' + i, p, 'Write what the driver must do from now on.', 4, 'What he must do is very short');
+    });
+  }
+  if (xform === 'written') {
+    var w = writtenData();
+    pickd('wDate', '', 'Date is required.');
+    if (!w.cats.length) add('err', 'Check at least one category.', 'wCats');
+    if (need('wMisconduct', '', 'Describe the misconduct and its impact.', 8, 'The misconduct description is short. Say what he did, when, and what it caused') && !DATE_RX.test(w.misconduct))
+      add('warn', 'Put the date(s) in the misconduct description.', 'wMisconduct');
+    need('wImprove', '', 'Write what he must do to improve.', 3, 'What he must do to improve is very short');
+    if (w.cats.indexOf('Other') > -1 && words(w.misconduct) < 12) add('warn', '"Other" is checked. Say plainly in the description which policy he broke.', 'wMisconduct');
+    if (!w.supTitle) add('warn', 'Supervisor title is blank.', 'wSupTitle');
+  }
+  if (xHas('injury')) {
+    if (!eid) add('err', 'Employee # (EID) is required. It goes in "Employee ID or SSN".', 'employeeNumber');
+    INJ_UI.forEach(function (r) { if (r[0] !== 'h' && !xv('inj_' + r[1])) add('err', r[2].replace(' *', '') + ' is blank' + (r[3] ? '. Click "' + r[3] + '" if that\'s the answer.' : '.'), 'inj_' + r[1]); });
+    var iD = xv('inj_incDate'), nD = xv('inj_notDate'), today = isoToday();
+    if (iD && iD > today) add('err', 'Incident date is in the future.', 'inj_incDate');
+    if (iD && nD && nD < iD) add('err', 'We were told before it happened. Check the two dates.', 'inj_notDate');
+    if (iD && nD && nD === iD && xv('inj_notTime') && xv('inj_incTime') && xv('inj_notTime') < xv('inj_incTime')) add('err', 'We were told before the incident time. Check the two times.', 'inj_notTime');
+    if (iD && nD && nD > iD) add('warn', 'He reported it ' + daysBetween(iD, nD) + ' day(s) after it happened. Say why in "Is anything questionable".', 'inj_questionable');
+    if (nD && daysBetween(nD, today) > 1) add('warn', 'We knew about this ' + daysBetween(nD, today) + ' days ago. The workers\' comp claim doesn\'t start until this is sent.', 'inj_notDate');
+    var ph = xv('inj_phone').replace(/\D/g, '');
+    if (ph && ph.length < 10) add('warn', 'Phone number looks short.', 'inj_phone');
+    if (xv('inj_email') && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(xv('inj_email'))) add('warn', 'Email doesn\'t look right.', 'inj_email');
+    if (xv('inj_description') && words(xv('inj_description')) < 15) add('warn', 'Incident description is short (only ' + words(xv('inj_description')) + ' words). The adjuster needs the details.', 'inj_description');
+    var mit = ['mPolicy', 'mTraining', 'mSupervision', 'mEquipment', 'mOther'].map(function (k) { return xv('inj_' + k); });
+    if (mit.every(function (v) { return /^none\.?$/i.test(v); })) add('warn', 'All five Mitigation answers are "None". The form calls this the most important section. Name at least one thing management will change.', 'inj_mTraining');
+  }
+  if (xHas('accident')) {
+    var t = function (k) { return xv('acc_' + k); }, p = tag('Accident report');
+    pickd('acc_date', p, 'Date of accident is required.');
+    pickd('acc_time', p, 'Time is required.');
+    need('acc_Text9', p, 'Location of accident is required.');
+    if (!t('Text10')) add('warn', p + 'Tractor / truck # is blank.', 'acc_Text10');
+    pickd('acc_fatal', p, 'Answer Fatalities yes or no.');
+    pickd('acc_police', p, 'Answer Reported to police yes or no.');
+    if (t('police') === 'Yes' && !t('Text61')) add('warn', p + 'Reported to police, but no report #.', 'acc_Text61');
+    pickd('acc_test', p, 'Answer whether an alcohol / drug test was done.');
+    need('acc_Text67', p, 'Write the driver\'s description of the accident.', 6, 'Driver\'s description is very short');
+    var injured = t('Text42') === 'Y' || t('Text48') === 'Y', cited = t('cited') === 'Yes';
+    if ((t('fatal') === 'Yes' || (cited && injured)) && t('test') !== 'Yes')
+      add('err', p + 'The form requires an alcohol / drug test here: ' + (t('fatal') === 'Yes' ? 'there was a fatality.' : 'our driver was cited and someone was injured.') + ' Send him for a post-accident test, then set "Alcohol / drug test done?" to Yes.', 'acc_test');
+    else if (cited && (t('Text34') === 'Y' || t('Text19') === 'Y') && t('test') !== 'Yes')
+      add('warn', p + 'Our driver was cited and a vehicle was towed. FMCSA requires a post-accident test in that case too. Confirm with Safety.', 'acc_test');
+    if (t('test') === 'Yes' && !t('testWhy') && (t('fatal') === 'Yes' || (cited && injured))) add('warn', p + 'Pick the test reason, (1) or (2).', 'acc_testWhy');
+    if (t('date')) { var late = daysBetween(t('date'), isoToday()); if (late > 1) add('warn', p + 'Accident was ' + late + ' days ago. The report is due to Safety within 24 hours.', 'acc_date'); }
+    if (!/gillespie/i.test($('mailCc').value + ' ' + to)) add('warn', p + 'Beth Gillespie isn\'t on the email. Add her to the Cc (Settings makes it stick).', 'mailCc');
+  }
+  if (xHas('mif')) {
+    var m = mifData(), p2 = tag('MIF'), norm = function (s) { return s.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim(); };
+    if (!m.date) add('err', p2 + 'Date of incident is required.', 'mifDate');
+    if (!m.customer) add('warn', p2 + 'Customer / other party is blank. Put N/A if there wasn\'t one.', 'mifCustomer');
+    need('mifWhat', p2, 'Say briefly what happened.');
+    need('mifEvidence', p2, 'List the evidence you reviewed.', 2, 'Evidence is very short. List everything you looked at: video, photos, POD, statements');
+    if (!m.history) add('warn', p2 + 'Driver history is blank. Pull his Idelic / Safety Suite history: incidents aren\'t judged on their own.', 'mifHistory');
+    if (need('mifCause', p2, 'Cause is required: why it happened.') && m.what && norm(m.cause) === norm(m.what))
+      add('err', p2 + 'Cause is the same as What happened. Say <b>why</b> it happened.', 'mifCause');
+    need('mifShould', p2, 'Say what the driver should have done.');
+    pickd('mifPrev', p2, 'Decide preventable yes or no.');
+    pickd('mifCharge', p2, 'Answer chargeback yes or no.');
+    if (need('mifTraining', p2, 'Corrective training is required.', 3, 'Corrective training is short. Say what is trained, who trains him, and when') && !DATE_RX.test(m.training))
+      add('warn', p2 + 'Put the training date in Corrective training.', 'mifTraining');
+    if (need('mifFollow', p2, 'Follow-up is required.', 2, 'Follow-up is short. Say when you\'ll observe him again and what you\'ll check') && !DATE_RX.test(m.followUp))
+      add('warn', p2 + 'Put the follow-up date(s) in Follow-up.', 'mifFollow');
+    if (m.preventable === 'no' && m.chargeback === 'yes') add('warn', p2 + 'Not preventable, but chargeback is Yes. Confirm that\'s right.', 'mifCharge');
+  }
+  if (xHas('auth')) {
+    var u = authData(), p3 = tag('Authorization');
+    if (!eid) add('err', p3 + 'Employee # (EID) is required. It goes in the SSN/EID box.', 'employeeNumber');
+    var ssnD = u.ssn.replace(/\D/g, '');
+    if (!u.ssn) add('err', p3 + 'SSN is required. Type it in: it prints next to the EID and is never saved.', 'aSsn');
+    else if (ssnD.length !== 9) add('err', p3 + 'SSN must be 9 digits.', 'aSsn');
+    pickd('aReason', p3, 'Pick the reason for the test.');
+    if (u.reason === 'Other' && !u.otherText) add('err', p3 + 'Reason is Other. Say what it is.', 'aOther');
+    if (!u.urine && !u.breath && !u.services.length) add('err', p3 + 'Nothing is authorized. Pick a drug test, an alcohol test, or a service.', 'aUrine');
+    if ((u.urine === 'reg' || u.breath === 'dot') && !u.cdl) add('warn', p3 + 'DOT test with no CDL #. Add it from his license.', 'aCdl');
+    if (!u.dob) add('warn', p3 + 'Date of birth is blank.', 'aDob');
+    need('aBy', p3, 'Authorized by is required.');
+    if (!u.authPhone) add('warn', p3 + 'Authorized-by phone is blank. The clinic calls it with questions.', 'aPhone');
+    if (u.reason === 'Post-Accident') add('info', p3 + 'DOT post-accident: alcohol test within 2 hours (8 at the most), drug test within 32 hours. If either is late, write down why.');
+    if (u.reason === 'Reasonable Cause' && u.urine === 'reg') add('info', p3 + 'Reasonable cause under DOT needs a supervisor trained in reasonable suspicion to document what they saw.');
+  }
+  if (!to) add('warn', 'No To address on the email. Type it in, or set it once in Settings.', 'mailTo');
+  if (xform === 'verbal' || xform === 'written') add('info', 'Signatures are left blank. Sign when you meet with him.');
+  return out;
+}
+
+/* ---------- email ---------- */
+function xMail() {
+  var name = xName(), mk = $('market').value, eid = xv('employeeNumber'), subj, body;
+  var head = 'Name: ' + name + '\nEID: ' + (eid || '-') + '\nMarket: ' + mk;
+  if (xform === 'verbal') {
+    var v = verbalData();
+    subj = mk + ' - Verbal Counseling - ' + name;
+    body = 'Verbal counseling for ' + name + ' is attached' + (vUp ? ', added to his existing T-170' : '') + '.\n\n' + head;
+    if (vUp) [1, 2, 3].forEach(function (r) { var o = vUp.info.rows[r]; if (o && !v.rows.some(function (x) { return x.row === r; })) body += '\nEarlier: ' + (o.date || 'row ' + r) + ' - ' + o.detail; });
+    v.rows.slice().sort(function (a, b) { return a.row - b.row; }).forEach(function (r) { body += '\n\nDate: ' + r.date + '\nWhat happened: ' + r.detail + '\nGoing forward: ' + r.corrective; });
+  } else if (xform === 'written') {
+    var w = writtenData();
+    subj = mk + ' - Written Warning - ' + name;
+    body = 'Written warning for ' + name + ' is attached.\n\n' + head + '\nDate: ' + w.date + '\nFor: ' + w.cats.join(', ') + '\n\nWhat happened: ' + w.misconduct + '\n\nTo improve: ' + w.improve;
+  } else if (xform === 'injury') {
+    var j = injData();
+    subj = mk + ' - First Report of Injury - ' + name + (j.incDate ? ' - ' + j.incDate : '');
+    body = 'First Report of Injury for ' + name + ' is attached.\n\n' + head + '\nJob: ' + (j.job || '-') +
+      '\nIncident: ' + (j.incDate || '-') + ' ' + j.incTime + '\nReported to us: ' + (j.notDate || '-') + ' ' + j.notTime +
+      '\nLocation: ' + (j.location || '-') + '\nTreatment: ' + (j.offsite || '-') + '\nFirst day off: ' + (j.firstDayOff || '-') +
+      '\nQuestionable: ' + (j.questionable || '-') + '\n\nWhat happened: ' + (j.description || '-');
+  } else if (xform === 'auth') {
+    var u = authData();
+    subj = mk + ' - Concentra Authorization - ' + (u.reason || 'Test') + ' - ' + name;
+    body = 'Concentra authorization for ' + name + ' is attached.\n\n' + head + '\nReason: ' + u.reason + (u.reason === 'Other' && u.otherText ? ' - ' + u.otherText : '') +
+      '\nTests: ' + ([u.urine === 'reg' ? 'DOT urine (' + u.agency + ')' : u.urine === 'nonreg' ? 'Non-DOT urine' : '', u.breath === 'dot' ? 'DOT breath alcohol' : u.breath === 'non' ? 'Non-DOT breath alcohol' : ''].concat(u.services).filter(Boolean).join(', ') || '-') +
+      '\nObserved: ' + (u.observed === 'yes' ? 'Yes' : 'No') + '\nCompany: ' + (u.company === 'bige' ? 'Big E Transportation' : 'Universal Logistics of VA');
+  } else if (xform === 'mif') {
+    var m = mifData();
+    subj = mk + ' - MIF - ' + name + (m.date ? ' - ' + m.date : '');
+    body = 'Manager Investigation Form for ' + name + ' is attached.\n\n' + head + '\nIncident date: ' + m.date + (m.customer ? '\nCustomer: ' + m.customer : '') + '\n\n' + mifSummary(m) + '\nCHARGEBACK: ' + (m.chargeback === 'yes' ? 'Yes' : m.chargeback === 'no' ? 'No' : '-');
+  } else {
+    var t = function (k) { return xv('acc_' + k); }, a = accData(), mi = mifData();
+    subj = mk + ' - Vehicle Accident - ' + name + (a.text.Text1 ? ' - ' + a.text.Text1 : '');
+    body = (xIsPkg() ? 'Accident Report, Manager Investigation Form and post-accident authorization for ' + name + ' are attached.' : 'Vehicle accident report for ' + name + ' is attached.') +
+      '\n\n' + head + '\nUnit: ' + (t('Text10') || '-') + '\nDate / time: ' + (a.text.Text1 || '-') + ' ' + (a.text.Text3 ? a.text.Text3 + (a.checks.CheckBox1 ? ' AM' : ' PM') : '') +
+      '\nLocation: ' + (t('Text9') || '-') + '\nInjuries: ' + (t('Text42') === 'Y' || t('Text48') === 'Y' ? 'Yes' : 'None reported') + '\nFatalities: ' + (t('fatal') || '-') +
+      '\nPolice report: ' + (t('police') === 'Yes' ? (t('Text60') + ' #' + t('Text61')).trim() : t('police') || '-') + '\nDriver cited: ' + (t('cited') || '-') + (t('Text63') ? ' (' + t('Text63') + ')' : '') +
+      '\nAlcohol / drug test: ' + (t('test') || '-') + (xIsPkg() ? '\nPreventable: ' + (mi.preventable === 'yes' ? 'Yes' : mi.preventable === 'no' ? 'No' : '-') : '') +
+      '\n\nWhat happened: ' + (t('Text67') || '-');
+    if (xIsPkg() && mi.cause) body += '\n\nCause: ' + mi.cause + '\nCorrective training: ' + (mi.training || '-') + '\nFollow-up: ' + (mi.followUp || '-');
+  }
+  return { subj: subj, body: body };
+}
+
+/* ---------- files ---------- */
+function xFile(label) {
+  var name = xName(), d = { 'First Report of Injury': xv('inj_incDate'), 'Verbal Counseling': vEntries().map(function (e) { return e.date; }).sort().pop(), 'Written Warning': xv('wDate'), 'Vehicle Accident Report': xv('acc_date'), 'MIF': xv('mifDate') || xv('acc_date'), 'Concentra Authorization': xv('aDate') }[label] || isoToday();
+  return [$('market').value, label, name, xv('employeeNumber'), d ? fmtDate(d).replace(/\//g, '-') : ''].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]/g, '') + '.pdf';
+}
+function xFileNames() { return (XCARDS[xform] || []).map(function (c) { return xFile({ injury: 'First Report of Injury', verbal: 'Verbal Counseling', written: 'Written Warning', accident: 'Vehicle Accident Report', mif: 'MIF', auth: 'Concentra Authorization' }[c]); }); }
+function b64bytes(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+function saveBlob(bytes, name, kind) {
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  // Add/Delete and the drug/alcohol authorization carry the SSN and date of birth: download only, never to Drive
+  var keep = NEVER_SAVE.indexOf(kind) < 0, b64 = '';
+  if (keep) { var bin = '', u = new Uint8Array(bytes); for (var i = 0; i < u.length; i += 32768) bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); b64 = btoa(bin); }
+  toHub({ t: 'made', name: name, kind: kind, form: $('formSel').value, who: (picked && picked.name) || (xv('firstName') + ' ' + xv('lastName')).trim(), b64: b64 });
+}
+async function xBuild(btn) {
+  btn.disabled = true; btn.textContent = 'Building…';
+  try {
+    var jobs = [], names = xFileNames();
+    (XCARDS[xform] || []).forEach(function (c, i) {
+      if (c === 'injury') jobs.push([async function () { return fillInjury(PDFLib, await tpl('INJ'), injData()); }, names[i], c]);
+      if (c === 'verbal') jobs.push([async function () { return fillVerbal(PDFLib, vUp ? vUp.bytes.slice() : await tpl('VERBAL'), verbalData()); }, names[i], c]);
+      if (c === 'written') jobs.push([async function () { return fillWritten(PDFLib, await tpl('WRITTEN'), writtenData()); }, names[i], c]);
+      if (c === 'accident') jobs.push([async function () { return fillAccident(PDFLib, await tpl('ACC'), accData()); }, names[i], c]);
+      if (c === 'mif') jobs.push([async function () { return fillMif(PDFLib, await tpl('MIF'), mifData()); }, names[i], c]);
+      if (c === 'auth') jobs.push([async function () { var u = authData(); return fillAuth(PDFLib, await tpl(u.company === 'bige' ? 'AUTH_E' : 'AUTH_U'), u); }, names[i], c]);
+    });
+    for (var i = 0; i < jobs.length; i++) {
+      var bytes = await jobs[i][0]();
+      saveBlob(bytes, jobs[i][1], jobs[i][2]);
+      if (i < jobs.length - 1) await new Promise(function (r) { setTimeout(r, 600); });
+    }
+    if (xHas('auth')) { S.authBy = xv('aBy'); S.authPhone = xv('aPhone'); }
+    if (xHas('written') && xv('wSupTitle')) S.supTitle = xv('wSupTitle');
+    saveSettings();
+  } catch (err) { alert('Could not build the PDF: ' + err.message); }
+  update();
+}
+
+/* ---------- show which box each message is about ---------- */
+function xMarkBoxes(cs) {
+  document.querySelectorAll('.bad').forEach(function (e) { e.classList.remove('bad'); });
+  cs.forEach(function (c) { if (c[0] === 'err' && c[2]) c[2].split(' ').forEach(function (id) { if ($(id)) $(id).classList.add('bad'); }); });
+}
+document.addEventListener('click', function (e) {
+  var d = e.target.closest('#checks [data-f]'); if (!d) return;
+  var el = $(d.dataset.f.split(' ')[0]); if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(function () { (el.querySelector && el.matches('div') ? (el.querySelector('input,select,textarea') || el) : el).focus(); }, 300);
+  el.classList.add('flash'); setTimeout(function () { el.classList.remove('flash'); }, 1200);
+});
+
+/* ---------- start-up for the new forms ---------- */
+function xInit() {
+  $('accBody').innerHTML = accHtml();
+  $('injBody').innerHTML = injHtml();
+  // one-click standard answers ("None", "No Lost Time", ...)
+  $('injBody').addEventListener('click', function (e) { var b = e.target.closest('[data-quick]'); if (!b) return; e.preventDefault(); var el = $(b.dataset.quick); el.value = b.dataset.text; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  $('wCats').innerHTML = WW_CATS.map(function (k) { return '<label><input type="checkbox" value="' + esc(k[0]) + '"> ' + esc(k[0]) + '</label>'; }).join('');
+  $('aReason').innerHTML = '<option value=""></option>' + Object.keys(AUTH_REASONS).map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('');
+  $('aServices').innerHTML = Object.keys(AUTH_SERVICES).map(function (k) { return '<label><input type="checkbox" value="' + esc(k) + '"> ' + esc(k) + '</label>'; }).join('');
+  ['wDate', 'aDate'].forEach(function (id) { $(id).value = isoToday(); });
+  vRender();
+  $('vUpload').addEventListener('change', function () { if (this.files[0]) vLoad(this.files[0]); });
+  $('vClear').onclick = function () { vUp = null; $('vUpload').value = ''; this.classList.add('hidden'); $('vUploadStatus').textContent = 'Starting a new T-170.'; vRender(); for (var i = 0; i < vCount; i++) $('vRow_' + i).value = i + 1; update(); };
+  $('vAdd').onclick = function () { if (vCount < 3) { vCount++; vRender(); var f = vFree(), used = []; for (var i = 0; i < vCount - 1; i++) used.push(+xv('vRow_' + i)); var nx = f.filter(function (r) { return used.indexOf(r) < 0; })[0] || ''; $('vRow_' + (vCount - 1)).value = nx; update(); } };
+  $('vEntries').addEventListener('click', function (e) { var b = e.target.closest('[data-vdel]'); if (!b) return; var k = +b.dataset.vdel;
+    for (var i = k; i < vCount - 1; i++) ['vRow_', 'vDate_', 'vDetail_', 'vCorrective_'].forEach(function (p) { $(p + i).value = $(p + (i + 1)).value; });
+    vCount--; vRender(); update(); });
+  $('aBy').value = S.authBy || ''; $('aPhone').value = S.authPhone || ''; $('wSupTitle').value = S.supTitle || '';
+  // "Big E Add / Delete" is the PCF page with employee type Contractor - Other; keep the two in step
+  // runs on 'input' too: the select fires input first, and the page's own update would otherwise reset it
+  $('formSel').oninput = $('formSel').onchange = function () {
+    if (this.value === 'ad') { xform = 'pcf'; $('empType').value = 'Contractor - Other'; }
+    else { xform = this.value; if (xform === 'pcf' && $('empType').value === 'Contractor - Other') $('empType').value = 'Employee'; }
+    mode = null; update(); window.scrollTo(0, 0);
+  };
+  $('empType').addEventListener('change', function () { if (xform === 'pcf') $('formSel').value = this.value === 'Contractor - Other' ? 'ad' : 'pcf'; });
+  // keep the MIF date in step with the accident date in the packet
+  $('acc_date').addEventListener('change', function () { if (xIsPkg() && !$('mifDate').value) $('mifDate').value = this.value; });
+  var prev = function () { $('mifPreview').textContent = xHas('mif') ? 'On the form: ' + mifSummary(mifData()).replace(/\n/g, '  |  ') : ''; };
+  document.addEventListener('input', prev); document.addEventListener('change', prev);
+}
+
+
+/* ---------- hub bridge: roster, settings, blank forms, saving ---------- */
+var NEVER_SAVE = ['ad', 'auth'];
+var TPL = {}, TPLN = 0, TPLW = {};
+function toHub(m) { try { parent.postMessage(Object.assign({ hubForms: 1 }, m), location.origin); } catch (e) {} }
+function tpl(name) {
+  if (TPL[name]) return TPL[name];
+  TPL[name] = new Promise(function (ok, no) { var id = ++TPLN; TPLW[id] = { ok: ok, no: no }; toHub({ t: 'tpl', name: name, id: id }); });
+  TPL[name].catch(function () { delete TPL[name]; });
+  return TPL[name];
+}
+var NEED = { pcf: ['BLANK', 'AD'], ad: ['AD'], verbal: ['VERBAL'], written: ['WRITTEN'], accident: ['ACC'], mif: ['MIF'], injury: ['INJ'], auth: ['AUTH_U'], pkgAccident: ['ACC', 'MIF', 'AUTH_U'] };
+function warm() { (NEED[$('formSel').value] || []).forEach(function (n) { tpl(n).catch(function () {}); }); }
+function driveNote() {
+  var f = $('formSel').value, never = f === 'ad' || f === 'auth' || (f === 'pcf' && isAD());
+  $('driveNote').textContent = never ? 'Download only. This form has the SSN and date of birth, so it is never saved to Drive.'
+    : (f === 'pkgAccident' ? 'The accident report and MIF also save to the 640 Forms folder in Drive. The authorization is download only.' : 'Also saves a copy to the 640 Forms folder in Drive.');
+}
+function isoOf(d) { var m = String(d || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2) : (/^\d{4}-\d\d-\d\d/.test(d) ? String(d).slice(0, 10) : ''); }
+function hubPrefill(p) {
+  if (p.form && $('formSel').value !== p.form) { $('formSel').value = p.form; $('formSel').onchange(); }
+  var e = p.name && roster.filter(function (r) { return r.name.toLowerCase() === String(p.name).toLowerCase(); })[0];
+  if (e) pick(e);
+  var i = p.issue;
+  if (i) {
+    var d = isoOf(i.date);
+    if (p.form === 'verbal' && $('vDate_0')) { $('vDate_0').value = d; $('vDetail_0').value = i.what || ''; if (!$('vRow_0').value) { var fr = vFree(); if (fr.length) $('vRow_0').value = fr[0]; } }
+    if (p.form === 'written') { $('wDate').value = d || isoToday(); $('wMisconduct').value = i.what || ''; }
+  }
+  update(); window.scrollTo(0, 0);
+}
+window.addEventListener('message', function (ev) {
+  if (ev.origin !== location.origin || ev.source !== parent) return;
+  var m = ev.data || {};
+  if (m.t === 'init') {
+    var keep = {}; MINE.forEach(function (k) { keep[k] = S[k]; });
+    S = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), m.settings || {});
+    S.markets = { '640': Object.assign({ name: 'Dallas', terminal: '', department: '', verified: false }, (m.settings && m.settings.markets && m.settings.markets['640']) || {}) };
+    MINE.forEach(function (k) { if (keep[k]) S[k] = keep[k]; });
+    HUB.saved = sharedSettings(); HUB.admin = !!m.admin; HUB.ready = true;
+    roster = m.roster || []; lastWorked = m.lastWorked || {};
+    $('btnSettings').classList.toggle('hidden', !HUB.admin);
+    $('rosterStatus').textContent = 'from the hub roster (' + roster.filter(function (r) { return !r.archived; }).length + ' active)';
+    refreshLists(); $('market').value = '640';
+    $('adToName').value = S.adToName || ''; $('adFrom').value = S.adFrom || ''; $('adTerminal').value = S.adTerminal || '';
+    $('aBy').value = S.authBy || ''; $('aPhone').value = S.authPhone || ''; $('wSupTitle').value = S.supTitle || '';
+    applyMarket(false); mode = null; update();
+  }
+  if (m.t === 'prefill') hubPrefill(m);
+  if (m.t === 'tpl' && TPLW[m.id]) { var w = TPLW[m.id]; delete TPLW[m.id]; if (m.b64) w.ok(b64bytes(m.b64)); else w.no(new Error(m.err || 'Could not load the blank form.')); }
+});
+document.addEventListener('change', function (e) { if (e.target.id === 'formSel' || e.target.id === 'empType') { warm(); driveNote(); } });
+var lastH = 0; new ResizeObserver(function () { var h = Math.ceil(document.querySelector('main').getBoundingClientRect().height) + 8; if (Math.abs(h - lastH) > 4) { lastH = h; toHub({ t: 'h', h: h }); } }).observe(document.querySelector('main'));
+
+/* ---------- start ---------- */
+refreshLists();
+$('tmDate').value = isoToday();
+$('adDate').value = isoToday();
+$('adToName').value = S.adToName; $('adFrom').value = S.adFrom; $('adTerminal').value = S.adTerminal;
+$('adNewOrChange').value = 'Change in Driver information'; $('adAddress').value = 'N/A';
+['adLicense', 'adLicenseExp', 'adSsn', 'adDob'].forEach(function (id) { $(id).value = 'N/A'; });
+$('adAction').addEventListener('change', function () {
+  var add = this.value === 'Add';
+  $('adNewOrChange').value = add ? 'New Driver' : 'Change in Driver information';
+  ['adLicense', 'adLicenseExp', 'adSsn', 'adDob'].forEach(function (id) { if (add && $(id).value === 'N/A') $(id).value = ''; if (!add && !$(id).value) $(id).value = 'N/A'; });
+  if (add && $('adAddress').value === 'N/A') $('adAddress').value = '';
+});
+xInit(); applyTx(); applyMarket(true); update();
+if (!window.PDFLib) $('rosterStatus').textContent = 'Couldn\'t load the PDF library — this page needs an internet connection the first time it opens.';
+
+var updateBase = update; update = function () { var r = updateBase.apply(this, arguments); try { driveNote(); } catch (e) {} return r; };
+warm(); driveNote(); toHub({ t: 'ready' });
+</script>
+</body>
+</html>
