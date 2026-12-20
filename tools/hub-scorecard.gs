@@ -232,4 +232,6 @@ function scIssues_(code,R){if(String(S.cfg['scorecard issues']||'')!=='yes')retu
     const what=`${line} · Suggested: ${sug}${last?` (had ${last.action} ${last.closed||last.date}, tripped again within ${weeks} weeks)`:''}`;
     const row=sh.getLastRow()+1;sh.getRange(row,1,1,9).setValues([[today,r.n,'',SC_TYPE,what,'','','Open','']]);S.issues.push({row,date:today,name:r.n,type:SC_TYPE,what,action:'',open:'Open'});n++});
   return n}
+/* test: the flow sends the scorecard from Outlook to the hub Gmail, so the attachment can be checked after the round trip */
+function scTestGmail(){scLoad_();const code=scLastWeekCode_(),out=scBuild_(code);scSend_('SEND',scWeekLabel_(code),['admin.signin@example.com'],out.html,out.xlsx,[])}
 
