@@ -112,7 +112,7 @@ function scWeekly(force){const now=new Date(),dow=+Utilities.formatDate(now,SC_T
     if(force||hr>=11){if(p.getProperty('scHold')!==String(code)||force){scSend_('HOLD',scWeekLabel_(code),['director@example.com'],scHoldHtml_(code),null,['sr.manager@example.com']);p.setProperty('scHold',String(code))}}
     return}
   const out=scBuild_(code);scSend_('SEND',scWeekLabel_(code),force==='test'?['director@example.com']:scRecipients_(),out.html,out.xlsx,force==='test'?[]:SC_CC);
-  if(force!=='test')p.setProperty('scSent',String(code))}
+  if(force!=='test'){p.setProperty('scSent',String(code));try{scIssues_(code,out.R)}catch(e){console.warn('scorecard issues',e)}}}
 function scTest(){scWeekly('test')}
 function scLastWeekCode_(){const d=new Date();d.setDate(d.getDate()-7);return fiscalOf(d).code}
 function scWeekLabel_(code){const f=fiscalWeek(code),m=d=>Utilities.formatDate(d,SC_TZ,'MMM d');return 'FW'+String(code).slice(-2)+' · '+m(f.start)+' – '+m(f.end)}
@@ -127,7 +127,7 @@ function scRecipients_(){let G=[];try{G=JSON.parse(S.cfg['email groups']||'[]')}
 function scLoad_(){const ss=SpreadsheetApp.openById(HUB_ID),get=(n,r)=>{const sh=ss.getSheetByName(n);return sh&&sh.getLastRow()>1?sh.getRange(r+(sh.getLastRow())).getDisplayValues():[]};
   const cfg={};get('Settings','A2:B').forEach(r=>{if(r[0])cfg[String(r[0]).trim().toLowerCase()]=r[1]});
   S.cfg=cfg;S.people=get('People','A2:E').filter(r=>r[1]).map(r=>({name:r[1],status:r[2],group:r[3],position:r[4]}));
-  S.issues=get('Driver Issues','A2:I').filter(r=>r[1]).map(r=>({date:r[0],name:r[1],type:r[3],what:r[4],action:r[5],mgr:r[6],open:r[7]}));
+  S.issues=get('Driver Issues','A2:I').map((r,ix)=>({row:ix+2,date:r[0],name:r[1],type:r[3],what:r[4],action:r[5],mgr:r[6],open:r[7],closed:r[8]})).filter(r=>r.name);
   DM.rows=get('Driver Metrics','A2:F').filter(r=>r[0]).map(r=>{let d={};try{d=JSON.parse(r[4]||'{}')}catch(e){}return {wk:String(r[0]).trim(),ch:r[1],key:dmKey(r[2]),name:r[3],d}});
   DM.stops=get('Driver Stops','A2:L').filter(r=>r[0]).map(r=>({date:r[0],ord:r[1],ch:r[2],key:dmKey(r[3]),name:r[4],win:r[5],st:r[6],flags:r[7],note:r[8],csat:r[9],db:r[10]}));
   DM.dvir=get('DVIR','A2:F').filter(r=>r[0]).map(r=>({date:r[0],driver:r[1],veh:r[2],type:r[3],start:r[4]}));Object.keys(DMC).forEach(k=>delete DMC[k])}
@@ -156,7 +156,7 @@ function scDvir_(f){const by={},rng=[f.start,f.end];
     const k=n||String(d.driver).trim(),o=by[k]=by[k]||{n:k,linked:!!n,g:'',m:[],pre:0,post:0,days:[]},post=/POST/i.test(d.type);
     if(post)o.post++;else o.pre++;o.days.push({date:d.date,veh:d.veh,type:post?'Post':'Pre'})});
   return Object.values(by).map(o=>{if(o.linked){const p=S.people.find(q=>q.name===o.n)||{};o.g=p.group||'';o.m=mgrOf(o.n).list}return o}).sort((a,b)=>(b.pre+b.post)-(a.pre+a.post)||a.n.localeCompare(b.n))}
-function scBuild_(code){const R=scRows_(code),label=scWeekLabel_(code),f=fiscalWeek(code);const D=scDvir_(f);return {html:scHtml_(R,label,f,code,D),xlsx:scXlsx_(R,label,code,D)}}
+function scBuild_(code){const R=scRows_(code),label=scWeekLabel_(code),f=fiscalWeek(code);const D=scDvir_(f);return {R,html:scHtml_(R,label,f,code,D),xlsx:scXlsx_(R,label,code,D)}}
 /* --- the email: Outlook-safe tables and inline colors only --- */
 function scHtml_(R,label,f,code,D){D=D||[];const e=x=>String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   const col={A:['#EFEDE8','#2B2B2B'],B:['#EFEDE8','#2B2B2B'],C:['#FFF1CF','#7A5300'],D:['#C8102E','#ffffff'],F:['#C8102E','#ffffff']};
@@ -210,4 +210,26 @@ function scXlsx_(R,label,code,D){D=D||[];const ss=SpreadsheetApp.create('640 Dri
 /* --- hand off to the Power Automate flow (body.html first, then the Excel) --- */
 function scSend_(kind,label,to,html,xlsx,cc){const att=[Utilities.newBlob(html,'text/html','body.html')];if(xlsx)att.push(xlsx);
   GmailApp.sendEmail(SC_FLOW_TO,'640 SCORECARD '+kind+' || '+label+' || '+to.join(';')+' || '+(cc||[]).join(';'),'Weekly scorecard for the "640 Scorecard to managers" flow. Do not reply.',{attachments:att,name:'640 Hub'})}
+/* --- Driver Issues for low scores (Settings › Managers › "Add scorecard issues every Monday") ---
+   D or F, or C two weeks in a row; 2+ routes that week; ADL and terminated already left out of the scores.
+   First time = Coaching. Tripped again within the watch window after a closed one = the next step up.
+   Still open from last week = the new week is added to that issue (no second issue). */
+const SC_TYPE='Scorecard - review',SC_STEPS=['Coaching','Verbal','Written','Final'];
+function scPrevCode_(code){const d=fiscalWeek(code).start;d.setDate(d.getDate()-1);return fiscalOf(d).code}
+function scIssues_(code,R){if(String(S.cfg['scorecard issues']||'')!=='yes')return 0;
+  const weeks=Math.max(1,+S.cfg['scorecard watch weeks']||4),fw='FW'+String(code).slice(-2),prev={};
+  scRows_(scPrevCode_(code)).forEach(r=>prev[r.n]=dscGrade(r.s.all));
+  const sh=SpreadsheetApp.openById(HUB_ID).getSheetByName('Driver Issues'),today=Utilities.formatDate(new Date(),SC_TZ,'M/d/yyyy'),win=new Date();win.setDate(win.getDate()-weeks*7);
+  let n=0;
+  R.forEach(r=>{const g=dscGrade(r.s.all);if(!(r.o.rt>=2))return;
+    const trip='DF'.includes(g)||(g==='C'&&'CDF'.includes(prev[r.n]||'-'));if(!trip)return;
+    const mine=S.issues.filter(i=>i.name===r.n&&i.type===SC_TYPE);if(mine.some(i=>String(i.what).includes(fw+' ')))return;
+    const line=`${fw} ${g} ${r.s.all.toFixed(1)}${g==='C'?' (2nd week C)':''} · ${r.why||'see scorecard'}`;
+    const open=mine.find(i=>i.open==='Open');
+    if(open){const what=open.what+' · Again '+line;sh.getRange(open.row,5).setValue(what);open.what=what;n++;return}
+    const last=mine.filter(i=>i.open==='Closed'&&SC_STEPS.includes(i.action)&&pd(i.closed||i.date)&&pd(i.closed||i.date)>=win).sort((a,b)=>pd(b.closed||b.date)-pd(a.closed||a.date))[0];
+    const sug=last?SC_STEPS[Math.min(3,SC_STEPS.indexOf(last.action)+1)]:'Coaching';
+    const what=`${line} · Suggested: ${sug}${last?` (had ${last.action} ${last.closed||last.date}, tripped again within ${weeks} weeks)`:''}`;
+    const row=sh.getLastRow()+1;sh.getRange(row,1,1,9).setValues([[today,r.n,'',SC_TYPE,what,'','','Open','']]);S.issues.push({row,date:today,name:r.n,type:SC_TYPE,what,action:'',open:'Open'});n++});
+  return n}
 
