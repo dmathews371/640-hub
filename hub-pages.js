@@ -1,5 +1,5 @@
 /* ===== Render ===== */
-const NAVG=[['Today',['att','routes','checkin','plan']],['Drivers',['people','lookup','forms','issues','points']],['Equipment',['equip','repairs']],['THD',['thd']],['Pay',['pay']],['Admin',['staff','settings']]];
+const NAVG=[['Today',['att','routes','checkin','plan']],['Drivers',['people','lookup','forms','issues','points']],['Equipment',['equip','repairs']],['THD',['thd','score']],['Pay',['pay']],['Admin',['staff','settings']]];
 const FPAGES=['att','routes','people','lookup','issues','points','pay']; // pages the shared filters apply to
 const navClosed=()=>{try{const v=localStorage.getItem('navClosed');return v===null?[]:JSON.parse(v)}catch(e){return []}};
 function loadF(){const arr=x=>Array.isArray(x)?x:(x?[x]:[]);try{const o=JSON.parse(localStorage.getItem('hubFilt')||'{}');view.fg=o.g||'';view.fv=arr(o.v);view.fp=arr(o.p)}catch(e){view.fg='';view.fv=[];view.fp=[]}}
@@ -65,7 +65,7 @@ function renderWho(){
 function render(){
   RT_GEN++;syncF();renderTabs();
   if(!canTab(view.tab)){const f=PAGES.map(x=>x[0]).find(canTab);if(!f){document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">You don\'t have any pages yet. Ask Dave or Erik to turn some on for you.</p></div>';return}view.tab=f}
-  const f={forms:rForms,repairs:rRepairsPage,checkin:rCheckin,equip:rEquip,staff:rStaff,thd:rThd,plan:rPlan,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
+  const f={forms:rForms,repairs:rRepairsPage,checkin:rCheckin,equip:rEquip,staff:rStaff,thd:rThd,score:rScore,plan:rPlan,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
   document.body.classList.toggle('thdpres',view.tab==='thd'&&!!T.pres);
   document.getElementById('app').innerHTML=f().replace(/^\s*<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>/,'<div class="phead"><h1>$1</h1><p class="sub">$2</p></div>');
   fMount();
@@ -448,7 +448,7 @@ function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(
 function isMgr(em){em=String(em||me||'').toLowerCase();if(admins().includes(em))return true;const pa=pageAccess(),any=Object.values(pa).some(v=>Array.isArray(v)&&v.includes('mgr'));
   const on=pagesFor(em);return any?on.includes('mgr'):on.some(k=>k!=='checkin'&&k!=='mgr')}
 function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return oldThd(em)?['thd']:[]}
-function canTab(k){if(k==='settings'||k==='staff')return isAdmin();if(k==='repairs')return canTab('checkin')||canTab('equip');if(k==='forms')return canTab('lookup')||canTab('people');if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
+function canTab(k){if(k==='settings'||k==='staff')return isAdmin();if(k==='score')return true;if(k==='repairs')return canTab('checkin')||canTab('equip');if(k==='forms')return canTab('lookup')||canTab('people');if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
 async function setCfg(key,val){const [rows]=await batchGet(['Settings!A2:B']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).length;}
   await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}]);S.cfg[key.toLowerCase()]=val}
 /* sheet tab locks that follow page access */
