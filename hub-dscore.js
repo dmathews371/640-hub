@@ -15,7 +15,8 @@ function dscWeeks(){const s=new Set((DM.rows||[]).map(r=>r.wk));return [...s].fi
 function dscRange(codes){let a=null,b=null;codes.forEach(c=>{const f=fiscalWeek(c);if(!a||f.start<a)a=f.start;if(!b||f.end>b)b=f.end});return [a,b]}
 function dscIn(d,[a,b]){const x=pd(d);return x&&x>=a&&x<=b}
 /* metrics for one driver over the chosen weeks (stop-weighted) */
-function dscData(name,codes){const rows=(DM.rows||[]).filter(r=>codes.includes(r.wk)&&dmWho(r.name,r.key)===name);if(!rows.length)return null;
+function dscAdl(name){const p=(S.people||[]).find(x=>x.name===name);return !!p&&/\bADL\b/i.test(String(p.position||''))}
+function dscData(name,codes){if(dscAdl(name))return null;const rows=(DM.rows||[]).filter(r=>codes.includes(r.wk)&&r.d.v!=='VAN'&&dmWho(r.name,r.key)===name);if(!rows.length)return null;
   const rng=dscRange(codes),o={st:0,rt:0},w={},sum={};
   rows.forEach(r=>{const d=r.d,st=d.st||0;o.st+=st;o.rt+=d.rt||0;
     ['ep','ccm','dr','ud','jc','eq','vb','dm','oth','ec','cb','dbn'].forEach(k=>{if(d[k]!=null)o[k]=(o[k]||0)+d[k]});
@@ -108,7 +109,7 @@ function rDscAll(){if(!DM.rows){dmLoad().then(()=>{if(view.tab==='dscall')render
   const grps=[...new Set(allRows.map(r=>r.grp).filter(Boolean))].sort(),avg=g=>{const l=allRows.filter(r=>r.grp===g);return l.length?l.reduce((a,r)=>a+r.s.all,0)/l.length:null};
   const mgrs=[...new Set(allRows.flatMap(r=>r.m))].sort();
   const th=(k,l,c)=>`<th class="${c||''}"><button class="dsasort ${DSA.sort===k?'on':''}" data-dsa="sort" data-k="${k}">${l}${DSA.sort===k?(DSA.dir>0?' ▲':' ▼'):''}</button></th>`;
-  const unm=new Set();(DM.rows||[]).filter(r=>codes.includes(r.wk)&&!dmWho(r.name,r.key)).forEach(r=>unm.add(r.name));
+  const unm=new Set();(DM.rows||[]).filter(r=>codes.includes(r.wk)&&r.d.v!=='VAN'&&!dmWho(r.name,r.key)).forEach(r=>unm.add(r.name));
   return `<div class="bar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px">
     <div class="seg"><button class="btn ${DSCV.span===1?'dark':'ghost'} sm" data-dsc="span" data-v="1">One week</button><button class="btn ${DSCV.span===4?'dark':'ghost'} sm" data-dsc="span" data-v="4">4 weeks</button></div>
     <select class="in" data-dscwk style="height:32px">${W.map(c=>{const f=fiscalWeek(c);return `<option value="${c}" ${c===DSCV.wk?'selected':''}>${lab(c)} · ${mdShort(f.start)}–${mdShort(f.end)}</option>`}).join('')}</select>
