@@ -54,17 +54,19 @@ function sciCard(){return `<div class="card spad" style="margin-top:14px"><h2 cl
   <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-scicfg="Scorecard issues" ${sciOn()?'checked':''}> Add scorecard issues every Monday</label>
   <label style="display:flex;gap:8px;align-items:center;margin-top:8px">Watch window <input class="in" type="number" min="1" max="12" value="${sciWeeks()}" data-scicfg="Scorecard watch weeks" style="width:70px"> weeks</label>
   <label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" data-scicfg="Manager to-do" ${mtdOn()?'checked':''}> Managers get a To-do with only their own items (their drivers, and equipment by domicile)</label>
-  <p class="sub" style="margin:4px 0 0">Equipment goes by Fleetio: the Manager field if it names one of the managers above, otherwise the domicile. 5824 / FDC goes to FDC managers, any other domicile to DFS, a repair shop keeps whoever had it, and blank goes to both.</p></div>`}
+  <p class="sub" style="margin:4px 0 0">Equipment goes by Fleetio: the Manager field if it names one of the managers above or someone in the "640 managers" email group, otherwise the domicile. 5824 / FDC goes to FDC managers, any other domicile to DFS, a repair shop keeps whoever had it, and blank goes to both.</p></div>`}
 document.addEventListener('change',async e=>{const c=e.target.closest('[data-scicfg]');if(!c)return;const k=c.dataset.scicfg,v=c.type==='checkbox'?(c.checked?'yes':'no'):String(Math.max(1,Math.min(12,+c.value||4)));
   try{await setCfg(k,v);S.cfg[k.toLowerCase()]=v;toast('Saved');logAdd([['Settings',k,'','',v]]);render()}catch(er){toast('Not saved: '+er.message)}});
 /* who gets a piece of equipment on the manager to-do */
 const EQ_SHOP=/love|speedco|penske|ryder|tire|palfinger|repair|shop|service|body|kenworth|peterbilt|freightliner|international|navistar|rush|mhc|vendor/i;
 function eqOwn(){try{return JSON.parse(localStorage.getItem('eqOwn')||'{}')}catch(e){return {}}}
-function eqMgrs(u){u=String(u||'').trim().toUpperCase();const G=mgGroups(),all=[...new Set(Object.values(G).flat())],grp=k=>(G[mgGroupKey(k)]||[]).slice(),both=()=>[...new Set(grp('FDC').concat(grp('DFS')))];
+/* managers known to the hub: Settings › Managers groups + the "640 managers" email group */
+function mgKnown(){let E=[];try{E=JSON.parse((S.cfg&&S.cfg['email groups'])||'[]')}catch(e){}const g=E.find(x=>String(x.name).toLowerCase()==='640 managers');return [...new Set(Object.values(mgGroups()).flat().concat(g?(g.people||[]).map(p=>String(p.n||'').trim()):[]))].filter(Boolean)}
+function eqMgrs(u){u=String(u||'').trim().toUpperCase();const G=mgGroups(),all=mgKnown(),grp=k=>(G[mgGroupKey(k)]||[]).slice(),both=()=>[...new Set(grp('FDC').concat(grp('DFS')))];
   const f=(EQ.fleet||[]).find(x=>x.unit===u);if(!f)return both();
   if(f.mgr){const m=all.filter(n=>{const a=mgK(n),b=mgK(f.mgr);return a&&b&&(a===b||b.includes(a)||a.includes(b))});if(m.length)return m}
   const l=String(f.loc||'').trim(),O=eqOwn();if(!l)return both();
   if(EQ_SHOP.test(l)&&!/5824|FDC|GRAND PRAI/i.test(l))return O[u]?grp(O[u]):both();
   const k=/5824|FDC|GRAND PRAI/i.test(l)?'FDC':'DFS';if(O[u]!==k){O[u]=k;try{localStorage.setItem('eqOwn',JSON.stringify(O))}catch(e){}}return grp(k)}
 function eqMine(u){return isAdmin()||eqMgrs(u).some(n=>mgK(n)===mgK(whoName(me)))}
-function tdMgr(){if(isAdmin()||!mtdOn())return false;const n=mgK(whoName(me));return !!n&&(Object.values(mgGroups()).some(l=>l.some(x=>mgK(x)===n))||Object.values(mgExc()).some(l=>l.some(x=>mgK(x)===n)))}
+function tdMgr(){if(isAdmin()||!mtdOn())return false;const n=mgK(whoName(me));return !!n&&(mgKnown().some(x=>mgK(x)===n)||Object.values(mgExc()).some(l=>l.some(x=>mgK(x)===n)))}
