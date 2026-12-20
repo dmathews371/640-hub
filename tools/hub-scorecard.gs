@@ -84,7 +84,7 @@ function dscGrade(s){return s==null?'':s>=95?'A':s>=90?'B':s>=80?'C':s>=70?'D':'
 function dscRange(codes){let a=null,b=null;codes.forEach(c=>{const f=fiscalWeek(c);if(!a||f.start<a)a=f.start;if(!b||f.end>b)b=f.end});return [a,b]}
 function dscIn(d,[a,b]){const x=pd(d);return x&&x>=a&&x<=b}
 function dscAdl(name){const p=(S.people||[]).find(x=>x.name===name);return !!p&&/\bADL\b/i.test(String(p.position||''))}
-function dscPeIssues(name,rng){return (S.issues||[]).filter(i=>i.name===name&&dscIn(i.date,rng)&&(i.type==='Premium early - review'||(i.type==='Compliance'&&/premium/i.test(String(i.what||''))))&&i.action!=='Excused').length}
+function dscPeIssues(name,rng){return (S.issues||[]).filter(i=>i.name===name&&dscIn(i.date,rng)&&(i.type==='Premium early - review'||(i.type==='Compliance'&&/premium|10-2/i.test(String(i.what||''))))&&i.action!=='Excused').length}
 function dscData(name,codes){if(dscAdl(name))return null;const rows=(DM.rows||[]).filter(r=>codes.includes(r.wk)&&r.d.v!=='VAN'&&dmWho(r.name,r.key)===name);if(!rows.length)return null;
   const rng=dscRange(codes),o={st:0,rt:0},w={},sum={};
   rows.forEach(r=>{const d=r.d,st=d.st||0;o.st+=st;o.rt+=d.rt||0;
