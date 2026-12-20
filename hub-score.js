@@ -127,7 +127,6 @@ function rScore(){
   <div class="scnote">Red = under goal. ★ = who won that line. ▲▼ = change from the week before. Dashed line on the trend = goal.</div></div>
   <div><div class="card"><h2 class="sch">Where ${esc(scNice(H))} lost points</h2><div class="sclist">${lostL}</div></div>
   <div class="card"><h2 class="sch">Misses we caused, by reason</h2>${whyH}</div>
-  <div class="card"><h2 class="sch">Reschedules we caused · this week</h2>${rsH}${rsAll.length>rs.length?`<div class="scnote">${rsAll.length} on THD's list this quarter.</div>`:''}</div>
   <div class="card"><h2 class="sch">Estes ${esc(dch)} markets, overall score</h2>${board}<div class="scnote">THD's overall score: premium on time, carrier misses, trucks to plan, driver back and reschedules, 20% each.</div></div></div></div>`}
 if(typeof document!=="undefined")document.addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(!b){if(SC.menu&&!e.target.closest('.sccmpw')){SC.menu=false;render()}return}e.stopPropagation();
   const a=b.dataset.sc;if(a==='ch'){SC.ch=b.dataset.v;SC.menu=false}else if(a==='menu')SC.menu=!SC.menu;else if(a==='pull'){toast('Checking for a new scorecard…');scIngest(true)}render()},true);
