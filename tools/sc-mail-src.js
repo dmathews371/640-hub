@@ -22,8 +22,13 @@ function scWeekly(force){const now=new Date(),dow=+Utilities.formatDate(now,SC_T
 function scTest(){scWeekly('test')}
 function scLastWeekCode_(){const d=new Date();d.setDate(d.getDate()-7);return fiscalOf(d).code}
 function scWeekLabel_(code){const f=fiscalWeek(code),m=d=>Utilities.formatDate(d,SC_TZ,'MMM d');return 'FW'+String(code).slice(-2)+' · '+m(f.start)+' – '+m(f.end)}
-function scRecipients_(){let G=[];try{G=JSON.parse(S.cfg['email groups']||'[]')}catch(e){}const g=G.find(x=>String(x.name).toLowerCase()===SC_GROUP);
-  const cc=SC_CC.map(e=>e.toLowerCase()),l=(g?g.people.map(p=>p.e):[]).filter(e=>/@/.test(e)&&!cc.includes(e.toLowerCase()));const seen={};return l.filter(e=>{const k=e.toLowerCase();if(seen[k])return false;seen[k]=1;return true})}
+/* To: everyone in the "640 managers" email group, plus every manager set in Settings › Managers (FDC / DFS / ProHub or any new group).
+   A manager's email is looked up by name in the Settings email groups. Erik and Dave always go on Cc, never To. */
+function scRecipients_(){let G=[];try{G=JSON.parse(S.cfg['email groups']||'[]')}catch(e){}
+  const all=[].concat(...G.map(g=>g.people||[])),byName=n=>{const k=String(n).trim().toLowerCase(),p=all.find(x=>String(x.n).trim().toLowerCase()===k&&/@/.test(x.e));return p?p.e:''};
+  const g=G.find(x=>String(x.name).toLowerCase()===SC_GROUP),names=[].concat(...Object.values(mgGroups()));
+  const cc=SC_CC.map(e=>e.toLowerCase()),l=(g?g.people.map(p=>p.e):[]).concat(names.map(byName)).filter(e=>/@/.test(e||'')&&!cc.includes(e.toLowerCase()));
+  const seen={};return l.filter(e=>{const k=e.toLowerCase();if(seen[k])return false;seen[k]=1;return true})}
 /* --- data from the hub sheet --- */
 function scLoad_(){const ss=SpreadsheetApp.openById(HUB_ID),get=(n,r)=>{const sh=ss.getSheetByName(n);return sh&&sh.getLastRow()>1?sh.getRange(r+(sh.getLastRow())).getDisplayValues():[]};
   const cfg={};get('Settings','A2:B').forEach(r=>{if(r[0])cfg[String(r[0]).trim().toLowerCase()]=r[1]});
