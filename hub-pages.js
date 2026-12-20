@@ -25,7 +25,7 @@ function navCount(k){try{
   if(k==='checkin'&&CI.rows&&R.hist&&R.hist[todayStr()]){const done=new Set(ciToday().map(x=>x.name)),n=ciRouted(todayStr()).filter(x=>!done.has(x.name)).length;return n?{n,g:new Date().getHours()<17?1:0,t:n+' routed drivers not checked in yet'}:null}
   if(k==='repairs'&&CI.defs){const n=CI.defs.filter(x=>x.status==='Open'&&x.vendor).length;return n?{n,t:n+' repairs waiting to be emailed'}:null}
   if(k==='equip'&&EQ.fleet){const n=eqCount();return n?{n,t:n+' equipment mismatches to fix'}:null}
-  if(k==='issues'){const pe=typeof peMine==='function'?peMine().length:0;if(pe)return {n:pe,t:pe+' premium earl'+(pe>1?'ies':'y')+' for you to decide'};const n=(S.issues||[]).filter(i=>i.open==='Open'&&pOk(i.name)).length;return n?{n,g:1,t:n+' open issues'}:null}
+  if(k==='issues'){const pe=typeof peMine==='function'?peMine().length:0,pa=isAdmin()&&typeof peOpen==='function'?peOpen().filter(i=>i.action===PE_PEND).length:0;if(pe||pa)return {n:pe+pa,t:[pe?pe+' premium earl'+(pe>1?'ies':'y')+' for you to decide':'',pa?pa+' excuse'+(pa>1?'s':'')+' to approve':''].filter(Boolean).join(' · ')};const n=(S.issues||[]).filter(i=>i.open==='Open'&&pOk(i.name)).length;return n?{n,g:1,t:n+' open issues'}:null}
   if(k==='settings'&&isAdmin()){const n=(S.appr||[]).filter(x=>x.status==='Pending').length;return n?{n,t:'Waiting for your approval'}:null}}catch(e){}return null}
 /* pages that share one sidebar item and switch with tabs at the top of the page (old page rights still decide who sees each tab) */
 const PMERGE=[['Drivers',[['people','Roster'],['lookup','Driver file'],['forms','Forms']]],['Discipline',[['points','Points'],['issues','Issues log']]],['Equipment',[['equip','Equipment'],['repairs','Repairs']]]];
@@ -350,7 +350,7 @@ function rLookup(){
     <div class="hp"><div class="k">Points, last ${S.lists.lookback} days</div><div class="big">${pts.toFixed(1)}</div><span class="lv ${esc(lv.level)}">${esc(lv.level)}</span></div>
   </section>
   ${lv.todo&&pts>=1.5?`<div class="todo"><b>Next step:</b> ${esc(stepTodo(stepState(p.name),lv))}</div>`:''}
-  ${lkTabs(p.name)}${view.lkt==='hist'?histCard(p.name):view.lkt==='trl'?trCard(p.name):view.lkt==='mof'?ciLookupCard(p.name):`
+  ${lkTabs(p.name)}${view.lkt==='sc'?dscCard(p.name):view.lkt==='hist'?histCard(p.name):view.lkt==='trl'?trCard(p.name):view.lkt==='mof'?ciLookupCard(p.name):`
   ${stepsCard(p.name)}
   <div class="grid3">
     <section class="card blk"><h3>Contact</h3><dl>
@@ -358,7 +358,7 @@ function rLookup(){
     </dl><h3 class="mt">Emergency contact</h3><dl>${row('Name',val(p.ec))}${row('Phone',tel(p.ecPhone))}</dl></section>
     <section class="card blk"><h3>Job</h3><dl>
       ${row('Employee ID #',val(p.empId))}${row('Driver login',val(p.login))}${row('Hire date',val(p.hire))}${row('Time with us',days!==''?days+' days':'<span class="no">—</span>')}
-      ${row('Days off',val(p.daysOff))}${row('Last day worked',last?esc(last.date):'<span class="no">None on file</span>')}
+      ${typeof mgLine==='function'?mgLine(p.name):''}${row('Days off',val(p.daysOff))}${row('Last day worked',last?esc(last.date):'<span class="no">None on file</span>')}
       ${p.status==='Terminated'?row('Term date',val(p.term))+row('Term reason',val(p.reason))+row('OK to rehire',p.rehire?'Yes':'No')+(offbApplies(p)?row('Offboarding',offbOpen(p)?`<span class="tag warn">${offbItems(p).filter(([k])=>offbDone(p).includes(k)).length} of ${offbItems(p).length} done</span>`:'<span class="tag ok">Done</span>'):''):''}
     </dl></section>
     <section class="card blk"><h3>License and setup</h3><dl>
@@ -391,7 +391,7 @@ function rIssues(){
     <span class="spacer"></span><input class="in" type="search" id="iQ" placeholder="Find a name" value="${esc(view.q)}" style="width:180px"><button class="btn red" data-act="newIssue">Log an issue</button></div>
   <div class="card scroll tall"><table class="t sticky"><thead><tr><th>Date</th><th>Name</th><th>Type</th><th>What happened</th><th>Action</th><th>Manager</th><th>Status</th><th></th></tr></thead><tbody>
   ${is.map(i=>`<tr><td>${esc(i.date)}</td><td><b>${esc(i.name)}</b></td><td><span class="tag ${i.type==='Compliance'?'bad':''}">${esc(i.type)}</span></td><td class="nt" style="max-width:420px">${esc(i.what)}</td><td>${esc(i.action)}</td><td>${esc(i.mgr)}</td>
-  <td>${i.open==='Open'?`<span class="tag ${pd(i.date)&&(new Date()-pd(i.date))/864e5>14?'bad':'warn'}">Open</span> ${i.type===PE_TYPE?(peCan(i)?`<button class="btn red sm" data-pe="open" data-row="${i.row}">Decide</button>`:`<span class="sub" style="font-size:12px">${esc(peWho(i).map(w=>w.split(' ')[0]).join(' / ')||'Dave / Erik')} to decide</span>`):`<button class="btn ghost sm" data-close="${i.row}">Close it</button>`}`:'<span class="tag">Closed</span>'}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-issue="${i.row}">Edit</button>${fmFormOf(i)?` <button class="btn ghost sm" data-fmi="${i.row}">Make form</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nothing here.</td></tr>'}</tbody></table></div>`;
+  <td>${i.open==='Open'?`<span class="tag ${pd(i.date)&&(new Date()-pd(i.date))/864e5>14?'bad':'warn'}">Open</span> ${i.type===PE_TYPE&&i.action===PE_PEND?(isAdmin()?`<button class="btn red sm" data-pe="open" data-row="${i.row}">Approve excuse</button>`:'<span class="sub" style="font-size:12px">Excuse waiting on Dave / Erik</span>'):i.type===PE_TYPE?(peCan(i)?`<button class="btn red sm" data-pe="open" data-row="${i.row}">Decide</button>`:`<span class="sub" style="font-size:12px">${esc(peWho(i).map(w=>w.split(' ')[0]).join(' / ')||'Dave / Erik')} to decide</span>`):`<button class="btn ghost sm" data-close="${i.row}">Close it</button>`}`:'<span class="tag">Closed</span>'}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-issue="${i.row}">Edit</button>${fmFormOf(i)?` <button class="btn ghost sm" data-fmi="${i.row}">Make form</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nothing here.</td></tr>'}</tbody></table></div>`;
 }
 function issueForm(it){
   it=it||{};

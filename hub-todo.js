@@ -23,9 +23,13 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* termination paperwork (PCF / Big E Add/Delete / People Source emails) */
   const tm=termDue();
   if(tm.length)L.push({k:'term',t:'Termination paperwork not done',n:tm.length,bad:true,go:['tab','forms','Open Forms'],items:tm.map(p=>({b:p.name,m:`${TERM_LBL[termKind(p)]} · terminated ${p.term}`,go:['who',p.name]}))});
-  /* premium earlies from the end-of-day reports */
-  {const op=(S.issues||[]).filter(i=>i.type===PE_TYPE&&i.open==='Open'),pp=pePend();
-   if(op.length||pp.length)L.push({k:'pe',t:'Premium earlies to decide',n:op.length+pp.length,bad:true,go:['tab','issues','Open Driver Issues'],items:[...pp.map(x=>({b:'Order '+x.wo+' · '+x.day,m:x.ch+' · arrived '+x.arr+' · no driver on People, pick one',go:['pepick',x.wo]})),...op.map(i=>({b:i.name,m:i.date+' · '+i.what.slice(0,110),go:['pedo',i.row]}))]})}
+  /* premium earlies: excuses to approve, overdue (3+ days), and payroll coming */
+  {const op=peOpen(),pp=pePend(),ap=op.filter(i=>i.action===PE_PEND),ov=op.filter(peOver),dow=new Date().getDay(),thisW=fd(peSat(new Date()));
+   const pay=(dow===5||dow===6)?op.filter(i=>!peOver(i)&&i.action!==PE_PEND&&pd(i.date)&&fd(peSat(pd(i.date)))===thisW):[];
+   const who=i=>(peWho(i).map(w=>w.split(' ')[0]).join(' / ')||'Nobody assigned');
+   if(ap.length)L.push({k:'pe',t:'Premium early excuses to approve',n:ap.length,bad:true,go:['tab','issues','Open Driver Issues'],items:ap.map(i=>({b:i.name,m:i.date+' · asked by '+(i.mgr||'?'),go:['pedo',i.row]}))});
+   if(ov.length||pp.length)L.push({k:'peov',t:'Premium earlies overdue (over 3 days)',n:ov.length+pp.length,bad:true,go:['tab','issues','Open Driver Issues'],items:[...pp.map(x=>({b:'Order '+x.wo+' · '+x.day,m:x.ch+' · arrived '+x.arr+' · no driver on People, pick one',go:['pepick',x.wo]})),...ov.map(i=>({b:i.name,m:i.date+' · '+peAge(i)+' days · '+who(i)+' hasn\'t decided',go:['pedo',i.row]}))]});
+   if(pay.length)L.push({k:'pepay',t:'Premium earlies to decide before payroll',n:pay.length,bad:true,go:['tab','issues','Open Driver Issues'],items:pay.map(i=>({b:i.name,m:i.date+' · '+who(i)+' to decide',go:['pedo',i.row]}))})}
   /* People Source payroll email: Saturday on, until sent */
   {const we=lastSat(),dow=new Date().getDay();if((dow===6||dow===0||dow===1)&&!psSentWeeks().includes(we)&&psWeek(we).rows.length)L.push({k:'psmail',t:'People Source payroll email not sent',n:1,bad:dow!==6,go:['psmail',we,'Open the email'],items:[{b:'Week ending '+we,m:psWeek(we).rows.length+' People Source drivers',go:['psmail',we]}]})}
   /* T-191: 3 unexcused days out in a row */

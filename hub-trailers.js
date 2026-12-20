@@ -60,7 +60,7 @@ function trFor(name,days){if(!TR.rows)return [];const cut=new Date();cut.setDate
 const rcTag=x=>(x.swap?` <span class="tag warn" title="THD's sheet had ${esc(x.thdTrailer)}">Swapped from ${esc(x.thdTrailer)}${x.chg.why?' · '+esc(x.chg.why):''}</span>`:'')+(x.cover?` <span class="tag warn">Covered for ${esc(x.thdName||x.chg.orig)}</span>`:'');
 function lkTabs(name){const n=TR.rows?trFor(name).length:'',m=CI.rows?CI.rows.filter(x=>x.name===name&&(x.moffett||x.tractor||x.box)).length:'',v=view.lkt||'';
   const b=(k,l,c)=>`<button role="tab" class="${v===k?'on':''}" aria-selected="${v===k}" data-lkt="${k}">${l}${c?` <span class="fct">${c}</span>`:''}</button>`;
-  return `<div class="subtabs" role="tablist" style="margin:4px 0 12px">${b('','Details','')}${b('trl','Trailers',n)}${b('mof','Moffetts &amp; tractors',m)}${b('hist','History','')}</div>`}
+  return `<div class="subtabs" role="tablist" style="margin:4px 0 12px">${b('','Details','')}${b('sc','Scorecard',typeof dscTab==='function'?dscTab(name):'')}${b('trl','Trailers',n)}${b('mof','Moffetts &amp; tractors',m)}${b('hist','History','')}</div>`}
 function trCard(name){if(!TR.rows){trLoad().then(()=>{if(view.tab==='lookup')render()});return '<div class="empty">Loading trailers…</div>'}
   const rng=TR.rng||30,L=trFor(name,rng==='all'?0:rng),tot=trFor(name).length;
   return `<section class="card blk"><h3>Trailers</h3><p class="sub" style="margin:0 0 8px">From THD's morning check-in sheet. Changes made later in the system (rescues, turn 2s, trailer swaps) may not show here.</p>

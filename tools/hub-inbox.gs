@@ -6,7 +6,7 @@
 const HUB_ID='1xWDyhwS83kFK9-S_8HWtD_9TRCQEa28SpdE5Q1M6dNA';
 const LABEL='640 hub fetched';
 const KEEP_DAYS=30, EVERY_MIN=15, CHUNK=45000;
-const QUERY='newer_than:3d (subject:"640 ROUTES" OR subject:"640 THD")';
+const QUERY='newer_than:3d (subject:"640 ROUTES" OR subject:"640 THD" OR subject:"640 DVIR Compliance Report")';
 
 function setup(){ // run once by hand: makes the inbox sheet and the 5-minute timer
   ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerFunction()==='tick')ScriptApp.deleteTrigger(t)});
