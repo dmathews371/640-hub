@@ -42,7 +42,6 @@ function dvirParseGrid(g){if(!g||!g.length)return null;const h=g[0].map(x=>Strin
   return g.slice(1).filter(r=>r&&r[1]).map(r=>({veh:String(r[0]||''),driver:String(r[1]||'').trim(),start:String(r[2]||'').replace(',',''),type:String(r[4]||'').toUpperCase()}))}
 if(typeof module!=='undefined')module.exports={dmParseGrids,dvirParseGrid,dvirParseText,dvirParseHtml,dmNum,dmIso};
 /* ---------- browser: load, match names, ingest new emails ---------- */
-if(typeof document!=='undefined'){
 var DM={rows:null,stops:null,dvir:null,busy:false,err:'',last:0};
 var dmKey=k=>String(k||'').trim().toUpperCase().replace(/^0+/,'');
 async function dmLoad(force){if(DM.rows&&!force)return;if(PREVIEW){DM.rows=DM.rows||[];DM.stops=DM.stops||[];DM.dvir=DM.dvir||[];return}
@@ -91,4 +90,3 @@ async function dmIngest(force){if(PREVIEW||DM.busy||!isAdmin()||!mailOn()||typeo
     try{localStorage.setItem('dmLast',String(Date.now()));localStorage.setItem('dmSeen',JSON.stringify([...S2].slice(-400)))}catch(e){}
     if(addW||addS||addD){await dmLoad(true);if(view.tab==='lookup')render()}DM.err=''}
   catch(e){DM.err=e.message;console.warn('driver metrics',e)}DM.busy=false;return {addW,addS,addD}}
-}
