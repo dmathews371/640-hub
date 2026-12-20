@@ -52,7 +52,7 @@ async function dmLoad(force){if(DM.rows&&!force)return;if(PREVIEW){DM.rows=DM.ro
     DM.dvir=(c||[]).filter(r=>r[0]).map(r=>({date:r[0],driver:r[1]||'',veh:String(r[2]||''),type:r[3]||'',start:r[4]||'',src:r[5]||''}))}
   catch(e){DM.err=e.message;DM.rows=DM.rows||[];DM.stops=DM.stops||[];DM.dvir=DM.dvir||[]}}
 /* THD / Samsara name -> People name. Settings 'driver name links' {RAW NAME or KEY: People name} wins. */
-function dmLinks(){try{return JSON.parse((S.cfg&&S.cfg['driver name links'])||'{}')||{}}catch(e){return {}}}
+function dmLinks(){let L={};try{L=JSON.parse((S.cfg&&S.cfg['driver name links'])||'{}')||{}}catch(e){}const o={};Object.keys(L).forEach(k=>{o[k]=L[k];o[dmKey(k)]=L[k]});return o}
 var DMC={};
 function dmWho(raw,key){const k=String(raw||'').trim().toUpperCase()+'|'+dmKey(key);if(k in DMC)return DMC[k];const L=dmLinks();
   const hit=L[dmKey(key)]||L[String(raw||'').trim().toUpperCase()];if(hit)return DMC[k]=hit;
