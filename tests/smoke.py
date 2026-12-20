@@ -143,7 +143,7 @@ with sync_playwright() as p:
       const aDone=!scList().some(x=>x.p.name==='Newhire Alpha')&&S.att.filter(x=>x.name==='Newhire Alpha'&&x.code==='Training').length===1&&/started/.test(document.getElementById('scMail').dataset.text||'');closeDim();
       scForm('Newhire Bravo');document.querySelector('.drawer input[value="unknown"]').checked=true;await scNotYet('Newhire Bravo');
       const sb=scOf(b),bRoll=sb.n===1&&pd(sb.roll)>pd(todayStr())&&pd(sb.roll).getDay()!==0&&b.status==='Offered'&&!scList().some(x=>x.p.name==='Newhire Bravo');closeDim();
-      const nd=new Date();nd.setDate(nd.getDate()+3);scForm('Newhire Charlie');document.querySelector('.drawer input[value="moved"]').checked=true;document.querySelector('.drawer [data-scf="date"]').value=nd.toISOString().slice(0,10);await scNotYet('Newhire Charlie');
+      const nd=new Date();nd.setDate(nd.getDate()+3);scForm('Newhire Charlie');document.querySelector('.drawer input[value="moved"]').checked=true;document.querySelector('.drawer [data-scf="date"]').value=nd.getFullYear()+'-'+String(nd.getMonth()+1).padStart(2,'0')+'-'+String(nd.getDate()).padStart(2,'0');await scNotYet('Newhire Charlie');
       const cMoved=c.hire===fd(nd)&&!scList().some(x=>x.p.name==='Newhire Charlie');closeDim();
       t.setAdmin(false);scForm('Newhire Echo');document.querySelector('.drawer input[value="gone"]').checked=true;await scNotYet('Newhire Echo');closeDim();
       const req=(S.appr||[]).find(x=>x.type==='nostart'&&x.status==='Pending');const eWait=!!req&&e.status==='Active';t.setAdmin(true);await t.decideAppr(req.id,true);
