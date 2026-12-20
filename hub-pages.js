@@ -350,7 +350,7 @@ function rLookup(){
     <div class="hp"><div class="k">Points, last ${S.lists.lookback} days</div><div class="big">${pts.toFixed(1)}</div><span class="lv ${esc(lv.level)}">${esc(lv.level)}</span></div>
   </section>
   ${lv.todo&&pts>=1.5?`<div class="todo"><b>Next step:</b> ${esc(stepTodo(stepState(p.name),lv))}</div>`:''}
-  ${lkTabs(p.name)}${view.lkt==='sc'?dscCard(p.name):view.lkt==='hist'?histCard(p.name):view.lkt==='trl'?trCard(p.name):view.lkt==='mof'?ciLookupCard(p.name):`
+  ${lkTabs(p.name)}${view.lkt==='sc'?(()=>{try{return dscCard(p.name)}catch(e){console.error(e);return `<div class="mwarn">Scorecard error: ${esc(e.message)} <span class="sub">${esc(String(e.stack||'').split('\n')[1]||'')}</span></div>`}})():view.lkt==='hist'?histCard(p.name):view.lkt==='trl'?trCard(p.name):view.lkt==='mof'?ciLookupCard(p.name):`
   ${stepsCard(p.name)}
   <div class="grid3">
     <section class="card blk"><h3>Contact</h3><dl>
