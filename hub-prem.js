@@ -33,7 +33,7 @@ function pePick(wo){const x=pePend().find(p=>p.wo===wo);if(!x)return;const ppl=(
   <input class="in" id="peDrv" list="pePpl" style="width:100%" placeholder="Type a name"><datalist id="pePpl">${ppl.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   <div class="actions" style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" data-pe="drop" data-wo="${esc(wo)}">Not ours, remove</button><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-pe="pick" data-wo="${esc(wo)}">Add to Driver Issues</button></div></div></div>`)}
 /* who may decide a premium early: Dave/Erik (admins) plus the driver's group managers */
-const PE_WHO={DFS:["Person Name"],FDC:["Person Name","Person Name"]};
+const PE_WHO={DFS:["Person Name"],FDC:["Person Name","Person Name"],PROHUB:["Person Name"]};
 function peGrp(i){const p=(S.people||[]).find(x=>x.name===i.name);const g=String(p&&p.group||'').toUpperCase();if(/PRO/.test(g))return 'PROHUB';if(/DFS/.test(g))return 'DFS';if(/FDC/.test(g))return 'FDC';const m=String(i.what||'').match(/· (DFS|FDC) ·/);return m?m[1]:''}
 function peWho(i){return PE_WHO[peGrp(i)]||[]}
 function peCan(i){if(isAdmin())return true;const k=x=>String(x||'').toLowerCase().replace(/[^a-z]/g,''),n=k(whoName(me));return !!n&&peWho(i).some(w=>k(w)===n)}
