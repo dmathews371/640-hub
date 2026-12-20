@@ -38,7 +38,9 @@ function navSum(keys){const cs=keys.map(navCount).filter(Boolean);if(!cs.length)
 function pageStrip(){const st=PSTRIP.find(x=>x.some(y=>y[0]===view.tab));if(!st)return '';const ks=st.filter(y=>canTab(y[0]));if(ks.length<2)return '';
   const m=PMERGE.find(x=>x[1]===st);if(m)PLAST[m[0]]=view.tab;
   return `<div class="pstrip" role="tablist">${ks.map(([k,l])=>{const c=navCount(k);return `<button role="tab" aria-selected="${view.tab===k}" data-tab="${k}" class="${view.tab===k?'on':''}">${esc(l)}${c?` <span class="ct ${c.g?'g':''}">${c.n}</span>`:''}</button>`}).join('')}</div>`}
-function renderTabs(){const lab=Object.fromEntries(TABS),closed=navClosed();
+/* nothing is shown until the person signs in (no menu, no pages, no cached data) */
+const signedOut=()=>!PREVIEW&&!token;
+function renderTabs(){if(signedOut()){document.getElementById('tabs').innerHTML='';return}const lab=Object.fromEntries(TABS),closed=navClosed();
   document.getElementById('tabs').innerHTML=NAVG.map(([g,ks0])=>{const its=navItems(ks0.filter(canTab));if(!its.length)return '';const ks=its.flatMap(x=>x.keys);const cs=its.map(x=>navSum(x.keys)),shut=closed.includes(g)&&!ks.includes(view.tab);
     const red=cs.filter(c=>c&&!c.g).reduce((a,c)=>a+c.n,0),gray=cs.filter(c=>c&&c.g).reduce((a,c)=>a+c.n,0);
     return `<div class="ngrp ${shut?'closed':''}"><button class="ng" data-ng="${g}" aria-expanded="${!shut}"><span>${g.toUpperCase()}${shut&&(red||gray)?`<span class="gs ${red?'':'g'}">${red||gray}</span>`:''}</span><span class="car" aria-hidden="true">▾</span></button>`
@@ -63,6 +65,7 @@ function renderWho(){
   if(!token)document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">Sign in with your Google account to open attendance and the roster.</p><button class="btn red" data-act="signin">Sign in with Google</button></div>';
 }
 function render(){
+  if(signedOut()){renderTabs();renderWho();return}
   RT_GEN++;syncF();renderTabs();
   if(!canTab(view.tab)){const f=PAGES.map(x=>x[0]).find(canTab);if(!f){document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">You don\'t have any pages yet. Ask Dave or Erik to turn some on for you.</p></div>';return}view.tab=f}
   const f={forms:rForms,repairs:rRepairsPage,checkin:rCheckin,equip:rEquip,staff:rStaff,thd:rThd,score:rScore,dscall:()=>rDscAll(),plan:rPlan,settings:rSettings,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
@@ -448,7 +451,7 @@ function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(
 function isMgr(em){em=String(em||me||'').toLowerCase();if(admins().includes(em))return true;const pa=pageAccess(),any=Object.values(pa).some(v=>Array.isArray(v)&&v.includes('mgr'));
   const on=pagesFor(em);return any?on.includes('mgr'):on.some(k=>k!=='checkin'&&k!=='mgr')}
 function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return oldThd(em)?['thd']:[]}
-function canTab(k){if(k==='settings'||k==='staff')return isAdmin();if(k==='score')return true;if(k==='dscall')return canTab('lookup')||canTab('people');if(k==='repairs')return canTab('checkin')||canTab('equip');if(k==='forms')return canTab('lookup')||canTab('people');if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
+function canTab(k){if(signedOut())return false;if(k==='settings'||k==='staff')return isAdmin();if(k==='score')return !!me;if(k==='dscall')return canTab('lookup')||canTab('people');if(k==='repairs')return canTab('checkin')||canTab('equip');if(k==='forms')return canTab('lookup')||canTab('people');if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
 async function setCfg(key,val){const [rows]=await batchGet(['Settings!A2:B']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).length;}
   await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}]);S.cfg[key.toLowerCase()]=val}
 /* sheet tab locks that follow page access */
