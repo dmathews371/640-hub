@@ -26,7 +26,7 @@ function dmIso(v){if(v instanceof Date)return v.getFullYear()+'-'+String(v.getMo
 function dmParseGrids(sheets,mkt){mkt=(mkt||'Dallas').toLowerCase();const weeks=[],stops=[];
   for(const [t,rows] of Object.entries(sheets)){if(!rows||!rows.length)continue;const h=rows[0].map(x=>String(x==null?'':x).trim()),ix=k=>h.indexOf(k);
     if(/^Driver Metrics-Agg-(FDC|DFS)/i.test(t)){const ch=t.slice(-3).toUpperCase(),iP=ix('AGGR_PERIOD'),iM=ix('MARKET'),iW=ix('FSCL_YR_WK'),iK=ix('DRIVER_KEY'),iN=ix('DRIVER_NAME');
-      for(const r of rows.slice(1)){if(String(r[iP]||'')!=='LW'||String(r[iM]||'').toLowerCase()!==mkt)continue;const o={};
+      for(const r of rows.slice(1)){const per=String(r[iP]||'');if((per!=='LW'&&per!=='WTD')||String(r[iM]||'').toLowerCase()!==mkt)continue;const o={};if(per==='WTD')o.wtd=1;
         for(const [col,code] of Object.entries(DM_AGG)){const i=ix(col);if(i<0)continue;const v=dmNum(r[i]);if(v!=null)o[code]=Math.round(v*10000)/10000}
         const vh=ix('VHCL');if(vh>=0&&r[vh])o.v=String(r[vh]);
         weeks.push([String(r[iW]||'').trim(),ch,String(r[iK]||'').trim(),String(r[iN]||'').trim(),JSON.stringify(o)])}}
@@ -41,6 +41,18 @@ function dmParseGrids(sheets,mkt){mkt=(mkt||'Dallas').toLowerCase();const weeks=
         const note=(z('POD_COMPLIANCE')?String(r[g('DELIVERY_COMMENTS')]||r[g('POD_COMMENTS')]||''):'')+(r[g('MISS_REASON')]?' Miss: '+r[g('MISS_REASON')]:'')+(r[g('DRIVER_COMMENTS')]?' Driver: '+r[g('DRIVER_COMMENTS')]:'')+(r[g('CSAT_COMMENTS')]?' Customer: '+r[g('CSAT_COMMENTS')]:'');
         stops.push([dmIso(r[g('DELIVERY_DATE')]),String(r[g('CUST_ORD_ID')]||''),ch,String(r[g('DRIVER_KEY')]||''),String(r[g('DRIVER_NAME')]||''),win,st,f.join('; '),note.trim().slice(0,600),cs==null?'':String(cs),db==null?'':String(db)])}}}
   return {weeks,stops}}
+function dmFileDate(name){const m=String(name||'').match(/(\d{4})-(\d{2})-(\d{2})/);return m?(+m[2])+'/'+(+m[3])+'/'+m[1]:''}
+function dmTag(weeks,thru){return weeks.map(w=>{let o={};try{o=JSON.parse(w[4])}catch(e){}if(!o.wtd)return w;o.thru=thru;return [w[0],w[1],w[2],w[3],JSON.stringify(o)]})}
+function dmMerge(weeks){const by={},add=[],upd=[];(DM.rows||[]).forEach(r=>by[r.wk+'|'+r.ch+'|'+r.key]=r);
+  weeks.forEach(w=>{const k=w[0]+'|'+w[1]+'|'+dmKey(w[2]),old=by[k];let o={};try{o=JSON.parse(w[4])}catch(e){}
+    if(!old){add.push(w);by[k]={wk:w[0],ch:w[1],key:dmKey(w[2]),name:w[3],d:o,row:0};return}
+    if(!(old.d&&old.d.wtd))return;
+    const newer=!o.wtd||(pd(o.thru)&&(!pd(old.d.thru)||pd(o.thru)>pd(old.d.thru)));if(!newer)return;
+    if(old.row)upd.push([old.row,w]);else{const i=add.findIndex(a=>a[0]+'|'+a[1]+'|'+dmKey(a[2])===k);if(i>=0)add[i]=w}old.d=o});
+  return {add,upd}}
+function dmDone(code){code=String(code);const rows=(DM.rows||[]).filter(r=>r.wk===code);if(!rows.length)return false;if(rows.some(r=>!r.d.wtd))return true;
+  const sat=fiscalWeek(code).start;sat.setDate(sat.getDate()+5);sat.setHours(0,0,0,0);return rows.some(r=>pd(r.d.thru)&&pd(r.d.thru)>=sat)}
+function dmFinal(code){return (DM.rows||[]).some(r=>r.wk===String(code)&&!r.d.wtd)}
 var dmKey=k=>String(k||'').trim().toUpperCase().replace(/^0+/,'');
 function dmLinks(){let L={};try{L=JSON.parse((S.cfg&&S.cfg['driver name links'])||'{}')||{}}catch(e){}const o={};Object.keys(L).forEach(k=>{o[k]=L[k];o[dmKey(k)]=L[k]});return o}
 var DMC={};
@@ -107,8 +119,8 @@ function scSetup(){ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerFun
 function scWeekly(force){const now=new Date(),dow=+Utilities.formatDate(now,SC_TZ,'u'),hr=+Utilities.formatDate(now,SC_TZ,'H');
   if(!force&&(dow!==1||hr<6||hr>11))return;
   const p=PropertiesService.getScriptProperties(),code=scLastWeekCode_();if(!force&&p.getProperty('scSent')===String(code))return;
-  scLoad_();if(!DM.rows.some(r=>r.wk===String(code))){try{scIngestDlm_()}catch(e){console.warn(e)}scLoad_()}
-  if(!DM.rows.some(r=>r.wk===String(code))){
+  scLoad_();if(!dmDone(code)){try{scIngestDlm_()}catch(e){console.warn(e)}scLoad_()}
+  if(!dmDone(code)){
     if(force||hr>=11){if(p.getProperty('scHold')!==String(code)||force){scSend_('HOLD',scWeekLabel_(code),['director@example.com'],scHoldHtml_(code),null,['sr.manager@example.com']);p.setProperty('scHold',String(code))}}
     return}
   const out=scBuild_(code);scSend_('SEND',scWeekLabel_(code),force==='test'?['director@example.com']:scRecipients_(),out.html,out.xlsx,force==='test'?[]:SC_CC);
@@ -128,7 +140,7 @@ function scLoad_(){const ss=SpreadsheetApp.openById(HUB_ID),get=(n,r)=>{const sh
   const cfg={};get('Settings','A2:B').forEach(r=>{if(r[0])cfg[String(r[0]).trim().toLowerCase()]=r[1]});
   S.cfg=cfg;S.people=get('People','A2:E').filter(r=>r[1]).map(r=>({name:r[1],status:r[2],group:r[3],position:r[4]}));
   S.issues=get('Driver Issues','A2:I').map((r,ix)=>({row:ix+2,date:r[0],name:r[1],type:r[3],what:r[4],action:r[5],mgr:r[6],open:r[7],closed:r[8]})).filter(r=>r.name);
-  DM.rows=get('Driver Metrics','A2:F').filter(r=>r[0]).map(r=>{let d={};try{d=JSON.parse(r[4]||'{}')}catch(e){}return {wk:String(r[0]).trim(),ch:r[1],key:dmKey(r[2]),name:r[3],d}});
+  DM.rows=get('Driver Metrics','A2:F').map((r,ix)=>{let d={};try{d=JSON.parse(r[4]||'{}')}catch(e){}return {row:ix+2,wk:String(r[0]||'').trim(),ch:r[1],key:dmKey(r[2]),name:r[3],d}}).filter(r=>r.wk);
   DM.stops=get('Driver Stops','A2:L').filter(r=>r[0]).map(r=>({date:r[0],ord:r[1],ch:r[2],key:dmKey(r[3]),name:r[4],win:r[5],st:r[6],flags:r[7],note:r[8],csat:r[9],db:r[10]}));
   DM.dvir=get('DVIR','A2:F').filter(r=>r[0]).map(r=>({date:r[0],driver:r[1],veh:r[2],type:r[3],start:r[4]}));Object.keys(DMC).forEach(k=>delete DMC[k])}
 /* --- read the newest Driver Level Metrics email from Gmail and add its last-week rows --- */
@@ -139,8 +151,9 @@ function scIngestDlm_(){const th=GmailApp.search('subject:"Driver Level Metrics"
   const tmp=Drive.Files.create({name:'tmp 640 DLM',mimeType:MimeType.GOOGLE_SHEETS},blob);
   try{const ss=SpreadsheetApp.openById(tmp.id),sheets={};ss.getSheets().forEach(sh=>{const n=sh.getName();if(/Agg-(FDC|DFS)|Stop Level Summary-(FDC|DFS)/i.test(n))sheets[n]=sh.getDataRange().getValues()});
     const r=dmParseGrids(sheets,'Dallas'),hub=SpreadsheetApp.openById(HUB_ID),now=Utilities.formatDate(new Date(),SC_TZ,'M/d/yyyy');
-    const haveW={};DM.rows.forEach(x=>haveW[x.wk+'|'+x.ch+'|'+x.key]=1);const nw=r.weeks.filter(w=>!haveW[w[0]+'|'+w[1]+'|'+dmKey(w[2])]);
-    if(nw.length){const sh=hub.getSheetByName('Driver Metrics');sh.getRange(sh.getLastRow()+1,1,nw.length,6).setValues(nw.map(w=>w.concat([now])))}
+    const mg=dmMerge(dmTag(r.weeks,dmFileDate(f.name))),dsh=hub.getSheetByName('Driver Metrics');
+    if(mg.add.length)dsh.getRange(dsh.getLastRow()+1,1,mg.add.length,6).setValues(mg.add.map(w=>w.concat([now])));
+    mg.upd.forEach(([row,w])=>dsh.getRange(row,1,1,6).setValues([w.concat([now])]));
     const haveS={};DM.stops.forEach(x=>haveS[isoOf(x.date)+'|'+x.ord+'|'+x.ch]=1);const ns=r.stops.filter(s=>!haveS[s[0]+'|'+s[1]+'|'+s[2]]);
     if(ns.length){const sh=hub.getSheetByName('Driver Stops');sh.getRange(sh.getLastRow()+1,1,ns.length,12).setValues(ns.map(s=>[fromIso(s[0])].concat(s.slice(1)).concat([now])))}}
   finally{DriveApp.getFileById(tmp.id).setTrashed(true)}}
@@ -175,7 +188,7 @@ function scHtml_(R,label,f,code,D){D=D||[];const e=x=>String(x==null?'':x).repla
   const mrows=Object.keys(mgrs).sort().map(m=>`<tr><td ${td}>${e(m)}</td><td ${td}>${mgrs[m].pe?`<b style="color:#C8102E">${mgrs[m].pe}</b>`:0}</td><td ${td}>${mgrs[m].ex}</td><td ${td}>${mgrs[m].dv}</td></tr>`).join('');
   return `<div style="background:#f4f4f4;padding:20px 0;font-family:Arial,sans-serif;color:#2B2B2B">
 <table align="center" width="680" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #dddddd">
-<tr><td style="background:#2B2B2B;padding:16px 22px;border-bottom:4px solid #FFB81C"><div style="color:#FFB81C;font-size:12px;font-weight:bold">640 DALLAS · DRIVER SCORECARD</div><div style="color:#ffffff;font-size:22px;font-weight:bold;margin-top:4px">${e(label)}</div><div style="color:#cccccc;font-size:12px;margin-top:2px">From THD Driver Level Metrics · ${R.length} drivers · ADL not included</div></td></tr>
+<tr><td style="background:#2B2B2B;padding:16px 22px;border-bottom:4px solid #FFB81C"><div style="color:#FFB81C;font-size:12px;font-weight:bold">640 DALLAS · DRIVER SCORECARD</div><div style="color:#ffffff;font-size:22px;font-weight:bold;margin-top:4px">${e(label)}</div><div style="color:#cccccc;font-size:12px;margin-top:2px">From THD Driver Level Metrics${dmFinal(code)?'':' (Sunday file, Mon–Sat)'} · ${R.length} drivers · ADL not included</div></td></tr>
 <tr><td style="padding:18px 22px">
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td width="50%" valign="top"><div style="font-weight:bold;margin-bottom:6px">Grades this week</div><table cellpadding="0" cellspacing="0">${bars}</table></td>
 <td width="50%" valign="top"><div style="font-weight:bold;margin-bottom:6px">Group averages</div><table cellpadding="0" cellspacing="6"><tr>${avgs}</tr></table></td></tr></table>
@@ -267,4 +280,6 @@ function scIssues_(code,R){if(String(S.cfg['scorecard issues']||'')!=='yes')retu
   return n}
 /* test: the flow sends the scorecard from Outlook to the hub Gmail, so the attachment can be checked after the round trip */
 function scTestGmail(){scLoad_();const code=scLastWeekCode_(),out=scBuild_(code);scSend_('SEND',scWeekLabel_(code),['admin.signin@example.com'],out.html,out.xlsx,[])}
+/* pull the newest Driver Level Metrics into the hub now (same as the Monday job does) */
+function scPullNow(){scLoad_();scIngestDlm_()}
 

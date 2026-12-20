@@ -13,8 +13,8 @@ function scSetup(){ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerFun
 function scWeekly(force){const now=new Date(),dow=+Utilities.formatDate(now,SC_TZ,'u'),hr=+Utilities.formatDate(now,SC_TZ,'H');
   if(!force&&(dow!==1||hr<6||hr>11))return;
   const p=PropertiesService.getScriptProperties(),code=scLastWeekCode_();if(!force&&p.getProperty('scSent')===String(code))return;
-  scLoad_();if(!DM.rows.some(r=>r.wk===String(code))){try{scIngestDlm_()}catch(e){console.warn(e)}scLoad_()}
-  if(!DM.rows.some(r=>r.wk===String(code))){
+  scLoad_();if(!dmDone(code)){try{scIngestDlm_()}catch(e){console.warn(e)}scLoad_()}
+  if(!dmDone(code)){
     if(force||hr>=11){if(p.getProperty('scHold')!==String(code)||force){scSend_('HOLD',scWeekLabel_(code),['director@example.com'],scHoldHtml_(code),null,['sr.manager@example.com']);p.setProperty('scHold',String(code))}}
     return}
   const out=scBuild_(code);scSend_('SEND',scWeekLabel_(code),force==='test'?['director@example.com']:scRecipients_(),out.html,out.xlsx,force==='test'?[]:SC_CC);
@@ -34,7 +34,7 @@ function scLoad_(){const ss=SpreadsheetApp.openById(HUB_ID),get=(n,r)=>{const sh
   const cfg={};get('Settings','A2:B').forEach(r=>{if(r[0])cfg[String(r[0]).trim().toLowerCase()]=r[1]});
   S.cfg=cfg;S.people=get('People','A2:E').filter(r=>r[1]).map(r=>({name:r[1],status:r[2],group:r[3],position:r[4]}));
   S.issues=get('Driver Issues','A2:I').map((r,ix)=>({row:ix+2,date:r[0],name:r[1],type:r[3],what:r[4],action:r[5],mgr:r[6],open:r[7],closed:r[8]})).filter(r=>r.name);
-  DM.rows=get('Driver Metrics','A2:F').filter(r=>r[0]).map(r=>{let d={};try{d=JSON.parse(r[4]||'{}')}catch(e){}return {wk:String(r[0]).trim(),ch:r[1],key:dmKey(r[2]),name:r[3],d}});
+  DM.rows=get('Driver Metrics','A2:F').map((r,ix)=>{let d={};try{d=JSON.parse(r[4]||'{}')}catch(e){}return {row:ix+2,wk:String(r[0]||'').trim(),ch:r[1],key:dmKey(r[2]),name:r[3],d}}).filter(r=>r.wk);
   DM.stops=get('Driver Stops','A2:L').filter(r=>r[0]).map(r=>({date:r[0],ord:r[1],ch:r[2],key:dmKey(r[3]),name:r[4],win:r[5],st:r[6],flags:r[7],note:r[8],csat:r[9],db:r[10]}));
   DM.dvir=get('DVIR','A2:F').filter(r=>r[0]).map(r=>({date:r[0],driver:r[1],veh:r[2],type:r[3],start:r[4]}));Object.keys(DMC).forEach(k=>delete DMC[k])}
 /* --- read the newest Driver Level Metrics email from Gmail and add its last-week rows --- */
@@ -45,8 +45,9 @@ function scIngestDlm_(){const th=GmailApp.search('subject:"Driver Level Metrics"
   const tmp=Drive.Files.create({name:'tmp 640 DLM',mimeType:MimeType.GOOGLE_SHEETS},blob);
   try{const ss=SpreadsheetApp.openById(tmp.id),sheets={};ss.getSheets().forEach(sh=>{const n=sh.getName();if(/Agg-(FDC|DFS)|Stop Level Summary-(FDC|DFS)/i.test(n))sheets[n]=sh.getDataRange().getValues()});
     const r=dmParseGrids(sheets,'Dallas'),hub=SpreadsheetApp.openById(HUB_ID),now=Utilities.formatDate(new Date(),SC_TZ,'M/d/yyyy');
-    const haveW={};DM.rows.forEach(x=>haveW[x.wk+'|'+x.ch+'|'+x.key]=1);const nw=r.weeks.filter(w=>!haveW[w[0]+'|'+w[1]+'|'+dmKey(w[2])]);
-    if(nw.length){const sh=hub.getSheetByName('Driver Metrics');sh.getRange(sh.getLastRow()+1,1,nw.length,6).setValues(nw.map(w=>w.concat([now])))}
+    const mg=dmMerge(dmTag(r.weeks,dmFileDate(f.name))),dsh=hub.getSheetByName('Driver Metrics');
+    if(mg.add.length)dsh.getRange(dsh.getLastRow()+1,1,mg.add.length,6).setValues(mg.add.map(w=>w.concat([now])));
+    mg.upd.forEach(([row,w])=>dsh.getRange(row,1,1,6).setValues([w.concat([now])]));
     const haveS={};DM.stops.forEach(x=>haveS[isoOf(x.date)+'|'+x.ord+'|'+x.ch]=1);const ns=r.stops.filter(s=>!haveS[s[0]+'|'+s[1]+'|'+s[2]]);
     if(ns.length){const sh=hub.getSheetByName('Driver Stops');sh.getRange(sh.getLastRow()+1,1,ns.length,12).setValues(ns.map(s=>[fromIso(s[0])].concat(s.slice(1)).concat([now])))}}
   finally{DriveApp.getFileById(tmp.id).setTrashed(true)}}
@@ -81,7 +82,7 @@ function scHtml_(R,label,f,code,D){D=D||[];const e=x=>String(x==null?'':x).repla
   const mrows=Object.keys(mgrs).sort().map(m=>`<tr><td ${td}>${e(m)}</td><td ${td}>${mgrs[m].pe?`<b style="color:#C8102E">${mgrs[m].pe}</b>`:0}</td><td ${td}>${mgrs[m].ex}</td><td ${td}>${mgrs[m].dv}</td></tr>`).join('');
   return `<div style="background:#f4f4f4;padding:20px 0;font-family:Arial,sans-serif;color:#2B2B2B">
 <table align="center" width="680" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #dddddd">
-<tr><td style="background:#2B2B2B;padding:16px 22px;border-bottom:4px solid #FFB81C"><div style="color:#FFB81C;font-size:12px;font-weight:bold">640 DALLAS · DRIVER SCORECARD</div><div style="color:#ffffff;font-size:22px;font-weight:bold;margin-top:4px">${e(label)}</div><div style="color:#cccccc;font-size:12px;margin-top:2px">From THD Driver Level Metrics · ${R.length} drivers · ADL not included</div></td></tr>
+<tr><td style="background:#2B2B2B;padding:16px 22px;border-bottom:4px solid #FFB81C"><div style="color:#FFB81C;font-size:12px;font-weight:bold">640 DALLAS · DRIVER SCORECARD</div><div style="color:#ffffff;font-size:22px;font-weight:bold;margin-top:4px">${e(label)}</div><div style="color:#cccccc;font-size:12px;margin-top:2px">From THD Driver Level Metrics${dmFinal(code)?'':' (Sunday file, Mon–Sat)'} · ${R.length} drivers · ADL not included</div></td></tr>
 <tr><td style="padding:18px 22px">
 <table width="100%" cellpadding="0" cellspacing="0"><tr><td width="50%" valign="top"><div style="font-weight:bold;margin-bottom:6px">Grades this week</div><table cellpadding="0" cellspacing="0">${bars}</table></td>
 <td width="50%" valign="top"><div style="font-weight:bold;margin-bottom:6px">Group averages</div><table cellpadding="0" cellspacing="6"><tr>${avgs}</tr></table></td></tr></table>
@@ -173,3 +174,5 @@ function scIssues_(code,R){if(String(S.cfg['scorecard issues']||'')!=='yes')retu
   return n}
 /* test: the flow sends the scorecard from Outlook to the hub Gmail, so the attachment can be checked after the round trip */
 function scTestGmail(){scLoad_();const code=scLastWeekCode_(),out=scBuild_(code);scSend_('SEND',scWeekLabel_(code),['admin.signin@example.com'],out.html,out.xlsx,[])}
+/* pull the newest Driver Level Metrics into the hub now (same as the Monday job does) */
+function scPullNow(){scLoad_();scIngestDlm_()}

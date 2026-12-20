@@ -16,7 +16,7 @@ function dmIso(v){if(v instanceof Date)return v.getFullYear()+'-'+String(v.getMo
 function dmParseGrids(sheets,mkt){mkt=(mkt||'Dallas').toLowerCase();const weeks=[],stops=[];
   for(const [t,rows] of Object.entries(sheets)){if(!rows||!rows.length)continue;const h=rows[0].map(x=>String(x==null?'':x).trim()),ix=k=>h.indexOf(k);
     if(/^Driver Metrics-Agg-(FDC|DFS)/i.test(t)){const ch=t.slice(-3).toUpperCase(),iP=ix('AGGR_PERIOD'),iM=ix('MARKET'),iW=ix('FSCL_YR_WK'),iK=ix('DRIVER_KEY'),iN=ix('DRIVER_NAME');
-      for(const r of rows.slice(1)){if(String(r[iP]||'')!=='LW'||String(r[iM]||'').toLowerCase()!==mkt)continue;const o={};
+      for(const r of rows.slice(1)){const per=String(r[iP]||'');if((per!=='LW'&&per!=='WTD')||String(r[iM]||'').toLowerCase()!==mkt)continue;const o={};if(per==='WTD')o.wtd=1;
         for(const [col,code] of Object.entries(DM_AGG)){const i=ix(col);if(i<0)continue;const v=dmNum(r[i]);if(v!=null)o[code]=Math.round(v*10000)/10000}
         const vh=ix('VHCL');if(vh>=0&&r[vh])o.v=String(r[vh]);
         weeks.push([String(r[iW]||'').trim(),ch,String(r[iK]||'').trim(),String(r[iN]||'').trim(),JSON.stringify(o)])}}
@@ -46,10 +46,25 @@ var DM={rows:null,stops:null,dvir:null,busy:false,err:'',last:0};
 var dmKey=k=>String(k||'').trim().toUpperCase().replace(/^0+/,'');
 async function dmLoad(force){if(DM.rows&&!force)return;if(PREVIEW){DM.rows=DM.rows||[];DM.stops=DM.stops||[];DM.dvir=DM.dvir||[];return}
   try{const [a,b,c]=await batchGet(["'Driver Metrics'!A2:F","'Driver Stops'!A2:L","DVIR!A2:F"]);
-    DM.rows=(a||[]).filter(r=>r[0]).map(r=>{let d={};try{d=JSON.parse(r[4]||'{}')}catch(e){}return {wk:String(r[0]).trim(),ch:r[1]||'',key:dmKey(r[2]),name:r[3]||'',d}});
+    DM.rows=(a||[]).map((r,ix)=>{let d={};try{d=JSON.parse(r[4]||'{}')}catch(e){}return {row:ix+2,wk:String(r[0]||'').trim(),ch:r[1]||'',key:dmKey(r[2]),name:r[3]||'',d}}).filter(r=>r.wk);
     DM.stops=(b||[]).filter(r=>r[0]).map(r=>({date:r[0],ord:r[1]||'',ch:r[2]||'',key:dmKey(r[3]),name:r[4]||'',win:r[5]||'',st:r[6]||'',flags:r[7]||'',note:r[8]||'',csat:r[9]||'',db:r[10]||''}));
     DM.dvir=(c||[]).filter(r=>r[0]).map(r=>({date:r[0],driver:r[1]||'',veh:String(r[2]||''),type:r[3]||'',start:r[4]||'',src:r[5]||''}))}
   catch(e){DM.err=e.message;DM.rows=DM.rows||[];DM.stops=DM.stops||[];DM.dvir=DM.dvir||[]}}
+/* Week rows come from LW (final) and WTD (week so far). The file that lands Sunday has the whole week through Saturday in WTD,
+   so a week is usable from Sunday; Monday's LW replaces it. WTD rows carry thru = the file's data date. */
+function dmFileDate(name){const m=String(name||'').match(/(\d{4})-(\d{2})-(\d{2})/);return m?(+m[2])+'/'+(+m[3])+'/'+m[1]:''}
+function dmTag(weeks,thru){return weeks.map(w=>{let o={};try{o=JSON.parse(w[4])}catch(e){}if(!o.wtd)return w;o.thru=thru;return [w[0],w[1],w[2],w[3],JSON.stringify(o)]})}
+function dmMerge(weeks){const by={},add=[],upd=[];(DM.rows||[]).forEach(r=>by[r.wk+'|'+r.ch+'|'+r.key]=r);
+  weeks.forEach(w=>{const k=w[0]+'|'+w[1]+'|'+dmKey(w[2]),old=by[k];let o={};try{o=JSON.parse(w[4])}catch(e){}
+    if(!old){add.push(w);by[k]={wk:w[0],ch:w[1],key:dmKey(w[2]),name:w[3],d:o,row:0};return}
+    if(!(old.d&&old.d.wtd))return;
+    const newer=!o.wtd||(pd(o.thru)&&(!pd(old.d.thru)||pd(o.thru)>pd(old.d.thru)));if(!newer)return;
+    if(old.row)upd.push([old.row,w]);else{const i=add.findIndex(a=>a[0]+'|'+a[1]+'|'+dmKey(a[2])===k);if(i>=0)add[i]=w}old.d=o});
+  return {add,upd}}
+/* a week is ready for the scorecard once it has LW rows, or WTD rows through its Saturday */
+function dmDone(code){code=String(code);const rows=(DM.rows||[]).filter(r=>r.wk===code);if(!rows.length)return false;if(rows.some(r=>!r.d.wtd))return true;
+  const sat=fiscalWeek(code).start;sat.setDate(sat.getDate()+5);sat.setHours(0,0,0,0);return rows.some(r=>pd(r.d.thru)&&pd(r.d.thru)>=sat)}
+function dmFinal(code){return (DM.rows||[]).some(r=>r.wk===String(code)&&!r.d.wtd)}
 /* THD / Samsara name -> People name. Settings 'driver name links' {RAW NAME or KEY: People name} wins. */
 function dmLinks(){let L={};try{L=JSON.parse((S.cfg&&S.cfg['driver name links'])||'{}')||{}}catch(e){}const o={};Object.keys(L).forEach(k=>{o[k]=L[k];o[dmKey(k)]=L[k]});return o}
 var DMC={};
@@ -73,8 +88,9 @@ async function dmIngest(force){if(PREVIEW||DM.busy||!isAdmin()||!mailOn()||typeo
     for(const id of await list('subject:"Driver Level Metrics" newer_than:12d')){if(S2.has(id))continue;
       const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();const e=await gmAttach(m);if(!e||!e.files||!e.files.length)continue;
       const f=e.files.find(x=>/Driver_Level|Driver Level/i.test(x.name))||e.files[0];const sh=await sheetsOf(f.bytes);const r=dmParseGrids(sh,'Dallas');
-      const nw=r.weeks.filter(w=>!haveW.has(w[0]+'|'+w[1]+'|'+dmKey(w[2])));const ns=r.stops.filter(s=>!haveS.has(s[0]+'|'+s[1]+'|'+s[2]));
-      if(nw.length){await appendRows("'Driver Metrics'!A:F",nw.map(w=>[w[0],w[1],w[2],w[3],w[4],nowS]),{log:false});nw.forEach(w=>haveW.add(w[0]+'|'+w[1]+'|'+dmKey(w[2])));addW+=nw.length}
+      const mg=dmMerge(dmTag(r.weeks,dmFileDate(f.name))),nw=mg.add;const ns=r.stops.filter(s=>!haveS.has(s[0]+'|'+s[1]+'|'+s[2]));
+      if(nw.length){await appendRows("'Driver Metrics'!A:F",nw.map(w=>[w[0],w[1],w[2],w[3],w[4],nowS]),{log:false});nw.forEach(w=>{haveW.add(w[0]+'|'+w[1]+'|'+dmKey(w[2]));let d={};try{d=JSON.parse(w[4])}catch(e){}DM.rows.push({row:0,wk:w[0],ch:w[1],key:dmKey(w[2]),name:w[3],d})});addW+=nw.length}
+      if(mg.upd.length){await write(mg.upd.map(([row,w])=>({range:`'Driver Metrics'!A${row}:F${row}`,values:[[w[0],w[1],w[2],w[3],w[4],nowS]]})));mg.upd.forEach(([row,w])=>{const x=DM.rows.find(y=>y.row===row);if(x)try{x.d=JSON.parse(w[4])}catch(e){}});addW+=mg.upd.length}
       if(ns.length){await appendRows("'Driver Stops'!A:L",ns.map(s=>[fromIso(s[0]),...s.slice(1),nowS]),{log:false});ns.forEach(s=>haveS.add(s[0]+'|'+s[1]+'|'+s[2]));addS+=ns.length}
       S2.add(id)}
     for(const id of await list('subject:"640 DVIR Compliance Report" newer_than:12d',200)){if(S2.has(id))continue;
