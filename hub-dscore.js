@@ -46,7 +46,7 @@ function dscCard(name){if(!DM.rows){dmLoad().then(()=>{if(view.tab==='lookup')re
   const bar=`<div class="bar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px"><div class="seg"><button class="btn ${DSCV.span===1?'dark':'ghost'} sm" data-dsc="span" data-v="1">One week</button><button class="btn ${DSCV.span===4?'dark':'ghost'} sm" data-dsc="span" data-v="4">4 weeks</button></div>
     <select class="in" data-dscwk style="height:32px">${W.map(c=>{const f=fiscalWeek(c);return `<option value="${c}" ${c===DSCV.wk?'selected':''}>${lab(c)} · ${mdShort(f.start)}–${mdShort(f.end)}</option>`}).join('')}</select>
     <span style="flex:1"></span><span class="sub" style="margin:0">THD Driver Level Metrics${DM.busy?' · checking for new…':''}${isAdmin()?` <button class="btn ghost sm" data-dsc="pull">Check for new</button>`:''}</span></div>`;
-  if(!o)return bar+dscLink(name)+`<div class="empty">No THD numbers for ${esc(name)} in ${esc(wkTxt)}.</div>`;
+  if(!o)return (DSA.back?`<div style="margin:0 0 10px"><button class="btn ghost sm" data-dsa="back">← Back to all scorecards</button></div>`:'')+bar+dscLink(name)+`<div class="empty">No THD numbers for ${esc(name)} in ${esc(wkTxt)}.</div>`;
   const all=dscAll(codes),rk=all.findIndex(x=>x.n===name),grp=((S.people||[]).find(p=>p.name===name)||{}).group||'',ga=all.filter(x=>(((S.people||[]).find(p=>p.name===x.n)||{}).group||'')===grp),gr=ga.findIndex(x=>x.n===name);
   const trend=W.slice(i0,i0+12).reverse().map(c=>{const s=dscScore(dscData(name,[c]));return s?s.all:null});
   const g=dscGrade(sc.all),cls=x=>({A:'',B:'',C:'c',D:'d',F:'f'})[x]||'';
@@ -77,7 +77,8 @@ function dscCard(name){if(!DM.rows){dmLoad().then(()=>{if(view.tab==='lookup')re
     <div class="fr"><dt>Discipline step</dt><dd>${lastStep?esc(lastStep.action+' ('+lastStep.date+')'):'None on file'}</dd></div>
     <div class="fr"><dt>Open issues</dt><dd class="${openN?'bad':''}">${openN}</dd></div>
     <div class="fr"><dt>Missed DVIRs</dt><dd class="${dv.length?'bad':''}">${dv.length}</dd></div></dl></section>`;
-  return bar+head+`<div class="grid3">${cards}</div><div class="dscbot">${ord}${hub}</div><p class="sub">Grades: A 95+, B 90+, C 80+, D 70+, F under 70. Each metric scores its share of THD's goal; counts score 100 at zero, 50 at one, 0 at two or more. Sections count equally. Metrics with no THD goal are shown but not graded. Weekly percents are THD's weekly numbers; the orders list comes from THD's daily stop detail, so the two can differ a little.</p>`}
+  const back=DSA.back?`<div style="margin:0 0 10px"><button class="btn ghost sm" data-dsa="back">← Back to all scorecards</button></div>`:'';
+  return back+bar+head+`<div class="grid3">${cards}</div><div class="dscbot">${ord}${hub}</div><p class="sub">Grades: A 95+, B 90+, C 80+, D 70+, F under 70. Each metric scores its share of THD's goal; counts score 100 at zero, 50 at one, 0 at two or more. Sections count equally. Metrics with no THD goal are shown but not graded. Weekly percents are THD's weekly numbers; the orders list comes from THD's daily stop detail, so the two can differ a little.</p>`}
 /* link a THD name to this driver when the hub can't match it */
 function dscLink(name){if(!isAdmin())return '';const used=new Set(),opts=[];(DM.rows||[]).forEach(r=>{const k=r.key;if(used.has(k))return;used.add(k);if(!dmWho(r.name,r.key))opts.push([k,r.name,r.ch])});
   if(!opts.length)return '';return `<div class="mwarn" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">THD spells some names differently. If one of these is ${esc(name)}, link it: <select class="in" id="dscLk"><option value="">THD name…</option>${opts.sort((x,y)=>x[1].localeCompare(y[1])).map(([k,n,c])=>`<option value="${esc(k)}">${esc(n)} (${esc(c)})</option>`).join('')}</select><button class="btn ghost sm" data-dsc="link" data-n="${esc(name)}">Link</button></div>`}
@@ -87,3 +88,47 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-dsc]
   else if(a==='link'){const k=document.getElementById('dscLk').value;if(!k){toast('Pick a THD name');return}const L=dmLinks();L[k]=b.dataset.n;const v=JSON.stringify(L);
     try{await setCfg('Driver name links',v);S.cfg['driver name links']=v;Object.keys(DMC).forEach(x=>delete DMC[x]);Object.keys(DSCC).forEach(x=>delete DSCC[x]);toast('Linked');render()}catch(er){toast('Not saved: '+er.message)}}},true);
 document.addEventListener('change',e=>{const s=e.target.closest('[data-dscwk]');if(!s)return;DSCV.wk=s.value;render()});
+/* ===== Drivers › Scorecards: every driver in one list ===== */
+const DSA={grp:'',mgr:'',mine:false,sort:'all',dir:1};
+function dscOwnOnly(){return !isAdmin()&&String((S.cfg&&S.cfg['scorecards own drivers only'])||'')==='yes'}
+function dscWhy(o){const w=[];if(o.ep>0)w.push([0,o.ep+' premium earl'+(o.ep>1?'ies':'y')]);if(o.pl>0)w.push([1,o.pl+' premium late'+(o.pl>1?'s':'')]);if(o.ccm>0)w.push([2,o.ccm+' controllable miss'+(o.ccm>1?'es':'')]);
+  [['pod','POD',.99],['pc','Pre-call',.95],['otp','Premium on time',.97],['otw','On time',.99],['hh','Handheld',.95],['db','Driver back',.95]].forEach(([k,l,g])=>{if(o[k]!=null&&o[k]<g-1e-9)w.push([3+(g-o[k]),l+' '+Math.round(o[k]*100)+'%'])});
+  return w.sort((a,b)=>a[0]<3&&b[0]<3?a[0]-b[0]:a[0]<3?-1:b[0]<3?1:b[0]-a[0]).slice(0,2).map(x=>x[1]).join(' · ')}
+function rDscAll(){if(!DM.rows){dmLoad().then(()=>{if(view.tab==='dscall')render()});return '<div class="empty">Loading scorecards…</div>'}
+  const W=dscWeeks();if(!W.length)return '<div class="empty">No Driver Level Metrics saved yet.</div>';
+  if(!DSCV.wk||!W.includes(DSCV.wk))DSCV.wk=W[0];const i0=W.indexOf(DSCV.wk),codes=W.slice(i0,i0+DSCV.span),prev=W.slice(i0+DSCV.span,i0+2*DSCV.span),lab=c=>'FW'+String(c).slice(-2);
+  const own=dscOwnOnly(),mineOnly=own||DSA.mine;
+  let rows=dscAll(codes).map(x=>{const p=(S.people||[]).find(q=>q.name===x.n)||{},o=dscData(x.n,codes),po=prev.length===codes.length?dscData(x.n,prev):null,ps=po?dscScore(po):null;
+    return {n:x.n,grp:p.group||'',st:p.status||'',m:mgrOf(x.n).list,s:x.s,o,d:ps&&ps.all!=null?x.s.all-ps.all:null,why:dscWhy(o)}}).filter(r=>r.st!=='Terminated'||DSA.term);
+  const allRows=rows;
+  if(mineOnly)rows=rows.filter(r=>mgIsMine(r.n));if(DSA.grp)rows=rows.filter(r=>r.grp===DSA.grp);if(DSA.mgr)rows=rows.filter(r=>r.m.includes(DSA.mgr));
+  const key={all:r=>r.s.all,name:r=>r.n,grp:r=>r.grp,d:r=>r.d==null?-999:r.d};DSC.forEach(S0=>key[S0.k]=r=>r.s.sec[S0.k]==null?999:r.s.sec[S0.k]);
+  const kf=key[DSA.sort]||key.all;rows.sort((a,b)=>{const x=kf(a),y=kf(b);return (typeof x==='string'?x.localeCompare(y):x-y)*DSA.dir});
+  const cls=x=>({C:'c',D:'d',F:'f'})[x]||'',cnt={A:0,B:0,C:0,D:0,F:0};rows.forEach(r=>cnt[dscGrade(r.s.all)]++);
+  const grps=[...new Set(allRows.map(r=>r.grp).filter(Boolean))].sort(),avg=g=>{const l=allRows.filter(r=>r.grp===g);return l.length?l.reduce((a,r)=>a+r.s.all,0)/l.length:null};
+  const mgrs=[...new Set(allRows.flatMap(r=>r.m))].sort();
+  const th=(k,l,c)=>`<th class="${c||''}"><button class="dsasort ${DSA.sort===k?'on':''}" data-dsa="sort" data-k="${k}">${l}${DSA.sort===k?(DSA.dir>0?' ▲':' ▼'):''}</button></th>`;
+  const unm=new Set();(DM.rows||[]).filter(r=>codes.includes(r.wk)&&!dmWho(r.name,r.key)).forEach(r=>unm.add(r.name));
+  return `<div class="bar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px">
+    <div class="seg"><button class="btn ${DSCV.span===1?'dark':'ghost'} sm" data-dsc="span" data-v="1">One week</button><button class="btn ${DSCV.span===4?'dark':'ghost'} sm" data-dsc="span" data-v="4">4 weeks</button></div>
+    <select class="in" data-dscwk style="height:32px">${W.map(c=>{const f=fiscalWeek(c);return `<option value="${c}" ${c===DSCV.wk?'selected':''}>${lab(c)} · ${mdShort(f.start)}–${mdShort(f.end)}</option>`}).join('')}</select>
+    <select class="in" data-dsaf="grp" style="height:32px"><option value="">All groups</option>${grps.map(g=>`<option ${g===DSA.grp?'selected':''}>${esc(g)}</option>`).join('')}</select>
+    ${own?'':`<select class="in" data-dsaf="mgr" style="height:32px"><option value="">All managers</option>${mgrs.map(g=>`<option ${g===DSA.mgr?'selected':''}>${esc(g)}</option>`).join('')}</select>
+    <button class="btn ${DSA.mine?'dark':'ghost'} sm" data-dsa="mine">My drivers</button>`}
+    <span style="flex:1"></span><span class="sub" style="margin:0">${rows.length} driver${rows.length===1?'':'s'}${own?' · your drivers only':''}</span></div>
+  <div class="dsasum"><div class="card dsagr">${['A','B','C','D','F'].map(g=>`<div><span class="scg ${cls(g)}">${g}</span><b>${cnt[g]}</b></div>`).join('')}</div>
+    <div class="card dsagr">${grps.map(g=>{const v=avg(g);return `<div><span class="sub" style="margin:0">${esc(g)} average</span><b>${v==null?'–':v.toFixed(1)}</b> <span class="scg ${cls(dscGrade(v))}" style="width:24px;height:24px;font-size:12px">${dscGrade(v)}</span></div>`}).join('')}</div></div>
+  <div class="card" style="padding:0;overflow:auto"><table class="sct dsat"><thead><tr>${th('name','Driver')}${th('grp','Group')}<th>Manager</th>${th('all','Overall','n')}${DSC.map(S0=>th(S0.k,S0.t,'c')).join('')}${th('d','vs before','n')}<th>Why</th></tr></thead><tbody>
+  ${rows.map(r=>{const g=dscGrade(r.s.all);return `<tr class="dsarow" data-dsa="open" data-n="${esc(r.n)}" tabindex="0"><td><b>${esc(r.n)}</b>${r.st&&r.st!=='Active'?` <span class="tag">${esc(r.st)}</span>`:''}</td><td>${esc(r.grp)}</td><td>${esc(r.m.map(x=>x.split(' ')[0]).join(', '))}</td>
+    <td class="n"><span class="scg ${cls(g)}" style="width:26px;height:26px;font-size:13px">${g}</span> ${r.s.all.toFixed(1)}</td>${DSC.map(S0=>{const v=r.s.sec[S0.k],gg=dscGrade(v);return `<td class="c">${gg?`<span class="scg ${cls(gg)}" style="width:24px;height:24px;font-size:12px">${gg}</span>`:'–'}</td>`}).join('')}
+    <td class="n">${r.d==null||Math.abs(r.d)<0.05?'–':`<span class="${r.d<0?'bad':''}">${r.d>=0?'▲':'▼'}${Math.abs(r.d).toFixed(1)}</span>`}</td><td class="bad" style="font-weight:500">${esc(r.why)}</td></tr>`}).join('')||'<tr><td colspan="12" class="empty">No drivers match.</td></tr>'}
+  </tbody></table></div>
+  ${isAdmin()&&unm.size?`<p class="sub">${unm.size} THD name${unm.size>1?'s':''} this week aren't matched to People (${esc([...unm].slice(0,6).join(', '))}${unm.size>6?'…':''}). Link them from the driver's Scorecard tab.</p>`:''}
+  <p class="sub">Click a driver to open their scorecard. Grades: A 95+, B 90+, C 80+, D 70+, F under 70.</p>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-dsa]');if(!b)return;e.stopPropagation();const a=b.dataset.dsa;
+  if(a==='sort'){const k=b.dataset.k;if(DSA.sort===k)DSA.dir=-DSA.dir;else{DSA.sort=k;DSA.dir=k==='name'||k==='grp'?1:1}render()}
+  else if(a==='mine'){DSA.mine=!DSA.mine;render()}
+  else if(a==='open'){view.who=b.dataset.n;view.lkt='sc';DSA.back=true;view.tab='lookup';render();window.scrollTo(0,0)}
+  else if(a==='back'){DSA.back=false;view.tab='dscall';render()}},true);
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const r=e.target.closest&&e.target.closest('tr[data-dsa="open"]');if(!r)return;e.preventDefault();r.click()});
+document.addEventListener('change',e=>{const s=e.target.closest('[data-dsaf]');if(!s)return;DSA[s.dataset.dsaf]=s.value;render()});

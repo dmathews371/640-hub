@@ -21,6 +21,7 @@ function mgCard(){if(!MG.ed)MG.ed={g:mgGroups(),x:mgExc()};const G=MG.ed.g,X=MG.
     <td>${G[g].length?'':`<button class="btn ghost sm" data-mg="delg" data-g="${esc(g)}">Remove group</button>`}</td></tr>`).join('')}
   </tbody></table>
   <div class="axbar" style="margin:10px 0 0"><input class="in" id="mgNewG" placeholder="New group name" style="max-width:220px"><button class="btn ghost sm" data-mg="addg">+ Group</button></div>
+  <label style="display:flex;gap:8px;align-items:center;margin:14px 0 0"><input type="checkbox" data-mgown ${String((S.cfg&&S.cfg['scorecards own drivers only'])||'')==='yes'?'checked':''}> Managers see only their own drivers on Drivers › Scorecards (you and Erik always see everyone)</label>
   <h3 style="margin:20px 0 4px">Exceptions</h3><p class="sub" style="margin:0 0 8px">A driver who reports to someone other than their group's managers. You can also set this on the driver's file.</p>
   <table class="t stab"><thead><tr><th>Driver</th><th>Group</th><th>Managers</th><th></th></tr></thead><tbody>
   ${Object.keys(X).sort().map(d=>{const p=(S.people||[]).find(x=>x.name===d)||{};return `<tr><td>${esc(d)}</td><td>${esc(p.group||'')}</td><td>${esc(X[d].join(', '))}</td><td><button class="btn ghost sm" data-mg="rmx" data-d="${esc(d)}">Back to group</button></td></tr>`}).join('')||'<tr><td colspan="4" class="empty">No exceptions.</td></tr>'}
@@ -48,3 +49,5 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-mgdo
   if(b.dataset.mgdo==='grp')delete X[n];else{const l=[...document.querySelectorAll('[data-mgx]:checked')].map(x=>x.value);const g=mgrOf(n).group;
     if(!l.length||(!mgExc()[n]&&JSON.stringify(l.slice().sort())===JSON.stringify((mgGroups()[g]||[]).slice().sort())))delete X[n];else X[n]=l}
   try{const v=JSON.stringify(X);await setCfg('Driver manager exceptions',v);S.cfg['driver manager exceptions']=v;MG.ed=null;logAdd([['People',n,'Manager','',X[n]?X[n].join(', '):'By group']]);closeDim();toast('Saved');render()}catch(er){toast('Not saved: '+er.message)}},true);
+document.addEventListener('change',async e=>{const c=e.target.closest('[data-mgown]');if(!c)return;const v=c.checked?'yes':'no';
+  try{await setCfg('Scorecards own drivers only',v);S.cfg['scorecards own drivers only']=v;toast(c.checked?'Managers now see only their own drivers':'Managers see every driver');logAdd([['Settings','Scorecards','Own drivers only','',v]])}catch(er){toast('Not saved: '+er.message);c.checked=!c.checked}});
