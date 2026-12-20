@@ -39,7 +39,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-ps],
   if(b.dataset.act==='psMail'){psOpen(view.tab==='pay'&&view.week?view.week:lastSat());return}
   const P=window.__ps;if(!P)return;
   if(b.dataset.ps==='open'){P.m=psMail(P.we,P.ov);await copyHtml(P.m.html,P.m.text);const G=psGroup(),to=G.slice(0,1).map(p=>p.e).join(','),cc=G.slice(1).map(p=>p.e).join(',');
-    location.href=mailtoBoss('mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(P.m.subject)+(cc?'&cc='+encodeURIComponent(cc):''));
+    mailGo(mailtoBoss('mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(P.m.subject)+(cc?'&cc='+encodeURIComponent(cc):'')));
     await psMarkSent(P.we);closeDim();toast('Table copied. Paste it into the email.');render()}
   else if(b.dataset.ps==='mark'){await psMarkSent(P.we);closeDim();toast('Marked sent');render()}},true);
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.psnote!=null&&window.__ps)window.__ps.ov[t.dataset.psnote]=t.value});

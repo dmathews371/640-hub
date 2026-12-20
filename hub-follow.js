@@ -67,12 +67,12 @@ async function fuSend(){const to=(document.getElementById('fuTo')||{}).value||''
   if(FU.mode==='gen'){const intro=(FU_INTRO[FU.k]||'These need to be done in the hub today.')+(FU.src?' Resource sheet: '+FU.src+'.':''),html=fuGenHtml(intro,FU.items),text=intro+'\n\n'+FU.items.map(i=>`${i.b}: ${i.m}`).join('\n')+'\n\nHub: https://dmathews371.github.io/640-hub/';
     const got=await rpClip({html,text}),cc=ccBoss('',to),enc=s=>encodeURIComponent(s).replace(/%40/g,'@').replace(/%2C%20/g,',').replace(/%2C/g,',');
     let u=`mailto:${enc(to)}?${cc?'cc='+enc(cc)+'&':''}subject=${encodeURIComponent(FU.subj)}`;if(got!=='html'&&(u+text).length<1800)u+='&body='+encodeURIComponent(text);
-    location.href=u;logAdd([['To-do',FU.title,'Asked for update',FU.items.length+' items',to]]);closeDim();
+    mailGo(u);logAdd([['To-do',FU.title,'Asked for update',FU.items.length+' items',to]]);closeDim();
     toast(got==='html'?'Email opened. Click in the body and press Ctrl+V, then Send.':'Email opened. Send it.',9000);return}
   const html=rpRich(R,fuIntro(R.length),true,rpPoc(),null);
   const text=`${fuIntro(R.length)}\n\n${R.map(r=>`${r.kind} ${r.unit}: ${r.prob||'Repair'}${r.desc?' - '+r.desc:''}\n${r.stat||''}`).join('\n\n')}`;
   const got=await rpClip({html,text}),cc=ccBoss('',to),enc=s=>encodeURIComponent(s).replace(/%40/g,'@').replace(/%2C%20/g,',').replace(/%2C/g,',');
-  location.href=`mailto:${enc(to)}?${cc?'cc='+enc(cc)+'&':''}subject=${encodeURIComponent(FU.subj)}${got==='html'?'':'&body='+encodeURIComponent(text)}`;
+  mailGo(`mailto:${enc(to)}?${cc?'cc='+enc(cc)+'&':''}subject=${encodeURIComponent(FU.subj)}${got==='html'?'':'&body='+encodeURIComponent(text)}`);
   logAdd(R.map(r=>['Repairs',r.kind+' '+r.unit,'Asked for update','',to]));closeDim();
   toast(got==='html'?'Email opened. Click in the body and press Ctrl+V, then Send.':'Email opened with the list in it. Send it.',9000)}
 /* ---- every other to-do section: one email listing what's open, To left for you unless the hub knows who ---- */
@@ -136,5 +136,5 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ml]');if(!
   if(a==='clear'){ML.to=ML.cc=ML.subj='';PK.open=null;mlRedraw();return}
   if(a==='send'){if(!addrList(ML.to).length&&!addrList(ML.cc).length)return toast('Pick at least one person.');
     const enc=s=>addrList(s).map(x=>encodeURIComponent(x).replace(/%40/g,'@')).join(',');const q=[ML.cc?'cc='+enc(ML.cc):'',ML.subj?'subject='+encodeURIComponent(ML.subj):''].filter(Boolean).join('&');
-    location.href='mailto:'+enc(ML.to)+(q?'?'+q:'');closeDim();ML.to=ML.cc=ML.subj='';toast('Email opened in Outlook.')}},true);
+    mailGo('mailto:'+enc(ML.to)+(q?'?'+q:''));closeDim();ML.to=ML.cc=ML.subj='';toast('Email opened in Outlook.')}},true);
 document.addEventListener('change',e=>{if(e.target.id==='mlTo'||e.target.id==='mlCc')mlRedraw()});

@@ -15,6 +15,13 @@ const LAUNCH='12/13/2026'; // auto rows start on this day; older days stay as tr
 /* a person's name for a sign-in or handle (Settings › Manager activity names); anything else comes back as it is */
 function whoName(v){const s=String(v||'').trim();if(!s)return '';let M={};try{M=JSON.parse((S.cfg&&S.cfg['manager names'])||'{}')}catch(e){}
   const k=s.toLowerCase(),h=k.split('@')[0],key=Object.keys(M).find(x=>x===k||x.split('@')[0]===h);return key?String(M[key]).replace(/\s*\(.*\)$/,''):s.includes('@')?s.split('@')[0]:s}
+/* mailto for Outlook: each address list as plain addresses joined by ';' (commas, spaces and "Name <x@y>" break classic Outlook) */
+function mailAddrs(v){return String(v||'').split(/[,;]+/).map(x=>{x=x.trim();const m=x.match(/<([^>]+)>/);return (m?m[1]:x).trim()}).filter(x=>/@/.test(x))}
+function mailFix(u){u=String(u||'');if(!/^mailto:/i.test(u))return u;const i=u.indexOf('?'),dec=x=>{try{return decodeURIComponent(x)}catch(e){return x}};
+  const j=l=>[...new Set(l)].join(';'),to=mailAddrs(dec((i<0?u:u.slice(0,i)).slice(7))),q=(i<0?'':u.slice(i+1)).split('&').filter(Boolean);
+  const out=q.map(p=>{const k=p.split('=')[0].toLowerCase();return k==='cc'||k==='bcc'?(l=>l.length?k+'='+j(l):'')(mailAddrs(dec(p.slice(p.indexOf('=')+1)))):p}).filter(Boolean);
+  return 'mailto:'+j(to)+(out.length?'?'+out.join('&'):'')}
+function mailGo(u){location.href=mailFix(u)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function pd(s){if(s instanceof Date)return s; const m=String(s||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m?new Date(+m[3],m[1]-1,+m[2]):null}
 function fd(d){return d?(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear():''}

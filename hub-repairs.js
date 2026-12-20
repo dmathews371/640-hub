@@ -118,10 +118,10 @@ async function rpClip(m){try{if(window.ClipboardItem&&navigator.clipboard&&navig
   try{await navigator.clipboard.writeText(m.text);return 'text'}catch(e){return ''}}
 async function rpSend(v,m,subj,copyOnly,mode){v={...v,cc:ccBoss(v.cc,v.to)};if(mode==='draft')return rpDraft(v,m,subj);
   if(!copyOnly){const got=await rpClip(m);const u=`mailto:${encodeURIComponent(v.to||'').replace(/%2C/gi,',').replace(/%20/g,'').replace(/%40/g,'@')}?${v.cc?'cc='+encodeURIComponent(v.cc).replace(/%40/g,'@')+'&':''}subject=${encodeURIComponent(subj)}${got==='html'?'':'&body='+encodeURIComponent(m.text)}`;
-    location.href=u;toast(got==='html'?'Email opened with To, CC and subject. Click in the body and press Ctrl+V. Send it. The hub marked it sent.':'Email opened. Send it. The hub marked it sent.',10000);return}const got=copyOnly?await rpClip(m):'';if(copyOnly){toast(got?`Copied${got==='html'?' with the table':''}. To: ${v.to||'(not set)'} · Subject: ${subj}`:'Copy failed, select the text by hand');return}
+    mailGo(u);toast(got==='html'?'Email opened with To, CC and subject. Click in the body and press Ctrl+V. Send it. The hub marked it sent.':'Email opened. Send it. The hub marked it sent.',10000);return}const got=copyOnly?await rpClip(m):'';if(copyOnly){toast(got?`Copied${got==='html'?' with the table':''}. To: ${v.to||'(not set)'} · Subject: ${subj}`:'Copy failed, select the text by hand');return}
   const u=`mailto:${encodeURIComponent(v.to||'').replace(/%2C/gi,',').replace(/%20/g,'').replace(/%40/g,'@')}?${v.cc?'cc='+encodeURIComponent(v.cc).replace(/%40/g,'@')+'&':''}subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(m.text)}`;
   if(u.length>1900){await rpClip(m);toast('Too many units to open directly. The email is copied with the table: start a new email and press Ctrl+V.',9000);return}
-  location.href=u;toast('Email opened with everything filled in. Nothing sends until you click Send. The hub marked it sent.',9000)}
+  mailGo(u);toast('Email opened with everything filled in. Nothing sends until you click Send. The hub marked it sent.',9000)}
 /* Clicking Email marks the units Sent right away (the step people forgot). Undo for a few seconds in case it didn't go out. */
 async function rpAutoSent(L){L=L.filter(x=>x.status==='Open');if(!L.length)return;
   const by=String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
