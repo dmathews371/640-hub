@@ -121,7 +121,7 @@ function scXlsx_(R,label,code,D){D=D||[];const fw='FW'+String(code).slice(-2),ss
       const r=sh.getRange(5,1,rows.length,w);r.setFontFamily('Arial').setFontSize(10).setVerticalAlignment('middle');
       r.setBackgrounds(rows.map((_,i)=>Array(w).fill(i%2?BAND:'#FFFFFF')));r.setBorder(null,null,true,null,null,true,LINE,SpreadsheetApp.BorderStyle.SOLID)};
     const put=(sh,list,sub)=>{const w=COLS.length;title(sh,'640 Dallas · Driver Scorecard · '+label,sub,w);head(sh,COLS.map(c=>c[0]),COLS.map(c=>c[1]));
-      const rows=list.map(r=>COLS.map(c=>c[2](r)));body(sh,rows,w);if(!rows.length)return;
+      const rows=list.map(r=>COLS.map(c=>c[2](r)));body(sh,rows,w);if(!rows.length)return;sh.getRange(5,1,rows.length,w).setValues(rows);
       COLS.forEach((c,i)=>{if(c[3])sh.getRange(5,i+1,rows.length,1).setNumberFormat(c[3])});
       const bg=rows.map((row,k)=>row.map((v,i)=>COLS[i][4]?gc(v)[0]:(k%2?BAND:'#FFFFFF'))),fc=rows.map(row=>row.map((v,i)=>COLS[i][4]?gc(v)[1]:CH));
       const rg=sh.getRange(5,1,rows.length,w);rg.setBackgrounds(bg).setFontColors(fc);
