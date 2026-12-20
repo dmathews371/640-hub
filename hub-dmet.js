@@ -68,8 +68,8 @@ async function dmIngest(force){if(PREVIEW||DM.busy||!isAdmin()||!mailOn()||typeo
   let last=0;try{last=+localStorage.getItem('dmLast')||0}catch(e){}if(!force&&Date.now()-last<60*60e3)return;
   DM.busy=true;let addW=0,addS=0,addD=0;
   try{await dmLoad(true);let seen=[];try{seen=JSON.parse(localStorage.getItem('dmSeen')||'[]')}catch(e){}const S2=new Set(seen);
-    const haveW=new Set(DM.rows.map(r=>r.wk+'|'+r.ch+'|'+r.key)),haveS=new Set(DM.stops.map(s=>isoOf(s.date)+'|'+s.ord+'|'+s.ch)),haveD=new Set(DM.dvir.map(d=>isoOf(d.date)));
-    const list=async q=>{const r=await mfetch(`${GM}/messages?q=${encodeURIComponent(q)}&maxResults=40`);if(!r.ok)return [];return ((await r.json()).messages||[]).map(m=>m.id)};
+    const haveW=new Set(DM.rows.map(r=>r.wk+'|'+r.ch+'|'+r.key)),haveS=new Set(DM.stops.map(s=>isoOf(s.date)+'|'+s.ord+'|'+s.ch)),haveD=new Set(DM.dvir.map(d=>isoOf(d.date))),dvK=(d,drv,veh,ty,st)=>[isoOf(d),String(drv||'').trim().toLowerCase(),String(veh||'').trim(),String(ty||'').toUpperCase(),(m=>m?[+m[1],+m[2],m[3],+m[4],m[5]].join('-'):String(st||''))(String(st||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4}),?\s+(\d{1,2}):(\d{2})/))].join('|'),haveR=new Set(DM.dvir.map(d=>dvK(d.date,d.driver,d.veh,d.type,d.start)));
+    const list=async (q,n)=>{const r=await mfetch(`${GM}/messages?q=${encodeURIComponent(q)}&maxResults=${n||40}`);if(!r.ok)return [];return ((await r.json()).messages||[]).map(m=>m.id)};
     const nowS=todayStr();
     for(const id of await list('subject:"Driver Level Metrics" newer_than:12d')){if(S2.has(id))continue;
       const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();const e=await gmAttach(m);if(!e||!e.files||!e.files.length)continue;
@@ -78,16 +78,16 @@ async function dmIngest(force){if(PREVIEW||DM.busy||!isAdmin()||!mailOn()||typeo
       if(nw.length){await appendRows("'Driver Metrics'!A:F",nw.map(w=>[w[0],w[1],w[2],w[3],w[4],nowS]),{log:false});nw.forEach(w=>haveW.add(w[0]+'|'+w[1]+'|'+dmKey(w[2])));addW+=nw.length}
       if(ns.length){await appendRows("'Driver Stops'!A:L",ns.map(s=>[fromIso(s[0]),...s.slice(1),nowS]),{log:false});ns.forEach(s=>haveS.add(s[0]+'|'+s[1]+'|'+s[2]));addS+=ns.length}
       S2.add(id)}
-    for(const id of await list('subject:"640 DVIR Compliance Report" newer_than:12d')){if(S2.has(id))continue;
+    for(const id of await list('subject:"640 DVIR Compliance Report" newer_than:12d',200)){if(S2.has(id))continue;
       const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();const sj=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name)),subj=sj?sj.value:'';
       if(!/640 DVIR/i.test(subj)){S2.add(id);continue}const dm=subj.match(/\|\s*(\w{3}) (\d{1,2}) (\d{4})/);if(!dm)continue;
-      const day=new Date(dm[1]+' '+dm[2]+' '+dm[3]);if(isNaN(day))continue;const iso=isoOf(fd(day));if(haveD.has(iso)){S2.add(id);continue}
+      const day=new Date(dm[1]+' '+dm[2]+' '+dm[3]);if(isNaN(day))continue;const iso=isoOf(fd(day));
       const e=await gmAttach(m).catch(()=>null);if(!e)continue; /* body not saved yet */
       let rows=null;const xf=(e.files||[]).find(x=>/DVIR/i.test(x.name)&&/\.xlsx$/i.test(x.name));
       if(xf){const sh=await sheetsOf(xf.bytes),g=Object.values(sh)[0]||[];rows=dvirParseGrid(g)}
       if(!rows&&e.html)rows=dvirParseHtml(e.html);if(!rows)continue;
-      const vals=rows.length?rows.map(x=>[fd(day),x.driver,x.veh,x.type,x.start,'email']):[[fd(day),'(none missed)','','','','email']];
-      await appendRows('DVIR!A:F',vals,{log:false});haveD.add(iso);addD+=rows.length;S2.add(id)}
+      const vals=rows.length?rows.filter(x=>!haveR.has(dvK(fd(day),x.driver,x.veh,x.type,x.start))).map(x=>[fd(day),x.driver,x.veh,x.type,x.start,'email']):(haveD.has(iso)?[]:[[fd(day),'(none missed)','','','','email']]);
+      if(vals.length){await appendRows('DVIR!A:F',vals,{log:false});vals.forEach(v=>haveR.add(dvK(v[0],v[1],v[2],v[3],v[4])));addD+=vals.filter(v=>v[2]).length}haveD.add(iso);S2.add(id)}
     try{localStorage.setItem('dmLast',String(Date.now()));localStorage.setItem('dmSeen',JSON.stringify([...S2].slice(-400)))}catch(e){}
     if(addW||addS||addD){await dmLoad(true);if(view.tab==='lookup')render()}DM.err=''}
   catch(e){DM.err=e.message;console.warn('driver metrics',e)}DM.busy=false;return {addW,addS,addD}}
