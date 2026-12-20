@@ -319,12 +319,14 @@ function pointsFor(name,asOf=new Date()){
   return S.att.filter(a=>a.name===name&&!a.exc).reduce((s,a)=>{const d=pd(a.date);return d&&d>=from&&d<=asOf?s+((L.codes[a.code]||{}).pts||0):s},0);
 }
 function levelFor(p){let r=S.lists.levels[0]||{level:'OK',todo:''};S.lists.levels.forEach(l=>{if(p>=l.from)r=l});return r}
+/* compliance days a Compliance issue takes: "(lost: 3 days)" = 3, "(lost: All Week)" = the whole week, no tag = 1 day, an "Add …" note = none */
+function compDaysLost(i){const t=String(i.what||''),m=t.match(/\(lost:\s*([^)]*)\)/i);if(!m)return /^\s*add\b/i.test(t)?0:1;if(/all\s*week/i.test(m[1]))return 6;const n=m[1].match(/(\d+)/);return n?Math.max(1,+n[1]):1}
 function payFor(name,weekEnd){
   const L=S.lists,end=pd(weekEnd),start=new Date(end);start.setDate(start.getDate()-6);
   const rows=S.att.filter(a=>{const d=pd(a.date);return a.name===name&&d&&d>=start&&d<=end});
   const c=k=>rows.filter(a=>(L.codes[a.code]||{})[k]).length;
   const worked=c('worked'),train=c('train'),compDays=c('comp');
-  const lost=S.issues.filter(i=>{const pw=String(i.what||'').match(/taken from pay week ending (\d{1,2}\/\d{1,2}\/\d{4})/),d=pw?pd(pw[1]):pd(i.date);return i.name===name&&i.type==='Compliance'&&d&&d>=start&&d<=end}).length;
+  const lost=S.issues.filter(i=>{const pw=String(i.what||'').match(/taken from pay week ending (\d{1,2}\/\d{1,2}\/\d{4})/),d=pw?pd(pw[1]):pd(i.date);return i.name===name&&i.type==='Compliance'&&d&&d>=start&&d<=end}).reduce((a,i)=>a+compDaysLost(i),0);
   const p=person(name)||{},estes=p.via==='Estes';
   const rt=rateFor(p);
   const flat=estes?Math.min(rt.base,worked*rt.base/6):0, comp=estes?Math.min(rt.comp,Math.max(0,compDays-lost)*rt.comp/6):0, tr=estes?train*L.train:0;
