@@ -17,6 +17,8 @@ function dscRange(codes){let a=null,b=null;codes.forEach(c=>{const f=fiscalWeek(
 function dscIn(d,[a,b]){const x=pd(d);return x&&x>=a&&x<=b}
 /* metrics for one driver over the chosen weeks (stop-weighted) */
 function dscAdl(name){const p=(S.people||[]).find(x=>x.name===name);return !!p&&/\bADL\b/i.test(String(p.position||''))}
+/* premium earlies the hub found on the end-of-day reports (Driver Issues), unless excused. THD's own file often doesn't flag them. */
+function dscPeIssues(name,rng){return (S.issues||[]).filter(i=>i.name===name&&dscIn(i.date,rng)&&(i.type==='Premium early - review'||(i.type==='Compliance'&&/premium/i.test(String(i.what||''))))&&i.action!=='Excused').length}
 function dscData(name,codes){if(dscAdl(name))return null;const rows=(DM.rows||[]).filter(r=>codes.includes(r.wk)&&r.d.v!=='VAN'&&dmWho(r.name,r.key)===name);if(!rows.length)return null;
   const rng=dscRange(codes),o={st:0,rt:0},w={},sum={};
   rows.forEach(r=>{const d=r.d,st=d.st||0;o.st+=st;o.rt+=d.rt||0;
@@ -25,7 +27,7 @@ function dscData(name,codes){if(dscAdl(name))return null;const rows=(DM.rows||[]
     if(d.db!=null&&d.dbn){sum.db=(sum.db||0)+d.db*d.dbn;w.db=(w.db||0)+d.dbn}});
   Object.keys(sum).forEach(k=>o[k]=sum[k]/w[k]);
   const stops=(DM.stops||[]).filter(s=>dscIn(s.date,rng)&&dmWho(s.name,s.key)===name);
-  o.pl=stops.filter(s=>/premium late/.test(s.flags)).length;o.ep=Math.max(o.ep||0,stops.filter(s=>/premium early/.test(s.flags)).length);
+  o.pl=stops.filter(s=>/premium late/.test(s.flags)).length;o.pei=dscPeIssues(name,rng);o.ep=Math.max(o.ep||0,stops.filter(s=>/premium early/.test(s.flags)).length,o.pei);
   const cs=stops.filter(s=>s.csat!==''&&!isNaN(+s.csat)).map(s=>+s.csat);o.csn=cs.length;
   if(cs.length){const ok=v=>v<=1?v>=1:v<=5?v>=4:v<=10?v>=9:v>=80;o.csat=cs.filter(ok).length/cs.length}
   o.dbn=o.dbn||0;if(!o.dbn)delete o.db;o.pr=o.rt?o.st/o.rt:null;o.stops=stops;o.ch=[...new Set(rows.map(r=>r.ch))].join(' + ');return o}
@@ -104,7 +106,7 @@ function rDscAll(){if(!DM.rows){dmLoad().then(()=>{if(view.tab==='dscall')render
     return {n:x.n,grp:p.group||'',st:p.status||'',m:mgrOf(x.n).list,s:x.s,o,d:ps&&ps.all!=null?x.s.all-ps.all:null,why:dscWhy(o)}}).filter(r=>r.st!=='Terminated'||DSA.term);
   const allRows=rows;
   if(mineOnly)rows=rows.filter(r=>mgIsMine(r.n));if(DSA.grp)rows=rows.filter(r=>r.grp===DSA.grp);if(DSA.mgr)rows=rows.filter(r=>r.m.includes(DSA.mgr));
-  const key={all:r=>r.s.all,name:r=>r.n,grp:r=>r.grp,d:r=>r.d==null?-999:r.d};DSC.forEach(S0=>key[S0.k]=r=>r.s.sec[S0.k]==null?999:r.s.sec[S0.k]);
+  const key={all:r=>r.s.all,name:r=>r.n,grp:r=>r.grp,d:r=>r.d==null?-999:r.d,pe:r=>-(r.o&&r.o.ep||0)};DSC.forEach(S0=>key[S0.k]=r=>r.s.sec[S0.k]==null?999:r.s.sec[S0.k]);
   const kf=key[DSA.sort]||key.all;rows.sort((a,b)=>{const x=kf(a),y=kf(b);return (typeof x==='string'?x.localeCompare(y):x-y)*DSA.dir});
   const cls=x=>({C:'c',D:'d',F:'f'})[x]||'',cnt={A:0,B:0,C:0,D:0,F:0};rows.forEach(r=>cnt[dscGrade(r.s.all)]++);
   const grps=[...new Set(allRows.map(r=>r.grp).filter(Boolean))].sort(),avg=g=>{const l=allRows.filter(r=>r.grp===g);return l.length?l.reduce((a,r)=>a+r.s.all,0)/l.length:null};
@@ -120,10 +122,10 @@ function rDscAll(){if(!DM.rows){dmLoad().then(()=>{if(view.tab==='dscall')render
     <span style="flex:1"></span><span class="sub" style="margin:0">${rows.length} driver${rows.length===1?'':'s'}${own?' · your drivers only':''}</span></div>
   <div class="dsasum"><div class="card dsagr">${['A','B','C','D','F'].map(g=>`<div><span class="scg ${cls(g)}">${g}</span><b>${cnt[g]}</b></div>`).join('')}</div>
     <div class="card dsagr">${grps.map(g=>{const v=avg(g);return `<div><span class="sub" style="margin:0">${esc(g)} average</span><b>${v==null?'–':v.toFixed(1)}</b> <span class="scg ${cls(dscGrade(v))}" style="width:24px;height:24px;font-size:12px">${dscGrade(v)}</span></div>`}).join('')}</div></div>
-  <div class="card" style="padding:0;overflow:auto"><table class="sct dsat"><thead><tr>${th('name','Driver')}${th('grp','Group')}<th>Manager</th>${th('all','Overall','n')}${DSC.map(S0=>th(S0.k,S0.t,'c')).join('')}${th('d','vs before','n')}<th>Why</th></tr></thead><tbody>
+  <div class="card" style="padding:0;overflow:auto"><table class="sct dsat"><thead><tr>${th('name','Driver')}${th('grp','Group')}<th>Manager</th>${th('all','Overall','n')}${DSC.map(S0=>th(S0.k,S0.t,'c')).join('')}${th('pe','Premium earlies','n')}${th('d','vs before','n')}<th>Why</th></tr></thead><tbody>
   ${rows.map(r=>{const g=dscGrade(r.s.all);return `<tr class="dsarow" data-dsa="open" data-n="${esc(r.n)}" tabindex="0"><td><b>${esc(r.n)}</b>${r.st&&r.st!=='Active'?` <span class="tag">${esc(r.st)}</span>`:''}</td><td>${esc(r.grp)}</td><td>${esc(r.m.map(x=>x.split(' ')[0]).join(', '))}</td>
     <td class="n"><span class="scg ${cls(g)}" style="width:26px;height:26px;font-size:13px">${g}</span> ${r.s.all.toFixed(1)}</td>${DSC.map(S0=>{const v=r.s.sec[S0.k],gg=dscGrade(v);return `<td class="c">${gg?`<span class="scg ${cls(gg)}" style="width:24px;height:24px;font-size:12px">${gg}</span>`:'–'}</td>`}).join('')}
-    <td class="n">${r.d==null||Math.abs(r.d)<0.05?'–':`<span class="${r.d<0?'bad':''}">${r.d>=0?'▲':'▼'}${Math.abs(r.d).toFixed(1)}</span>`}</td><td class="bad" style="font-weight:500">${esc(r.why)}</td></tr>`}).join('')||'<tr><td colspan="12" class="empty">No drivers match.</td></tr>'}
+    <td class="n">${r.o&&r.o.ep?`<b class="bad">${r.o.ep}</b>`:'0'}</td><td class="n">${r.d==null||Math.abs(r.d)<0.05?'–':`<span class="${r.d<0?'bad':''}">${r.d>=0?'▲':'▼'}${Math.abs(r.d).toFixed(1)}</span>`}</td><td class="bad" style="font-weight:500">${esc(r.why)}</td></tr>`}).join('')||'<tr><td colspan="13" class="empty">No drivers match.</td></tr>'}
   </tbody></table></div>
   ${isAdmin()&&unm.size?`<p class="sub">${unm.size} THD name${unm.size>1?'s':''} this week aren't matched to People (${esc([...unm].slice(0,6).join(', '))}${unm.size>6?'…':''}). Link them from the driver's Scorecard tab.</p>`:''}
   <p class="sub">Click a driver to open their scorecard. Grades: A 95+, B 90+, C 80+, D 70+, F under 70.</p>`}

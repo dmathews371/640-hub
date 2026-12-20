@@ -84,6 +84,7 @@ function dscGrade(s){return s==null?'':s>=95?'A':s>=90?'B':s>=80?'C':s>=70?'D':'
 function dscRange(codes){let a=null,b=null;codes.forEach(c=>{const f=fiscalWeek(c);if(!a||f.start<a)a=f.start;if(!b||f.end>b)b=f.end});return [a,b]}
 function dscIn(d,[a,b]){const x=pd(d);return x&&x>=a&&x<=b}
 function dscAdl(name){const p=(S.people||[]).find(x=>x.name===name);return !!p&&/\bADL\b/i.test(String(p.position||''))}
+function dscPeIssues(name,rng){return (S.issues||[]).filter(i=>i.name===name&&dscIn(i.date,rng)&&(i.type==='Premium early - review'||(i.type==='Compliance'&&/premium/i.test(String(i.what||''))))&&i.action!=='Excused').length}
 function dscData(name,codes){if(dscAdl(name))return null;const rows=(DM.rows||[]).filter(r=>codes.includes(r.wk)&&r.d.v!=='VAN'&&dmWho(r.name,r.key)===name);if(!rows.length)return null;
   const rng=dscRange(codes),o={st:0,rt:0},w={},sum={};
   rows.forEach(r=>{const d=r.d,st=d.st||0;o.st+=st;o.rt+=d.rt||0;
@@ -92,7 +93,7 @@ function dscData(name,codes){if(dscAdl(name))return null;const rows=(DM.rows||[]
     if(d.db!=null&&d.dbn){sum.db=(sum.db||0)+d.db*d.dbn;w.db=(w.db||0)+d.dbn}});
   Object.keys(sum).forEach(k=>o[k]=sum[k]/w[k]);
   const stops=(DM.stops||[]).filter(s=>dscIn(s.date,rng)&&dmWho(s.name,s.key)===name);
-  o.pl=stops.filter(s=>/premium late/.test(s.flags)).length;o.ep=Math.max(o.ep||0,stops.filter(s=>/premium early/.test(s.flags)).length);
+  o.pl=stops.filter(s=>/premium late/.test(s.flags)).length;o.pei=dscPeIssues(name,rng);o.ep=Math.max(o.ep||0,stops.filter(s=>/premium early/.test(s.flags)).length,o.pei);
   const cs=stops.filter(s=>s.csat!==''&&!isNaN(+s.csat)).map(s=>+s.csat);o.csn=cs.length;
   if(cs.length){const ok=v=>v<=1?v>=1:v<=5?v>=4:v<=10?v>=9:v>=80;o.csat=cs.filter(ok).length/cs.length}
   o.dbn=o.dbn||0;if(!o.dbn)delete o.db;o.pr=o.rt?o.st/o.rt:null;o.stops=stops;o.ch=[...new Set(rows.map(r=>r.ch))].join(' + ');return o}
