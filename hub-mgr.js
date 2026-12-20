@@ -7,7 +7,7 @@ function mgGroupKey(g){g=String(g||'').trim().toLowerCase().replace(/\s+/g,'');c
 /* managers over a driver: their exception if set, else their group's managers */
 function mgrOf(name,fallbackGroup){const ex=mgExc()[name];if(ex&&ex.length)return {list:ex,exc:true};
   const p=(S.people||[]).find(x=>x.name===name),g=mgGroupKey(p&&p.group)||mgGroupKey(fallbackGroup);return {list:(mgGroups()[g]||[]).slice(),exc:false,group:g}}
-const mgK=x=>String(x||'').toLowerCase().replace(/[^a-z]/g,'');
+const mgK=x=>String(x||'').replace(/\([^)]*\)/g,'').toLowerCase().replace(/[^a-z]/g,'');
 function mgIsMine(name,fallbackGroup){const n=mgK(whoName(me));return !!n&&mgrOf(name,fallbackGroup).list.some(w=>mgK(w)===n)}
 function mgPeople(){const s=new Set(staffNames());Object.values(mgGroups()).forEach(l=>l.forEach(n=>s.add(n)));return [...s].filter(Boolean).sort()}
 /* Settings › Managers */

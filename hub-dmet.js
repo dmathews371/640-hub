@@ -48,7 +48,7 @@ async function dmLoad(force){if(DM.rows&&!force)return;if(PREVIEW){DM.rows=DM.ro
   try{const [a,b,c]=await batchGet(["'Driver Metrics'!A2:F","'Driver Stops'!A2:L","DVIR!A2:F"]);
     DM.rows=(a||[]).map((r,ix)=>{let d={};try{d=JSON.parse(r[4]||'{}')}catch(e){}return {row:ix+2,wk:String(r[0]||'').trim(),ch:r[1]||'',key:dmKey(r[2]),name:r[3]||'',d}}).filter(r=>r.wk);
     DM.stops=(b||[]).filter(r=>r[0]).map(r=>({date:r[0],ord:r[1]||'',ch:r[2]||'',key:dmKey(r[3]),name:r[4]||'',win:r[5]||'',st:r[6]||'',flags:r[7]||'',note:r[8]||'',csat:r[9]||'',db:r[10]||''}));
-    DM.dvir=(c||[]).filter(r=>r[0]).map(r=>({date:r[0],driver:r[1]||'',veh:String(r[2]||''),type:r[3]||'',start:r[4]||'',src:r[5]||''}))}
+    DM.dvir=(c||[]).filter(r=>r[0]).map(r=>({date:r[0],driver:r[1]||'',veh:String(r[2]||''),type:r[3]||'',start:r[4]||'',src:r[5]||''}));dmDedupe()}
   catch(e){DM.err=e.message;DM.rows=DM.rows||[];DM.stops=DM.stops||[];DM.dvir=DM.dvir||[]}}
 /* Week rows come from LW (final) and WTD (week so far). The file that lands Sunday has the whole week through Saturday in WTD,
    so a week is usable from Sunday; Monday's LW replaces it. WTD rows carry thru = the file's data date. */
@@ -61,6 +61,10 @@ function dmMerge(weeks){const by={},add=[],upd=[];(DM.rows||[]).forEach(r=>by[r.
     const newer=!o.wtd||(pd(o.thru)&&(!pd(old.d.thru)||pd(o.thru)>pd(old.d.thru)));if(!newer)return;
     if(old.row)upd.push([old.row,w]);else{const i=add.findIndex(a=>a[0]+'|'+a[1]+'|'+dmKey(a[2])===k);if(i>=0)add[i]=w}old.d=o});
   return {add,upd}}
+/* the hub and the Apps Script both save to these tabs; if a row ever lands twice, count it once */
+function dmDedupe(){const W={};(DM.rows||[]).forEach(r=>{const k=r.wk+'|'+r.ch+'|'+r.key,o=W[k];if(!o||(o.d.wtd&&(!r.d.wtd||(pd(r.d.thru)&&(!pd(o.d.thru)||pd(r.d.thru)>=pd(o.d.thru))))))W[k]=r});DM.rows=(DM.rows||[]).filter(r=>W[r.wk+'|'+r.ch+'|'+r.key]===r);
+  const s=new Set();DM.stops=(DM.stops||[]).filter(x=>{const k=isoOf(x.date)+'|'+x.ord+'|'+x.ch;if(s.has(k))return false;s.add(k);return true});
+  const v=new Set();DM.dvir=(DM.dvir||[]).filter(x=>{const m=String(x.start||'').match(/(\d+)\/(\d+)\/(\d+)\s+(\d+):(\d+)/),k=[isoOf(x.date),String(x.driver||'').trim().toLowerCase(),String(x.veh||'').trim(),String(x.type||'').toUpperCase(),m?[+m[1],+m[2],m[3],+m[4],+m[5]].join('/'):String(x.start||'')].join('|');if(v.has(k))return false;v.add(k);return true})}
 /* a week is ready for the scorecard once it has LW rows, or WTD rows through its Saturday */
 function dmDone(code){code=String(code);const rows=(DM.rows||[]).filter(r=>r.wk===code);if(!rows.length)return false;if(rows.some(r=>!r.d.wtd))return true;
   const sat=fiscalWeek(code).start;sat.setDate(sat.getDate()+5);sat.setHours(0,0,0,0);return rows.some(r=>pd(r.d.thru)&&pd(r.d.thru)>=sat)}
