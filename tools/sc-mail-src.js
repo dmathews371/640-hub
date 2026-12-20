@@ -99,19 +99,52 @@ ${D.length?`<table width="100%" cellpadding="0" cellspacing="0" style="font-size
 </td></tr></table></div>`}
 function scHoldHtml_(code){return `<div style="font-family:Arial,sans-serif;color:#2B2B2B;font-size:14px"><p><b>The 640 driver scorecard for ${scWeekLabel_(code)} was not sent.</b></p><p>THD's Driver Level Metrics for that week hadn't come in by 11 AM, so the managers' email is on hold. It goes out by itself as soon as the report arrives and the hub is opened, or run scWeekly from the "640 Hub inbox" script.</p></div>`}
 /* --- the Excel file: Overall, a tab per group, Needs action --- */
-function scXlsx_(R,label,code,D){D=D||[];const ss=SpreadsheetApp.create('640 Driver Scorecard FW'+String(code).slice(-2));
-  try{const pct=v=>v==null?'':Math.round(v*1000)/10,H=['Rank','Driver','Group','Manager','Overall','Grade'].concat(DSC.map(x=>x.t)).concat(['Why','Stops','Routes','Premium on time %','Premium earlies','Premium lates','On time to window %','POD %','Pre-call %','Driver back %','Surveys','Controllable misses','Handheld %','Check-in %','vs week before']);
+/* Excel styled like the email: charcoal title band with gold, grade chips colored the same way (A/B grey, C gold, D/F red), banded rows */
+function scXlsx_(R,label,code,D){D=D||[];const fw='FW'+String(code).slice(-2),ss=SpreadsheetApp.create('640 Driver Scorecard '+fw);
+  try{const CH='#2B2B2B',GOLD='#FFB81C',RED='#C8102E',BAND='#F7F6F3',LINE='#E4E1DC';
+    const gc=g=>g==='D'||g==='F'?[RED,'#FFFFFF']:g==='C'?['#FFF1CF','#7A5300']:g?['#EFEDE8',CH]:['#FFFFFF','#999999'];
     const byScore=R.slice().sort((a,b)=>b.s.all-a.s.all),rank={};byScore.forEach((r,i)=>rank[r.n]=i+1);
-    const line=r=>[rank[r.n],r.n,r.g,r.m.join(', '),Math.round(r.s.all*10)/10,dscGrade(r.s.all)].concat(DSC.map(x=>dscGrade(r.s.sec[x.k])||'')).concat([r.why,r.o.st,r.o.rt,pct(r.o.otp),r.o.ep||0,r.o.pl||0,pct(r.o.otw),pct(r.o.pod),pct(r.o.pc),pct(r.o.db),r.o.dbn||0,r.o.ccm||0,pct(r.o.hh),pct(r.o.ci),r.d==null?'':Math.round(r.d*10)/10]);
-    const put=(sh,rows)=>{sh.getRange(1,1,1,H.length).setValues([H]).setFontWeight('bold').setBackground('#2B2B2B').setFontColor('#ffffff');if(rows.length)sh.getRange(2,1,rows.length,H.length).setValues(rows.map(line));sh.setFrozenRows(1);sh.setFrozenColumns(2);sh.autoResizeColumns(1,H.length)};
-    const first=ss.getSheets()[0];first.setName('Overall');put(first,byScore);
-    [...new Set(R.map(r=>r.g).filter(Boolean))].sort().forEach(g=>put(ss.insertSheet(g),byScore.filter(r=>r.g===g)));
-    put(ss.insertSheet('Needs action'),R.filter(r=>'DF'.includes(dscGrade(r.s.all))));
-    const dv=ss.insertSheet('Missed DVIRs'),DH=['Driver','Group','Manager','Date','Vehicle','Missed'],drows=[];D.forEach(o=>o.days.forEach(x=>drows.push([o.n+(o.linked?'':' (not on roster)'),o.g,o.m.join(', '),x.date,x.veh,x.type+'-trip'])));
-    dv.getRange(1,1,1,DH.length).setValues([DH]).setFontWeight('bold').setBackground('#2B2B2B').setFontColor('#ffffff');if(drows.length)dv.getRange(2,1,drows.length,DH.length).setNumberFormat('@').setValues(drows);dv.setFrozenRows(1);dv.autoResizeColumns(1,DH.length);
+    const pc=v=>v==null||v===''?'':v;
+    const COLS=[['Rank',44,r=>rank[r.n],'0'],['Driver',170,r=>r.n],['Group',64,r=>r.g],['Manager',150,r=>r.m.join(', ')],['Score',56,r=>Math.round(r.s.all*10)/10,'0.0'],['Grade',52,r=>dscGrade(r.s.all),'',1]]
+      .concat(DSC.map(x=>[x.t,86,r=>dscGrade(r.s.sec[x.k])||'','',1]))
+      .concat([['Why',260,r=>r.why||''],['vs last week',72,r=>r.d==null?'':Math.round(r.d*10)/10,'+0.0;-0.0;0.0'],['Stops',52,r=>r.o.st,'0'],['Routes',56,r=>r.o.rt,'0'],
+        ['Premium on time',80,r=>pc(r.o.otp),'0.0%'],['Premium earlies',72,r=>r.o.ep||0,'0'],['Premium lates',66,r=>r.o.pl||0,'0'],['On time to window',84,r=>pc(r.o.otw),'0.0%'],
+        ['POD',60,r=>pc(r.o.pod),'0.0%'],['Pre-call',64,r=>pc(r.o.pc),'0.0%'],['Driver back',72,r=>pc(r.o.db),'0.0%'],['Surveys',60,r=>r.o.dbn||0,'0'],
+        ['Controllable misses',84,r=>r.o.ccm||0,'0'],['Handheld',66,r=>pc(r.o.hh),'0.0%'],['Check-in',64,r=>pc(r.o.ci),'0.0%']]);
+    const title=(sh,t,sub,w)=>{sh.setHiddenGridlines(true);const a=sh.getRange(1,1,1,w),b=sh.getRange(2,1,1,w);
+      a.merge().setValue(t).setBackground(CH).setFontColor(GOLD).setFontWeight('bold').setFontSize(14).setFontFamily('Arial').setVerticalAlignment('middle');
+      b.merge().setValue(sub).setBackground(CH).setFontColor('#CCCCCC').setFontSize(10).setFontFamily('Arial');
+      sh.getRange(3,1,1,w).setBackground(GOLD);sh.setRowHeight(1,30);sh.setRowHeight(2,20);sh.setRowHeight(3,4)};
+    const head=(sh,H,widths)=>{const h=sh.getRange(4,1,1,H.length);h.setValues([H]).setBackground(CH).setFontColor('#FFFFFF').setFontWeight('bold').setFontFamily('Arial').setFontSize(10).setWrap(true).setVerticalAlignment('middle');
+      sh.setRowHeight(4,34);widths.forEach((w,i)=>sh.setColumnWidth(i+1,w));sh.setFrozenRows(4)};
+    const body=(sh,rows,w)=>{if(!rows.length){sh.getRange(5,1).setValue('Nothing here this week.').setFontColor('#777777');return}
+      const r=sh.getRange(5,1,rows.length,w);r.setFontFamily('Arial').setFontSize(10).setVerticalAlignment('middle');
+      r.setBackgrounds(rows.map((_,i)=>Array(w).fill(i%2?BAND:'#FFFFFF')));r.setBorder(null,null,true,null,null,true,LINE,SpreadsheetApp.BorderStyle.SOLID)};
+    const put=(sh,list,sub)=>{const w=COLS.length;title(sh,'640 Dallas · Driver Scorecard · '+label,sub,w);head(sh,COLS.map(c=>c[0]),COLS.map(c=>c[1]));
+      const rows=list.map(r=>COLS.map(c=>c[2](r)));body(sh,rows,w);if(!rows.length)return;
+      COLS.forEach((c,i)=>{if(c[3])sh.getRange(5,i+1,rows.length,1).setNumberFormat(c[3])});
+      const bg=rows.map((row,k)=>row.map((v,i)=>COLS[i][4]?gc(v)[0]:(k%2?BAND:'#FFFFFF'))),fc=rows.map(row=>row.map((v,i)=>COLS[i][4]?gc(v)[1]:CH));
+      const rg=sh.getRange(5,1,rows.length,w);rg.setBackgrounds(bg).setFontColors(fc);
+      COLS.forEach((c,i)=>{if(c[4])sh.getRange(5,i+1,rows.length,1).setHorizontalAlignment('center').setFontWeight('bold')});
+      sh.getRange(5,2,rows.length,1).setFontWeight('bold');sh.getRange(5,5,rows.length,1).setFontWeight('bold');
+      const wi=COLS.findIndex(c=>c[0]==='Why'),vi=COLS.findIndex(c=>c[0]==='vs last week');
+      sh.getRange(5,wi+1,rows.length,1).setFontColors(list.map(r=>['DF'.includes(dscGrade(r.s.all))?RED:CH])).setWrap(true);
+      sh.getRange(5,vi+1,rows.length,1).setFontColors(list.map(r=>[r.d!=null&&r.d<=-5?RED:CH]));
+      };
+    const cnt={A:0,B:0,C:0,D:0,F:0};R.forEach(r=>cnt[dscGrade(r.s.all)]++);
+    const sub=`${R.length} drivers · A ${cnt.A} · B ${cnt.B} · C ${cnt.C} · D ${cnt.D} · F ${cnt.F} · from THD Driver Level Metrics · ADL not included`;
+    const first=ss.getSheets()[0];first.setName('Overall');put(first,byScore,sub);
+    [...new Set(R.map(r=>r.g).filter(Boolean))].sort().forEach(g=>{const l=byScore.filter(r=>r.g===g),avg=l.reduce((a,r)=>a+r.s.all,0)/(l.length||1);put(ss.insertSheet(g),l,`${g} · ${l.length} drivers · average ${avg.toFixed(1)} (${dscGrade(avg)})`)});
+    put(ss.insertSheet('Needs action'),R.filter(r=>'DF'.includes(dscGrade(r.s.all))),'Drivers who scored D or F this week, lowest first');
+    /* missed DVIRs: one row per driver with pre/post counts, then the day-by-day list */
+    const dv=ss.insertSheet('Missed DVIRs'),DH=['Driver','Group','Manager','Pre-trip','Post-trip','Days'],DW=[170,64,150,64,64,520];
+    title(dv,'640 Dallas · Missed DVIRs · '+label,`${D.length} driver${D.length===1?'':'s'} missed a DVIR · from the daily Samsara DVIR report`,DH.length);head(dv,DH,DW);
+    const drows=D.map(o=>[o.n+(o.linked?'':' (not on roster)'),o.g,o.m.join(', '),o.pre,o.post,o.days.map(x=>String(x.date).replace(/\/\d{4}$/,'')+' '+x.type+(x.veh?' ('+x.veh+')':'')).join(', ')]);
+    body(dv,drows,DH.length);if(drows.length){dv.getRange(5,1,drows.length,DH.length).setValues(drows);dv.getRange(5,1,drows.length,1).setFontWeight('bold');
+      dv.getRange(5,4,drows.length,2).setHorizontalAlignment('center').setFontWeight('bold').setFontColors(drows.map(r=>[r[3]?RED:CH,r[4]?RED:CH]));dv.getRange(5,6,drows.length,1).setWrap(true).setFontColor('#555555')}
     SpreadsheetApp.flush();
     const blob=UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/'+ss.getId()+'/export?format=xlsx',{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()}}).getBlob();
-    return blob.setName('640 Driver Scorecard FW'+String(code).slice(-2)+'.xlsx')}
+    return blob.setName('640 Driver Scorecard '+fw+'.xlsx')}
   finally{DriveApp.getFileById(ss.getId()).setTrashed(true)}}
 /* --- hand off to the Power Automate flow (body.html first, then the Excel) --- */
 function scSend_(kind,label,to,html,xlsx,cc){const att=[Utilities.newBlob(html,'text/html','body.html')];if(xlsx)att.push(xlsx);
