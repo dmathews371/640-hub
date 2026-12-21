@@ -80,7 +80,7 @@ if(view.tab==='settings')document.getElementById('app').insertAdjacentHTML('befo
 }
 
 const QUICK=['Routed','Late','Call Out','No Call / No Show'];
-const CODECLS={'Other':'off',Routed:'ok',Available:'ok',Training:'ok',Late:'warn','Call Out':'bad','No Call / No Show':'bad',Sick:'bad','Scheduled Off':'off',Vacation:'off',Appointment:'off',FMLA:'off',Terminated:'bad'};
+const CODECLS={'Other':'off','Other - Pay':'ok','Other - No Pay':'off',Routed:'ok',Available:'ok',Training:'ok',Late:'warn','Call Out':'bad','No Call / No Show':'bad',Sick:'bad','Scheduled Off':'off',Vacation:'off',Appointment:'off',FMLA:'off',Terminated:'bad'};
 /* position sub-filters per group, in the order managers think about them */
 const POSORDER={FDC:['Driver','Relay Driver','Shuttle Driver','Floater','Trainee','Travel Driver','ADL - Driver','ADL - Helper','FDC Clerk'],ProHub:['ProHub Flat','ProHub Box','ProHub Helper','PRR','BOPIS'],DFS:['Driver','Floater','Trainee']};
 const POSLABEL={'ProHub Flat':'ProHub - Flat','ProHub Box':'ProHub - Box','ADL - Driver':'ADL Driver','ADL - Helper':'ADL Helper','PRR Flat':'PRR'};
