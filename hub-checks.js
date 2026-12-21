@@ -134,7 +134,15 @@ function seCard(){const l=seList(7);
 
 /* ---------- Settings tab + to-do ---------- */
 function gdCards(){if(!isAdmin())return '';if(!FD.list&&!FD.busy&&!FD.tried){FD.tried=1;fdRefresh().then(()=>{if(view.tab==='settings'&&FD.list)render()})}if(!S.log&&typeof loadLog==='function'&&!SE_LD.on){SE_LD.on=1;loadLog().then(()=>{if(view.tab==='settings')render()}).catch(()=>{})}
-  return fdCard()+nlCard()+dcCard()+seCard()}
+  return fdCard()+nlCard()+dcCard()+seCard()+rsCard()}
+/* ---------- 5. route slots: how many routes of each kind run a day (Home checks routed against these) ---------- */
+function rsCard(){const sl=typeof hmSlots==='function'?hmSlots():{};
+  return `<div class="card spad" id="sSlots"><h2 class="sh">Routes we run each day</h2><p class="sub" style="margin:0 0 10px">Home checks who's coded Routed against these. FDC and DFS are checked against the route file instead (or THD's plan when there's no file).</p>
+  ${Object.entries(sl).map(([g,o])=>`<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:8px"><b style="min-width:70px">${esc(g)}</b>${Object.entries(o).map(([k,v])=>`<label class="sub" style="display:flex;flex-direction:column;margin:0">${esc((typeof HM_SLOTLBL!=='undefined'&&HM_SLOTLBL[k])||k)}<input class="in rsIn" data-g="${esc(g)}" data-k="${esc(k)}" inputmode="numeric" value="${esc(v)}" style="width:70px"></label>`).join('')}</div>`).join('')}
+  <button class="btn red" data-rs="save">Save</button></div>`}
+document.addEventListener('click',async e=>{if(!e.target.closest('[data-rs]'))return;const o={};document.querySelectorAll('.rsIn').forEach(i=>{(o[i.dataset.g]=o[i.dataset.g]||{})[i.dataset.k]=Math.max(0,parseInt(i.value,10)||0)});
+  try{const old=(S.cfg&&S.cfg['route slots'])||JSON.stringify(typeof HM_SLOTS!=='undefined'?HM_SLOTS:{}),v=JSON.stringify(o);await setCfg('Route slots',v);S.cfg['route slots']=v;logAdd([['Settings','Route slots','Routes each day',old,v]]);toast('Saved.');render()}catch(x){toast(x.message)}});
+
 const SE_LD={on:0};
 function gdTodo(){if(!isAdmin())return [];const L=[];
   const fl=(FD.list||[]).filter(f=>f.late),sk=fdSkip().filter(x=>Date.now()-Date.parse(x.t)<2*864e5);

@@ -30,10 +30,45 @@ function hmBar(g){const tot=Math.max(1,g.n),seg=(n,c)=>n?`<i class="hm-${c}" sty
   return `<div class="hm-bar" aria-hidden="true">${seg(by.r,'r')}${seg(by.a,'a')}${seg(by.o,'o')}${seg(by.b,'b')}</div>`}
 function hmCodes(g){const L=Object.entries(g.codes).filter(([c])=>c!=='Routed').sort((a,b)=>b[1]-a[1]).map(([c,n])=>`${n} ${c==='No Call / No Show'?'NC/NS':/^Other/.test(c)?c:c.toLowerCase()}`);return L.length?L.join(' · '):'Nothing but routed'}
 function hmGroupCard(g,plan){const p=plan&&plan[g.g];
-  return `<button type="button" class="hm-card hm-grp" data-hm='["grp","${g.g}",${g.blank?1:0}]'><div class="hm-h"><h2>${g.g}</h2><span class="sub">${g.active} active</span></div>
+  return `<div class="hm-card hm-grp"><div class="hm-h"><h2><button type="button" class="lnk" data-hm='["grp","${g.g}",${g.blank?1:0}]'>${g.g}</button></h2><span class="sub">${g.active} active</span></div>
   <div class="hm-big"><b>${g.routed}</b><span>routed${p!=null?` · plan ${p}`:''}${p!=null&&g.routed<p?` <em class="hm-bad">${p-g.routed} short</em>`:''}</span></div>
   ${hmBar(g)}<p class="hm-line">${hmEsc(hmCodes(g))}</p>
-  ${!g.n?'<p class="hm-line sub">Nobody on today\'s attendance yet</p>':g.blank?`<p class="hm-line hm-bad"><b>${g.blank} still need${g.blank===1?'s':''} a code</b></p>`:'<p class="hm-line hm-ok"><b>Every driver coded</b></p>'}</button>`}
+  ${!g.n?'<p class="hm-line sub">Nobody on today\'s attendance yet</p>':g.blank?`<p class="hm-line hm-bad"><b>${g.blank} still need${g.blank===1?'s':''} a code</b></p>`:'<p class="hm-line hm-ok"><b>Every driver coded</b></p>'}${hmRcLine(g.g)}</div>`}
+/* ---- routed vs routes: who doesn't line up (Dave 12/21) ----
+   FDC / DFS: today's route file against everyone coded Routed (shuttles aren't on the route file, so they're left out).
+   No route file for a group today: routed count against THD's plan.
+   ProHub: routes by type (Settings "Route slots", default 4 flat, 3 box, 1 BOPIS, 2 PRR) against who's coded Routed in each. */
+const HM_SLOTS={ProHub:{'ProHub Flat':4,'ProHub Box':3,'BOPIS':1,'PRR':2}};
+function hmSlots(){try{const j=JSON.parse((S.cfg&&S.cfg['route slots'])||'null');if(j&&typeof j==='object')return j}catch(e){}return HM_SLOTS}
+const HM_SLOTLBL={'ProHub Flat':'flat','ProHub Box':'box truck','BOPIS':'BOPIS','PRR':'PRR'};
+function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,m,go:go||['who',b]});
+  const codeOf=n=>{const a=T.A.find(x=>x.name===n);return a?a.code||'':null};
+  const haveFile=typeof R!=='undefined'&&R.date===t&&R.routes&&R.routes.length&&typeof routeCheck==='function';
+  let rc=null;try{if(haveFile)rc=routeCheck()}catch(e){rc=null}
+  const onFile=new Set(),fileG=new Set();
+  if(rc){rc.drivers.forEach(x=>{const p=x.p;if(!p){const st=(x.flags||[]).some(f=>/Manager covering/.test(f[1]));if(!st&&isAdmin())add('FDC',x.name,`On the route file (${x.routes.map(r=>shortRoute(r.truck)).join(', ')}) but not on People`,['tab','routes']);return}
+    onFile.add(p.name);fileG.add(p.group);if(!hmMine(p.name))return;const c=codeOf(p.name);if(c==='Routed')return;
+    const cov=(x.flags||[]).find(f=>/covered by/.test(f[1]));
+    add(p.group,p.name,`On the route file (${x.routes.map(r=>shortRoute(r.truck)).join(', ')}) but coded ${c?c:'nothing yet'}${cov?' · '+cov[1].replace(/^Attendance: /,''):''}`)})}
+  ['FDC','DFS'].forEach(g=>{const routed=T.A.filter(a=>a.code==='Routed'&&hmGroupOf(a.name)===g);
+    if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||(p&&isShut(p)))return;add(g,a.name,`Coded Routed but not on today's ${g} route file. Running for another group, or covering? Say so in the note.`)});return}
+    const pl=plan&&plan[g];if(pl==null||!routed.length)return;const n=g==='FDC'?routed.length:routed.length;
+    if(n<pl){const av=T.A.filter(a=>a.code==='Available'&&hmGroupOf(a.name)===g).map(a=>a.name);add(g,`${pl-n} under plan`,`${n} coded Routed, THD planned ${pl}.${av.length?' Available: '+av.join(', ')+'.':''} No ${g} route file today to check names against.`,['grp',g,0])}
+    else if(n>pl)add(g,`${n-pl} over plan`,`${n} coded Routed, THD planned ${pl}. No ${g} route file today to check names against.`,['grp',g,0])});
+  const SL=hmSlots();Object.entries(SL).forEach(([g,slots])=>{if(!T.G[g]||!T.G[g].n)return;const ppl=S.people.filter(p=>p.status==='Active'&&p.group===g&&hmMine(p.name));
+    Object.entries(slots).forEach(([pos,want])=>{const mine=ppl.filter(p=>posKey(p)===pos),r=mine.filter(p=>codeOf(p.name)==='Routed'),lbl=HM_SLOTLBL[pos]||pos;
+      if(r.length===+want)return;
+      if(r.length<want){const left=mine.filter(p=>codeOf(p.name)!=='Routed').map(p=>`${p.name} (${codeOf(p.name)||'blank'})`);
+        add(g,`${lbl}: ${r.length} of ${want} routed`,left.length?`Not coded Routed: ${left.join(', ')}.${mine.length<want?` Only ${mine.length} ${lbl} driver${mine.length===1?'':'s'} on People.`:''} Ran the route? Code them Routed.`:`No ${lbl} drivers on People.`,['grp',g,0])}
+      else add(g,`${lbl}: ${r.length} routed, ${want} routes`,`Routed: ${r.map(p=>p.name).join(', ')}. One may belong on another route type, or the route count changed.`,['grp',g,0])})});
+  return {list:out,haveFile:!!rc}}
+let HM_RC=null;
+function hmRcLine(g){const L=(HM_RC&&HM_RC.list||[]).filter(x=>x.g===g);if(!L.length)return HM_RC?'<p class="hm-line hm-ok">Routed lines up with the routes</p>':'';
+  return `<p class="hm-line"><button type="button" class="lnk hm-bad" data-hm='["rc"]'><b>${L.length} routed to check</b></button></p>`}
+function hmRcSec(){const L=HM_RC&&HM_RC.list||[];if(!L.length)return '';
+  return `<section class="hm-card hm-you" id="hmRc"><div class="hm-h"><h2>Routed doesn't line up with the routes</h2><span class="sub">fix the code or add a note</span></div>
+  <div class="scroll"><table class="t hm-t"><thead><tr><th>Group</th><th>Who</th><th>What's off</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${hmEsc(x.g)}</td><td><b>${hmEsc(x.b)}</b></td><td>${hmEsc(x.m)}</td><td><button type="button" class="btn ghost sm" data-hm='${hmEsc(JSON.stringify(x.go[0]==='who'?['fix',x.b]:x.go))}'>Fix</button></td></tr>`).join('')}</tbody></table></div>
+  ${HM_RC.haveFile?'':'<p class="sub" style="margin:8px 0 0">Today\'s route file isn\'t loaded, so only counts are checked. Open Routing to load it.</p>'}</section>`}
 function hmOutTable(out){if(!out.length)return '<p class="hm-ok" style="margin:8px 0 0"><b>Nobody out or late today.</b></p>';
   return `<div class="scroll"><table class="t hm-t"><thead><tr><th>Driver</th><th>Group</th><th>Code</th><th>Note</th></tr></thead><tbody>${out.map(a=>{let s='';try{const st=stepState(a.name);if(st&&st.due&&st.due.length)s=` · ${st.pts.toFixed(1)} pts, ${st.due.join(' + ')} due`}catch(e){}
     return `<tr><td><button type="button" class="lnk" data-hm='${hmEsc(JSON.stringify(['who',a.name]))}'><b>${hmEsc(a.name)}</b></button></td><td>${hmEsc(hmGroupOf(a.name))}</td><td><span class="tag bad">${hmEsc(a.code==='No Call / No Show'?'NC/NS':a.code)}</span></td><td>${hmEsc(a.note||'')}${a.min?` (${hmEsc(a.min)} min)`:''}<span class="sub">${hmEsc(s)}</span></td></tr>`}).join('')}</tbody></table></div>`}
@@ -48,6 +83,7 @@ function rHome(){
   const T=hmToday(),now=new Date(),L=hmTd(),A=isAdmin(),time=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   const day=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
   const groups=HM_GRP.map(g=>T.G[g]).filter(g=>g.active||g.n),routed=groups.reduce((s,g)=>s+g.routed,0),blank=groups.reduce((s,g)=>s+g.blank,0);
+  try{HM_RC=hmRc(T)}catch(e){console.warn('home routed check',e);HM_RC=null}
   const ci=typeof CI!=='undefined'&&CI.rows?CI.rows.filter(x=>x.date===T.t&&hmMine(x.name)).length:null;
   return A?hmAdmin(T,L,groups,routed,blank,day,time,ci):hmMgr(T,L,groups,routed,blank,day,ci)}
 const HM={plTry:0};
@@ -56,7 +92,7 @@ function hmAdmin(T,L,groups,routed,blank,day,time,ci){const plan=hmPlan(),W=hmWe
   const outrep=hmSec(L,'outrep'),hire=hmSec(L,'hire');
   return `<div class="hm"><div class="hm-top"><h1>${hmEsc(day)}</h1><p class="sub">As of ${hmEsc(time)} · ${routed} routed · ${T.out.length} out or late · ${blank} still need${blank===1?'s':''} a code${plan?` · plan from FW${String(plan.fw).slice(-2)}`:''}</p></div>
   <section class="hm-grid3" aria-label="Today by group">${groups.map(g=>hmGroupCard(g,plan)).join('')}</section>
-  <p class="sub hm-key">Bar: black = routed · gold = available or training · grey = off or other · red = out, late, terminated or blank</p>
+  ${hmRcSec()}<p class="sub hm-key">Bar: black = routed · gold = available or training · grey = off or other · red = out, late, terminated or blank</p>
   <div class="hm-cols"><div class="hm-main">
   <section class="hm-card"><div class="hm-h"><h2>Out or late today</h2><button type="button" class="lnk" data-hm='["tab","att"]'>Open Attendance</button></div>${hmOutTable(T.out)}</section>
   <section class="hm-card"><div class="hm-h"><h2>This week so far</h2><span class="sub">since Monday vs all of last week</span></div>
@@ -78,7 +114,7 @@ function hmMgr(T,L,groups,routed,blank,day,ci){const mine=groups.map(g=>g.g).joi
   const sched=S.people.filter(p=>p.status==='Active'&&hmMine(p.name)).length;
   return `<div class="hm hm-m"><div class="hm-top"><h1>Your ${hmEsc(mine)} drivers</h1><p class="sub">${hmEsc(day)} · attendance due by ${((S.lists&&S.lists.due)||10)>12?((S.lists.due)-12)+' PM':((S.lists&&S.lists.due)||10)+' AM'}</p></div>
   ${blank?`<section class="hm-card hm-you"><div class="hm-big"><b class="hm-bad">${blank}</b><span>still need${blank===1?'s':''} an attendance code</span></div><button type="button" class="btn red hm-go" data-hm='["left"]'>Code them now</button></section>`:`<section class="hm-card"><p class="hm-ok" style="margin:0"><b>Every driver is coded for today.</b></p></section>`}
-  <section class="hm-card hm-grid3 hm-trio"><button type="button" class="hm-mini" data-hm='["tab","att"]'><b>${routed}</b><span class="sub">routed</span></button><button type="button" class="hm-mini" data-hm='["tab","att"]'><b>${avail}</b><span class="sub">available</span></button><button type="button" class="hm-mini" data-hm='["tab","att"]'><b class="${out.length?'hm-bad':''}">${out.length}</b><span class="sub">out or late</span></button></section>
+  ${hmRcSec()}<section class="hm-card hm-grid3 hm-trio"><button type="button" class="hm-mini" data-hm='["tab","att"]'><b>${routed}</b><span class="sub">routed</span></button><button type="button" class="hm-mini" data-hm='["tab","att"]'><b>${avail}</b><span class="sub">available</span></button><button type="button" class="hm-mini" data-hm='["tab","att"]'><b class="${out.length?'hm-bad':''}">${out.length}</b><span class="sub">out or late</span></button></section>
   <section class="hm-card"><h2>Out or late today</h2>${out.length?out.map(a=>`<button type="button" class="hm-li" data-hm='${hmEsc(JSON.stringify(['who',a.name]))}'><b>${hmEsc(a.name)}</b> · ${hmEsc(a.code==='No Call / No Show'?'NC/NS':a.code)}<br><span class="sub">${hmEsc(a.note||'No note yet')}</span></button>`).join(''):'<p class="hm-ok" style="margin:6px 0 0"><b>Nobody.</b></p>'}</section>
   <section class="hm-card"><div class="hm-h"><h2>Check-ins</h2><span><b>${ci==null?'…':ci}</b> of ${sched}</span></div><div class="hm-bar" aria-hidden="true"><i class="hm-r" style="width:${ci&&sched?Math.min(100,100*ci/sched).toFixed(0):0}%"></i></div>${hmSec(L,'ci')?`<p class="hm-bad" style="margin:8px 0 0"><b>${hmSec(L,'ci').n} missed earlier</b></p>`:''}</section>
   <section class="hm-card"><h2>Your to-do</h2>${todo.length?`<ul class="hm-ul hm-todo">${todo.map(s=>`<li><button type="button" class="hm-li hm-row" data-hm='${hmEsc(JSON.stringify(['td',s.k]))}'><span>${hmEsc(s.t)}</span><b class="${s.bad?'hm-bad':''}">${s.n}</b></button></li>`).join('')}</ul>`:'<p class="hm-ok" style="margin:6px 0 0"><b>Nothing on your to-do.</b></p>'}</section>
@@ -86,6 +122,8 @@ function hmMgr(T,L,groups,routed,blank,day,ci){const mine=groups.map(g=>g.g).joi
 /* clicks: ["tab",k] page · ["grp",g] Attendance for that group · ["who",name] Driver Lookup · ["td",k] that to-do section · anything else goes to tdGo */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hm]');if(!b)return;e.preventDefault();let g;try{g=JSON.parse(b.dataset.hm)}catch(x){return}
   if(g[0]==='grp'){view.tab='att';view.date=todayStr();if(typeof loadF==='function'&&view.fg===undefined)loadF();view.fg=g[1];view.left=!!g[2];if(typeof saveF==='function')saveF();render();return}
+  if(g[0]==='rc'){const el=document.getElementById('hmRc');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(g[0]==='fix'){view.tab='att';view.date=todayStr();view.left=false;if(typeof loadF==='function'&&view.fg===undefined)loadF();const p=person(g[1]);view.fg='';if(typeof saveF==='function')saveF();view.q=g[1];render();return}
   if(g[0]==='left'){view.tab='att';view.date=todayStr();view.left=true;render();return}
   if(g[0]==='td'){const s=hmTd().find(x=>x.k===g[1]);if(s&&s.go){tdGo(s.go);return}tdOpen();return}
   tdGo(g)});

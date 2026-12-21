@@ -278,7 +278,7 @@ with sync_playwright() as p:
     ok(r['clicks']==1,'double click on Save saves once (%s)'%r['clicks'])
     r=pg.evaluate("""()=>{const t=__t;t.setAdmin(true);closeDim();view.tab='home';t.render();const a=document.getElementById('app').innerText;
       const cards=document.querySelectorAll('.hm-grp').length,you=!!document.querySelector('.hm-you');
-      document.querySelector('.hm-grp').click();const went=view.tab==='att';
+      document.querySelector('.hm-grp [data-hm]').click();const went=view.tab==='att';
       t.setAdmin(false);view.tab='home';t.render();const m=document.getElementById('app').innerText;t.setAdmin(true);view.tab='att';t.render();
       return {cards,you,went,a:/routed/.test(a)&&/This week so far/.test(a),m:/Your .* drivers/.test(m)&&!/Needs you/.test(m)}}""")
     ok(r['cards']>=1 and r['you'] and r['a'],'Home (Dave / Erik): group cards, out or late, week, needs you')
