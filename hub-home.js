@@ -11,7 +11,7 @@ function hmCls(code){if(!code)return 'b';if(/^(Routed)$/.test(code))return 'r';i
 function hmPlan(){try{if(typeof planList!=='function'||!PL||!PL.rows||!PL.rows.length)return null;const W=planWeeks(planList()[0]),mon=fd(plMonday(new Date()));
   const w=W.find(x=>x.mon&&fd(pd(x.mon))===mon);if(!w)return null;const sat=new Date().getDay()===6;
   /* FDC: plan drivers (FDC + extended + intra + shuttles), since routed counts every driver, shuttles included */
-  const fd0=w.FDC?(plNum(w.FDC.drvTot)||fdcNeed(w.FDC)+plNum(w.FDC.shut)):null;
+  const fd0=w.FDC?(fdcNeed(w.FDC)+plNum(w.FDC.shut))||plNum(w.FDC.drvTot):null;
   return {FDC:w.FDC?(sat?plNum(w.FDC.satTrucks):fd0):null,DFS:w.DFS?(sat?plNum(w.DFS.satTrucks):plNum(w.DFS.trucks)):null,fw:w.fw}}catch(e){return null}}
 function hmToday(){const t=todayStr(),act=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&hmMine(p.name)),A=S.att.filter(a=>{if(a.arch||!hmMine(a.name))return false;const p=person(a.name);if(!p||(typeof preStart==='function'&&preStart(a,p)))return false;
     /* same rule as the Attendance page: shuttle drivers' row for today's page is last night's shift (tonight's from 9 PM on) */
@@ -31,7 +31,7 @@ function hmBar(g){const tot=Math.max(1,g.n),seg=(n,c)=>n?`<i class="hm-${c}" sty
 function hmCodes(g){const L=Object.entries(g.codes).filter(([c])=>c!=='Routed').sort((a,b)=>b[1]-a[1]).map(([c,n])=>`${n} ${c==='No Call / No Show'?'NC/NS':/^Other/.test(c)?c:c.toLowerCase()}`);return L.length?L.join(' · '):'Nothing but routed'}
 function hmGroupCard(g,plan){const p=plan&&plan[g.g];
   return `<div class="hm-card hm-grp"><div class="hm-h"><h2><button type="button" class="lnk" data-hm='["grp","${g.g}",${g.blank?1:0}]'>${g.g}</button></h2><span class="sub">${g.active} active</span></div>
-  <div class="hm-big"><b>${g.routed}</b><span>routed${p!=null?` · plan ${p}`:''}${p!=null&&g.routed<p?` <em class="hm-bad">${p-g.routed} short</em>`:''}</span></div>
+  <div class="hm-big"><b>${g.routed}</b><span>routed${p!=null?` · plan ${p}`:''}${p!=null&&g.routed<p?` <em class="hm-bad">${p-g.routed} short</em>`:p!=null&&g.routed>p?` <em class="hm-bad">${g.routed-p} over</em>`:''}</span></div>
   ${hmBar(g)}<p class="hm-line">${hmEsc(hmCodes(g))}</p>
   ${!g.n?'<p class="hm-line sub">Nobody on today\'s attendance yet</p>':g.blank?`<p class="hm-line hm-bad"><b>${g.blank} still need${g.blank===1?'s':''} a code</b></p>`:'<p class="hm-line hm-ok"><b>Every driver coded</b></p>'}${hmRcLine(g.g)}</div>`}
 /* ---- routed vs routes: who doesn't line up (Dave 12/21) ----
