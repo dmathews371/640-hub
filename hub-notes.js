@@ -163,3 +163,5 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act=
         await write([{range:`${sh}!A${o.row}:B${o.row}`,values:[['','']]},{range:`${sh}!E${o.row}:J${o.row}`,values:[['','','','','','']]}],{log:false})}
       S.att=S.att.filter(x=>x!==o);logAdd([[sh.replace(/'/g,''),`${o.name} (${o.date})`,'Row','Entered twice: '+d(o),'Removed, kept '+d(a)]])}
     toast('Extra row removed');discSync(a.name)}catch(er){toast('Not removed: '+er.message)}render()},true);
+/* Attendance: click "N out" / "N late" to show only those (click again for everyone) */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-attf]');if(!b)return;e.stopImmediatePropagation();view.attF=view.attF===b.dataset.attf?'':b.dataset.attf;render()},true);

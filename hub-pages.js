@@ -91,12 +91,14 @@ function prevDay(d){const x=pd(d);if(!x)return d;x.setDate(x.getDate()-1);return
 /* Shuttle night for a page date: from 9 PM on today it is tonight's shift; otherwise the night that just ran */
 function nightDay(d){return d===todayStr()&&new Date().getHours()>=21?d:prevDay(d)}
 const attDateFor=(name,d)=>{const p=person(name);return p&&isNight(p)?nightDay(d):d};
+const ATT_OUT=['Call Out','Sick','No Call / No Show'];
 function attRows(){
   const d=view.date, pv=nightDay(d), day=S.att.filter(a=>{const p=person(a.name);return p&&!preStart(a,p)&&(isNight(p)?a.date===pv:a.date===d)}).map(a=>({...a,p:person(a.name)||{}}));
   const inGroup=day.filter(a=>(view.show==='All'||a.p.group===view.show)&&fvOk(a.p));
   let rows=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p));
   const leftCount=rows.filter(a=>!a.code).length;
   if(view.left)rows=rows.filter(a=>!a.code);
+  if(view.attF==='out')rows=rows.filter(a=>ATT_OUT.includes(a.code));else if(view.attF==='late')rows=rows.filter(a=>a.code==='Late');
   {const cnt={};day.forEach(a=>cnt[a.name]=(cnt[a.name]||0)+1);if(view.dupOnly){if(!Object.values(cnt).some(n=>n>1))view.dupOnly=false;else rows=rows.filter(a=>cnt[a.name]>1)}}
   if(view.q)rows=rows.filter(a=>a.name.toLowerCase().includes(view.q.toLowerCase()));
   rows.sort((x,y)=>view.sort==='start'?(mins(x.p.start)-mins(y.p.start))||x.name.localeCompare(y.name):x.name.localeCompare(y.name));
@@ -114,7 +116,7 @@ function rAtt(){
   const names={};day.forEach(a=>names[a.name]=(names[a.name]||0)+1);
   const isToday=d===todayStr(), pastDue=dt<pd(todayStr())||(isToday&&new Date().getHours()>=L.due);
   const blank=inGroup.filter(a=>!a.code).length, dups=Object.values(names).filter(n=>n>1).length;
-  const out=inGroup.filter(a=>['Call Out','Sick','No Call / No Show'].includes(a.code)).length, late=inGroup.filter(a=>a.code==='Late').length;
+  const out=inGroup.filter(a=>ATT_OUT.includes(a.code)).length, late=inGroup.filter(a=>a.code==='Late').length;
   if(!view.col)view.col=new Set();
   const vis=rows.filter(a=>!(view.sort==='start'&&view.col.has(String(a.p.start||''))));
   const leftHere=vis.filter(a=>!a.code).length;
@@ -150,7 +152,7 @@ function rAtt(){
     <button class="btn ghost" data-act="addAtt">Add a person</button>
     <button class="btn red" data-act="copyEmail" title="Copies this view by start time: who is in, who is out or late, and who is available. Ready to paste into Outlook">Copy for email</button>
   </div>
-  <div class="attn ${blank&&pastDue||dups?'bad':''}">${blank?`<b>${blank} still need a code</b>`:'<span class="ok">Everyone coded</span>'}<span>· ${out} out</span><span>· ${late} late</span>${dups?`<button class="chip dupchip ${view.dupOnly?'on':''}" data-act="dupOnly" aria-pressed="${!!view.dupOnly}" title="Show only the people entered twice">${dups} entered twice</button>`:''}<span>· ${esc(note)}</span>
+  <div class="attn ${blank&&pastDue||dups?'bad':''}">${blank?`<b>${blank} still need a code</b>`:'<span class="ok">Everyone coded</span>'}<button class="chip ${view.attF==='out'?'on':''}" data-attf="out" aria-pressed="${view.attF==='out'}" title="Show only who's out (Call Out, Sick, NC/NS)">${out} out</button><button class="chip ${view.attF==='late'?'on':''}" data-attf="late" aria-pressed="${view.attF==='late'}" title="Show only who's late">${late} late</button>${dups?`<button class="chip dupchip ${view.dupOnly?'on':''}" data-act="dupOnly" aria-pressed="${!!view.dupOnly}" title="Show only the people entered twice">${dups} entered twice</button>`:''}<span>· ${esc(note)}</span>
     <span class="sp"></span><button class="chip ${view.left?'on':''}" data-act="toggleLeft" aria-pressed="${view.left}" title="Hide everyone who already has a code">Only ones left ${leftCount}</button><button class="chip ${view.sort==='start'?'on':''}" data-sort="start">By start time</button><button class="chip ${view.sort==='name'?'on':''}" data-sort="name">A–Z</button></div>
   ${leftHere?`<div class="bulk"><span>${leftHere} showing still need a code.</span><button class="btn ghost" data-act="bulkRouted">Mark these ${leftHere} Routed</button></div>`:''}
   ${rows.length?'<div class="ahead"><span>Start</span><span>Position</span><span>Name</span><span>Code</span><span>Min late</span><span>Excused / Dr note</span><span>Note</span><span></span></div>':''}
