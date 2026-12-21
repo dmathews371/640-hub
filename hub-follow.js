@@ -76,8 +76,9 @@ async function fuSend(){const to=(document.getElementById('fuTo')||{}).value||''
   logAdd(R.map(r=>['Repairs',r.kind+' '+r.unit,'Asked for update','',to]));closeDim();
   toast(got==='html'?'Email opened. Click in the body and press Ctrl+V, then Send.':'Email opened with the list in it. Send it.',9000)}
 /* ---- every other to-do section: one email listing what's open, To left for you unless the hub knows who ---- */
-const FU_SKIP=['appr','inbox','psmail','pe','hire'];
-const FU_INTRO={att:'These attendance days are still blank in the hub. Code every one of them on the Attendance page today.',
+const FU_SKIP=['appr','inbox','psmail','pe','hire','dsrev'];
+const FU_INTRO={notes:'These attendance entries have no note, or the note doesn\'t say what happened. Add it in the hub today: the reason for a call out, the arrival time for a late, and who tried to reach them and when for a no call / no show.',
+  att:'These attendance days are still blank in the hub. Code every one of them on the Attendance page today.',
   start:'These new hires were scheduled and nothing is coded. Confirm on Attendance today whether each one started, and update the start date if it moved.',
   steps:'These write-up steps are due. Do them today and log each one in Driver Issues.',
   term:'Termination paperwork is not done for these. Make it on Drivers › Forms today.',

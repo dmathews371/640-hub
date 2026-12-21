@@ -18,7 +18,7 @@ function saveAtt(key){
       /* remember exactly what was written, not what's in the box by the time the write comes back (typing keeps going) */
       a.by=me.split('@')[0];const sent=snap(a);await write([{range:`${attSheet(a)}!E${rowNum}:J${rowNum}`,values:[[sent.code,sent.code==='Late'?sent.min:'',sent.exc,sent.doc,sent.note,a.by]]}]);a._o=sent;
       if(JSON.stringify(snap(a))!==JSON.stringify(sent)){done();a._busy=null;return saveAtt(key)}  /* more was typed while saving: save that too */
-      if(el){el.textContent='✓';el.className='c7 st ok'}}catch(e){if(el){el.textContent='!';el.className='c7 st bad'};toast('Not saved: '+e.message)}
+      if(el){el.textContent='✓';el.className='c7 st ok'}if(typeof discSync==='function')discSync(a.name)}catch(e){if(el){el.textContent='!';el.className='c7 st bad'};toast('Not saved: '+e.message)}
     finally{done();a._busy=null}
   },500);
 }

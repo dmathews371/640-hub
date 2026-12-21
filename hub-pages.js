@@ -97,6 +97,7 @@ function attRows(){
   let rows=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p));
   const leftCount=rows.filter(a=>!a.code).length;
   if(view.left)rows=rows.filter(a=>!a.code);
+  {const cnt={};day.forEach(a=>cnt[a.name]=(cnt[a.name]||0)+1);if(view.dupOnly){if(!Object.values(cnt).some(n=>n>1))view.dupOnly=false;else rows=rows.filter(a=>cnt[a.name]>1)}}
   if(view.q)rows=rows.filter(a=>a.name.toLowerCase().includes(view.q.toLowerCase()));
   rows.sort((x,y)=>view.sort==='start'?(mins(x.p.start)-mins(y.p.start))||x.name.localeCompare(y.name):x.name.localeCompare(y.name));
   return {day,inGroup,rows,leftCount};
@@ -123,7 +124,7 @@ function rAtt(){
   const row=a=>{const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
     return `<div class="arow ${cls} g-${esc(a.p.group||'x')}" data-row="${attKey(a)}">
       ${isNight(a.p)?`<div class="c0s sh">Shuttle<small>${esc(pd(a.date).toLocaleDateString('en-US',{weekday:'short'}))} night ${esc(String(a.date).replace(/\/\d{4}$/,''))}</small></div>`:`<div class="c0s">${esc(a.p.start||'—')}</div>`}<div class="c0p">${esc(POSLABEL[posKey(a.p)]||posKey(a.p)||'—')}</div>
-      <div class="c1"><div class="nm">${esc(a.name)}</div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?' · <b style="color:var(--red)">entered twice</b>':''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&['Routed','Available','Late'].includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
+      <div class="c1"><div class="nm">${esc(a.name)}</div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?` · <b style="color:var(--red)">entered twice</b> <button class="btn ghost sm" data-keep="${attKey(a)}" title="Keep this row and remove the other one">Keep this one</button>`:''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&['Routed','Available','Late'].includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
       <div class="c3 codes">${QUICK.map(c=>`<button class="q ${a.code===c?'on '+CODECLS[c]:''}" data-q="${c}">${c==='No Call / No Show'?'NCNS':c}</button>`).join('')}
         <select class="in more ${a.code&&!QUICK.includes(a.code)?'on '+(CODECLS[a.code]||''):''}" data-f="code" aria-label="Code for ${esc(a.name)}">${(QUICK.includes(a.code)?opts:opts.replace(`value="${a.code}"`,`value="${a.code}" selected`)).replace('>Pick a code<','>More…<')}</select></div>
       <div class="c4">${a.code==='Late'?`<input class="in" data-f="min" inputmode="numeric" placeholder="min late" value="${esc(a.min)}" style="width:84px" aria-label="Minutes late">`:''}</div>
@@ -149,7 +150,7 @@ function rAtt(){
     <button class="btn ghost" data-act="addAtt">Add a person</button>
     <button class="btn red" data-act="copyEmail" title="Copies this view by start time: who is in, who is out or late, and who is available. Ready to paste into Outlook">Copy for email</button>
   </div>
-  <div class="attn ${blank&&pastDue||dups?'bad':''}">${blank?`<b>${blank} still need a code</b>`:'<span class="ok">Everyone coded</span>'}<span>· ${out} out</span><span>· ${late} late</span>${dups?`<b>· ${dups} entered twice</b>`:''}<span>· ${esc(note)}</span>
+  <div class="attn ${blank&&pastDue||dups?'bad':''}">${blank?`<b>${blank} still need a code</b>`:'<span class="ok">Everyone coded</span>'}<span>· ${out} out</span><span>· ${late} late</span>${dups?`<button class="chip dupchip ${view.dupOnly?'on':''}" data-act="dupOnly" aria-pressed="${!!view.dupOnly}" title="Show only the people entered twice">${dups} entered twice</button>`:''}<span>· ${esc(note)}</span>
     <span class="sp"></span><button class="chip ${view.left?'on':''}" data-act="toggleLeft" aria-pressed="${view.left}" title="Hide everyone who already has a code">Only ones left ${leftCount}</button><button class="chip ${view.sort==='start'?'on':''}" data-sort="start">By start time</button><button class="chip ${view.sort==='name'?'on':''}" data-sort="name">A–Z</button></div>
   ${leftHere?`<div class="bulk"><span>${leftHere} showing still need a code.</span><button class="btn ghost" data-act="bulkRouted">Mark these ${leftHere} Routed</button></div>`:''}
   ${rows.length?'<div class="ahead"><span>Start</span><span>Position</span><span>Name</span><span>Code</span><span>Min late</span><span>Excused / Dr note</span><span>Note</span><span></span></div>':''}
@@ -518,6 +519,7 @@ async function saveWkc(){const w=window.__wkc;if(!w)return;const v=id=>{const e=
   if(isDrug(p)&&isCont(p)&&['Routed','Available','Late'].includes(code))return err.textContent='Pending drug test: use Training.';
   if(code==='Late'&&!/^\d+$/.test(min))return err.textContent='Enter how many minutes late.';
   if(why&&!what)return err.textContent='Say what happened before taking compliance.';
+  if(typeof ncNeed==='function'&&ncNeed(code)&&!note)return err.textContent=`A ${code} needs a note. ${NC_HINT[code]}`;
   const wa=w.a||null;if(WORKC.includes(code)&&(!wa||wa.code!==code)&&(isOffDay(w.name,w.d)||(wa&&notStarted(wa)))&&w.okOff!==code){w.okOff=code;return err.textContent=(wa&&notStarted(wa)?'This shift hasn\'t started yet.':'This is their scheduled day off.')+' Click Save again if they really worked.'}
   const by=(me||'').split('@')[0],data=[];let a=w.a||null,r=w.row,isNew=false;
   const changed=!a||a.code!==code||String(a.min||'')!==(code==='Late'?min:'')||!!a.exc!==exc||(a.note||'')!==note;
@@ -534,6 +536,7 @@ async function saveWkc(){const w=window.__wkc;if(!w)return;const v=id=>{const e=
     if(changed){Object.assign(a,{code,min:code==='Late'?min:'',exc,note,by});a._o=snap(a)}
     if(why)S.issues.push({row:ir,date:w.d,name:w.name,type:'Compliance',what:wtxt,action:'',mgr:'',open:'Closed',closed:w.d});
     if(changed&&code==='Terminated')termFromAtt(a);
+    if(changed&&typeof discSync==='function')discSync(w.name);
     closeDim();toast(why?'Saved, compliance taken':'Saved');render();
   }catch(e){err.textContent='Not saved: '+e.message}}
 const WKSHORT={'No Call / No Show':'NCNS','Scheduled Off':'Off'};

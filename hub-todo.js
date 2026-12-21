@@ -20,6 +20,8 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
     items:sl.map(x=>({b:x.p.name,m:`${x.p.group} · start ${x.start}${x.n?` · asked ${x.n} day${x.n===1?'':'s'} (first date ${x.orig})`:''} · ${x.days.length} day${x.days.length===1?'':'s'} with nothing coded${x.n>=SC_ROLLS?' · still no answer':''}`,go:['sc',x.p.name]}))});
   /* new hires coming (paperwork out, not on People): every manager */
   {const h=typeof hsTodo==='function'?hsTodo():null;if(h)L.push(h)}
+  /* attendance notes missing (their own drivers), and given write-ups now under their points (Dave / Erik) */
+  {const n=typeof ncTodo==='function'?ncTodo():null;if(n)L.push(n);const r=typeof dsTodo==='function'?dsTodo():null;if(r)L.push(r)}
   /* steps */
   const due=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&mine(p.name)).map(p=>({p,s:stepState(p.name)})).filter(x=>x.s.due.length).sort((a,b)=>b.s.pts-a.s.pts);
   if(due.length)L.push({k:'steps',t:'Write-up steps due',n:due.length,bad:true,go:['pts','due','Open Points'],items:due.map(x=>({b:x.p.name,m:`${x.s.pts.toFixed(1)} pts · ${x.s.due.join(' + ')} due${x.s.behind?' · behind':''}`,go:['who',x.p.name]}))});
@@ -101,7 +103,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
     ST.staff.filter(p=>p.status!=='Gone').forEach(p=>{const s=stepState(p.name,ST_CTX);if(s.due.length)items.push({b:p.name,m:`${s.pts.toFixed(1)} pts · ${s.due.join(' + ')} due`,go:['stwho',p.name]})});
     if(items.length)L.push({k:'staff',t:'Staff Attendance',n:items.length,go:['tab','staff','Open Staff Attendance'],items})}
   else if(A&&ST.err)L.push({k:'staff',t:'Staff Attendance',n:'?',items:[],wait:ST.err});
-  const ord=['inbox','appr','termrev','scip','start','hire','plan','att','sci','steps','eq','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));
+  const ord=['inbox','appr','dsrev','termrev','scip','start','hire','plan','att','notes','sci','steps','eq','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));
   return L}
 function tdCount(){try{return tdSections().reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
 function tdBody(){const L=tdSections(),name=String(me||'').split('@')[0].replace(/[._\d]+/g,' ').trim().split(' ')[0]||'';
@@ -134,7 +136,7 @@ function tdGo(g){closeDim();const [k,v]=g;
   else if(k==='ng'){ngDone(v);return}
   else if(k==='psmail'){psOpen(v);return}
   else if(k==='pepick'){pePick(v);return}else if(k==='scido'){sciDecide(v);return}else if(k==='pedo'){peDecide(v);return}
-  else if(k==='hs'){hsForm(v);return}else if(k==='sc'){view.tab='att';render();setTimeout(()=>scForm(v),50)}else if(k==='stday'){view.tab='staff';ST.v='day';ST.who='';ST.date=v;render()}else if(k==='stwho'){view.tab='staff';ST.who=v;render()}scrollTo(0,0)}
+  else if(k==='hs'){hsForm(v);return}else if(k==='nc'){ncOpen(isAdmin()?'adm':'mgr');return}else if(k==='dsrev'){dsOpen(v);return}else if(k==='sc'){view.tab='att';render();setTimeout(()=>scForm(v),50)}else if(k==='stday'){view.tab='staff';ST.v='day';ST.who='';ST.date=v;render()}else if(k==='stwho'){view.tab='staff';ST.who=v;render()}scrollTo(0,0)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-td],[data-tdbg]');if(!b)return;
   if(b.dataset.tdbg){if(e.target===b)closeDim();return}e.stopPropagation();const a=b.dataset.td;
   if(a==='open')tdOpen();else if(a==='go'){try{tdGo(JSON.parse(b.dataset.g))}catch(er){}}else if(a==='alleq'){TD.allEq=!TD.allEq;tdRedraw()}

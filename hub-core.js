@@ -178,7 +178,7 @@ async function applyAtt(name,date,to,by){let a=S.att.find(x=>x.name===name&&x.da
   await write([{range:`${attSheet(a)}!E${a.row}:J${a.row}`,values:[[a.code,a.min,a.exc,a.doc,a.note,by]]}]);a._o=snap(a);
   if(to.why){const ir=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[date,name]]),wtxt=`${to.why}: ${to.what} (lost: 1 day) - taken by ${by}`;
     await write([{range:`'Driver Issues'!D${ir}:I${ir}`,values:[['Compliance',wtxt,'','','Closed',date]]}]);S.issues.push({row:ir,date,name,type:'Compliance',what:wtxt,action:'',mgr:'',open:'Closed',closed:date})}
-  if(a.code==='Terminated'&&was!=='Terminated')await termFromAtt(a,true);return a}
+  if(a.code==='Terminated'&&was!=='Terminated')await termFromAtt(a,true);if(typeof discSync==='function')discSync(a.name);return a}
 /* rename a person everywhere their name is stored */
 async function renameEverywhere(from,to){if(PREVIEW){S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;return 0}
   const [pc,ac,arc,ic,nc,oc]=await batchGet(['People!B2:B','Attendance!B3:B',"'Attendance Archive'!B3:B","'Driver Issues'!B2:B",'Incoming!B2:B','Settings!H2:H300']);
@@ -270,7 +270,7 @@ async function loadAll(){
     if(view.tab==='settings'&&!isAdmin())view.tab='att';
     banner('');
     if(ROSTER_PG.some(canTab))await ensureToday();
-    render();renderWho();tdAuto();setTimeout(()=>{try{schedApply()}catch(e){}},1500);setTimeout(()=>{try{peScan()}catch(e){}},4000);setTimeout(()=>{try{dmIngest()}catch(e){}},9000);
+    render();renderWho();tdAuto();if(typeof dsDaily==='function')dsDaily();setTimeout(()=>{try{schedApply()}catch(e){}},1500);setTimeout(()=>{try{peScan()}catch(e){}},4000);setTimeout(()=>{try{dmIngest()}catch(e){}},9000);
   }catch(e){banner('Could not load the sheet: '+e.message,true)}
 }
 function rowToPerson(r,row){
