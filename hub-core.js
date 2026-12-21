@@ -122,7 +122,7 @@ async function guardRows(data){
   const chk=[];items.forEach(x=>{const rec=RG[x.sheet].list().find(y=>y.row===x.r);if(rec&&!chk.some(c=>c.sheet===x.sheet&&c.r===x.r))chk.push({sheet:x.sheet,r:x.r,rec})});
   if(!chk.length)return data;
   const g=RG,got=await batchGet(chk.map(c=>`'${c.sheet}'!${g[c.sheet].key}${c.r}:${g[c.sheet].to}${c.r}`));
-  const bad=chk.filter((c,i)=>{const have=(got[i]||[])[0]||[],want=g[c.sheet].id(c.rec);if(!have.some(v=>normK(v)))return false;return want.some((w,k)=>normK(have[k])!==normK(w))});
+  const bad=chk.filter((c,i)=>{const have=(got[i]||[])[0]||[],want=g[c.sheet].id(c.rec);if(!have.some(v=>normK(v)))return c.sheet==='People'; /* a People row is never blank: if it is, the row number is wrong, so find the person again */return want.some((w,k)=>normK(have[k])!==normK(w))});
   if(!bad.length)return data;
   const moved={};
   for(const sh of [...new Set(bad.map(b=>b.sheet))]){const [col]=await batchGet([g[sh].col]);
@@ -263,7 +263,7 @@ async function loadAll(){
     S.cfg={};(x||[]).forEach(r=>{if(r[0])S.cfg[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()});
     S.rates={};(pr||[]).forEach(r=>{if(r[0])S.rates[String(r[0]).trim().toLowerCase()]={label:String(r[0]).trim(),base:num(r[1]),comp:num(r[2])}});
     S.overrides={};(ov||[]).forEach(r=>{if(r[0])S.overrides[String(r[0]).trim().toLowerCase()]={name:String(r[0]).trim(),base:num(r[1]),comp:num(r[2]),note:r[3]||''}});
-    S.people=p.filter(r=>r[1]).map((r,ix)=>rowToPerson(r,ix+2));
+    S.people=p.map((r,ix)=>[r,ix+2]).filter(x=>x[0][1]).map(([r,row])=>rowToPerson(r,row)); /* keep the real sheet row: blank rows in the middle must not shift anyone */
     S._loadedAt=Date.now();S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},1500);
     S.issues=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||''),note:String(r[10]||''),reason:String(r[11]||''),signed:String(r[12]||'')})).filter(x=>x.name);
     S.lists=parseLists(l);S.lists.raw=l;
