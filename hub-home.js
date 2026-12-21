@@ -25,6 +25,8 @@ function hmRole(p,t){try{const day=R&&R.res&&R.res.map&&R.res.map[t||todayStr()]
     /* ProHub flat trucks: PRR (rescue) starts at 7:00, the flat routes at 5:30 — Amber this week is on PRR at 7:00 though her note says Flat */
     if(p.group==='ProHub'&&/flat|36ft|22ft/i.test(s))return normTime(x.val)==='7:00 AM'?'PRR':'ProHub Flat'}}catch(e){}
   return posKey(p)}
+/* ProHub helpers at work today (any worked code, Available included: they're @FDC until they ride) */
+function HM_HELP(g){const t=todayStr(),L=S.lists||{};return S.att.filter(a=>!a.arch&&a.date===t&&a.code&&(L.codes&&L.codes[a.code]||{}).worked&&(()=>{const p=person(a.name);return p&&p.group===g.g&&/helper/i.test(p.position||'')})()).length}
 function hmCls(code){if(!code)return 'b';if(/^(Routed)$/.test(code))return 'r';if(HM_OUT.test(code)||code==='Terminated')return 'b';if(/^(Available|Training)$/.test(code))return 'a';return 'o'}
 function hmPlan(){try{if(typeof planList!=='function'||!PL||!PL.rows||!PL.rows.length)return null;const W=planWeeks(planList()[0]),mon=fd(plMonday(new Date()));
   const w=W.find(x=>x.mon&&fd(pd(x.mon))===mon);if(!w)return null;const sat=new Date().getDay()===6;
@@ -58,10 +60,10 @@ function hmBar(g){const tot=Math.max(1,g.n),seg=(n,c)=>n?`<i class="hm-${c}" sty
   return `<div class="hm-bar" aria-hidden="true">${seg(by.r,'r')}${seg(by.a,'a')}${seg(by.o,'o')}${seg(by.b,'b')}</div>`}
 function hmCodes(g){const L=Object.entries(g.codes).filter(([c])=>c!=='Routed').sort((a,b)=>b[1]-a[1]).map(([c,n])=>`${n} ${c==='No Call / No Show'?'NC/NS':/^Other/.test(c)?c:c.toLowerCase()}`);return L.length?L.join(' · '):'Nothing but routed'}
 function hmGroupCard(g,plan){
-  if(g.g==='ProHub'){const sl0=hmSlots().ProHub||{},tot=Object.values(sl0).reduce((a,b)=>a+(+b||0),0);plan=Object.assign({},plan||{},{ProHub:tot||null});g=Object.assign({},g,{routed:g.routed+(g.prr||0)})}
+  if(g.g==='ProHub'){const sl0=hmSlots().ProHub||{},tot=hmTrucks(sl0);plan=Object.assign({},plan||{},{ProHub:tot||null});g=Object.assign({},g,{routed:g.routed+(g.prr||0)})}
   const p=plan&&plan[g.g],useR=g.g==='FDC'&&g.routes!=null,big=useR?g.routes:g.routed,unit=g.g==='FDC'?(useR?'routes on the Routing page':'drivers ran'):'drivers ran';
   const sl=(hmSlots().ProHub)||{},ln=(k,lbl)=>`${lbl} <b>${g.pos[k]||0}</b>${sl[k]!=null?` of ${sl[k]}`:''}`;
-  const extra=g.g==='FDC'?`<p class="hm-line">${useR?`<b>${g.routed}</b> drivers ran (relays run 2 turns) · `:''}<b>${g.shut||0} shuttle${g.shut===1?'':'s'}</b>${plan&&plan.shut!=null?` (plan ${plan.shut})`:''}${g.adl?` · ${g.adl} ADL (not THD routes)`:''}</p>`:g.g==='ProHub'?`<p class="hm-line">${ln('ProHub Flat','Flat')} · ${ln('PRR','PRR')} · ${ln('ProHub Box','Box')} · ${ln('BOPIS','BOPIS')}</p><p class="hm-line">Helpers: <b>${S.people.filter(x=>x.status==='Active'&&x.group==='ProHub'&&/helper/i.test(x.position||'')).length}</b> on People for ${Object.values(sl).reduce((a,b)=>a+(+b||0),0)} trucks (1 per truck)</p>`:'';
+  const extra=g.g==='FDC'?`<p class="hm-line">${useR?`<b>${g.routed}</b> drivers ran (relays run 2 turns) · `:''}<b>${g.shut||0} shuttle${g.shut===1?'':'s'}</b>${plan&&plan.shut!=null?` (plan ${plan.shut})`:''}${g.adl?` · ${g.adl} ADL (not THD routes)`:''}</p>`:g.g==='ProHub'?`<p class="hm-line">${ln('ProHub Flat','Flat')} · ${ln('PRR','PRR')} · ${ln('ProHub Box','Box')} · ${ln('BOPIS','BOPIS')}</p><p class="hm-line">Helpers <b>${HM_HELP(g)}</b>${sl['ProHub Helper']!=null?` of ${sl['ProHub Helper']}`:''} <span class="sub">(at work today)</span></p>`:'';
   return `<div class="hm-card hm-grp"><div class="hm-h"><h2><button type="button" class="lnk" data-hm='["grp","${g.g}",${g.blank?1:0}]'>${g.g}</button></h2><span class="sub">${g.active} active</span></div>
   <div class="hm-big"><b>${big}</b><span>${unit}${p!=null?` · plan ${p}`:''}${p!=null&&big<p?` <em class="hm-bad">${p-big} short</em>`:p!=null&&big>p?` <em class="hm-bad">${big-p} over</em>`:''}</span></div>${extra}
   ${g.cross&&g.cross.length?`<p class="hm-line sub">Includes ${hmEsc(g.cross.join(', '))} from another group (on the ${g.g} resource sheet)</p>`:''}${hmBar(g)}<p class="hm-line">${hmEsc(hmCodes(g))}</p>
@@ -70,9 +72,10 @@ function hmGroupCard(g,plan){
    FDC / DFS: today's route file against everyone coded Routed (shuttles aren't on the route file, so they're left out).
    No route file for a group today: routed count against THD's plan.
    ProHub: routes by type (Settings "Route slots", default 4 flat, 3 box, 1 BOPIS, 2 PRR) against who's coded Routed in each. */
-const HM_SLOTS={ProHub:{'ProHub Flat':4,'ProHub Box':3,'BOPIS':1,'PRR':2}};
+const HM_SLOTS={ProHub:{'ProHub Flat':6,'PRR':2,'ProHub Box':3,'BOPIS':1,'ProHub Helper':12}};
+const hmTrucks=o=>Object.entries(o||{}).filter(([k])=>!/helper/i.test(k)).reduce((a,[,v])=>a+(+v||0),0);
 function hmSlots(){try{const j=JSON.parse((S.cfg&&S.cfg['route slots'])||'null');if(j&&typeof j==='object')return j}catch(e){}return HM_SLOTS}
-const HM_SLOTLBL={'ProHub Flat':'flat','ProHub Box':'box truck','BOPIS':'BOPIS','PRR':'PRR'};
+const HM_SLOTLBL={'ProHub Helper':'helpers','ProHub Flat':'flat','ProHub Box':'box truck','BOPIS':'BOPIS','PRR':'PRR'};
 function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,m,go:go||['who',b]});
   const codeOf=n=>{const a=T.A.find(x=>x.name===n);return a?a.code||'':null};
   const haveFile=typeof R!=='undefined'&&R.date===t&&R.routes&&R.routes.length&&typeof routeCheck==='function';
@@ -97,7 +100,7 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
     T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g&&!seen.has(a.name)).forEach(a=>{const p=person(a.name);if(p&&isShut(p))return;
       add(g,a.name,`Coded ${a.code} but has no start time on the ${g} resource sheet`)})});
   const SL=hmSlots();Object.entries(SL).forEach(([g,slots])=>{if(!T.G[g]||!T.G[g].n)return;const ppl=S.people.filter(p=>p.status==='Active'&&p.group===g&&hmMine(p.name));
-    Object.entries(slots).forEach(([pos,want])=>{const mine=ppl.filter(p=>hmRole(p,t)===pos),r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')),lbl=HM_SLOTLBL[pos]||pos;
+    Object.entries(slots).filter(([pos])=>!/helper/i.test(pos)).forEach(([pos,want])=>{const mine=ppl.filter(p=>hmRole(p,t)===pos),r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')),lbl=HM_SLOTLBL[pos]||pos;
       if(r.length===+want)return;
       if(r.length<want){const left=mine.filter(p=>!HM_RAN.test(codeOf(p.name)||'')).map(p=>`${p.name} (${codeOf(p.name)||'blank'})`);
         add(g,`${lbl}: ${r.length} of ${want} ran`,`${want-r.length} ${lbl} route${want-r.length===1?'':'s'} not covered in Attendance.${mine.length<want?` Only ${mine.length} ${lbl} driver${mine.length===1?'':'s'} on People.`:''}`,['grp',g,0])}
