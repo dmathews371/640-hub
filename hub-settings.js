@@ -314,4 +314,5 @@ async function shareRoutes(){if(PREVIEW||!R.routes.length)return;R.at=Date.now()
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(!b)return;e.stopPropagation();view.sg=b.dataset.sg;try{localStorage.setItem('hubSg',view.sg)}catch(x){}render();window.scrollTo(0,0)},true);
 try{view.sg=localStorage.getItem('hubSg')||''}catch(e){}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tab="settings"]');if(t&&view.tab!=='settings'&&(S.appr||[]).some(x=>x.status==='Pending'))view.sg='appr'},true);
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.fyd'))FYC.open=e.target.open},true);
