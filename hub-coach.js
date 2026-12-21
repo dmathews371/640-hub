@@ -54,6 +54,13 @@ const RSN=[
  {k:'other',l:'Other',m:'coach',pol:'Code of Conduct (HR 1.00).',say:'On [date] you [what happened]. Because of that, [impact].',ask:'Walk me through what happened.',fix:'One clear thing you\'ll do differently.'}
 ];
 const RSN_BY=Object.fromEntries(RSN.map(r=>[r.k,r]));
+/* the hourly-manual policies behind each reason (for Dave / Erik's "Read full policy" links) */
+const RSN_POL={attendance:['HR 5.00'],late:['HR 5.00','HR 1.00'],phone:['HR 1.00','HR 25.00']};
+const rsnPols=k=>RSN_POL[k]||['HR 1.00'];
+function polLinks(k,small){if(typeof isAdmin!=='function'||!isAdmin()||typeof rPolicy!=='function'||!k)return '';
+  return rsnPols(k).map(n=>`<a href="#" class="pollnk" data-polopen="${esc(n)}">${small?esc(n):'Read full policy '+esc(n)}</a>`).join(small?' ':' · ')}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-polopen]');if(!a)return;e.preventDefault();e.stopPropagation();
+  closeDim();POL.man='Hourly';POL.q='';POL.hl=[];POL.jump=0;POL.pol='Hourly|'+a.dataset.polopen;view.tab='policy';render();scrollTo(0,0)},true);
 const rsnLabel=k=>(RSN_BY[k]||{}).l||'';
 /* best guess from the text, for rows saved before reasons existed. '' = a record, not an issue (T-191, termination paperwork, pay add) */
 function rsnGuess(i){const t=String(i.what||''),ty=i.type||'';
@@ -101,7 +108,7 @@ const CO_STEP={
  Final:'Paper write-up with a second manager in the room. "Signing means you got this, not that you agree." Say plainly that the next one is termination. For attendance it comes with a 2-day suspension.',
  Termination:'Not a coaching talk. Dave or Erik decide terminations. Keep it short, factual and respectful.'};
 function coachHtml(name,rk,step){const r=RSN_BY[rk]||RSN_BY.other,dir=r.m==='direct',st=STEP_ACTS.includes(step)?step:'';
-  if(rk==='refusesign')return `<div class="coach"><div class="cohd"><b>Refused to sign</b><span class="tag bad">Termination review</span></div><p>${esc(r.pol)} Dave or Erik take it from here. Don't argue with the driver. Write "Driver refused to sign", the date and your name on the form, and have a second manager sign as witness.</p></div>`;
+  if(rk==='refusesign')return `<div class="coach"><div class="cohd"><b>Refused to sign</b><span class="tag bad">Termination review</span></div><p>${esc(r.pol)} ${polLinks(rk)} Dave or Erik take it from here. Don't argue with the driver. Write "Driver refused to sign", the date and your name on the form, and have a second manager sign as witness.</p></div>`;
   return `<div class="coach">
   <div class="cohd"><b>How to run this talk</b>${dir?'<span class="tag dk">Direct: safety or conduct rule</span>':'<span class="tag gd">Coach</span>'}${st?`<span class="tag">${esc(st)}</span>`:''}</div>
   ${name?tallyHtml(name,true):''}
@@ -120,7 +127,7 @@ function coachHtml(name,rk,step){const r=RSN_BY[rk]||RSN_BY.other,dir=r.m==='dir
    <li><b>Risky shortcut</b> (knew the rule but thought it was OK this time). Coach. Most issues land here.</li>
    <li><b>Knew it was unsafe and did it anyway</b>, or it keeps happening after coaching. That's a choice: go to the step, and call Dave or Erik if it's serious.</li>
    <li>Ask yourself: would 3 other good drivers have done the same thing in the same spot? If yes, look at the setup, not just the driver.</li></ul></details>
-  <details><summary>Policy</summary><p style="margin:6px 0 0">${esc(r.pol)}</p></details>
+  <details><summary>Policy</summary><p style="margin:6px 0 0">${esc(r.pol)}</p>${polLinks(rk)?`<p style="margin:4px 0 0">${polLinks(rk)} <span class="sub" style="margin:0">(only you and Erik see this)</span></p>`:''}</details>
   <details><summary>Don'ts, and after</summary><ul class="colist">
    <li>Don't argue or defend. Don't bring up old stuff that isn't on record. No praise sandwich: say the real thing plainly.</li>
    <li>Don't promise what happens next beyond the policy. Never in front of other drivers.</li>
@@ -166,4 +173,4 @@ function termReviews(){const out=[];
 .coach .cosay{display:grid;gap:6px;margin:8px 0}.coach .cosay .k{display:block;font-size:11.5px;color:#6b6b6b;font-weight:600}
 .coach .costep{margin:6px 0;padding:6px 8px;background:#f6f5f2;border-radius:8px}
 .coach details{margin-top:6px}.coach summary{cursor:pointer;font-weight:600;font-size:13px}.coach .colist{margin:6px 0 0 18px;padding:0}.coach .colist li{margin:3px 0}
-.coachbox.full,.sgnrow{grid-column:1/-1}.rsnt{display:block;font-size:11.5px;color:#6b6b6b;margin-top:3px}.rsnt i{font-style:normal;opacity:.7}textarea.in{font-family:inherit}`;document.head.appendChild(st)})();
+.coachbox.full,.sgnrow{grid-column:1/-1}.rsnt{display:block;font-size:11.5px;color:#6b6b6b;margin-top:3px}.rsnt i{font-style:normal;opacity:.7}textarea.in{font-family:inherit}.pollnk{font-size:12px;color:#2B2B2B;text-decoration:underline;text-decoration-color:#FFB81C;text-underline-offset:2px}.rsnt .pollnk{margin-left:4px}`;document.head.appendChild(st)})();
