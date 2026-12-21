@@ -115,14 +115,19 @@ async function batchGet(ranges){
 }
 const LOGSKIP=/^'?(Routes|Change Log|Incoming|Approvals)'?!/;
 /* Row guard: the sheet can be re-sorted while a page is open, so every save checks the row still holds the same record before writing */
-const RG={Attendance:{key:'A',to:'B',list:()=>S.att.filter(x=>!x.arch),id:x=>[x.date,x.name],col:"Attendance!A3:B",start:3},'Attendance Archive':{key:'A',to:'B',list:()=>S.att.filter(x=>x.arch),id:x=>[x.date,x.name],col:"'Attendance Archive'!A3:B",start:3},'Driver Issues':{key:'A',to:'B',list:()=>S.issues,id:x=>[x.date,x.name],col:"'Driver Issues'!A2:B",start:2},People:{key:'B',to:'B',list:()=>S.people,id:x=>[x.name],col:'People!B2:B',start:2}};
+const RG={Attendance:{key:'A',to:'B',list:()=>S.att.filter(x=>!x.arch),id:x=>[x.date,x.name],col:"Attendance!A3:B",start:3},'Attendance Archive':{key:'A',to:'B',list:()=>S.att.filter(x=>x.arch),id:x=>[x.date,x.name],col:"'Attendance Archive'!A3:B",start:3},'Driver Issues':{key:'A',to:'B',list:()=>S.issues,id:x=>[x.date,x.name],col:"'Driver Issues'!A2:B",start:2},People:{key:'B',to:'B',list:()=>S.people,id:x=>[x.name],col:'People!B2:B',start:2},
+  /* every tab the hub edits by row number is checked the same way (Dave 12/21): the row must still hold that record, or it is found again */
+  Incoming:{key:'A',to:'A',list:()=>S.inc||[],id:x=>[x.key],col:'Incoming!A2:A',start:2},
+  Approvals:{key:'A',to:'A',list:()=>S.appr||[],id:x=>[x.id],col:'Approvals!A2:A',start:2},
+  'Check-ins':{key:'A',to:'A',list:()=>(typeof CI!=='undefined'&&CI.rows)||[],id:x=>[x.id],col:"'Check-ins'!A2:A",start:2},
+  Trailers:{key:'A',to:'B',list:()=>(typeof TR!=='undefined'&&TR.rows)||[],id:x=>[x.date,x.rid],col:'Trailers!A2:B',start:2}};
 const normK=v=>String(v??'').trim().toLowerCase();
 async function guardRows(data){
   const items=data.map(d=>({d,...parseRange(d.range)})).filter(x=>RG[x.sheet]);if(!items.length)return data;
   const chk=[];items.forEach(x=>{const rec=RG[x.sheet].list().find(y=>y.row===x.r);if(rec&&!chk.some(c=>c.sheet===x.sheet&&c.r===x.r))chk.push({sheet:x.sheet,r:x.r,rec})});
   if(!chk.length)return data;
   const g=RG,got=await batchGet(chk.map(c=>`'${c.sheet}'!${g[c.sheet].key}${c.r}:${g[c.sheet].to}${c.r}`));
-  const bad=chk.filter((c,i)=>{const have=(got[i]||[])[0]||[],want=g[c.sheet].id(c.rec);if(!have.some(v=>normK(v)))return c.sheet==='People'; /* a People row is never blank: if it is, the row number is wrong, so find the person again */return want.some((w,k)=>normK(have[k])!==normK(w))});
+  const bad=chk.filter((c,i)=>{const have=(got[i]||[])[0]||[],want=g[c.sheet].id(c.rec);if(!have.some(v=>normK(v)))return !c.rec._new; /* a row that should hold a record is never blank: if it is, the row number is wrong, so find it again (brand-new rows are marked _new) */return want.some((w,k)=>normK(have[k])!==normK(w))});
   if(!bad.length)return data;
   const moved={};
   for(const sh of [...new Set(bad.map(b=>b.sheet))]){const [col]=await batchGet([g[sh].col]);

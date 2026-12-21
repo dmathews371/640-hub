@@ -169,7 +169,10 @@ async function thdNotesLoad(){try{const v=(await api('/values/'+encodeURICompone
   catch(e){T.notes={};T.notesErr=e.message}render()}
 async function thdNoteSave(key,kind,ord,day,note,f){const by=String(me||'').split('@')[0],upd=new Date().toLocaleString('en-US');
   const ex=T.notes[key],prev=ex?{note:ex.note||'',f:{...(ex.f||{})}}:{note:'',f:{}},row=[key,kind,ord,day,note,JSON.stringify(f),by,upd];
-  if(ex)await api('/values/'+encodeURIComponent(`'THD Notes'!A${ex.row}:H${ex.row}`)+'?valueInputOption=RAW',{method:'PUT',body:JSON.stringify({values:[row]})});
+  if(ex){/* make sure that row still holds this note; if not, find it again */
+    const chk=((await api('/values/'+encodeURIComponent(`'THD Notes'!A${ex.row}`))).values||[[]])[0]||[];
+    if(String(chk[0]||'')!==key){const all=(await api('/values/'+encodeURIComponent("'THD Notes'!A2:A3000"))).values||[];const i=all.findIndex(r=>String(r[0]||'')===key);if(i<0)throw new Error('That note moved on the sheet. Refresh and try again.');ex.row=i+2}
+    await api('/values/'+encodeURIComponent(`'THD Notes'!A${ex.row}:H${ex.row}`)+'?valueInputOption=RAW',{method:'PUT',body:JSON.stringify({values:[row]})})}
   else{const r=await api('/values/'+encodeURIComponent("'THD Notes'!A:H")+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:[row]})});
     const m=String(r.updates&&r.updates.updatedRange||'').match(/!A(\d+)/);T.notes[key]={row:m?+m[1]:0}}
   Object.assign(T.notes[key],{kind,ord,day,note,f,by,upd});if(!T.notes[key].row)thdNotesLoad();

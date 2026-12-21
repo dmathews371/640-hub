@@ -29,7 +29,7 @@ async function hireScan(pickNew){if(hBusy)return;hBusy=true;const st=document.ge
         if(h.ds&&x.ds!==h.ds){x.ds=h.ds;data.push({range:`Incoming!N${x.row}`,values:[[h.ds]]})}
         const wi=mdyIso(x.when);
         if((String(x.dec).startsWith('Not coming')||(x.dec==='Removed - checked'&&h.status!=='Removed'))&&wi&&h.last>wi){const d=`Back in process (was ${x.dec} ${x.when})`;Object.assign(x,{dec:d,by:'',when:''});data.push({range:`Incoming!K${x.row}:M${x.row}`,values:[[d,'','']]});back++}}
-      else{inc.push({row:next,...h,dec:'',by:'',when:'',conf:'',hs:''});data.push({range:`Incoming!A${next}:J${next}`,values:[vals]});if(h.ds)data.push({range:`Incoming!N${next}`,values:[[h.ds]]});next++;added++}}
+      else{inc.push({row:next,...h,dec:'',by:'',when:'',conf:'',hs:'',_new:1});data.push({range:`Incoming!A${next}:J${next}`,values:[vals]});if(h.ds)data.push({range:`Incoming!N${next}`,values:[[h.ds]]});next++;added++}}
     if(data.length)await write(data);
     const t=new Date().toLocaleString();await hSet('hireLast',t);
     say(`Done ${t}: ${added} new, ${changed} updated${back?`, ${back} back in process`:''}, ${incReady().length} ready to add.`);toast(`Hiring emails checked: ${added} new, ${changed} updated${back?`, ${back} back`:''}`);hireReview(found,files.map(f=>f.name),rows)}
