@@ -65,7 +65,9 @@ function nlScan(){try{
     const d=R.res&&R.res.map&&R.res.map[R.date||todayStr()];(d||[]).forEach(x=>x.name&&byName(x.name,'resource sheet'))}
   if(typeof EQ!=='undefined')(EQ.fleet||[]).forEach(z=>{const n=z.op||z.driver||'';if(n)byName(n,'Fleetio')});
   if(typeof DM!=='undefined'&&DM.rows){const wk=DM.rows.slice(-200);wk.forEach(r=>{const n=r.name||r.driver||'';if(n)byName(n,'THD report')})}}catch(e){}}
-function nlList(){nlScan();const L=nlLinks();return [...NL.miss.entries()].filter(([k])=>!L[k]&&!byName0(NL.miss.get(k).n)).map(([k,o])=>({k,...o})).sort((a,b)=>b.c-a.c)}
+/* managers and office staff aren't on People, so they aren't a mismatch */
+function nlStaff(n){const l=[...((S.lists&&S.lists.managers)||[]),...((typeof ST!=='undefined'&&ST.staff)||[]).map(x=>x.name)];return l.some(m=>m&&nameMatch(String(m),n))}
+function nlList(){nlScan();const L=nlLinks();return [...NL.miss.entries()].filter(([k,o])=>o.src.size&&!L[k]&&!byName0(o.n)&&!nlStaff(o.n)).map(([k,o])=>({k,...o})).sort((a,b)=>b.c-a.c)}
 function nlCard(){const l=nlList(),L=nlLinks(),linked=Object.entries(L);
   const opts=S.people.filter(p=>p.status!=='Removed').map(p=>p.name).sort();
   return `<div class="card spad" id="sNames"><h2 class="sh">Names that don't match</h2><p class="sub" style="margin:0 0 10px">Names on route files, resource sheets, Fleetio and THD reports that the hub couldn't tie to anyone on People. Those rows don't count toward that person (routes, check-ins, scorecards). Pick who it is once and it sticks. "Not ours" hides it.</p>
