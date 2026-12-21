@@ -10,15 +10,22 @@ function hmGroupOf(n){return (person(n)||{}).group||''}
 function hmCls(code){if(!code)return 'b';if(/^(Routed)$/.test(code))return 'r';if(HM_OUT.test(code)||code==='Terminated')return 'b';if(/^(Available|Training)$/.test(code))return 'a';return 'o'}
 function hmPlan(){try{if(typeof planList!=='function'||!PL||!PL.rows||!PL.rows.length)return null;const W=planWeeks(planList()[0]),mon=fd(plMonday(new Date()));
   const w=W.find(x=>x.mon&&fd(pd(x.mon))===mon);if(!w)return null;const sat=new Date().getDay()===6;
-  /* FDC: plan drivers (FDC + extended + intra + shuttles), since routed counts every driver, shuttles included */
-  const fd0=w.FDC?(fdcNeed(w.FDC)+plNum(w.FDC.shut))||plNum(w.FDC.drvTot):null;
-  return {FDC:w.FDC?(sat?plNum(w.FDC.satTrucks):fd0):null,DFS:w.DFS?(sat?plNum(w.DFS.satTrucks):plNum(w.DFS.trucks)):null,fw:w.fw}}catch(e){return null}}
+  /* Dave 12/21: FDC "routes" = regular FDC + relay routes (35 in FW47). "Total trucks" (43) = those plus ProHub's 8
+     (4 flat, 3 box, 1 BOPIS). PRR are rescue trucks, outside the plan. Shuttles are their own count, not routes. */
+  const rt=w.FDC?plNum(w.FDC.routes):null,tk=w.FDC?plNum(w.FDC.trucks):null;
+  return {FDC:w.FDC?(sat?plNum(w.FDC.satTrucks):rt):null,ProHub:!sat&&rt!=null&&tk>rt?tk-rt:null,shut:w.FDC?plNum(w.FDC.shut):null,DFS:w.DFS?(sat?plNum(w.DFS.satTrucks):plNum(w.DFS.trucks)):null,fw:w.fw}}catch(e){return null}}
 function hmToday(){const t=todayStr(),act=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&hmMine(p.name)),A=S.att.filter(a=>{if(a.arch||!hmMine(a.name))return false;const p=person(a.name);if(!p||(typeof preStart==='function'&&preStart(a,p)))return false;
     /* same rule as the Attendance page: shuttle drivers' row for today's page is last night's shift (tonight's from 9 PM on) */
     return a.date===(typeof attDateFor==='function'?attDateFor(a.name,t):t)});
-  const G={};HM_GRP.forEach(g=>G[g]={g,active:0,codes:{},blank:0,routed:0,n:0});
+  const G={};HM_GRP.forEach(g=>G[g]={g,active:0,codes:{},blank:0,routed:0,n:0,shut:0,prr:0,routes:null});
   act.forEach(p=>{if(G[p.group])G[p.group].active++});
-  A.forEach(a=>{const g=G[hmGroupOf(a.name)];if(!g)return;g.n++;if(!a.code){g.blank++;return}g.codes[a.code]=(g.codes[a.code]||0)+1;if(a.code==='Routed')g.routed++});
+  A.forEach(a=>{const g=G[hmGroupOf(a.name)];if(!g)return;g.n++;if(!a.code){g.blank++;return}g.codes[a.code]=(g.codes[a.code]||0)+1;
+    if(a.code!=='Routed')return;const p=person(a.name);
+    if(g.g==='FDC'&&p&&typeof isShut==='function'&&isShut(p)){g.shut=(g.shut||0)+1;return} /* shuttles take trailers to stores: not routes */
+    if(p&&posKey(p)==='PRR'){g.prr=(g.prr||0)+1;return} /* PRR = rescue trucks, outside the plan */
+    g.routed++});
+  /* FDC routes: today's route file, when it's loaded */
+  try{if(typeof R!=='undefined'&&R.date===t&&R.routes&&R.routes.length)G.FDC.routes=R.routes.filter(r=>/FDC|RELAY/i.test(r.truck)).length}catch(e){}
   return {t,A,G,out:A.filter(a=>HM_OUT.test(a.code||'')).sort((x,y)=>(y.code==='No Call / No Show')-(x.code==='No Call / No Show'))}}
 function hmWeek(){const mon=plMonday(new Date()),prev=new Date(mon);prev.setDate(prev.getDate()-7);const now=new Date();now.setHours(23,59,59);
   const cnt=(f,t)=>{const o={};S.att.forEach(a=>{if(!a.code||!hmMine(a.name))return;const d=pd(a.date);if(d&&d>=f&&d<t)o[a.code]=(o[a.code]||0)+1});return o};
@@ -29,9 +36,10 @@ function hmBar(g){const tot=Math.max(1,g.n),seg=(n,c)=>n?`<i class="hm-${c}" sty
   const by={r:0,a:0,o:0,b:g.blank};Object.entries(g.codes).forEach(([c,n])=>{by[hmCls(c)]+=n});
   return `<div class="hm-bar" aria-hidden="true">${seg(by.r,'r')}${seg(by.a,'a')}${seg(by.o,'o')}${seg(by.b,'b')}</div>`}
 function hmCodes(g){const L=Object.entries(g.codes).filter(([c])=>c!=='Routed').sort((a,b)=>b[1]-a[1]).map(([c,n])=>`${n} ${c==='No Call / No Show'?'NC/NS':/^Other/.test(c)?c:c.toLowerCase()}`);return L.length?L.join(' · '):'Nothing but routed'}
-function hmGroupCard(g,plan){const p=plan&&plan[g.g];
+function hmGroupCard(g,plan){const p=plan&&plan[g.g],useR=g.g==='FDC'&&g.routes!=null,big=useR?g.routes:g.routed,unit=g.g==='FDC'?(useR?'routes':'drivers routed'):g.g==='DFS'?'trucks routed':'routed';
+  const extra=g.g==='FDC'?`<p class="hm-line">${useR?`<b>${g.routed}</b> coded Routed in Attendance (relay drivers run 2 turns) · `:''}<b>${g.shut||0} shuttle${g.shut===1?'':'s'}</b>${plan&&plan.shut!=null?` (plan ${plan.shut})`:''}</p>`:g.g==='ProHub'?`<p class="hm-line">PRR rescue: <b>${g.prr||0}</b> of ${((hmSlots().ProHub||{}).PRR)||2}</p>`:'';
   return `<div class="hm-card hm-grp"><div class="hm-h"><h2><button type="button" class="lnk" data-hm='["grp","${g.g}",${g.blank?1:0}]'>${g.g}</button></h2><span class="sub">${g.active} active</span></div>
-  <div class="hm-big"><b>${g.routed}</b><span>routed${p!=null?` · plan ${p}`:''}${p!=null&&g.routed<p?` <em class="hm-bad">${p-g.routed} short</em>`:p!=null&&g.routed>p?` <em class="hm-bad">${g.routed-p} over</em>`:''}</span></div>
+  <div class="hm-big"><b>${big}</b><span>${unit}${p!=null?` · plan ${p}`:''}${p!=null&&big<p?` <em class="hm-bad">${p-big} short</em>`:p!=null&&big>p?` <em class="hm-bad">${big-p} over</em>`:''}</span></div>${extra}
   ${hmBar(g)}<p class="hm-line">${hmEsc(hmCodes(g))}</p>
   ${!g.n?'<p class="hm-line sub">Nobody on today\'s attendance yet</p>':g.blank?`<p class="hm-line hm-bad"><b>${g.blank} still need${g.blank===1?'s':''} a code</b></p>`:'<p class="hm-line hm-ok"><b>Every driver coded</b></p>'}${hmRcLine(g.g)}</div>`}
 /* ---- routed vs routes: who doesn't line up (Dave 12/21) ----
@@ -82,15 +90,15 @@ function rHome(){
   if(typeof PL!=='undefined'&&!PL.rows&&!PL.busy&&!HM.plTry&&typeof planLoad==='function'){HM.plTry=1;planLoad().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}
   const T=hmToday(),now=new Date(),L=hmTd(),A=isAdmin(),time=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   const day=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
-  const groups=HM_GRP.map(g=>T.G[g]).filter(g=>g.active||g.n),routed=groups.reduce((s,g)=>s+g.routed,0),blank=groups.reduce((s,g)=>s+g.blank,0);
+  const groups=HM_GRP.map(g=>T.G[g]).filter(g=>g.active||g.n),routed=groups.reduce((s,g)=>s+g.routed,0),shuts=groups.reduce((s,g)=>s+(g.shut||0),0),blank=groups.reduce((s,g)=>s+g.blank,0);
   try{HM_RC=hmRc(T)}catch(e){console.warn('home routed check',e);HM_RC=null}
   const ci=typeof CI!=='undefined'&&CI.rows?CI.rows.filter(x=>x.date===T.t&&hmMine(x.name)).length:null;
-  return A?hmAdmin(T,L,groups,routed,blank,day,time,ci):hmMgr(T,L,groups,routed,blank,day,ci)}
+  HM.shuts=shuts;return A?hmAdmin(T,L,groups,routed,blank,day,time,ci):hmMgr(T,L,groups,routed,blank,day,ci)}
 const HM={plTry:0};
 function hmAdmin(T,L,groups,routed,blank,day,time,ci){const plan=hmPlan(),W=hmWeek(),c=W.cur,l=W.last;
   const steps=hmSec(L,'steps'),cis=hmSec(L,'ci'),sci=hmSec(L,'sci'),feeds=hmSec(L,'feeds');
   const outrep=hmSec(L,'outrep'),hire=hmSec(L,'hire');
-  return `<div class="hm"><div class="hm-top"><h1>${hmEsc(day)}</h1><p class="sub">As of ${hmEsc(time)} · ${routed} routed · ${T.out.length} out or late · ${blank} still need${blank===1?'s':''} a code${plan?` · plan from FW${String(plan.fw).slice(-2)}`:''}</p></div>
+  return `<div class="hm"><div class="hm-top"><h1>${hmEsc(day)}</h1><p class="sub">As of ${hmEsc(time)} · ${routed} drivers routed · ${HM.shuts} shuttles · ${T.out.length} out or late · ${blank} still need${blank===1?'s':''} a code${plan?` · plan from FW${String(plan.fw).slice(-2)}`:''}</p></div>
   <section class="hm-grid3" aria-label="Today by group">${groups.map(g=>hmGroupCard(g,plan)).join('')}</section>
   ${hmRcSec()}<p class="sub hm-key">Bar: black = routed · gold = available or training · grey = off or other · red = out, late, terminated or blank</p>
   <div class="hm-cols"><div class="hm-main">
