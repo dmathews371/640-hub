@@ -10,7 +10,8 @@ const SC_FLOW_TO='director@example.com';
 const SC_GROUP='640 managers', SC_CC=['sr.manager@example.com','director@example.com'];
 const SC_TZ='America/Chicago';
 function scSetup(){ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerFunction()==='scWeekly')ScriptApp.deleteTrigger(t)});ScriptApp.newTrigger('scWeekly').timeBased().everyHours(1).create()}
-function scWeekly(force){const now=new Date(),dow=+Utilities.formatDate(now,SC_TZ,'u'),hr=+Utilities.formatDate(now,SC_TZ,'H'),p=PropertiesService.getScriptProperties(),today=Utilities.formatDate(now,SC_TZ,'yyyy-MM-dd');
+/* a time-driven trigger passes an event object as the first argument: only a string or true means "forced" */
+function scWeekly(force){if(force!==true&&typeof force!=='string')force=false;const now=new Date(),dow=+Utilities.formatDate(now,SC_TZ,'u'),hr=+Utilities.formatDate(now,SC_TZ,'H'),p=PropertiesService.getScriptProperties(),today=Utilities.formatDate(now,SC_TZ,'yyyy-MM-dd');
   /* every day around 10-11 AM (after THD's file lands ~9:50): save new metrics and DVIRs to the sheet */
   if(!force&&hr>=10&&p.getProperty('scIngDay')!==today){p.setProperty('scIngDay',today);try{scDaily_()}catch(e){console.warn(e)}}
   if(!force&&(dow!==1||hr<6||hr>11))return;
@@ -176,8 +177,13 @@ function scXlsx_(R,label,code,D){D=D||[];const fw='FW'+String(code).slice(-2),ss
     return blob.setName('640 Driver Scorecard '+fw+'.xlsx')}
   finally{DriveApp.getFileById(ss.getId()).setTrashed(true)}}
 /* --- hand off to the Power Automate flow (body.html first, then the Excel) --- */
+/* Gmail subjects max out at 250 characters, so Estes addresses go short: "Mitchell.Finch~" = manager1@example.com.
+   The flow turns ~ back into @estes-express.com on To and CC. */
+const scShort_=a=>a.map(x=>String(x).trim().replace(/@estes-express\.com$/i,'~')).join(';');
 function scSend_(kind,label,to,html,xlsx,cc){const att=[Utilities.newBlob(html,'text/html','body.html')];if(xlsx)att.push(xlsx);
-  GmailApp.sendEmail(SC_FLOW_TO,'640 SCORECARD '+kind+' || '+label+' || '+to.join(';')+' || '+(cc||[]).join(';'),'Weekly scorecard for the "640 Scorecard to managers" flow. Do not reply.',{attachments:att,name:'640 Hub'})}
+  let subj='640 SCORECARD '+kind+' || '+label+' || '+scShort_(to)+' || '+scShort_(cc||[]);
+  if(subj.length>250)subj='640 SCORECARD '+kind+' || '+label+' (too many people for one email: check Settings) || '+scShort_([SC_FLOW_TO])+' || '+scShort_(['sr.manager@example.com']);
+  GmailApp.sendEmail(SC_FLOW_TO,subj,'Weekly scorecard for the "640 Scorecard to managers" flow. Do not reply.',{attachments:att,name:'640 Hub'})}
 /* --- Driver Issues for low scores (Settings › Managers › "Add scorecard issues every Monday") ---
    D or F, or C two weeks in a row; 2+ routes that week; ADL and terminated already left out of the scores.
    First time = Coaching. Tripped again within the watch window after a closed one = the next step up.
