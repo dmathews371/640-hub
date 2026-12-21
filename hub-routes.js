@@ -102,6 +102,9 @@ const meta=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fie
       rows.slice(0,hi).forEach(r=>{const t=normTime(r[3]);if(!t)return;ds.forEach((d,j)=>{const k=fd(pd(d)),n=parseInt(r[4+j],10);if(!k||isNaN(n))return;const g=tabGroup(tabs[ti]);((plan[k]=plan[k]||{})[g]=plan[k][g]||{})[t]=n})});
       rows.slice(hi+1).forEach(r=>{if(!String(r[0]||'').includes(','))return;ds.forEach((d,j)=>{const k=fd(pd(d));if(!k)return;(map[k]=map[k]||[]).push({name:String(r[0]).trim(),tab:tabs[ti],val:String(r[4+j]||'').trim(),note:r[12]||''})})})});
   return {title,map,dates,plan}}
+/* listed on more than one resource sheet tab (FDC, DFS, ProHub) the same day: '' or 'On both resource sheets: FDC 5:30 AM · DFS Off' */
+function resBoth(name,date){const day=R.res&&R.res.map[date];if(!day)return '';const hit=day.filter(x=>nameMatch(x.name,name)),g={};hit.forEach(x=>{const k=tabGroup(x.tab);if(!g[k])g[k]=normTime(x.val)||x.val||'blank'});
+  const ks=Object.keys(g);return ks.length>1?'On both resource sheets: '+ks.map(k=>k+' '+g[k]).join(' · '):''}
 function resFor(p,name,date){const day=R.res&&R.res.map[date];if(!day)return null;return day.find(x=>p?nameMatch(x.name,p.name):nameMatch(x.name,name))||'none'}
 
 /* checks */
@@ -126,6 +129,7 @@ function routeCheck0(){
       else if(d&&(offByRule(p,d)||offByPerson(p,d))&&!(a&&a.code))flags.push(['warn','Normally off that day']);
       x.att=a&&a.code||''}
     if(R.res){const rs=resFor(p,x.name,R.date);
+      {const b=resBoth(p?p.name:x.name,R.date);if(b)flags.push(['warn',b])}
       if(rs==='none')flags.push(['warn','Not on resource sheet']);
       else if(rs){const rt=normTime(rs.val);x.res=rt||rs.val;/* an Extra who got a route is fine: that's what extras are for */
         if(!rt&&!/^extra$/i.test(String(rs.val).trim()))flags.push([/Term|Call|Off|SDO|Sick|Injur/i.test(rs.val)?'bad':'warn',`Resource sheet: ${rs.val||'blank'}`]);
@@ -136,8 +140,10 @@ function routeCheck0(){
   const groups=new Set(R.routes.map(r=>/FDC|RELAY/i.test(r.truck)?'FDC':(drivers.find(x=>x.routes.includes(r))||{}).p?.group).filter(Boolean)),routed=new Set(drivers.map(x=>x.p&&x.p.row));
   const notRouted=S.people.filter(p=>p.status==='Active'&&groups.has(p.group)&&!routed.has(p.row)&&!isShut(p)&&!/ADL|Clerk|ProHub/i.test(p.position)).map(p=>{
     const a=S.att.find(y=>y.date===R.date&&y.name===p.name),rs=R.res?resFor(p,p.name,R.date):null,rv=rs&&rs!=='none'?rs.val:'';
-    const expected=rs&&rs!=='none'?!!normTime(rv):false;
-    return {p,att:a&&a.code||'',res:rs==='none'?'Not listed':rv,expected}}).sort((a,b)=>b.expected-a.expected||mins(a.p.start)-mins(b.p.start)||a.p.name.localeCompare(b.p.name));
+    /* coded Routed in Attendance but not on this route file: running for the other side (FDC <-> DFS), covering someone */
+    const cross=!!(a&&a.code==='Routed'),both=R.res?resBoth(p.name,R.date):'';
+    const expected=!cross&&(rs&&rs!=='none'?!!normTime(rv):false);
+    return {p,att:a&&a.code||'',note:a&&a.note||'',cross,both,res:rs==='none'?'Not listed':rv,expected}}).sort((a,b)=>b.expected-a.expected||mins(a.p.start)-mins(b.p.start)||a.p.name.localeCompare(b.p.name));
   return {drivers,notRouted,groups}}
 function shortRoute(t){return String(t||'').replace(/^FLAT_\d+_ESTES_/,'').replace(/^RELAY_/,'Relay ').replace(/^DALFDC/,'FDC ')}
 
@@ -171,6 +177,7 @@ function resView(g){
   const people=S.people.filter(p=>p.status==='Active'&&p.group===g),used=new Set(),rows=[];
   people.forEach(p=>{const rs=day.find(x=>nameMatch(x.name,p.name));if(rs)used.add(rs);
     const a=S.att.find(y=>y.date===date&&y.name===p.name),val=rs?rs.val:'',rt=normTime(val),flags=[];
+    {const b=resBoth(p.name,date);if(b)flags.push(['warn',b])}
     if(!rs)flags.push(['warn','Not on resource sheet']);
     else if(/Term/i.test(val))flags.push(['bad','Terminated on resource sheet, Active on People']);
     else if(rt&&p.start&&mins(rt)!==mins(p.start))flags.push(['warn',`People says ${p.start}`]);
@@ -178,7 +185,7 @@ function resView(g){
     if(a&&a.code&&rt&&['Call Out','No Call / No Show','Sick','Vacation','Terminated'].includes(a.code))flags.push(['bad',`Attendance: ${a.code}`]);
     rows.push({p,name:p.name,res:rs?(normTime(val)||val||'blank'):'Not listed',note:rs?rs.note:'',rt,att:a&&a.code||'',flags})});
   day.filter(x=>!used.has(x)).forEach(x=>{const p=byName(x.name),fl=[];
-    if(!p)fl.push(['bad','Not on People']);else if(p.status!=='Active')fl.push([normTime(x.val)?'bad':'warn',`${p.status} on People`]);else fl.push(['warn',`${p.group} on People`]);
+    if(!p)fl.push(['bad','Not on People']);else if(p.status!=='Active')fl.push([normTime(x.val)?'bad':'warn',`${p.status} on People`]);else fl.push(['warn',`${p.group} on People`]);{const b=resBoth(x.name,date);if(b)fl.push(['warn',b])}
     rows.push({p,name:x.name,res:normTime(x.val)||x.val||'blank',note:x.note,rt:normTime(x.val),att:'',flags:fl})});
   const shown=rows.filter(x=>posOk(x.p));
   const working=shown.filter(x=>x.rt),off=shown.filter(x=>!x.rt);
@@ -236,7 +243,7 @@ function rRoutes(){
   <div class="card scroll"><table class="t rt"><thead><tr><th>Name</th><th>Position</th><th>People start</th><th>Attendance</th><th>Resource sheet</th><th>Check</th></tr></thead><tbody>
   ${notRouted.map(x=>`<tr class="${rcDouble(x.p.name)?'rbad':rcNotRoutedTag(x.p.name)?'':x.expected?'rbad':''}"><td><b><span class="lnk" data-look="${esc(x.p.name)}">${esc(x.p.name)}</span></b></td><td>${esc(x.p.position)}</td><td>${esc(x.p.start)}</td>
     <td>${x.att?`<span class="tag ${CODECLS[x.att]||''}">${esc(x.att)}</span>`:'—'}</td><td>${esc(x.res||'—')}</td>
-    <td>${rcNotRoutedTag(x.p.name)||(x.expected?'<span class="tag bad">On the resource sheet but not routed</span>':x.att?'<span class="tag off">Accounted for</span>':'<span class="tag off">Not routed</span>')}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Everyone is routed.</td></tr>'}</tbody></table></div>`;
+    <td>${rcNotRoutedTag(x.p.name)||(x.cross?`<span class="tag ok">Routed on the other side</span>${x.note?` <span class="sub" style="margin:0">${esc(x.note)}</span>`:''}`:x.expected?'<span class="tag bad">On the resource sheet but not routed</span>':x.att?'<span class="tag off">Accounted for</span>':'<span class="tag off">Not routed</span>')}${x.both?` <span class="tag warn">${esc(x.both)}</span>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Everyone is routed.</td></tr>'}</tbody></table></div>`;
 }
 async function takeRouteFiles(files){if(!files||!files.length)return;R.busy='Reading files…';render();
   try{await readRouteFiles([...files]);if(!PREVIEW){await shareRoutes();R.res=null;R.resState='';await loadRes()}}catch(e){toast('Could not read: '+e.message)}R.busy='';render()}
