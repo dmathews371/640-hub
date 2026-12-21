@@ -44,14 +44,28 @@ async function hireScan(pickNew){if(hBusy)return;hBusy=true;const st=document.ge
     say('Reading '+files.map(f=>f.name).join(' and ')+'…');let rows=[];for(const f of files)rows=rows.concat(await hRows(f));
     const found=hiresFromRows(rows);const inc=S.inc||(S.inc=[]);let next=inc.reduce((m,x)=>Math.max(m,x.row),1)+1,added=0,changed=0,back=0;const data=[];
     for(const h of found){const x=inc.find(y=>y.key===h.key||y.name.toLowerCase()===h.key);const vals=[h.key,h.name,h.epos,h.group,h.pos,h.via,h.loc,h.status,h.start,h.last];
+      h.chg=!x?'New':(x.status!==h.status?'Was '+x.status:'');
       if(x){if(x.status!==h.status||x.start!==h.start||x.last!==h.last){Object.assign(x,{status:h.status,start:h.start,last:h.last});data.push({range:`Incoming!A${x.row}:J${x.row}`,values:[vals]});changed++}
         const wi=mdyIso(x.when);
         if((x.dec==='Not coming'||(x.dec==='Removed - checked'&&h.status!=='Removed'))&&wi&&h.last>wi){const d=`Back in process (was ${x.dec} ${x.when})`;Object.assign(x,{dec:d,by:'',when:''});data.push({range:`Incoming!K${x.row}:M${x.row}`,values:[[d,'','']]});back++}}
       else{inc.push({row:next,...h,dec:'',by:'',when:''});data.push({range:`Incoming!A${next}:J${next}`,values:[vals]});next++;added++}}
     if(data.length)await write(data);
     const t=new Date().toLocaleString();await hSet('hireLast',t);
-    say(`Done ${t}: ${added} new, ${changed} updated${back?`, ${back} back in process`:''}, ${incReady().length} ready to add.`);toast(`Hiring emails checked: ${added} new, ${changed} updated${back?`, ${back} back`:''}`)}
+    say(`Done ${t}: ${added} new, ${changed} updated${back?`, ${back} back in process`:''}, ${incReady().length} ready to add.`);toast(`Hiring emails checked: ${added} new, ${changed} updated${back?`, ${back} back`:''}`);hireReview(found,files.map(f=>f.name),rows)}
   catch(e){say(e.name==='AbortError'?'Cancelled.':'Not done: '+e.message)}finally{hBusy=false}}
+/* After each check: show who was found so Dave can see it really read the emails. Nothing is saved by this list. */
+function hireReview(found,names,rows){const cut=new Date(Date.now()-30*864e5).toISOString().slice(0,10),inc=S.inc||[];
+  const live=found.filter(h=>h.status!=='Removed'&&h.last>=cut).sort((a,b)=>(b.chg?1:0)-(a.chg?1:0)||b.last.localeCompare(a.last));
+  const gone=found.filter(h=>h.status==='Removed'&&h.last>=cut);
+  const late=rows.reduce((m,r)=>r.t>m?r.t:m,'');const lt=late?new Date(late).toLocaleString([], {month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+  const dec=h=>{const x=inc.find(y=>y.key===h.key);return x&&x.dec?x.dec:''};
+  const row=h=>`<tr${h.chg?' class="hrNew"':''}><td><b>${esc(h.name)}</b>${h.chg?` <span class="hrTag">${esc(h.chg)}</span>`:''}</td><td>${esc(h.group)} ${esc(h.pos)}<div class="sub" style="margin:0">${esc(h.via)}${h.loc?' · '+esc(h.loc):''}</div></td><td>${esc(h.status)}${h.start?`<div class="sub" style="margin:0">Start ${esc(h.start)}</div>`:''}</td><td>${esc(h.last.slice(5).replace('-','/'))}</td><td class="sub" style="margin:0">${esc(dec(h))}</td></tr>`;
+  openDim(`<div class="dim" data-act="closeDim"><div class="drawer hrRev" data-stop><h2>Hiring emails found</h2>
+    <p class="sub">Read ${esc(names.join(' and '))}: ${rows.length.toLocaleString()} emails, newest ${esc(lt)}. ${found.length} people in 640 hiring emails. Below: everyone still in process with an email in the last 30 days. Check no one is missing.</p>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Name</th><th>Job</th><th>Stage</th><th>Last email</th><th>Hub note</th></tr></thead><tbody>${live.map(row).join('')||'<tr><td colspan="5">No one in process.</td></tr>'}</tbody></table></div>
+    ${gone.length?`<p class="sub" style="margin-top:10px"><b>Removed in the last 30 days:</b> ${gone.map(h=>esc(h.name)).join(', ')}</p>`:''}
+    <p class="sub">Start dates show only when the email has one written out. Someone missing? Their email subject may not say 640 and UL, or People Source. Send Claude the subject line.</p>
+    <div class="actions"><button class="btn ghost" data-act="closeDim">Close</button></div></div></div>`)}
 function hireCard(){return `<div class="card spad"><h2 class="sh">Hiring emails</h2><p class="sub" style="margin:0 0 10px">Reads this month's and last month's EmailLog from your OneDrive and updates People → Incoming hires. Pick the EmailLog folder the first time on each computer; after that it's one click.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn red" data-act="hireScan">Check hiring emails</button>${window.showDirectoryPicker?'<button class="btn ghost" data-act="hireFolder">Change folder</button>':''}<span id="hireMsg" class="sub" style="margin:0"></span></div></div>`}
 /* 6 tabs instead of 9: related cards share a tab. Old saved tab keys map to their new home. */
