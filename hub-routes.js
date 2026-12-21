@@ -118,14 +118,17 @@ function routeCheck0(){
   R.routes.forEach(r=>{const p=(r.pid&&S.people.find(x=>x.row===r.pid))||byKey(r.key)||byName(r.name)||null;const k=p?'p'+p.row:'n'+r.name;(byP[k]=byP[k]||{p,name:p?p.name:r.name,routes:[]}).routes.push(r)});
   const drivers=Object.values(byP).map(x=>{x.routes.sort((a,b)=>a.truck.localeCompare(b.truck));const r0=x.routes[0],p=x.p,flags=[];
     x.relay=x.routes.some(isRelay);x.start=r0.start;x.when=x.relay?(x.routes.map(r=>r.relay).filter(Boolean).join(' / ')||(x.routes.length>1?'Turn 1 / Turn 2':'Relay')):r0.start;
-    if(!p)flags.push(['bad','Not on People']);
+    if(!p){const st=typeof ST!=='undefined'&&(ST.staff||[]).find(s=>nameMatch(s.name,x.name));flags.push(st?['warn',`Manager covering (${st.name})`]:['bad','Not on People'])}
     else{
       if(p.status!=='Active')flags.push(['bad',`${p.status} on People${p.term?' ('+p.term+')':''}`]);
       if(/Trainee/i.test(p.position))flags.push(['warn','Trainee routed']);
       if(isDrug(p)&&isCont(p))flags.push(['bad','Drug test pending: can\'t drive']);
       if(!x.relay&&p.start&&mins(p.start)!==mins(r0.start))flags.push(['warn',`People says ${p.start}`]);
       const a=S.att.find(y=>y.date===R.date&&y.name===p.name),cd=a&&a.code&&S.lists.codes[a.code];
-      if(a&&a.code&&cd&&!cd.worked&&a.code!=='Routed')flags.push(['bad',`Attendance: ${a.code}`]);
+      /* out today, but someone's note says they covered this route or this driver (route not reassigned in RP) */
+      const cov=a&&a.code&&cd&&!cd.worked?S.att.find(y=>y.date===R.date&&y!==a&&y.note&&(x.routes.some(r=>{const k=shortRoute(r.truck).replace(/^(Relay|FDC)\s*/,'').replace(/T[12]$/,'');return k.length>=3&&y.note.toUpperCase().includes(k.toUpperCase())})||y.note.toLowerCase().includes(p.name.toLowerCase()))):null;
+      if(cov)flags.push(['warn',`Attendance: ${a.code} · covered by ${cov.name}`]);
+      else if(a&&a.code&&cd&&!cd.worked&&a.code!=='Routed')flags.push(['bad',`Attendance: ${a.code}`]);
       else if(d&&(offByRule(p,d)||offByPerson(p,d))&&!(a&&a.code))flags.push(['warn','Normally off that day']);
       x.att=a&&a.code||''}
     if(R.res){const rs=resFor(p,x.name,R.date);

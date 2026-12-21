@@ -29,7 +29,9 @@ async function termFromAtt(a,quiet){const p=person(a.name);if(!p||attLocked(a.da
   if(first)p.notes=p.notes?p.notes+' | '+stamp:stamp;
   try{if(!PREVIEW)await write([{range:`People!C${p.row}`,values:[['Terminated']]},{range:`People!K${p.row}:L${p.row}`,values:[[p.term,p.reason||'']]},{range:`People!Z${p.row}`,values:[[p.notes||'']]}]);
     if(!quiet&&first)setTimeout(()=>termCheck(p),300);if(!quiet)toast(first?`${p.name} is now Terminated on People (last day ${p.term}). Offboarding steps are on People → Offboarding.${a.note?'':' Type the reason in the note and it goes to People too.'}`:`Reason saved to People for ${p.name}`)}catch(e){toast('People not updated: '+e.message)}}
-async function addNewPerson(){
+let NP_BUSY=false;
+async function addNewPerson(){if(NP_BUSY)return;NP_BUSY=true;try{return await addNewPerson0()}finally{NP_BUSY=false}}
+async function addNewPerson0(){
   const v=id=>document.getElementById(id).value.trim(), err=document.getElementById('nwErr');
   const name=v('nwName').replace(/\s+/g,' '), group=v('nwGroup'), position=v('nwPos'), start=v('nwStart'), via=v('nwVia');
   if(name.split(' ').length<2)return err.textContent='Enter a first and last name.';
@@ -49,7 +51,10 @@ async function addAttRow(name){
   S.att.push({row:r,date:d,name,code:'',min:'',exc:false,doc:false,note:'',by:me});
   toast(name+' added'); render();
 }
-async function savePerson(rowNum){
+/* one save at a time: a double click used to add the same person twice (Person Name 12/21) */
+let SP_BUSY=false;
+async function savePerson(rowNum){if(SP_BUSY)return;SP_BUSY=true;try{return await savePerson0(rowNum)}finally{SP_BUSY=false}}
+async function savePerson0(rowNum){
   const g=f=>{const e=document.querySelector(`[data-pf="${f}"]`);return e.type==='checkbox'?e.checked:e.type==='date'?fromIso(e.value):e.value.trim()};
   const p={name:g('name'),status:g('status'),group:g('group'),position:g('position'),start:g('start'),via:g('via'),hire:g('hire'),empId:g('empId'),login:g('login'),cdl:g('cdl'),dot:g('dot'),daysOff:g('daysOff'),phone:g('phone'),work:g('work'),email:g('email'),ec:g('ec'),ecPhone:g('ecPhone'),uniform:g('uniform'),fuel:g('fuel'),samsara:g('samsara'),rp:g('rp'),term:g('term'),reason:g('reason'),rehire:g('rehire'),notes:g('notes'),review:g('review'),cont:g('cont')};
   const err=document.getElementById('pErr');

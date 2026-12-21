@@ -349,7 +349,7 @@ function payFor(name,weekEnd){
   const p=person(name)||{},estes=p.via==='Estes';
   const rt=rateFor(p);
   const flat=estes?Math.min(rt.base,worked*rt.base/6):0, comp=estes?Math.min(rt.comp,Math.max(0,compDays-lost)*rt.comp/6):0, tr=estes?train*L.train:0;
-  return {name,group:p.group,position:p.position||'',via:p.via,worked,train,compDays,lost,flat,comp,tr,total:flat+comp+tr,blank:rows.filter(a=>!a.code&&!notStarted(a)).length};
+  return {name,group:p.group,position:p.position||'',via:p.via,worked,train,compDays,lost,flat,comp,tr,total:flat+comp+tr,blank:rows.filter(a=>!a.code&&!notStarted(a)&&!(typeof preStart==='function'&&preStart(a,p))).length};
 }
 const num=v=>+String(v??'').replace(/[$,\s]/g,'')||0;
 function rateFor(p){const o=(S.overrides||{})[String(p.name||'').trim().toLowerCase()];if(o)return o;const R=S.rates||{},k=String(p.position||'').trim().toLowerCase(),L=S.lists;return R[k]||R['default']||{base:L.flatCap,comp:L.compCap}}
