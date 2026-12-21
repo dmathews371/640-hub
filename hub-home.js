@@ -45,13 +45,13 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
   const codeOf=n=>{const a=T.A.find(x=>x.name===n);return a?a.code||'':null};
   const haveFile=typeof R!=='undefined'&&R.date===t&&R.routes&&R.routes.length&&typeof routeCheck==='function';
   let rc=null;try{if(haveFile)rc=routeCheck()}catch(e){rc=null}
-  const onFile=new Set(),fileG=new Set();
-  if(rc){rc.drivers.forEach(x=>{const p=x.p;if(!p){const st=(x.flags||[]).some(f=>/Manager covering/.test(f[1]));if(!st&&isAdmin())add('FDC',x.name,`On the route file (${x.routes.map(r=>shortRoute(r.truck)).join(', ')}) but not on People`,['tab','routes']);return}
+  const onFile=new Set(),fileG=new Set(),covd=new Set();
+  if(rc){rc.drivers.forEach(x=>{const p=x.p;if(!p){const st=(x.flags||[]).some(f=>/Manager covering/.test(f[1]))||(typeof nlStaff==='function'&&nlStaff(x.name));if(!st&&isAdmin())add('FDC',x.name,`On the route file (${x.routes.map(r=>shortRoute(r.truck)).join(', ')}) but not on People`,['tab','routes']);return}
     onFile.add(p.name);fileG.add(p.group);if(!hmMine(p.name))return;const c=codeOf(p.name);if(c==='Routed')return;
-    const cov=(x.flags||[]).find(f=>/covered by/.test(f[1]));
-    add(p.group,p.name,`On the route file (${x.routes.map(r=>shortRoute(r.truck)).join(', ')}) but coded ${c?c:'nothing yet'}${cov?' · '+cov[1].replace(/^Attendance: /,''):''}`)})}
+    const cov=(x.flags||[]).find(f=>/covered by/.test(f[1]));if(cov){const m=cov[1].match(/covered by (.+)$/);if(m)covd.add(m[1].trim());return} /* out, and a note says who covered it: fine */
+    add(p.group,p.name,`On the route file (${x.routes.map(r=>shortRoute(r.truck)).join(', ')}) but coded ${c?c:'nothing yet'}`)})}
   ['FDC','DFS'].forEach(g=>{const routed=T.A.filter(a=>a.code==='Routed'&&hmGroupOf(a.name)===g);
-    if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||(p&&isShut(p)))return;add(g,a.name,`Coded Routed but not on today's ${g} route file. Running for another group, or covering? Say so in the note.`)});return}
+    if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||covd.has(a.name)||(p&&isShut(p)))return;add(g,a.name,`Coded Routed but not on today's ${g} route file. Running for another group, or covering? Say so in the note.`)});return}
     const pl=plan&&plan[g];if(pl==null||!routed.length)return;const n=g==='FDC'?routed.length:routed.length;
     if(n<pl){const av=T.A.filter(a=>a.code==='Available'&&hmGroupOf(a.name)===g).map(a=>a.name);add(g,`${pl-n} under plan`,`${n} coded Routed, THD planned ${pl}.${av.length?' Available: '+av.join(', ')+'.':''} No ${g} route file today to check names against.`,['grp',g,0])}
     else if(n>pl)add(g,`${n-pl} over plan`,`${n} coded Routed, THD planned ${pl}. No ${g} route file today to check names against.`,['grp',g,0])});
