@@ -16,6 +16,11 @@ function hmGroupOf(n){return (person(n)||{}).group||''}
 function hmRunGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.position||''))return 'ADL';
   try{const day=R&&R.res&&R.res.map&&R.res.map[t];if(day){const hit=day.filter(x=>nameMatch(x.name,p.name)&&normTime(x.val));const other=hit.find(x=>tabGroup(x.tab)!==p.group);if(other&&!hit.some(x=>tabGroup(x.tab)===p.group))return tabGroup(other.tab)}}catch(e){}
   return p.group}
+/* what someone ran today, by the resource sheet first (managers rotate people; People is what they were hired for):
+   the row's note / truck type ("Pro Route Recovery" = PRR, "BOPIS", "Box", "Flat"); People position only if the sheet says nothing */
+function hmRole(p,t){try{const day=R&&R.res&&R.res.map&&R.res.map[t||todayStr()];const x=day&&day.find(y=>nameMatch(y.name,p.name)&&tabGroup(y.tab)===p.group);
+  if(x){const s=(x.note||'')+' '+(x.truck||'');if(/recovery|\bPRR\b/i.test(s))return 'PRR';if(/BOPIS/i.test(s))return 'BOPIS';if(/\bbox\b/i.test(s))return p.group==='ProHub'?'ProHub Box':'Box';if(/flat|36ft|22ft/i.test(s)&&p.group==='ProHub')return 'ProHub Flat'}}catch(e){}
+  return posKey(p)}
 function hmCls(code){if(!code)return 'b';if(/^(Routed)$/.test(code))return 'r';if(HM_OUT.test(code)||code==='Terminated')return 'b';if(/^(Available|Training)$/.test(code))return 'a';return 'o'}
 function hmPlan(){try{if(typeof planList!=='function'||!PL||!PL.rows||!PL.rows.length)return null;const W=planWeeks(planList()[0]),mon=fd(plMonday(new Date()));
   const w=W.find(x=>x.mon&&fd(pd(x.mon))===mon);if(!w)return null;const sat=new Date().getDay()===6;
@@ -33,8 +38,8 @@ function hmToday(){const t=todayStr(),act=S.people.filter(p=>(p.status==='Active
     if(rg==='ADL'){g.adl=(g.adl||0)+1;return} /* ADL: not THD routing */
     if(rg&&rg!==g.g&&G[rg]){G[rg].routed++;G[rg].cross=(G[rg].cross||[]).concat(a.name);return}
     if(g.g==='FDC'&&p&&typeof isShut==='function'&&isShut(p)){g.shut=(g.shut||0)+1;return} /* shuttles take trailers to stores: not routes */
-    if(p&&posKey(p)==='PRR'){g.prr=(g.prr||0)+1;return} /* PRR = rescue trucks, outside the plan */
-    if(g.g==='ProHub'&&p){const k=posKey(p);g.pos[k]=(g.pos[k]||0)+1}
+    if(p&&hmRole(p,t)==='PRR'){g.prr=(g.prr||0)+1;return} /* PRR = rescue trucks, outside the plan */
+    if(g.g==='ProHub'&&p){const k=hmRole(p,t);g.pos[k]=(g.pos[k]||0)+1}
     g.routed++});
   /* FDC routes: today's route file, when it's loaded */
   try{if(typeof R!=='undefined'&&R.date===t&&R.routes&&R.routes.length)G.FDC.routes=R.routes.filter(r=>/FDC|RELAY/i.test(r.truck)).length}catch(e){}
@@ -86,7 +91,7 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
     T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g&&!seen.has(a.name)).forEach(a=>{const p=person(a.name);if(p&&isShut(p))return;
       add(g,a.name,`Coded ${a.code} but has no start time on the ${g} resource sheet`)})});
   const SL=hmSlots();Object.entries(SL).forEach(([g,slots])=>{if(!T.G[g]||!T.G[g].n)return;const ppl=S.people.filter(p=>p.status==='Active'&&p.group===g&&hmMine(p.name));
-    Object.entries(slots).forEach(([pos,want])=>{const mine=ppl.filter(p=>posKey(p)===pos),r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')),lbl=HM_SLOTLBL[pos]||pos;
+    Object.entries(slots).forEach(([pos,want])=>{const mine=ppl.filter(p=>hmRole(p,t)===pos),r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')),lbl=HM_SLOTLBL[pos]||pos;
       if(r.length===+want)return;
       if(r.length<want){const left=mine.filter(p=>!HM_RAN.test(codeOf(p.name)||'')).map(p=>`${p.name} (${codeOf(p.name)||'blank'})`);
         add(g,`${lbl}: ${r.length} of ${want} ran`,`${want-r.length} ${lbl} route${want-r.length===1?'':'s'} not covered in Attendance.${mine.length<want?` Only ${mine.length} ${lbl} driver${mine.length===1?'':'s'} on People.`:''}`,['grp',g,0])}
@@ -109,6 +114,7 @@ function hmItem(s,lbl,alt){if(!s)return alt?`<li><span class="hm-li"><b>${lbl} Â
 function rHome(){
   if(!S.lists)return '<h1>Home</h1><p class="sub">Loadingâ€¦</p>';
   if(typeof CI!=='undefined'&&!CI.rows&&!CI.busy&&typeof ciLoad==='function')ciLoad().then(()=>{if(view.tab==='home')render()}).catch(()=>{});
+  if(typeof R!=='undefined'&&!R.res&&R.resState!=='loading'&&R.resState!=='err'&&!HM.resTry&&typeof loadRes==='function'){HM.resTry=1;loadRes().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}
   if(typeof PL!=='undefined'&&!PL.rows&&!PL.busy&&!HM.plTry&&typeof planLoad==='function'){HM.plTry=1;planLoad().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}
   const T=hmToday(),now=new Date(),L=hmTd(),A=isAdmin(),time=new Date(HM.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   const day=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
