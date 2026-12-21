@@ -14,8 +14,13 @@ function hNextBiz(s){var m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
 /* one email -> who it is about and what it says. cur remembers "Candidate:" renames per subject. null if not a 640 hiring email. */
 function hMsg(r,cur){var s=r.s;if(s.indexOf('640')<0)return null;
   var m2=s.match(/Contractor People Source\)\s*-\s*([^-]+?)\s*(-|$)/),m=s.match(/640[^()]*?\bUL\s+(.*?)\s*\(([^)]+)\)\s*(.*)$/),name,pos,tail,via;
+  var m3=null,sp=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').split(/\s+-\s+/);
+  if(sp.length>=3&&sp[0].trim()==='640'&&/^[A-Za-z'.]+(\s+[A-Za-z'.]+){1,3}$/.test(sp[2].trim()))m3=[0,sp[1],sp[2].trim(),sp.slice(3).join(' - ')];
   if(m2){name=m2[1];pos='CDL FDC Flatbed';tail='FDC';via='People Source'}
-  else if(m&&!/Contractor/.test(m[2])){name=m[2];pos=m[1];tail=m[3];via='Estes'}else return null;
+  else if(m&&/^pro\s*-?\s*hub$/i.test(m[2].trim())){var nm=m[3].match(/^\s*-\s*([A-Za-z'.]+(?:\s+[A-Za-z'.]+){1,3})/);if(!nm)return null;name=nm[1];pos='Pro Hub '+m[1];tail='FDC';via='Estes'}
+  else if(m&&!/Contractor/.test(m[2])){name=m[2];pos=m[1];tail=m[3];via='Estes'}
+  else if(m3&&/pro[\s-]*hub|flatbed|driver|helper|adl|relay|shuttle/i.test(m3[1])){name=m3[2];pos=m3[1].replace(/pro[\s-]*hub/i,'Pro Hub');tail=m3[3].replace(/\s*-\s*THD\b.*$/i,'').replace(/\(re-?hire\)/i,'');via='Estes'}
+  else return null;
   name=hTitle(hn(name));var subj=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').toLowerCase();
   var c=r.p.match(/Candidate:\s*([A-Za-z'.-]+(?:\s+[A-Za-z'.-]+){1,3}?)\s+(Phone|Email|Manager)\b/i);
   if(c&&hTitle(hn(c[1])).toLowerCase()!==name.toLowerCase())cur[subj]=hTitle(hn(c[1]));
@@ -35,5 +40,8 @@ function hNew(m){var P=m.pos.toUpperCase(),grp=P.indexOf('PRO HUB')>=0?'ProHub':
   return {key:m.key,name:m.name,epos:m.pos,group:grp,pos:hp,via:m.via,loc:m.tail.replace(/^(FDC|DFS)\s*/i,'').replace(/^[ ()]+|[ ()]+$/g,''),status:m.stage,start:m.sd,last:String(m.t).slice(0,10),ds:m.ds}}
 /* add a later email to what we know: the furthest stage wins, the latest written start date wins, the first DocuSign day stays */
 function hFold(h,m){if(hRank(m.stage)<hRank(h.status))h.status=m.stage;if(m.sd)h.start=m.sd;if(m.ds&&!h.ds)h.ds=m.ds;var l=String(m.t).slice(0,10);if(l>h.last)h.last=l;return h}
+/* a status Dave or Erik set by hand ("Set to …" in Decision) holds until an email newer than the day it was set */
+function hSetKeep(dec,when,day){if(String(dec||'').indexOf('Set to ')!==0)return false;var w=String(when||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!w)return false;
+  var wi=w[3]+'-'+('0'+w[1]).slice(-2)+'-'+('0'+w[2]).slice(-2);return String(day||'').slice(0,10)<=wi}
 function hiresFromRows(rows){rows.sort(function(a,b){return String(a.t).localeCompare(String(b.t))});var th={},cur={},out=[];
   rows.forEach(function(r){var m=hMsg(r,cur);if(!m)return;if(th[m.key])hFold(th[m.key],m);else{th[m.key]=hNew(m);out.push(th[m.key])}});return out}

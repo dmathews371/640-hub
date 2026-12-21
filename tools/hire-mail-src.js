@@ -17,7 +17,7 @@ function hireTick(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000
         const h=hMsg(r,cur);if(!h)return;n++;
         let x=inc.find(y=>y.key===h.key||String(y.name).toLowerCase()===h.key);
         if(!x){const z=hNew(h);x={row:next++,key:z.key,name:z.name,status:z.status,start:z.start,last:z.last,dec:'',when:'',ds:z.ds,r:[z.key,z.name,z.epos,z.group,z.pos,z.via,z.loc,z.status,z.start,z.last,'','','',z.ds,'','']};inc.push(x);add++}
-        else hFold(x,h);
+        else{const was=x.status;hFold(x,h);if(hSetKeep(x.dec,x.when,h.t))x.status=was}
         /* marked not coming or removed, then a newer email: back in process */
         const wi=String(x.when).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/),wiso=wi?wi[3]+'-'+wi[1].padStart(2,'0')+'-'+wi[2].padStart(2,'0'):'';
         if((String(x.dec).indexOf('Not coming')===0||(x.dec==='Removed - checked'&&x.status!=='Removed'))&&wiso&&String(h.t).slice(0,10)>wiso){x.dec='Back in process (was '+x.dec+' '+x.when+')';x.when='';x.r[11]=''}

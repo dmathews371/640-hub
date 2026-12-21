@@ -171,7 +171,8 @@ function rIncoming(){
   const sets={ready:open.filter(x=>INC_READY.includes(x.status)),proc:open.filter(x=>INC_PROC.includes(x.status)),removed:open.filter(x=>x.status==='Removed'),done:(S.inc||[]).filter(x=>x.dec&&!incBack(x))};
   const list=sets[f].slice().sort((a,b)=>b.last.localeCompare(a.last)||a.name.localeCompare(b.name));
   const tag=s=>`<span class="tag ${s==='Started'?'ok':s==='Removed'?'bad':s==='Start date set'?'warn':''}">${esc(s)}</span>`;
-  const act=x=>{const p=incOnPeople(x);
+  const act=x=>(isAdmin()?`<button class="btn ghost sm" data-hst="${x.row}" title="Set this person's hiring status">Status</button> `:'')+actB(x);
+  const actB=x=>{const p=incOnPeople(x);
     if(f==='done')return `<span class="sub" style="margin:0">${esc(x.dec)}${x.by?' by '+esc(x.by):''}${x.when?' · '+esc(x.when):''}</span>`;
     if(x.status==='Removed')return p&&p.status!=='Terminated'?`<span class="tag bad">Still ${esc(p.status)} on People</span> <button class="btn ghost sm" data-person="${p.row}">Open</button> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Removed - checked">Done</button>`:`<button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Removed - checked">Clear</button>`;
     if(p)return `<span class="tag off">On People · ${esc(p.status)}</span> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Already on People">Clear</button>`;

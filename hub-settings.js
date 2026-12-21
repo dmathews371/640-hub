@@ -23,7 +23,7 @@ async function hireScan(pickNew){if(hBusy)return;hBusy=true;const st=document.ge
     else{say('Pick this month\'s EmailLog file…');files=await hPickFiles();if(!files.length){say('');return}}
     say('Reading '+files.map(f=>f.name).join(' and ')+'…');let rows=[];for(const f of files)rows=rows.concat(await hRows(f));
     const found=hiresFromRows(rows);const inc=S.inc||(S.inc=[]);let next=inc.reduce((m,x)=>Math.max(m,x.row),1)+1,added=0,changed=0,back=0;const data=[];
-    for(const h of found){const x=inc.find(y=>y.key===h.key||y.name.toLowerCase()===h.key);const vals=[h.key,h.name,h.epos,h.group,h.pos,h.via,h.loc,h.status,h.start,h.last];
+    for(const h of found){const x=inc.find(y=>y.key===h.key||y.name.toLowerCase()===h.key);if(x&&hSetKeep(x.dec,x.when,h.last))h.status=x.status;const vals=[h.key,h.name,h.epos,h.group,h.pos,h.via,h.loc,h.status,h.start,h.last];
       h.chg=!x?'New':(x.status!==h.status?'Was '+x.status:'');
       if(x){if(x.status!==h.status||x.start!==h.start||x.last!==h.last){Object.assign(x,{status:h.status,start:h.start,last:h.last});data.push({range:`Incoming!A${x.row}:J${x.row}`,values:[vals]});changed++}
         if(h.ds&&x.ds!==h.ds){x.ds=h.ds;data.push({range:`Incoming!N${x.row}`,values:[[h.ds]]})}
@@ -49,10 +49,11 @@ function hireReview(found,names,rows){const cut=new Date(Date.now()-30*864e5).to
     const when=kind==='start'?(cd?`<div class="hrWhen ${due?'due':''}">${due?(can===todayStr()?'Can start today':'Could have started '+esc(hsDay(can))):'Can start '+esc(hsDay(can))}</div><div class="hrWhy">${esc(x?hsWhy(x):h.ds?'DocuSign sent '+hsDay(h.ds):'start date from the hiring email')}</div>`:'<div class="hrWhen">No start date yet</div>'):'';
     const btn=kind==='start'&&x?`<button class="btn red sm" data-hrgo="add" data-k="${x.row}">Add to People</button><button class="btn ghost sm" data-hrgo="hs" data-k="${x.row}">Set start date</button>`
       :kind==='on'&&p?`<button class="btn ghost sm" data-hrgo="person" data-k="${p.row}">Open on People</button>`:'';
-    return `<div class="hrCard${h.chg?' hrNew':''}"><div class="hrTop"><b>${esc(h.name)}</b>${h.chg?`<span class="hrTag">${esc(h.chg)}</span>`:''}</div>
+    const stb=x&&isAdmin()?`<button class="btn ghost sm" data-hst="${x.row}">Status</button>`:'';
+    return `<div class="hrCard${h.chg?' hrNew':''}" data-hrk="${esc(h.key)}"><div class="hrTop"><b>${esc(h.name)}</b>${h.chg?`<span class="hrTag">${esc(h.chg)}</span>`:''}</div>
       <div class="hrJob">${esc(h.group)} · ${esc(POSLABEL[h.pos]||h.pos)}${h.loc?' · '+esc(h.loc):''}</div>
       <div class="hrMeta"><span class="tag ${h.status==='Removed'?'bad':h.status==='Start date set'||h.status==='Started'?'warn':''}">${esc(h.status)}</span> <span>${esc(h.via)}</span> <span>Last email ${esc(hsDay(mdyFromIso(h.last)))}</span>${kind==='on'&&p?` <span>On People · ${esc(p.status)}</span>`:''}${kind==='done'&&x?` <span>${esc(x.dec)}</span>`:''}</div>
-      ${when}${btn?`<div class="hrBtns">${btn}</div>`:''}</div>`};
+      ${when}${btn||stb?`<div class="hrBtns">${btn}${stb}</div>`:''}</div>`};
   const sec=(k,t,sub,open)=>G[k].length?`<details class="hrSec" ${open?'open':''}><summary><b>${t}</b> <span class="n">${G[k].length}</span><span class="sub">${sub}</span></summary><div class="hrGrid">${G[k].map(h=>card(h,k)).join('')}</div></details>`:'';
   openDim(`<div class="dim" data-act="closeDim"><div class="drawer hrRev" data-stop><h2>Hiring emails</h2>
     <p class="sub">Read ${rows.length.toLocaleString()} emails (${esc(names.join(', '))}), newest ${esc(lt)}. Found ${found.length} people in 640 hiring emails, ${recent.length} with an email in the last 30 days.</p>
@@ -61,7 +62,7 @@ function hireReview(found,names,rows){const cut=new Date(Date.now()-30*864e5).to
     ${sec('on','Already on People','',false)}
     ${sec('done','Handled','Marked not coming or cleared.',false)}
     ${sec('gone','Removed','',false)}
-    <p class="sub hrFoot">Someone missing? Their email subject may not have "640" and "UL", or "People Source". Send Claude the subject line.</p>
+    <p class="sub hrFoot">Someone missing? Their email subject may be in a format the hub doesn't know yet. Send Claude the subject line.</p>
     <div class="actions"><button class="btn ghost" data-act="closeDim">Close</button></div></div></div>`)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hrgo]');if(!b)return;e.stopPropagation();const k=+b.dataset.k,a=b.dataset.hrgo;
   if(a==='hs'){hsForm(k);return}closeDim();
