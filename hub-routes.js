@@ -100,7 +100,10 @@ const meta=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fie
     const vr=(await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?${q}`).then(r=>r.json())).valueRanges||[];
     vr.forEach((v,ti)=>{const rows=v.values||[];const hi=rows.findIndex(r=>String(r[0]).trim()==='Driver Name');if(hi<0)return;const ds=rows[hi].slice(4,10);dates=ds;
       rows.slice(0,hi).forEach(r=>{const t=normTime(r[3]);if(!t)return;ds.forEach((d,j)=>{const k=fd(pd(d)),n=parseInt(r[4+j],10);if(!k||isNaN(n))return;const g=tabGroup(tabs[ti]);((plan[k]=plan[k]||{})[g]=plan[k][g]||{})[t]=n})});
-      rows.slice(hi+1).forEach(r=>{if(!String(r[0]||'').includes(','))return;ds.forEach((d,j)=>{const k=fd(pd(d));if(!k)return;(map[k]=map[k]||[]).push({name:String(r[0]).trim(),tab:tabs[ti],val:String(r[4+j]||'').trim(),note:r[12]||''})})})});
+      /* a driver row: "Last, First" — or a typo like "Perez. Jose" / "Williams Steve" with a carrier filled in (section labels have none) */
+      rows.slice(hi+1).forEach(r=>{let nm=String(r[0]||'').trim();if(!nm)return;
+        if(!nm.includes(',')){if(!String(r[1]||'').trim()||nm.split(/\s+/).length<2)return;nm=nm.includes('.')?nm.replace(/\.\s*/,', '):nm}
+        ds.forEach((d,j)=>{const k=fd(pd(d));if(!k)return;(map[k]=map[k]||[]).push({name:nm,tab:tabs[ti],val:String(r[4+j]||'').trim(),note:r[12]||'',truck:String(r[3]||'').trim()})})})});
   return {title,map,dates,plan}}
 /* listed on more than one resource sheet tab (FDC, DFS, ProHub) the same day: '' or 'On both resource sheets: FDC 5:30 AM · DFS Off' */
 function resBoth(name,date){const day=R.res&&R.res.map[date];if(!day)return '';const hit=day.filter(x=>nameMatch(x.name,name)),g={};hit.forEach(x=>{const k=tabGroup(x.tab);if(!g[k])g[k]=normTime(x.val)||x.val||'blank'});
