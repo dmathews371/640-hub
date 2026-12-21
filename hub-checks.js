@@ -51,7 +51,8 @@ function fdCard(){const l=FD.list,sk=fdSkip();
 
 /* ---------- 2. names that don't match ---------- */
 const NL={miss:new Map()};
-function nlKey(n){return String(n||'').toLowerCase().replace(/[^a-z' -]/g,' ').replace(/\s+/g,' ').trim()}
+/* "SATTERWHITE, YAHUDAH" (THD reports) and "Yahudah Satterwhite" are the same key */
+function nlKey(n){let s=String(n||'');const m=s.match(/^\s*([^,]+),\s*(.+)$/);if(m)s=m[2]+' '+m[1];return s.toLowerCase().replace(/[^a-z' -]/g,' ').replace(/\s+/g,' ').trim()}
 function nlLinks(){try{return JSON.parse((S.cfg&&S.cfg['name links'])||'{}')}catch(e){return {}}}
 const NL_NOT=/^(flat|relay|shuttle|open|unassigned|pool|tbd|none|n a|vacant|extra|spare|helper|driver|yard|shop|penske|loves)\b/;
 const byName0=byName;
@@ -101,7 +102,8 @@ function dcList(){if(!S.people||!S.att||!S.lists)return [];const out=[],L=S.list
   Object.values(seen).filter(x=>x.length>1).forEach(x=>add('Attendance entered twice',x[0].name,`${x[0].date}: ${x.map(a=>(a.code||'blank')+(a.arch?' (archive)':'')).join(' / ')}`,['att',x[0].date]));
   S.att.forEach(a=>{if(!a.code)return;if(!L.codes[a.code]&&!(typeof CODES!=='undefined'&&CODES.includes(a.code))){add('Attendance code the hub doesn\'t know',a.name,`${a.date}: "${a.code}"`,['att',a.date]);return}
     if(!(L.codes[a.code]||{}).worked)return;const p=person(a.name);if(!p)return;const d=pd(a.date),h=pd(p.hire||p.start),t=pd(p.term);
-    if(h&&d&&d<h)add('Worked before their hire date',a.name,`${a.code} on ${a.date}, hired ${p.hire||p.start}`,['att',a.date]);
+    /* more than 30 days before the hire date = an earlier stint (rehire), not a date mistake */
+    if(h&&d&&d<h&&(h-d)<=30*864e5)add('Worked before their hire date',a.name,`${a.code} on ${a.date}, hired ${p.hire||p.start}`,['att',a.date]);
     if(t&&d&&d>t)add('Worked after their termination date',a.name,`${a.code} on ${a.date}, terminated ${p.term}`,['att',a.date])});
   /* write-ups: points in the text vs points now */
   if(S.archLoaded&&typeof dsAsOf==='function')(S.issues||[]).filter(i=>isStep(i)).forEach(i=>{const m=/^Attendance: ([\d.]+) points/.exec(i.what||'');if(!m)return;const s=dsAsOf(i.name,i.date);
@@ -111,7 +113,7 @@ function dcList(){if(!S.people||!S.att||!S.lists)return [];const out=[],L=S.list
   Object.values(di).filter(x=>x.length>1).forEach(x=>add('Driver Issue entered twice',x[0].name,`${x[0].date} ${x[0].type}${x[0].action?' '+x[0].action:''} (rows ${x.map(i=>i.row).join(', ')})`,['tab','issues']));
   /* Incoming vs People */
   (S.inc||[]).forEach(x=>{const p=typeof incOnPeople==='function'?incOnPeople(x):null,st=String(x.status||'');
-    if(st==='Started'&&!p)add('Started but not on People',x.name,'Incoming says started'+(x.start?' '+x.start:'')+'. Add them to People.',['tab','people']);
+    if(st==='Started'&&!p&&!/^(Not coming|Removed)/.test(x.dec||''))add('Started but not on People',x.name,'Incoming says started'+(x.start?' '+x.start:'')+'. Add them to People.',['tab','people']);
     if(p&&p.status==='Terminated'&&/Offered|Cleared|Start date|Pending/i.test(st)&&!/Not coming|Removed/.test(x.dec||''))add('Terminated on People, still in process on Incoming',x.name,'Incoming: '+st,['tab','people'])});
   /* on both resource sheets today */
   if(typeof R!=='undefined'&&R.res&&R.res.map&&typeof resBoth==='function'){const d=todayStr();if(R.res.map[d])S.people.filter(p=>p.status==='Active').forEach(p=>{const b=resBoth(p.name,d);if(b)add('On both resource sheets today',p.name,b.replace('On both resource sheets: ',''),['tab','routes'])})}
