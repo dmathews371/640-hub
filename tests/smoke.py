@@ -276,6 +276,14 @@ with sync_playwright() as p:
     ok(not r['cards'] and r['shown'],'Settings > Checks shows the four cards '+json.dumps(r['cards']))
     ok(r['c1'] and r['c2'] and r['c3'],'changed-since-opened: blocks overwriting, allows same value and other columns '+json.dumps([r['c1'],r['c2'],r['c3']]))
     ok(r['clicks']==1,'double click on Save saves once (%s)'%r['clicks'])
+    r=pg.evaluate("""()=>{const t=__t;t.setAdmin(true);closeDim();view.tab='home';t.render();const a=document.getElementById('app').innerText;
+      const cards=document.querySelectorAll('.hm-grp').length,you=!!document.querySelector('.hm-you');
+      document.querySelector('.hm-grp').click();const went=view.tab==='att';
+      t.setAdmin(false);view.tab='home';t.render();const m=document.getElementById('app').innerText;t.setAdmin(true);view.tab='att';t.render();
+      return {cards,you,went,a:/routed/.test(a)&&/This week so far/.test(a),m:/Your .* drivers/.test(m)&&!/Needs you/.test(m)}}""")
+    ok(r['cards']>=1 and r['you'] and r['a'],'Home (Dave / Erik): group cards, out or late, week, needs you')
+    ok(r['went'],'Home: clicking a group card opens Attendance')
+    ok(r['m'],'Home (manager): own drivers view, no Needs you')
     ok(not errs,'no page errors '+json.dumps(errs[:5]))
     b.close()
 print('FAILED: %d'%len(fails) if fails else 'ALL PASSED');sys.exit(1 if fails else 0)
