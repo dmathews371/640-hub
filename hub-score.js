@@ -123,7 +123,7 @@ function rScore(){
   const menu=SC.menu?`<div class="scmenu"><div class="scmh">Compare ${esc(scNice(H))} with (Estes markets)</div>${ms.filter(m=>m!==H).sort((a,b)=>scNice(a).localeCompare(scNice(b))).map(m=>`<label><input type="checkbox" data-sccmp="${m}" ${SC.cmp.includes(m)?'checked':''}> ${esc(scNice(m))}${m==='HOUSTON'?' · default':''}</label>`).join('')}</div>`:'';
   return `${head}<p class="sub">From the Monday DFS Combined email. Last week (LW) against THD's goal, with quarter to date (QTD) and the trend beside it.</p>
   <div class="scbar">${tabs}${wsel}<div class="sccmpw"><button type="button" class="btn ghost" data-sc="menu">Compare: ${esc(others.length?others.map(scNice).join(', '):'none')} ▾</button>${menu}</div>${isAdmin()?'<button type="button" class="btn ghost" data-sc="pull" title="Look for a new scorecard email now">Check for new</button>':''}</div>
-  ${vs}<div class="scgrid"><div class="card"><h2 class="sch">${esc(scNice(H))}${others.length?' vs '+esc(others.map(scNice).join(', ')):''} · every metric THD scores</h2>${table}
+  ${vs}<div class="scgrid"><div class="card"><h2 class="sch">${esc(scNice(H))}${others.length?' vs '+esc(others.map(scNice).join(', ')):''} · every metric THD scores</h2><div class="scroll">${table}</div>
   <div class="scnote">Red = under goal. ★ = who won that line. ▲▼ = change from the week before. Dashed line on the trend = goal.</div></div>
   <div><div class="card"><h2 class="sch">Where ${esc(scNice(H))} lost points</h2><div class="sclist">${lostL}</div></div>
   <div class="card"><h2 class="sch">Misses we caused, by reason</h2>${whyH}</div>
