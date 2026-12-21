@@ -21,7 +21,9 @@ function hmRunGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(
 /* what someone ran today, by the resource sheet first (managers rotate people; People is what they were hired for):
    the row's note / truck type ("Pro Route Recovery" = PRR, "BOPIS", "Box", "Flat"); People position only if the sheet says nothing */
 function hmRole(p,t){try{const day=R&&R.res&&R.res.map&&R.res.map[t||todayStr()];const x=day&&day.find(y=>nameMatch(y.name,p.name)&&tabGroup(y.tab)===p.group);
-  if(x){const s=(x.note||'')+' '+(x.truck||'');if(/recovery|\bPRR\b/i.test(s))return 'PRR';if(/BOPIS/i.test(s))return 'BOPIS';if(/\bbox\b/i.test(s))return p.group==='ProHub'?'ProHub Box':'Box';if(/flat|36ft|22ft/i.test(s)&&p.group==='ProHub')return 'ProHub Flat'}}catch(e){}
+  if(x){const s=(x.note||'')+' '+(x.truck||'');if(/recovery|\bPRR\b/i.test(s))return 'PRR';if(/BOPIS/i.test(s))return 'BOPIS';if(/\bbox\b/i.test(s))return p.group==='ProHub'?'ProHub Box':'Box';
+    /* ProHub flat trucks: PRR (rescue) starts at 7:00, the flat routes at 5:30 — Amber this week is on PRR at 7:00 though her note says Flat */
+    if(p.group==='ProHub'&&/flat|36ft|22ft/i.test(s))return normTime(x.val)==='7:00 AM'?'PRR':'ProHub Flat'}}catch(e){}
   return posKey(p)}
 function hmCls(code){if(!code)return 'b';if(/^(Routed)$/.test(code))return 'r';if(HM_OUT.test(code)||code==='Terminated')return 'b';if(/^(Available|Training)$/.test(code))return 'a';return 'o'}
 function hmPlan(){try{if(typeof planList!=='function'||!PL||!PL.rows||!PL.rows.length)return null;const W=planWeeks(planList()[0]),mon=fd(plMonday(new Date()));
@@ -100,9 +102,10 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
       else add(g,`${lbl}: ${r.length} ran, ${want} routes`,`Ran: ${r.map(p=>p.name).join(', ')}. One may belong on another route type, or the route count changed.`,['grp',g,0])})});
   return {list:out,haveFile:!!rc}}
 let HM_RC=null;
-function hmRcLine(g){const L=(HM_RC&&HM_RC.list||[]).filter(x=>x.g===g);if(!L.length)return HM_RC?'<p class="hm-line hm-ok">Routed lines up with the routes</p>':'';
+function hmReady(){return PREVIEW||typeof R==='undefined'||!!R.res||R.resState==='err'||!!HM.resDone}
+function hmRcLine(g){if(!hmReady())return '<p class="hm-line sub">Checking against the resource sheet…</p>';const L=(HM_RC&&HM_RC.list||[]).filter(x=>x.g===g);if(!L.length)return HM_RC?'<p class="hm-line hm-ok">Routed lines up with the routes</p>':'';
   return `<p class="hm-line"><button type="button" class="lnk hm-bad" data-hm='["rc"]'><b>${L.length} to check</b></button></p>`}
-function hmRcSec(){const L=HM_RC&&HM_RC.list||[];if(!L.length)return '';
+function hmRcSec(){if(!hmReady())return '<section class="hm-card"><p class="sub" style="margin:0">Loading the resource sheet and routes to check names against Attendance… (a few seconds)</p></section>';const L=HM_RC&&HM_RC.list||[];if(!L.length)return '';
   return `<section class="hm-card hm-you" id="hmRc"><div class="hm-h"><h2>Attendance doesn't line up with Routing</h2><span class="sub">fix it in Attendance or on the Routing page</span></div>
   <div class="scroll"><table class="t hm-t"><thead><tr><th>Group</th><th>Who</th><th>What's off</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${hmEsc(x.g)}</td><td><b>${hmEsc(x.b)}</b></td><td>${hmEsc(x.m)}</td><td><button type="button" class="btn ghost sm" data-hm='${hmEsc(JSON.stringify(x.go[0]==='who'?['fix',x.b]:x.go))}'>Fix</button></td></tr>`).join('')}</tbody></table></div>
   ${HM_RC.haveFile?'':'<p class="sub" style="margin:8px 0 0">Today\'s route file isn\'t loaded, so only counts are checked. Open Routing to load it.</p>'}</section>`}
@@ -116,7 +119,7 @@ function hmItem(s,lbl,alt){if(!s)return alt?`<li><span class="hm-li"><b>${lbl} �
 function rHome(){
   if(!S.lists)return '<h1>Home</h1><p class="sub">Loading…</p>';
   if(typeof CI!=='undefined'&&!CI.rows&&!CI.busy&&typeof ciLoad==='function')ciLoad().then(()=>{if(view.tab==='home')render()}).catch(()=>{});
-  if(typeof R!=='undefined'&&!R.res&&R.resState!=='loading'&&R.resState!=='err'&&!HM.resTry&&typeof loadRes==='function'){HM.resTry=1;loadRes().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}
+  if(typeof R!=='undefined'&&!R.res&&R.resState!=='loading'&&R.resState!=='err'&&!HM.resTry&&typeof loadRes==='function'){HM.resTry=1;loadRes().catch(()=>{}).then(()=>{HM.resDone=1;if(view.tab==='home')render()})}
   if(typeof PL!=='undefined'&&!PL.rows&&!PL.busy&&!HM.plTry&&typeof planLoad==='function'){HM.plTry=1;planLoad().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}
   const T=hmToday(),now=new Date(),L=hmTd(),A=isAdmin(),time=new Date(HM.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   const day=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
