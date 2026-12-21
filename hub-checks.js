@@ -66,7 +66,7 @@ function nlScan(){try{
   if(typeof EQ!=='undefined')(EQ.fleet||[]).forEach(z=>{const n=z.op||z.driver||'';if(n)byName(n,'Fleetio')});
   if(typeof DM!=='undefined'&&DM.rows){const wk=DM.rows.slice(-200);wk.forEach(r=>{const n=r.name||r.driver||'';if(n)byName(n,'THD report')})}}catch(e){}}
 /* managers and office staff aren't on People, so they aren't a mismatch */
-const NL_MGRS=['Person Name','Person Name','Person Name','Person Name','Person Name','Person Name'];
+const NL_MGRS=['Person Name','Person Name','Person Name','Person Name','Person Name'];
 function nlStaff(n){const l=[...NL_MGRS,...((S.lists&&S.lists.managers)||[]),...(typeof mgGroups==='function'?Object.values(mgGroups()).flat():[]),...((typeof ST!=='undefined'&&ST.staff)||[]).map(x=>x.name)];return l.some(m=>m&&nameMatch(String(m),n))}
 function nlList(){nlScan();const L=nlLinks();return [...NL.miss.entries()].filter(([k,o])=>o.src.size&&!L[k]&&!byName0(o.n)&&!nlStaff(o.n)).map(([k,o])=>({k,...o})).sort((a,b)=>b.c-a.c)}
 function nlCard(){const l=nlList(),L=nlLinks(),linked=Object.entries(L);
