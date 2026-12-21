@@ -54,6 +54,12 @@ async function hireScan(pickNew){if(hBusy)return;hBusy=true;const st=document.ge
   catch(e){say(e.name==='AbortError'?'Cancelled.':'Not done: '+e.message)}finally{hBusy=false}}
 function hireCard(){return `<div class="card spad"><h2 class="sh">Hiring emails</h2><p class="sub" style="margin:0 0 10px">Reads this month's and last month's EmailLog from your OneDrive and updates People → Incoming hires. Pick the EmailLog folder the first time on each computer; after that it's one click.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn red" data-act="hireScan">Check hiring emails</button>${window.showDirectoryPicker?'<button class="btn ghost" data-act="hireFolder">Change folder</button>':''}<span id="hireMsg" class="sub" style="margin:0"></span></div></div>`}
+/* 6 tabs instead of 9: related cards share a tab. Old saved tab keys map to their new home. */
+const SG_TABS=[['access','People & access','Who can open the hub and which pages they see.'],['mgr','Managers','Which managers own which group, exceptions, scorecard issues and the manager to-do.'],
+  ['mail','Email & vendors','Email groups, the email fetch and hiring emails, and repair vendors.'],['appr','Approvals & records','Changes waiting on you or Erik, and the attendance archive.'],
+  ['pay','Pay','Pay by position, driver overrides, other settings, and the fiscal calendar.'],['log','History','Every change made in the hub, and what each manager has been doing.']];
+const SG_OLD={eg:'mail',inbox:'mail',rep:'mail',act:'log'};
+function sgNow(){const k=SG_OLD[view.sg]||view.sg;return SG_TABS.some(x=>x[0]===k)?k:'access'}
 function rSettings(){
   if(!isAdmin())return '<h1>Settings</h1><p class="sub">Only Dave and Erik can open settings.</p>';
   const L=S.lists,pos=['Default',...L.position.filter(p=>p!=='Default')];
@@ -65,14 +71,15 @@ function rSettings(){
   const ovRow=o=>`<tr class="orow"><td>${sel(['',...active],o.name,'o-name')}</td><td><span class="cur">$</span><input class="in o-base" inputmode="decimal" value="${esc(o.base)}"></td><td><span class="cur">$</span><input class="in o-comp" inputmode="decimal" value="${esc(o.comp)}"></td><td><input class="in o-note" value="${esc(o.note||'')}" placeholder="Why"></td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
   const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??'';
   return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Pay changes apply to Weekly Pay and the export as soon as you save.</p>
-  <div class="sgtabs">${[['access','Access'],['eg','Email groups'],['mgr','Managers'],['appr','Approvals & records',(S.appr||[]).filter(x=>x.status==='Pending').length],['inbox','Inbox & hiring'],['rep','Repair vendors'],['pay','Pay, calendar & other'],['log','Change log'],['act','Manager activity']].map(([k,t,n])=>`<button type="button" class="${(view.sg||'access')===k?'on':''}" data-sg="${k}">${t}${n?` <span class="n">${n}</span>`:''}</button>`).join('')}</div>
-  <div class="sgwrap sg-${view.sg||'access'}">
+  <div class="sgtabs">${SG_TABS.map(([k,t,d])=>{const n=k==='appr'?(S.appr||[]).filter(x=>x.status==='Pending').length:0;return `<button type="button" class="${sgNow()===k?'on':''}" data-sg="${k}" title="${esc(d)}">${t}${n?` <span class="n">${n}</span>`:''}</button>`}).join('')}</div>
+  <p class="sub sgdesc">${esc((SG_TABS.find(x=>x[0]===sgNow())||[])[2]||'')}</p>
+  <div class="sgwrap sg-${sgNow()}">
   <div data-sgp="inbox">${inboxCard()}
   <div id="sHire">${hireCard()}</div></div>
   <div data-sgp="access"><div id="sAcc">${peopleCard()}</div></div><div data-sgp="eg">${isAdmin()?egCard():''}</div><div data-sgp="mgr">${isAdmin()?mgCard()+sciCard():''}</div>
   <div data-sgp="rep">${venCard()}</div>
   <div data-sgp="appr">${apprCard()}<div class="card spad" id="sArch"><h2 class="sh">Attendance archive</h2><p class="sub" style="margin:0 0 10px">The hub loads the last ${ARCH_DAYS} days first so it opens fast. Older days move to the Attendance Archive tab. They still count for pay, points and Driver Lookup, and can still be edited (closed days go through approval). Run this about once a week.</p><button class="btn ghost" data-act="archiveNow">Archive days older than ${fd(archCut())}</button></div>
-  </div><div data-sgp="log">${view.sg==='log'?logCard():''}</div><div data-sgp="act">${view.sg==='act'?actCard():''}</div><div data-sgp="pay">${fyCard()}<div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
+  </div><div data-sgp="log">${sgNow()==='log'?logCard():''}</div><div data-sgp="act">${sgNow()==='log'?actCard():''}</div><div data-sgp="pay"><div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
     <table class="t stab" id="rateTab"><thead><tr><th>Position</th><th>Weekly base</th><th>Weekly compliance</th><th>Per day</th><th></th></tr></thead><tbody>${rates.map(rateRow).join('')}</tbody></table>
     <button class="btn ghost sm" data-act="addRate">Add a position</button></div>
   <div class="card spad" id="sOv"><h2 class="sh">Driver pay override</h2><p class="sub" style="margin:0 0 10px">A different rate for one person. It replaces their position rate until you remove it.</p>
@@ -85,7 +92,8 @@ function rSettings(){
       <label>Points look back (days)<span><input class="in" id="setLook" inputmode="numeric" value="${esc(set('Points look back (days)')||365)}"></span></label>
       <label class="wide">Resource sheets folder<span><input class="in" id="setFolder" value="${esc((S.cfg&&S.cfg['resource folder'])||'')}" placeholder="Google Drive folder link"></span></label>
     </div></div>
-  <div class="bar" style="justify-content:flex-end"><button class="btn red" data-act="saveSettings">Save settings</button></div></div></div>
+  <div class="bar" style="justify-content:flex-end"><button class="btn red" data-act="saveSettings">Save settings</button></div>
+  <details class="fyd"${FYC.open?' open':''}><summary>Fiscal calendar (THD weeks): only needed if THD changes the year's start</summary>${fyCard()}</details></div></div>
   <template id="tplRate">${rateRow({pos:'',base:'',comp:''})}</template><template id="tplOv">${ovRow({name:'',base:'',comp:'',note:''})}</template>`;
 }
 async function saveSettings(){
@@ -306,3 +314,4 @@ async function shareRoutes(){if(PREVIEW||!R.routes.length)return;R.at=Date.now()
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(!b)return;e.stopPropagation();view.sg=b.dataset.sg;try{localStorage.setItem('hubSg',view.sg)}catch(x){}render();window.scrollTo(0,0)},true);
 try{view.sg=localStorage.getItem('hubSg')||''}catch(e){}
+document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.fyd'))FYC.open=e.target.open},true);

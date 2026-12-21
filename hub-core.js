@@ -68,11 +68,18 @@ async function gfetch(url,opt={}){const write=!!opt.method&&opt.method!=='GET',t
   try{const go=()=>fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+token}});let r=await go();if(r.status===401&&tokenClient){await freshToken();r=await go()}return r}
   finally{if(track){BUSY.n--;if(write)BUSY.w--;busyShow()}}}
 let lastVc=0;
+/* version tag, top right: everyone can read out which version they're on. Red when a newer one is out. */
+function verDraw(old){const el=document.getElementById('verTag');if(!el)return;const m=VERSION.match(/(\d{4})-(\d{2})-(\d{2})-(\d+)$/);
+  el.textContent=old?'Old version · click to update':'Version '+(m?m[4]:VERSION);el.title=old?'A newer version is out. Click to load it.':'Hub version '+VERSION.replace(/^v/,'');
+  el.classList.toggle('old',!!old);el.onclick=old?()=>location.replace(location.pathname+'?v='+Date.now()):null}
+document.addEventListener('DOMContentLoaded',()=>verDraw(false));setTimeout(()=>verDraw(!!document.getElementById('upd')),0);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 function checkVersion(){
-  if(PREVIEW||location.protocol==='file:'||Date.now()-lastVc<10*60*1000)return;lastVc=Date.now();
+  if(PREVIEW||location.protocol==='file:'||Date.now()-lastVc<3*60*1000)return;lastVc=Date.now();
   fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
     if(!t.includes("'"+VERSION+"'")&&!document.getElementById('upd')){
-      document.body.insertAdjacentHTML('afterbegin','<div id="upd" class="upd">A newer version of the hub is ready. <button class="btn" onclick="location.replace(location.pathname+\'?v=\'+Date.now())">Reload now</button></div>')}}).catch(()=>{});
+      document.body.insertAdjacentHTML('afterbegin','<div id="upd" class="upd">A newer version of the hub is ready. <button class="btn" onclick="location.replace(location.pathname+\'?v=\'+Date.now())">Reload now</button></div>')}
+    verDraw(!t.includes("'"+VERSION+"'"))}).catch(()=>{});
 }
 setInterval(()=>{if(!document.hidden)checkVersion()},10*60*1000);
 setInterval(()=>{if(token&&!document.hidden)try{peScan();dmIngest()}catch(e){}},31*60*1000);
