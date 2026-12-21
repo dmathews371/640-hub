@@ -366,7 +366,7 @@ function scPullNow(){scDaily_()}
 const HIRE_Q='subject:"640 HIRING" newer_than:5d';
 function hireSetup(){ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerFunction()==='hireTick')ScriptApp.deleteTrigger(t)});
   ScriptApp.newTrigger('hireTick').timeBased().everyMinutes(5).create();hireTick()}
-function hireTick(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return;const P=PropertiesService.getScriptProperties();let n=0,add=0,err='';
+function hireTick(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return;const P=PropertiesService.getScriptProperties();let n=0,add=0,err='',skip=[];try{skip=JSON.parse(P.getProperty('hireSkip')||'[]')}catch(e){}
   try{const since=+P.getProperty('hireAt')||0;let cur={};try{cur=JSON.parse(P.getProperty('hireCur')||'{}')}catch(e){}
     const msgs=[];GmailApp.search(HIRE_Q,0,100).forEach(t=>t.getMessages().forEach(m=>{const at=m.getDate().getTime();if(at>since&&/^\s*640 HIRING\s*\|\|/i.test(m.getSubject()||''))msgs.push(m)}));
     msgs.sort((a,b)=>a.getDate()-b.getDate());
@@ -375,7 +375,7 @@ function hireTick(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000
       const touch={};let next=last+1,top=since;
       msgs.forEach(m=>{top=Math.max(top,m.getDate().getTime());
         const r={t:m.getDate().toISOString(),s:hn(String(m.getSubject()).replace(/^\s*640 HIRING\s*\|\|\s*/i,'')),p:hn(hireText_(m)).slice(0,6000)};
-        const h=hMsg(r,cur);if(!h)return;n++;
+        const h=hMsg(r,cur);if(!h){skip.push({t:r.t,s:String(r.s).slice(0,120)});return}n++;
         let x=inc.find(y=>y.key===h.key||String(y.name).toLowerCase()===h.key);
         if(!x){const z=hNew(h);x={row:next++,key:z.key,name:z.name,status:z.status,start:z.start,last:z.last,dec:'',when:'',ds:z.ds,r:[z.key,z.name,z.epos,z.group,z.pos,z.via,z.loc,z.status,z.start,z.last,'','','',z.ds,'','']};inc.push(x);add++}
         else{const was=x.status;hFold(x,h);if(hSetKeep(x.dec,x.when,h.t))x.status=was}
@@ -387,7 +387,9 @@ function hireTick(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000
         sh.getRange(x.row,1,1,14).setValues([r.slice(0,14)])});
       P.setProperty('hireAt',String(top));P.setProperty('hireCur',JSON.stringify(cur).slice(0,8000))}
   }catch(e){err=String(e&&e.message||e)}
-  try{cfgSet_('Hiring read',JSON.stringify({at:Date.now(),n:n,add:add,err:err}))}catch(e){}
+  /* hiring emails the reader couldn't understand: kept so the hub can list them for Dave and Erik */
+  skip=skip.filter(x=>Date.now()-Date.parse(x.t)<14*864e5).slice(-15);try{P.setProperty('hireSkip',JSON.stringify(skip))}catch(e){}
+  try{cfgSet_('Hiring read',JSON.stringify({at:Date.now(),n:n,add:add,err:err,skip:skip}))}catch(e){}
   lock.releaseLock()}
 /* the flow attaches the original as hiring.eml (GmailApp's getAttachments() skips attached emails, so read the raw mail
    with the inbox code's parts_/latin_). Plain text part first, else the HTML with the tags taken out. */
@@ -398,4 +400,18 @@ function hireText_(m){let txt='',html='';
   try{go(m.getRawContent(),0)}catch(e){}
   if(!txt&&html)txt=html.replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<br\s*\/?>|<\/p>|<\/div>|<\/tr>/gi,'\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"');
   return txt||m.getPlainBody()}
+
+/* ===== Edits made straight in the Google Sheet (Dave, 12/21/2026) =====
+   The hub logs its own changes. This logs changes someone types directly into the 640 – Operations sheet, so they show
+   in History and on Dave and Erik's to-do. Run hubEditSetup() once to turn it on. */
+const EDIT_SKIP_=/^(Change Log|Settings|Routes|Approvals)$/;
+function hubEditSetup(){if(!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='hubEdit'))ScriptApp.newTrigger('hubEdit').forSpreadsheet(HUB_ID).onEdit().create();return 'on'}
+function hubEdit(e){try{if(!e||!e.range)return;const sh=e.range.getSheet(),name=sh.getName();if(EDIT_SKIP_.test(name))return;
+  const r=e.range.getRow(),c=e.range.getColumn(),nr=e.range.getNumRows(),nc=e.range.getNumColumns(),hr=name==='Attendance'?2:1;if(r<=hr)return;
+  const head=sh.getRange(hr,1,1,sh.getLastColumn()).getDisplayValues()[0],who=(e.user&&e.user.getEmail&&e.user.getEmail())||'';
+  const rec=row=>{const v=sh.getRange(row,1,1,2).getDisplayValues()[0];return name==='Attendance'||name==='Attendance Archive'||name==="Driver Issues"?v[1]+' '+v[0]:(v[1]||v[0]||('row '+row))};
+  const when=Utilities.formatDate(new Date(),'America/Chicago','M/d/yyyy, h:mm:ss a'),out=[];
+  if(nr===1&&nc===1)out.push([when,who||'(in the sheet)',name,rec(r),(head[c-1]||('column '+c))+' (edited in the sheet)',e.oldValue==null?'':String(e.oldValue),e.value==null?String(e.range.getDisplayValue()):String(e.value)]);
+  else out.push([when,who||'(in the sheet)',name,nr===1?rec(r):`rows ${r}-${r+nr-1}`,`${nr*nc} cells pasted or cleared (edited in the sheet)`,'',String(e.range.getDisplayValues().map(x=>x.join(' | ')).join(' / ')).slice(0,300)]);
+  const log=SpreadsheetApp.openById(HUB_ID).getSheetByName('Change Log');log.getRange(log.getLastRow()+1,1,out.length,7).setValues(out)}catch(err){console.warn(err)}}
 

@@ -82,7 +82,7 @@ function stepForm(name,kind,mode){const ctx=kind==='drv'?DRV_CTX:ST_CTX,s=stepSt
 const spv=f=>{const e=document.querySelector(`.drawer [data-sp="${f}"]`);return e?String(e.value).trim():''};
 /* write one step row */
 async function addStep(kind,name,date,step,what,mgr,note){
-  if(kind==='drv'){const r=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[date,name]]);
+  if(kind==='drv'){const same=S.issues.find(x=>x.name===name&&x.date===date&&isStep(x)&&x.action===step);if(same)return same.row; /* already logged that step that day */const r=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[date,name]]);
     if(!PREVIEW)await write([{range:`'Driver Issues'!D${r}:I${r}`,values:[['Attendance',what,step,mgr,'Closed',date]]},{range:`'Driver Issues'!K${r}:L${r}`,values:[[note||'','attendance']]}]);
     S.issues.push({row:r,date,name,type:'Attendance',what,action:step,mgr,open:'Closed',closed:date,note:note||'',reason:'attendance',signed:''});return r}
   else{const r=PREVIEW?Math.max(1,...ST.iss.map(x=>x.row))+1:await sAppend('Issues!A:I',[[date,name,'Attendance',what,step,mgr||me,'Closed',date,note||'']]);

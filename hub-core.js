@@ -139,9 +139,14 @@ async function guardRows(data){
 }
 const safeV=v=>typeof v==='string'&&/^[=+\-@]/.test(v)&&!/^[-+]?\d+(\.\d+)?$/.test(v)?"'"+v:v;
 /* add rows at the end: Google picks the row, so two people saving at once never land on the same row */
+/* the same rows sent to the same tab twice within a few seconds (a double click, a retry) are added once */
+const APP_RECENT={};
 async function appendRows(range,rows,opt={}){rows=rows.map(r=>r.map(safeV));if(PREVIEW)return 0;
+  const ak=range+'|'+JSON.stringify(rows);if(APP_RECENT[ak]&&Date.now()-APP_RECENT[ak].t<10000)return APP_RECENT[ak].r0;
+  /* one attendance row per person per day */
+  if(/^'?Attendance'?!/.test(range)&&S.att){const dup=rows.find(r=>r[0]&&r[1]&&S.att.some(a=>normK(a.date)===normK(r[0])&&normK(a.name)===normK(r[1])));if(dup)throw new Error(`${dup[1]} already has an attendance row for ${dup[0]}.`)}
   const j=await api('/values/'+encodeURIComponent(range)+':append?valueInputOption=USER_ENTERED&insertDataOption=OVERWRITE',{method:'POST',body:JSON.stringify({values:rows})});
-  const m=String(j.updates&&j.updates.updatedRange||'').match(/!([A-Z]+)(\d+)/);if(!m)throw new Error('Google did not say where the new row went');const r0=+m[2];
+  const m=String(j.updates&&j.updates.updatedRange||'').match(/!([A-Z]+)(\d+)/);if(!m)throw new Error('Google did not say where the new row went');const r0=+m[2];APP_RECENT[ak]={t:Date.now(),r0};
   if(opt.log!==false&&!LOGSKIP.test(range)){try{const sp=range.match(/^(.*)!/)[1],sheet=sp.replace(/^'|'$/g,''),hr=HEADROW[sheet]||1,[hd]=await batchGet([`${sp}!${hr}:${hr}`]);
     await logChanges(rows.map((v,i)=>({range:`${sp}!${m[1]}${r0+i}`,values:[v]})),{vals:[],heads:{[sheet]:(hd||[])[0]||[]}})}catch(e){}}
   return r0}
@@ -149,6 +154,7 @@ async function write(data,opt={}){
   if(PREVIEW)return;
   data=data.map(d=>({...d,values:d.values.map(r=>r.map(safeV))}));
   try{data=await guardRows(data)}catch(e){setTimeout(()=>loadAll(),300);throw e}
+  if(typeof gdConflict==='function'&&!opt.force)await gdConflict(data);
   if(S._stale){S._stale=false;setTimeout(()=>{toast('The sheet was re-sorted. Refreshing so every row lines up.');loadAll()},1500)}
   const rs=opt.log===false?[]:data.filter(d=>!LOGSKIP.test(d.range));
   let before=null;
@@ -159,6 +165,7 @@ async function write(data,opt={}){
   /* a tab that has run out of rows gets 500 more, then the save goes again */
   try{await send()}catch(e){const m=String(e.message).match(/Range \('?(.+?)'?!\w+\d*\) exceeds grid limits/);if(!m)throw e;await growSheet(m[1]);await send()}
   if(before)logChanges(rs,before).catch(()=>{});
+  if(typeof gdAfter==='function')await gdAfter(data).catch(()=>{});
 }
 async function growSheet(title,n){const j=await api('?fields=sheets.properties(sheetId,title)');const sh=(j.sheets||[]).find(x=>x.properties.title===title);if(!sh)throw new Error('No tab named '+title);
   await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:[{appendDimension:{sheetId:sh.properties.sheetId,dimension:'ROWS',length:n||500}}]})})}
@@ -227,6 +234,7 @@ async function archiveNow(){if(!isAdmin()||PREVIEW)return;const cut=archCut();
   const ss=await api('?fields=sheets(properties(sheetId,title))'),sid=ss.sheets.find(x=>x.properties.title==='Attendance').properties.sheetId;
   const rs=old.map(x=>x.r).sort((a,b)=>b-a),grp=[];rs.forEach(r=>{const g=grp[grp.length-1];if(g&&g.s===r+1)g.s=r;else grp.push({s:r,e:r})});
   await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:grp.map(g=>({deleteDimension:{range:{sheetId:sid,dimension:'ROWS',startIndex:g.s-1,endIndex:g.e}}}))})});
+  if(typeof dvBump==='function')dvBump(`Archived ${old.length} attendance rows`);
   try{await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:[[new Date().toLocaleString('en-US'),me,'Attendance','Archive','Moved rows older than '+fd(cut),String(old.length)+' rows','Attendance Archive']]})})}catch(e){}
   toast(old.length+' rows archived');loadAll()}
 /* ===== Change history ===== */
@@ -263,14 +271,14 @@ async function loadAll(){
   try{
     const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AG','Attendance!A3:J',"'Driver Issues'!A2:M",'Lists!A1:V30','Settings!A2:B','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:P500','Approvals!A2:K3000']);
     S.appr=(ap||[]).map((r,ix)=>({row:ix+2,id:r[0]||'',type:r[1]||'',key:r[2]||'',from:jp(r[3]),to:jp(r[4]),by:r[5]||'',at:String(r[6]||''),status:r[7]||'',dby:r[8]||'',dat:String(r[9]||''),note:r[10]||''})).filter(x=>x.id);S.archLoaded=false;S.archBusy=false;
-    S.inc=(inc||[]).map((r,ix)=>({row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||''),ds:String(r[13]||''),conf:String(r[14]||''),hs:String(r[15]||'')})).filter(x=>x.name);
+    S.inc=(inc||[]).map((r,ix)=>({_raw:r,row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||''),ds:String(r[13]||''),conf:String(r[14]||''),hs:String(r[15]||'')})).filter(x=>x.name);
     takeSharedRoutes(rt);
     S.cfg={};(x||[]).forEach(r=>{if(r[0])S.cfg[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()});
     S.rates={};(pr||[]).forEach(r=>{if(r[0])S.rates[String(r[0]).trim().toLowerCase()]={label:String(r[0]).trim(),base:num(r[1]),comp:num(r[2])}});
     S.overrides={};(ov||[]).forEach(r=>{if(r[0])S.overrides[String(r[0]).trim().toLowerCase()]={name:String(r[0]).trim(),base:num(r[1]),comp:num(r[2]),note:r[3]||''}});
-    S.people=p.map((r,ix)=>[r,ix+2]).filter(x=>x[0][1]).map(([r,row])=>rowToPerson(r,row)); /* keep the real sheet row: blank rows in the middle must not shift anyone */
+    S.people=p.map((r,ix)=>[r,ix+2]).filter(x=>x[0][1]).map(([r,row])=>Object.assign(rowToPerson(r,row),{_raw:r})); /* keep the real sheet row: blank rows in the middle must not shift anyone */
     S._loadedAt=Date.now();S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},1500);
-    S.issues=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||''),note:String(r[10]||''),reason:String(r[11]||''),signed:String(r[12]||'')})).filter(x=>x.name);
+    S.issues=i.map((r,ix)=>({_raw:r,row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||''),note:String(r[10]||''),reason:String(r[11]||''),signed:String(r[12]||'')})).filter(x=>x.name);
     S.lists=parseLists(l);S.lists.raw=l;
     if(view.tab==='settings'&&!isAdmin())view.tab='att';
     banner('');

@@ -1,0 +1,147 @@
+/* ===== Checks (Dave, 12/21/2026): the "common sense" checks the hub runs on itself.
+   Settings → Checks has four cards, and anything wrong shows on Dave and Erik's to-do:
+   1. Automatic feeds: each email / script the hub reads, when it last came in, and which ones are late.
+   2. Names that don't match: names on route files, resource sheets, Fleetio and reports that aren't anyone on People.
+      "This is ___" links the name to the right person for good (Settings "Name links").
+   3. Data check: duplicates, attendance before hire / after termination, unknown codes, CDL / DOT dates,
+      write-up points that don't match, Incoming vs People, people on both resource sheets.
+   4. Edits made straight in the Google Sheet (logged by the Apps Script, shown here and in History). ===== */
+
+/* ---------- 1. automatic feeds ---------- */
+const FD_DEF=[
+  {k:'routes',n:'Route files (640 ROUTES)',re:/640 ROUTES/i,maxH:30,when:'every evening'},
+  {k:'dfs',n:'DFS Combined',re:/DFS Combined/i,due:10,when:'by 10 AM'},
+  {k:'call',n:'ESTES CALL (THD)',re:/ESTES CALL/i,due:10,days:[1,2,3,4,5],when:'by 10 AM, weekdays'},
+  {k:'dlm',n:'Driver Level Metrics',re:/Driver Level Metrics/i,due:11,when:'by 11 AM'},
+  {k:'dvir',n:'DVIR report',re:/DVIR/i,due:10,when:'by 10 AM'},
+  {k:'ci',n:'Driver Check In',re:/Driver Check In/i,due:7,days:[1,2,3,4,5,6],when:'by 7 AM, Mon to Sat'},
+  {k:'veh',n:'Vehicle Report',re:/Vehicle Report/i,maxH:30,when:'every day'},
+  {k:'eod',n:'End Of Day (Dallas FDC)',re:/End Of Day/i,info:1,when:'when THD sends it'}];
+const FD={list:null,at:0,busy:false,odd:[]};
+const fdAgo=ts=>{if(!ts)return 'never';const m=Math.round((Date.now()-ts)/60000);return m<60?m+' min ago':m<48*60?Math.round(m/60)+' hr ago':Math.round(m/1440)+' days ago'};
+const fdWhen=ts=>ts?new Date(ts).toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'never';
+function fdJson(k){try{return JSON.parse((S.cfg&&S.cfg[k])||'null')}catch(e){return null}}
+async function fdRefresh(){if(FD.busy||!isAdmin())return;if(PREVIEW){FD.list=FD.list||[];return}FD.busy=true;
+  try{const out=[],now=new Date(),day=now.getDay(),mid=new Date(now);mid.setHours(0,0,0,0);
+    /* the scripts */
+    const ib=fdJson('inbox status');out.push({k:'ibs',n:'Email fetch script (every 5 min)',last:ib&&ib.at,when:'every 5 min',
+      late:!ib||Date.now()-ib.at>20*60000||!!ib.err,why:!ib?'Never ran':ib.err?'Error: '+ib.err:Date.now()-ib.at>20*60000?'Has not run in '+fdAgo(ib.at).replace(' ago',''):''});
+    const hr=fdJson('hiring read');out.push({k:'hir',n:'Hiring email reader (every 5 min)',last:hr&&hr.at,when:'every 5 min',
+      late:!hr||Date.now()-hr.at>20*60000||!!hr.err,why:!hr?'Never ran':hr.err?'Error: '+hr.err:Date.now()-hr.at>20*60000?'Has not run in '+fdAgo(hr.at).replace(' ago',''):''});
+    /* the emails */
+    let meta=[];if(typeof inboxOn==='function'&&inboxOn()){try{meta=await ibMeta()}catch(e){out.push({k:'ib',n:'Hub inbox sheet',late:true,why:e.message})}}
+    FD_DEF.forEach(f=>{const hit=meta.filter(m=>f.re.test(m.subj)).sort((a,b)=>b.ts-a.ts),last=hit[0]?hit[0].ts:0;let late=false,why='';
+      if(f.due&&(!f.days||f.days.includes(day))&&now.getHours()>=f.due&&last<mid.getTime()){late=true;why=`Not in yet today (due ${f.when})`}
+      if(f.maxH&&Date.now()-last>f.maxH*3600000){late=true;why=last?'Last one came '+fdAgo(last):'None in the last 2 weeks'}
+      out.push({k:f.k,n:f.n,last,when:f.when,late:f.info?false:late,why,subj:hit[0]&&hit[0].subj})});
+    /* emails that look like ours but nothing reads */
+    const cut=Date.now()-3*864e5;FD.odd=meta.filter(m=>m.ts>cut&&/dallas|640|fdc|estes/i.test(m.subj)&&!FD_DEF.some(f=>f.re.test(m.subj))&&!/plan|hiring/i.test(m.subj)).slice(0,10);
+    /* Fleetio and the resource sheet (only once those pages have loaded this session) */
+    if(typeof EQ!=='undefined'&&(EQ.fleet||EQ.err))out.push({k:'eq',n:'Fleetio vehicle list',last:EQ.at,when:'daily',late:!!EQ.err||(EQ.at&&Date.now()-EQ.at>3*864e5),why:EQ.err||(EQ.at&&Date.now()-EQ.at>3*864e5?'Last one came '+fdAgo(EQ.at):'')});
+    if(typeof R!=='undefined'&&R.resState==='err')out.push({k:'res',n:'Resource sheet',late:true,why:R.resMsg||'Could not read it'});
+    FD.list=out;FD.at=Date.now()}
+  catch(e){console.warn('feeds',e)}finally{FD.busy=false}}
+function fdSkip(){const h=fdJson('hiring read');return (h&&h.skip)||[]}
+function fdCard(){const l=FD.list,sk=fdSkip();
+  return `<div class="card spad" id="sFeeds"><h2 class="sh">Automatic feeds</h2><p class="sub" style="margin:0 0 10px">Every email and script the hub reads on its own, and when each last came in. Late ones also go on your to-do.</p>
+  ${!l?'<p class="sub">Checking…</p>':`<table class="tbl"><thead><tr><th>Feed</th><th>Expected</th><th>Last one</th><th></th></tr></thead><tbody>${l.map(f=>`<tr><td><b>${esc(f.n)}</b>${f.subj?`<div class="sub" style="margin:0">${esc(String(f.subj).slice(0,70))}</div>`:''}</td><td>${esc(f.when||'')}</td><td>${f.last?esc(fdWhen(f.last))+' <span class="sub">('+fdAgo(f.last)+')</span>':'<span class="sub">—</span>'}</td><td>${f.late?`<b style="color:var(--red)">${esc(f.why||'Late')}</b>`:'<span class="ok">OK</span>'}</td></tr>`).join('')}</tbody></table>`}
+  ${sk.length?`<h3 style="margin:14px 0 6px">Hiring emails the reader couldn't understand (${sk.length})</h3><p class="sub" style="margin:0 0 6px">These came in but didn't update Incoming. Check them by hand, then tell Claude the format so the reader learns it.</p><ul style="margin:0;padding-left:18px">${sk.slice().reverse().map(x=>`<li>${esc(fdWhen(Date.parse(x.t)))} · ${esc(x.s)}</li>`).join('')}</ul>`:''}
+  ${FD.odd.length?`<h3 style="margin:14px 0 6px">Emails nothing reads (last 3 days)</h3><p class="sub" style="margin:0 0 6px">They reached the hub inbox but no page uses them. Fine if they're not needed.</p><ul style="margin:0;padding-left:18px">${FD.odd.map(m=>`<li>${esc(fdWhen(m.ts))} · ${esc(m.subj)}</li>`).join('')}</ul>`:''}
+  <button class="btn ghost" data-fd="1" style="margin-top:10px">Check again</button></div>`}
+
+/* ---------- 2. names that don't match ---------- */
+const NL={miss:new Map()};
+function nlKey(n){return String(n||'').toLowerCase().replace(/[^a-z' -]/g,' ').replace(/\s+/g,' ').trim()}
+function nlLinks(){try{return JSON.parse((S.cfg&&S.cfg['name links'])||'{}')}catch(e){return {}}}
+const NL_NOT=/^(flat|relay|shuttle|open|unassigned|pool|tbd|none|n a|vacant|extra|spare|helper|driver|yard|shop|penske|loves)\b/;
+const byName0=byName;
+byName=function(n,src){const k=nlKey(n),L=nlLinks()[k];if(L==='-')return null;
+  if(L){const p=S.people.find(x=>x.name===L);if(p)return p}
+  const p=byName0(n);if(!p&&k.split(' ').length>=2&&k.length<=40&&!NL_NOT.test(k)){const o=NL.miss.get(k)||{n:String(n).replace(/\s+/g,' ').trim(),c:0,src:new Set()};o.c++;if(src)o.src.add(src);NL.miss.set(k,o)}
+  return p};
+/* run the names from every loaded source through byName, so the list fills even if those pages weren't opened */
+function nlScan(){try{
+  if(typeof R!=='undefined'){(R.routes||[]).forEach(r=>{if(r.name&&!(typeof byKey==='function'&&byKey(r.key)))byName(r.name,'route file')});
+    const d=R.res&&R.res.map&&R.res.map[R.date||todayStr()];(d||[]).forEach(x=>x.name&&byName(x.name,'resource sheet'))}
+  if(typeof EQ!=='undefined')(EQ.fleet||[]).forEach(z=>{const n=z.op||z.driver||'';if(n)byName(n,'Fleetio')});
+  if(typeof DM!=='undefined'&&DM.rows){const wk=DM.rows.slice(-200);wk.forEach(r=>{const n=r.name||r.driver||'';if(n)byName(n,'THD report')})}}catch(e){}}
+function nlList(){nlScan();const L=nlLinks();return [...NL.miss.entries()].filter(([k])=>!L[k]&&!byName0(NL.miss.get(k).n)).map(([k,o])=>({k,...o})).sort((a,b)=>b.c-a.c)}
+function nlCard(){const l=nlList(),L=nlLinks(),linked=Object.entries(L);
+  const opts=S.people.filter(p=>p.status!=='Removed').map(p=>p.name).sort();
+  return `<div class="card spad" id="sNames"><h2 class="sh">Names that don't match</h2><p class="sub" style="margin:0 0 10px">Names on route files, resource sheets, Fleetio and THD reports that the hub couldn't tie to anyone on People. Those rows don't count toward that person (routes, check-ins, scorecards). Pick who it is once and it sticks. "Not ours" hides it.</p>
+  ${l.length?`<table class="tbl"><thead><tr><th>Name as written</th><th>Seen on</th><th>This is</th><th></th></tr></thead><tbody>${l.slice(0,40).map(x=>`<tr data-nlk="${esc(x.k)}"><td><b>${esc(x.n)}</b></td><td>${esc([...x.src].join(', ')||'—')}</td><td><select class="in nlSel"><option value="">Pick a person…</option>${opts.map(o=>`<option>${esc(o)}</option>`).join('')}</select></td><td style="white-space:nowrap"><button class="btn red" data-nl="link">Save</button> <button class="btn ghost" data-nl="not">Not ours</button></td></tr>`).join('')}</tbody></table>`:'<p class="ok" style="margin:0">Every name the hub has seen this session matches someone on People.</p>'}
+  ${linked.length?`<details style="margin-top:10px"><summary class="sub">Saved links (${linked.length})</summary><ul style="margin:6px 0 0;padding-left:18px">${linked.map(([k,v])=>`<li>${esc(k)} → ${v==='-'?'not ours':esc(v)} <button class="btn ghost" data-nl="undo" data-nlk="${esc(k)}" style="padding:2px 8px">Remove</button></li>`).join('')}</ul></details>`:''}</div>`}
+async function nlSave(k,v){const L=nlLinks();if(v==null)delete L[k];else L[k]=v;const s=JSON.stringify(L);await setCfg('Name links',s);S.cfg['name links']=s;
+  logAdd([['Settings','Name links',k,'',v==null?'(removed)':v==='-'?'Not ours':v]]);NL.miss.delete(k);toast(v==null?'Link removed.':v==='-'?'Hidden.':`Saved: "${k}" is ${v}.`);render()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-nl]');if(!b)return;const tr=b.closest('[data-nlk]'),k=(tr||b).dataset.nlk;if(!k)return;
+  if(b.dataset.nl==='undo'){nlSave(k,null).catch(x=>toast(x.message));return}
+  if(b.dataset.nl==='not'){nlSave(k,'-').catch(x=>toast(x.message));return}
+  const v=tr.querySelector('.nlSel').value;if(!v){toast('Pick who this is first.');return}nlSave(k,v).catch(x=>toast(x.message))});
+
+/* ---------- 3. data check ---------- */
+const DC_DAYS=30;
+function dcList(){if(!S.people||!S.att||!S.lists)return [];const out=[],L=S.lists,today=pd(todayStr()),soon=new Date(today);soon.setDate(soon.getDate()+DC_DAYS);
+  const add=(t,b,m,go)=>out.push({t,b,m,go:go||['who',b]});
+  /* People */
+  const gN={},gI={};S.people.filter(p=>p.status!=='Removed').forEach(p=>{(gN[normK(p.name)]=gN[normK(p.name)]||[]).push(p);if(String(p.empId).trim())(gI[String(p.empId).trim()]=gI[String(p.empId).trim()]||[]).push(p)});
+  Object.values(gN).filter(x=>x.length>1).forEach(x=>add('People listed twice',x[0].name,`${x.length} rows (rows ${x.map(p=>p.row).join(', ')})`,['tab','people']));
+  Object.entries(gI).filter(([,x])=>x.length>1).forEach(([id,x])=>add('Same employee ID on two people',x.map(p=>p.name).join(' / '),'ID '+id,['tab','people']));
+  S.people.filter(p=>p.status==='Active'&&/(^|\s)[a-z]/.test(p.name)).forEach(p=>add('Name not capitalized',p.name,'Fix the spelling on People'));
+  /* CDL / DOT on active drivers */
+  S.people.filter(p=>p.status==='Active'&&/driver/i.test(p.position||'')&&!/helper/i.test(p.position||'')).forEach(p=>{
+    [['cdl','CDL'],['dot','DOT medical card']].forEach(([f,lab])=>{const v=String(p[f]||'').trim(),d=pd(v);
+      if(!v)add(lab+' date missing',p.name,'Active '+(p.position||'driver')+' with no '+lab+' date');
+      else if(d&&d<today)add(lab+' expired',p.name,lab+' expired '+fd(d)+'. Can\'t drive until renewed.');
+      else if(d&&d<=soon)add(lab+' expiring soon',p.name,lab+' expires '+fd(d))})});
+  /* attendance */
+  const seen={};S.att.forEach(a=>{if(!a.name||!a.date)return;const k=normK(a.name)+'|'+isoOf(a.date);(seen[k]=seen[k]||[]).push(a)});
+  Object.values(seen).filter(x=>x.length>1).forEach(x=>add('Attendance entered twice',x[0].name,`${x[0].date}: ${x.map(a=>(a.code||'blank')+(a.arch?' (archive)':'')).join(' / ')}`,['att',x[0].date]));
+  S.att.forEach(a=>{if(!a.code)return;if(!L.codes[a.code]&&!(typeof CODES!=='undefined'&&CODES.includes(a.code))){add('Attendance code the hub doesn\'t know',a.name,`${a.date}: "${a.code}"`,['att',a.date]);return}
+    if(!(L.codes[a.code]||{}).worked)return;const p=person(a.name);if(!p)return;const d=pd(a.date),h=pd(p.hire||p.start),t=pd(p.term);
+    if(h&&d&&d<h)add('Worked before their hire date',a.name,`${a.code} on ${a.date}, hired ${p.hire||p.start}`,['att',a.date]);
+    if(t&&d&&d>t)add('Worked after their termination date',a.name,`${a.code} on ${a.date}, terminated ${p.term}`,['att',a.date])});
+  /* write-ups: points in the text vs points now */
+  if(S.archLoaded&&typeof dsAsOf==='function')(S.issues||[]).filter(i=>isStep(i)).forEach(i=>{const m=/^Attendance: ([\d.]+) points/.exec(i.what||'');if(!m)return;const s=dsAsOf(i.name,i.date);
+    if(Math.abs(+m[1]-s.pts)>=0.01)add('Write-up points don\'t match attendance',i.name,`${i.action} ${i.date} says ${m[1]}, attendance shows ${s.pts.toFixed(1)}`,['dcfix',i.name])});
+  /* Driver Issues entered twice */
+  const di={};(S.issues||[]).forEach(i=>{const k=[normK(i.name),isoOf(i.date),i.type,i.action||'',normK(i.what)].join('|');(di[k]=di[k]||[]).push(i)});
+  Object.values(di).filter(x=>x.length>1).forEach(x=>add('Driver Issue entered twice',x[0].name,`${x[0].date} ${x[0].type}${x[0].action?' '+x[0].action:''} (rows ${x.map(i=>i.row).join(', ')})`,['tab','issues']));
+  /* Incoming vs People */
+  (S.inc||[]).forEach(x=>{const p=typeof incOnPeople==='function'?incOnPeople(x):null,st=String(x.status||'');
+    if(st==='Started'&&!p)add('Started but not on People',x.name,'Incoming says started'+(x.start?' '+x.start:'')+'. Add them to People.',['tab','people']);
+    if(p&&p.status==='Terminated'&&/Offered|Cleared|Start date|Pending/i.test(st)&&!/Not coming|Removed/.test(x.dec||''))add('Terminated on People, still in process on Incoming',x.name,'Incoming: '+st,['tab','people'])});
+  /* on both resource sheets today */
+  if(typeof R!=='undefined'&&R.res&&R.res.map&&typeof resBoth==='function'){const d=todayStr();if(R.res.map[d])S.people.filter(p=>p.status==='Active').forEach(p=>{const b=resBoth(p.name,d);if(b)add('On both resource sheets today',p.name,b.replace('On both resource sheets: ',''),['tab','routes'])})}
+  return out}
+function dcGroups(l){const g={};l.forEach(x=>(g[x.t]=g[x.t]||[]).push(x));return g}
+function dcCard(){const l=dcList(),g=dcGroups(l);
+  return `<div class="card spad" id="sData"><h2 class="sh">Data check</h2><p class="sub" style="margin:0 0 10px">The sheet checked against itself: duplicates, dates that don't line up, CDL / DOT, write-up points, Incoming vs People. Runs every time the hub loads; anything here is also on your to-do.${S.archLoaded?'':' Older attendance is still loading, so archive checks come next.'}</p>
+  ${l.length?Object.entries(g).map(([t,x])=>`<h3 style="margin:12px 0 4px">${esc(t)} (${x.length})</h3><ul style="margin:0;padding-left:18px">${x.slice(0,25).map(i=>`<li><a href="#" data-dcgo='${esc(JSON.stringify(i.go))}'><b>${esc(i.b)}</b></a> · ${esc(i.m)}</li>`).join('')}${x.length>25?`<li class="sub">…and ${x.length-25} more</li>`:''}</ul>`).join(''):'<p class="ok" style="margin:0">Nothing found.</p>'}</div>`}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-dcgo]');if(!a)return;e.preventDefault();try{tdGo(JSON.parse(a.dataset.dcgo))}catch(x){}});
+
+/* ---------- 4. edits made straight in the sheet ---------- */
+const SE_RE=/\(edited in the sheet\)/;
+function seList(days){if(!S.log)return null;const cut=new Date();cut.setHours(0,0,0,0);cut.setDate(cut.getDate()-(days||0));
+  return S.log.filter(x=>SE_RE.test(x.field||'')&&(logWhen(x)||0)>=cut)}
+function seCard(){const l=seList(7);
+  return `<div class="card spad" id="sEdits"><h2 class="sh">Edits made in the Google Sheet</h2><p class="sub" style="margin:0 0 10px">Changes typed straight into the 640 – Operations sheet instead of the hub (last 7 days). They skip the hub's checks, so look them over. They're also in History.</p>
+  ${!l?'<p class="sub">Loading…</p>':l.length?`<table class="tbl"><thead><tr><th>When</th><th>Who</th><th>Tab</th><th>Row</th><th>What</th><th>Was</th><th>Now</th></tr></thead><tbody>${l.slice().reverse().slice(0,60).map(x=>`<tr><td>${esc(x.when)}</td><td>${esc(logWho(x.who))}</td><td>${esc(x.sheet)}</td><td>${esc(x.rec)}</td><td>${esc(String(x.field).replace(SE_RE,'').trim())}</td><td>${esc(x.was)}</td><td>${esc(x.now)}</td></tr>`).join('')}</tbody></table>`:'<p class="ok" style="margin:0">No edits made straight in the sheet this week.</p>'}</div>`}
+
+/* ---------- Settings tab + to-do ---------- */
+function gdCards(){if(!isAdmin())return '';if(!FD.list&&!FD.busy&&!FD.tried){FD.tried=1;fdRefresh().then(()=>{if(view.tab==='settings'&&FD.list)render()})}if(!S.log&&typeof loadLog==='function'&&!SE_LD.on){SE_LD.on=1;loadLog().then(()=>{if(view.tab==='settings')render()}).catch(()=>{})}
+  return fdCard()+nlCard()+dcCard()+seCard()}
+const SE_LD={on:0};
+function gdTodo(){if(!isAdmin())return [];const L=[];
+  const fl=(FD.list||[]).filter(f=>f.late),sk=fdSkip().filter(x=>Date.now()-Date.parse(x.t)<2*864e5);
+  if(fl.length||sk.length)L.push({k:'feeds',t:'Automatic feeds late or not read',n:fl.length+sk.length,bad:true,go:['chk','sFeeds','Open Checks'],
+    items:[...fl.map(f=>({b:f.n,m:f.why||'Late',go:['chk','sFeeds']})),...sk.map(x=>({b:'Hiring email not read',m:x.s,go:['chk','sFeeds']}))]});
+  const nl=nlList();if(nl.length)L.push({k:'names',t:'Names that don\'t match People',n:nl.length,bad:false,go:['chk','sNames','Open Checks'],items:nl.slice(0,15).map(x=>({b:x.n,m:'Seen on '+([...x.src].join(', ')||'a report'),go:['chk','sNames']}))});
+  const dc=dcList();if(dc.length){const g=dcGroups(dc);L.push({k:'dc',t:'Data check',n:dc.length,bad:true,go:['chk','sData','Open Checks'],items:Object.entries(g).map(([t,x])=>({b:t,m:x.slice(0,6).map(i=>i.b).join(', ')+(x.length>6?` +${x.length-6} more`:''),go:['chk','sData']}))})}
+  const se=seList(0);if(se&&se.length)L.push({k:'sedit',t:'Edits made in the Google Sheet today',n:se.length,bad:false,go:['chk','sEdits','Open Checks'],items:se.slice(-10).map(x=>({b:`${logWho(x.who)} · ${x.sheet}`,m:`${x.rec}: ${String(x.field).replace(SE_RE,'').trim()} "${x.was}" → "${x.now}"`,go:['chk','sEdits']}))});
+  return L}
+function gdGo(id){view.tab='settings';view.sg='chk';try{localStorage.setItem('hubSg','chk')}catch(e){}render();setTimeout(()=>{const e=document.getElementById(id);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},120)}
+/* admins: check the feeds when the hub loads and every 10 minutes; load the change log once for the sheet-edit list */
+setInterval(()=>{if(isAdmin()&&token&&!document.hidden)fdRefresh()},10*60000);
+setTimeout(function gdBoot(){if(typeof isAdmin!=='function'||!S.people){setTimeout(gdBoot,5000);return}if(!isAdmin())return;
+  fdRefresh();if(!S.log&&typeof loadLog==='function'&&!SE_LD.on){SE_LD.on=1;loadLog().catch(()=>{})}},8000);
+document.addEventListener('click',e=>{if(!e.target.closest('[data-fd]'))return;FD.list=null;FD.tried=1;render();fdRefresh().then(render)});

@@ -243,6 +243,39 @@ with sync_playwright() as p:
       POL.man='Both';t.render();const s2=document.querySelectorAll('.polhit').length;POL.q='hr 1.00';t.render();const s3=document.querySelector('.polhit')&&document.querySelector('.polhit').innerText.includes('HR 1.00');
       const inMenu=!!document.querySelector('[data-tab="policy"]');POL.q='no call';POL.man='Hourly';t.render();document.querySelector('.polhit').click();const full=!!document.querySelector('.polfull mark')&&document.querySelector('.polfull').innerText.includes('HR 5.00');POL.pol='';view.tab='issues';t.render();const lk=document.querySelector('[data-polopen]');const hasLink=!!lk;if(lk)lk.click();const opened=view.tab==='policy'&&POL.pol==='Hourly|'+(lk&&lk.dataset.polopen);POL.pol='';t.setAdmin(false);const can=canTab('policy');t.setAdmin(true);POL.q='';POL.man='Hourly';return {toc:toc.includes('HR 5.00'),s1,s2,s3,can,inMenu,full,hasLink,opened}}""")
     ok(r['toc'] and r['s1']==1 and r['s2']==2 and r['s3'] and not r['can'] and r['inMenu'] and r['full'] and r['hasLink'] and r['opened'],'Policies page (+ Read full policy links) (in the menu, click opens full policy): contents, search, policy number, admins only '+json.dumps(r))
+    r=pg.evaluate("""async()=>{const t=__t,S=t.S;t.setAdmin(true);const out={};const keep={p:S.people.slice(),a:S.att.slice(),i:S.issues.slice(),cfg:{...S.cfg},log:S.log};
+      const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return (x.getMonth()+1)+'/'+x.getDate()+'/'+x.getFullYear()};
+      const p0=S.people.find(p=>p.status==='Active'),code=Object.keys(S.lists.codes).find(k=>S.lists.codes[k].worked);
+      S.people.push({...p0,row:999});S.people.push({...p0,row:998,name:'Danny lee',empId:'',status:'Active',position:'CDL Driver',cdl:'',dot:'1/1/2020'});
+      S.people.push({...p0,row:997,name:'Late Hire Person',empId:'',status:'Active',hire:d(-5),start:d(-5),position:'Helper'});
+      S.att.push({name:p0.name,date:d(3),code:'Late'},{name:p0.name,date:d(3),code:'Late',arch:true},{name:p0.name,date:d(4),code:'Made Up Code'},{name:'Late Hire Person',date:d(1),code});
+      S.issues.push({row:901,name:p0.name,date:d(2),type:'Safety',action:'',what:'Same thing'},{row:902,name:p0.name,date:d(2),type:'Safety',action:'',what:'Same thing'});
+      const ts=new Set(dcList().map(x=>x.t));out.dc=['People listed twice','Name not capitalized','CDL date missing','DOT medical card expired','Attendance entered twice','Attendance code the hub doesn\\'t know','Worked before their hire date','Driver Issue entered twice'].filter(x=>!ts.has(x));
+      /* names */
+      S.cfg['name links']=JSON.stringify({'jon q public':p0.name,'not our guy':'-'});out.link=byName('Jon Q. Public')===p0||byName('Jon Q Public')===p0;out.hid=byName('Not Our Guy')===null;
+      byName('Zzyzx Qwertyperson','route file');out.miss=nlList().some(x=>x.n==='Zzyzx Qwertyperson'&&x.src.has('route file'))&&!nlList().some(x=>x.k==='not our guy');
+      /* feeds + sheet edits on the to-do */
+      FD.list=[{k:'dlm',n:'Driver Level Metrics',late:true,why:'Not in yet today (due by 11 AM)'}];
+      S.log=[{when:new Date().toLocaleString('en-US'),who:'manager@example.com',sheet:'People',rec:p0.name,field:'Phone (edited in the sheet)',was:'1',now:'2'}];
+      const g=gdTodo().map(x=>x.k);out.todo=['feeds','names','dc','sedit'].filter(k=>!g.includes(k));
+      view.tab='settings';view.sg='chk';t.render();out.cards=['sFeeds','sNames','sData','sEdits'].filter(id=>!document.getElementById(id));
+      out.shown=getComputedStyle(document.getElementById('sData').parentElement).display!=='none';
+      /* changed since you opened it */
+      const rec=S.people.find(p=>p._raw)||Object.assign(p0,{_raw:Array(33).fill('')});rec._raw=rec._raw.slice();rec._raw[1]=rec.name;rec._raw[2]='Active';
+      const bg=window.batchGet,la=window.loadAll;let cur=rec._raw.slice();cur[2]='Terminated';window.batchGet=async r=>r.map(()=>[cur]);window.loadAll=async()=>{};
+      try{await gdConflict([{range:`People!C${rec.row}:C${rec.row}`,values:[['Active']]}]);out.c1=false}catch(e){out.c1=/changed by someone else/.test(e.message)}
+      try{await gdConflict([{range:`People!C${rec.row}:C${rec.row}`,values:[['Terminated']]}]);out.c2=true}catch(e){out.c2=false}
+      try{await gdConflict([{range:`People!Q${rec.row}:Q${rec.row}`,values:[['214']]}]);out.c3=true}catch(e){out.c3=false}
+      window.batchGet=bg;window.loadAll=la;
+      /* one save per click */
+      const box=document.createElement('div');box.className='actions';const b=document.createElement('button');b.textContent='Save';let n=0;b.addEventListener('click',()=>n++);box.appendChild(b);document.body.appendChild(box);b.click();b.click();out.clicks=n;box.remove();
+      S.people.length=0;keep.p.forEach(x=>S.people.push(x));S.att.length=0;keep.a.forEach(x=>S.att.push(x));S.issues.length=0;keep.i.forEach(x=>S.issues.push(x));S.cfg=keep.cfg;S.log=keep.log;FD.list=null;view.tab='att';t.render();return out}""")
+    ok(not r['dc'],'data check finds planted problems (missing: '+json.dumps(r['dc'])+')')
+    ok(r['link'] and r['hid'] and r['miss'],'name links: saved link matches, "not ours" hidden, unknown name listed')
+    ok(not r['todo'],'feeds / names / data check / sheet edits on the admin to-do (missing: '+json.dumps(r['todo'])+')')
+    ok(not r['cards'] and r['shown'],'Settings > Checks shows the four cards '+json.dumps(r['cards']))
+    ok(r['c1'] and r['c2'] and r['c3'],'changed-since-opened: blocks overwriting, allows same value and other columns '+json.dumps([r['c1'],r['c2'],r['c3']]))
+    ok(r['clicks']==1,'double click on Save saves once (%s)'%r['clicks'])
     ok(not errs,'no page errors '+json.dumps(errs[:5]))
     b.close()
 print('FAILED: %d'%len(fails) if fails else 'ALL PASSED');sys.exit(1 if fails else 0)

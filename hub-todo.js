@@ -22,6 +22,8 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   {const h=typeof hsTodo==='function'?hsTodo():null;if(h)L.push(h)}
   /* attendance notes missing (their own drivers), and given write-ups now under their points (Dave / Erik) */
   {const n=typeof ncTodo==='function'?ncTodo():null;if(n)L.push(n);const r=typeof dsTodo==='function'?dsTodo():null;if(r)L.push(r)}
+  /* the hub's own checks: late feeds, names, data check, sheet edits (Dave / Erik) */
+  if(A&&typeof gdTodo==='function')gdTodo().forEach(x=>L.push(x));
   /* steps */
   const due=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&mine(p.name)).map(p=>({p,s:stepState(p.name)})).filter(x=>x.s.due.length).sort((a,b)=>b.s.pts-a.s.pts);
   if(due.length)L.push({k:'steps',t:'Write-up steps due',n:due.length,bad:true,go:['pts','due','Open Points'],items:due.map(x=>({b:x.p.name,m:`${x.s.pts.toFixed(1)} pts · ${x.s.due.join(' + ')} due${x.s.behind?' · behind':''}`,go:['who',x.p.name]}))});
@@ -136,7 +138,7 @@ function tdGo(g){closeDim();const [k,v]=g;
   else if(k==='ng'){ngDone(v);return}
   else if(k==='psmail'){psOpen(v);return}
   else if(k==='pepick'){pePick(v);return}else if(k==='scido'){sciDecide(v);return}else if(k==='pedo'){peDecide(v);return}
-  else if(k==='hs'){hsForm(v);return}else if(k==='nc'){ncOpen(isAdmin()?'adm':'mgr');return}else if(k==='dsrev'){dsOpen(v);return}else if(k==='sc'){view.tab='att';render();setTimeout(()=>scForm(v),50)}else if(k==='stday'){view.tab='staff';ST.v='day';ST.who='';ST.date=v;render()}else if(k==='stwho'){view.tab='staff';ST.who=v;render()}scrollTo(0,0)}
+  else if(k==='hs'){hsForm(v);return}else if(k==='nc'){ncOpen(isAdmin()?'adm':'mgr');return}else if(k==='dsrev'){dsOpen(v);return}else if(k==='chk'){gdGo(v);return}else if(k==='dcfix'){discSync(v);toast('Recounting '+v+'\'s write-ups…');return}else if(k==='sc'){view.tab='att';render();setTimeout(()=>scForm(v),50)}else if(k==='stday'){view.tab='staff';ST.v='day';ST.who='';ST.date=v;render()}else if(k==='stwho'){view.tab='staff';ST.who=v;render()}scrollTo(0,0)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-td],[data-tdbg]');if(!b)return;
   if(b.dataset.tdbg){if(e.target===b)closeDim();return}e.stopPropagation();const a=b.dataset.td;
   if(a==='open')tdOpen();else if(a==='go'){try{tdGo(JSON.parse(b.dataset.g))}catch(er){}}else if(a==='alleq'){TD.allEq=!TD.allEq;tdRedraw()}

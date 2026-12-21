@@ -85,6 +85,8 @@ async function saveIssue(editRow){
   const talk=g('talk'),sgn=sgnVal(document.querySelector('.drawer'));
   if(!i.date||!i.name||!i.type||!i.what)return document.getElementById('iErr').textContent='Date, name, type and what happened are required.';
   const old=editRow?S.issues.find(x=>x.row===editRow):null;
+  if(!old){const same=S.issues.find(x=>normK(x.name)===normK(i.name)&&x.date===i.date&&x.type===i.type&&(x.action||'')===(i.action||'')&&normK(x.what)===normK(i.what));
+    if(same)return document.getElementById('iErr').textContent=`This is already logged for ${i.name} on ${i.date}. Open that one to change it.`}
   if(!isAdmin()&&i.type==='Attendance'&&STEPS.includes(i.action)&&!(old&&old.type==='Attendance'&&old.action===i.action&&old.date===i.date))return document.getElementById('iErr').textContent='Attendance steps are logged from Points or Driver Lookup (Log it), so they stay in order.';
   if(!i.reason)return document.getElementById('iErr').textContent='Pick the reason.';
   const needSgn=sgnNeeded(i.action)&&!(old&&old.action===i.action);

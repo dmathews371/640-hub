@@ -74,7 +74,7 @@ function hireCard(){return `<div class="card spad"><h2 class="sh">Hiring emails<
 /* 6 tabs instead of 9: related cards share a tab. Old saved tab keys map to their new home. */
 const SG_TABS=[['access','People & access','Who can open the hub and which pages they see.'],['mgr','Managers','Which managers own which group, exceptions, scorecard issues and the manager to-do.'],
   ['mail','Email & vendors','Email groups, the email fetch and hiring emails, and repair vendors.'],['appr','Approvals & records','Changes waiting on you or Erik, and the attendance archive.'],
-  ['pay','Pay','Pay by position, driver overrides, other settings, and the fiscal calendar.'],['log','History','Every change made in the hub, and what each manager has been doing.']];
+  ['pay','Pay','Pay by position, driver overrides, other settings, and the fiscal calendar.'],['log','History','Every change made in the hub, and what each manager has been doing.'],['chk','Checks','Feeds that are late, names that don\'t match, the data check, and edits made straight in the sheet.']];
 const SG_OLD={eg:'mail',inbox:'mail',rep:'mail',act:'log'};
 function sgNow(){const k=SG_OLD[view.sg]||view.sg;return SG_TABS.some(x=>x[0]===k)?k:'access'}
 function rSettings(){
@@ -96,7 +96,7 @@ function rSettings(){
   <div data-sgp="access"><div id="sAcc">${peopleCard()}</div></div><div data-sgp="eg">${isAdmin()?egCard():''}</div><div data-sgp="mgr">${isAdmin()?mgCard()+sciCard():''}</div>
   <div data-sgp="rep">${venCard()}</div>
   <div data-sgp="appr">${apprCard()}${typeof ncCard==='function'?ncCard():''}<div class="card spad" id="sArch"><h2 class="sh">Attendance archive</h2><p class="sub" style="margin:0 0 10px">The hub loads the last ${ARCH_DAYS} days first so it opens fast. Older days move to the Attendance Archive tab. They still count for pay, points and Driver Lookup, and can still be edited (closed days go through approval). Run this about once a week.</p><button class="btn ghost" data-act="archiveNow">Archive days older than ${fd(archCut())}</button></div>
-  </div><div data-sgp="log">${sgNow()==='log'?logCard():''}</div><div data-sgp="act">${sgNow()==='log'?actCard():''}</div><div data-sgp="pay"><div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
+  </div><div data-sgp="log">${sgNow()==='log'?logCard():''}</div><div data-sgp="chk">${sgNow()==='chk'&&typeof gdCards==='function'?gdCards():''}</div><div data-sgp="act">${sgNow()==='log'?actCard():''}</div><div data-sgp="pay"><div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
     <table class="t stab" id="rateTab"><thead><tr><th>Position</th><th>Weekly base</th><th>Weekly compliance</th><th>Per day</th><th></th></tr></thead><tbody>${rates.map(rateRow).join('')}</tbody></table>
     <button class="btn ghost sm" data-act="addRate">Add a position</button></div>
   <div class="card spad" id="sOv"><h2 class="sh">Driver pay override</h2><p class="sub" style="margin:0 0 10px">A different rate for one person. It replaces their position rate until you remove it.</p>
