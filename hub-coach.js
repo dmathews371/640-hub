@@ -166,4 +166,4 @@ function termReviews(){const out=[];
 .coach .cosay{display:grid;gap:6px;margin:8px 0}.coach .cosay .k{display:block;font-size:11.5px;color:#6b6b6b;font-weight:600}
 .coach .costep{margin:6px 0;padding:6px 8px;background:#f6f5f2;border-radius:8px}
 .coach details{margin-top:6px}.coach summary{cursor:pointer;font-weight:600;font-size:13px}.coach .colist{margin:6px 0 0 18px;padding:0}.coach .colist li{margin:3px 0}
-.coachbox.full,.sgnrow{grid-column:1/-1}.rsnt{display:block;font-size:11.5px;color:#6b6b6b;margin-top:3px}.rsnt i{font-style:normal;opacity:.7}`;document.head.appendChild(st)})();
+.coachbox.full,.sgnrow{grid-column:1/-1}.rsnt{display:block;font-size:11.5px;color:#6b6b6b;margin-top:3px}.rsnt i{font-style:normal;opacity:.7}textarea.in{font-family:inherit}`;document.head.appendChild(st)})();
