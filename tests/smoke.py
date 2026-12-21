@@ -241,8 +241,8 @@ with sync_playwright() as p:
     r=pg.evaluate("""()=>{const t=__t;t.setAdmin(true);POL.rows=[{man:'Hourly',pdf:24,pg:'24',pol:'HR 5.00',title:'Attendance',text:'Sample text about a no call no show and the call in rule.'},{man:'Hourly',pdf:9,pg:'9',pol:'HR 1.00',title:'Code Of Conduct',text:'Sample text about refusal to sign.'},{man:'Salaried',pdf:50,pg:'50',pol:'HR 9.00',title:'Attendance',text:'Salaried sample no call.'}];
       view.tab='policy';t.render();const toc=document.getElementById('app').innerText;POL.q='no call';t.render();const s1=document.querySelectorAll('.polhit').length;
       POL.man='Both';t.render();const s2=document.querySelectorAll('.polhit').length;POL.q='hr 1.00';t.render();const s3=document.querySelector('.polhit')&&document.querySelector('.polhit').innerText.includes('HR 1.00');
-      t.setAdmin(false);const can=canTab('policy');t.setAdmin(true);POL.q='';POL.man='Hourly';return {toc:toc.includes('HR 5.00'),s1,s2,s3,can}}""")
-    ok(r['toc'] and r['s1']==1 and r['s2']==2 and r['s3'] and not r['can'],'Policies page: contents, search, policy number, admins only '+json.dumps(r))
+      const inMenu=!!document.querySelector('[data-tab="policy"]');t.setAdmin(false);const can=canTab('policy');t.setAdmin(true);POL.q='';POL.man='Hourly';return {toc:toc.includes('HR 5.00'),s1,s2,s3,can,inMenu}}""")
+    ok(r['toc'] and r['s1']==1 and r['s2']==2 and r['s3'] and not r['can'] and r['inMenu'],'Policies page (in the menu): contents, search, policy number, admins only '+json.dumps(r))
     ok(not errs,'no page errors '+json.dumps(errs[:5]))
     b.close()
 print('FAILED: %d'%len(fails) if fails else 'ALL PASSED');sys.exit(1 if fails else 0)

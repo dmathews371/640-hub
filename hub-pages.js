@@ -1,5 +1,5 @@
 /* ===== Render ===== */
-const NAVG=[['Today',['att','routes','checkin','plan']],['Drivers',['people','dscall','lookup','forms','issues','points']],['Equipment',['equip','repairs']],['THD',['thd','score']],['Pay',['pay']],['Admin',['staff','settings']]];
+const NAVG=[['Today',['att','routes','checkin','plan']],['Drivers',['people','dscall','lookup','forms','issues','points']],['Equipment',['equip','repairs']],['THD',['thd','score']],['Pay',['pay']],['Admin',['staff','policy','settings']]];
 const FPAGES=['att','routes','people','lookup','issues','points','pay']; // pages the shared filters apply to
 const navClosed=()=>{try{const v=localStorage.getItem('navClosed');return v===null?[]:JSON.parse(v)}catch(e){return []}};
 function loadF(){const arr=x=>Array.isArray(x)?x:(x?[x]:[]);try{const o=JSON.parse(localStorage.getItem('hubFilt')||'{}');view.fg=o.g||'';view.fv=arr(o.v);view.fp=arr(o.p)}catch(e){view.fg='';view.fv=[];view.fp=[]}}
