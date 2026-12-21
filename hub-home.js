@@ -42,7 +42,7 @@ function hmToday(){const t=todayStr(),act=S.people.filter(p=>(p.status==='Active
     if(rg==='ADL'){g.adl=(g.adl||0)+1;return} /* ADL: not THD routing */
     if(rg&&rg!==g.g&&G[rg]){G[rg].routed++;G[rg].cross=(G[rg].cross||[]).concat(a.name);return}
     if(g.g==='FDC'&&p&&typeof isShut==='function'&&isShut(p)){g.shut=(g.shut||0)+1;return} /* shuttles take trailers to stores: not routes */
-    if(p&&hmRole(p,t)==='PRR'){g.prr=(g.prr||0)+1;return} /* PRR = rescue trucks, outside the plan */
+    if(p&&hmRole(p,t)==='PRR'){g.prr=(g.prr||0)+1;g.pos.PRR=(g.pos.PRR||0)+1;return} /* PRR: counted on its own line, and in ProHub's total */
     if(g.g==='ProHub'&&p){const k=hmRole(p,t);g.pos[k]=(g.pos[k]||0)+1}
     g.routed++});
   /* FDC routes: today's route file, when it's loaded */
@@ -57,9 +57,11 @@ function hmBar(g){const tot=Math.max(1,g.n),seg=(n,c)=>n?`<i class="hm-${c}" sty
   const by={r:0,a:0,o:0,b:g.blank};Object.entries(g.codes).forEach(([c,n])=>{by[hmCls(c)]+=n});
   return `<div class="hm-bar" aria-hidden="true">${seg(by.r,'r')}${seg(by.a,'a')}${seg(by.o,'o')}${seg(by.b,'b')}</div>`}
 function hmCodes(g){const L=Object.entries(g.codes).filter(([c])=>c!=='Routed').sort((a,b)=>b[1]-a[1]).map(([c,n])=>`${n} ${c==='No Call / No Show'?'NC/NS':/^Other/.test(c)?c:c.toLowerCase()}`);return L.length?L.join(' · '):'Nothing but routed'}
-function hmGroupCard(g,plan){const p=plan&&plan[g.g],useR=g.g==='FDC'&&g.routes!=null,big=useR?g.routes:g.routed,unit=g.g==='FDC'?(useR?'routes on the Routing page':'drivers ran'):'drivers ran';
+function hmGroupCard(g,plan){
+  if(g.g==='ProHub'){const sl0=hmSlots().ProHub||{},tot=Object.values(sl0).reduce((a,b)=>a+(+b||0),0);plan=Object.assign({},plan||{},{ProHub:tot||null});g=Object.assign({},g,{routed:g.routed+(g.prr||0)})}
+  const p=plan&&plan[g.g],useR=g.g==='FDC'&&g.routes!=null,big=useR?g.routes:g.routed,unit=g.g==='FDC'?(useR?'routes on the Routing page':'drivers ran'):'drivers ran';
   const sl=(hmSlots().ProHub)||{},ln=(k,lbl)=>`${lbl} <b>${g.pos[k]||0}</b>${sl[k]!=null?` of ${sl[k]}`:''}`;
-  const extra=g.g==='FDC'?`<p class="hm-line">${useR?`<b>${g.routed}</b> drivers ran (relays run 2 turns) · `:''}<b>${g.shut||0} shuttle${g.shut===1?'':'s'}</b>${plan&&plan.shut!=null?` (plan ${plan.shut})`:''}${g.adl?` · ${g.adl} ADL (not THD routes)`:''}</p>`:g.g==='ProHub'?`<p class="hm-line">${ln('ProHub Flat','Flat')} · ${ln('ProHub Box','Box')} · ${ln('BOPIS','BOPIS')}</p><p class="hm-line">PRR rescue <b>${g.prr||0}</b>${sl.PRR!=null?` of ${sl.PRR}`:''} (not in the plan)</p>`:'';
+  const extra=g.g==='FDC'?`<p class="hm-line">${useR?`<b>${g.routed}</b> drivers ran (relays run 2 turns) · `:''}<b>${g.shut||0} shuttle${g.shut===1?'':'s'}</b>${plan&&plan.shut!=null?` (plan ${plan.shut})`:''}${g.adl?` · ${g.adl} ADL (not THD routes)`:''}</p>`:g.g==='ProHub'?`<p class="hm-line">${ln('ProHub Flat','Flat')} · ${ln('PRR','PRR')} · ${ln('ProHub Box','Box')} · ${ln('BOPIS','BOPIS')}</p><p class="hm-line">Helpers: <b>${S.people.filter(x=>x.status==='Active'&&x.group==='ProHub'&&/helper/i.test(x.position||'')).length}</b> on People for ${Object.values(sl).reduce((a,b)=>a+(+b||0),0)} trucks (1 per truck)</p>`:'';
   return `<div class="hm-card hm-grp"><div class="hm-h"><h2><button type="button" class="lnk" data-hm='["grp","${g.g}",${g.blank?1:0}]'>${g.g}</button></h2><span class="sub">${g.active} active</span></div>
   <div class="hm-big"><b>${big}</b><span>${unit}${p!=null?` · plan ${p}`:''}${p!=null&&big<p?` <em class="hm-bad">${p-big} short</em>`:p!=null&&big>p?` <em class="hm-bad">${big-p} over</em>`:''}</span></div>${extra}
   ${g.cross&&g.cross.length?`<p class="hm-line sub">Includes ${hmEsc(g.cross.join(', '))} from another group (on the ${g.g} resource sheet)</p>`:''}${hmBar(g)}<p class="hm-line">${hmEsc(hmCodes(g))}</p>
