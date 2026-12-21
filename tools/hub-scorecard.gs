@@ -113,6 +113,28 @@ function dscScore(o){if(!o)return null;const sec={};let tw=0,ts=0;
 function dscWhy(o){const w=[];if(o.ep>0)w.push([0,o.ep+' premium earl'+(o.ep>1?'ies':'y')]);if(o.pl>0)w.push([1,o.pl+' premium late'+(o.pl>1?'s':'')]);if(o.ccm>0)w.push([2,o.ccm+' controllable miss'+(o.ccm>1?'es':'')]);
   [['pod','POD',.99],['pc','Pre-call',.95],['otp','Premium on time',.97],['otw','On time',.99],['hh','Handheld',.95],['db','Driver back',.95]].forEach(([k,l,g])=>{if(o[k]!=null&&o[k]<g-1e-9)w.push([3+(g-o[k]),l+' '+Math.round(o[k]*100)+'%'])});
   return w.sort((a,b)=>a[0]<3&&b[0]<3?a[0]-b[0]:a[0]<3?-1:b[0]<3?1:b[0]-a[0]).slice(0,2).map(x=>x[1]).join(' · ')}
+var HSTAGES=[['Removed',/\bREMOVED\b|Terminated in THD|removed from the account|found employment elsewhere/i],['Started',/started today/i],['Start date set',/Start date (entered|added|updated)|confirmed the start date|Start Date:/i],['Paperwork sent',/Docusign/i],['Safety approved',/Safety is approved/i],['Background',/Background (Eligible|in progress|request|has returned)/i]];
+function hn(s){return String(s==null?'':s).replace(/_x000D_/g,' ').replace(/\s+/g,' ').trim()}
+function hTitle(s){return s===s.toUpperCase()?s.toLowerCase().replace(/\b\w/g,function(c){return c.toUpperCase()}):s}
+function hRank(st){for(var i=0;i<HSTAGES.length;i++)if(HSTAGES[i][0]===st)return i;return HSTAGES.length}
+function hDay(t){var d=new Date(t);if(isNaN(d))return '';return d.toLocaleDateString('en-US',{timeZone:'America/Chicago',year:'numeric',month:'numeric',day:'numeric'})}
+function hNextBiz(s){var m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return '';var d=new Date(+m[3],+m[1]-1,+m[2]);
+  do{d.setDate(d.getDate()+1)}while(d.getDay()===0||d.getDay()===6);return (d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear()}
+function hMsg(r,cur){var s=r.s;if(s.indexOf('640')<0)return null;
+  var m2=s.match(/Contractor People Source\)\s*-\s*([^-]+?)\s*(-|$)/),m=s.match(/640[^()]*?\bUL\s+(.*?)\s*\(([^)]+)\)\s*(.*)$/),name,pos,tail,via;
+  if(m2){name=m2[1];pos='CDL FDC Flatbed';tail='FDC';via='People Source'}
+  else if(m&&!/Contractor/.test(m[2])){name=m[2];pos=m[1];tail=m[3];via='Estes'}else return null;
+  name=hTitle(hn(name));var subj=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').toLowerCase();
+  var c=r.p.match(/Candidate:\s*([A-Za-z'.-]+(?:\s+[A-Za-z'.-]+){1,3}?)\s+(Phone|Email|Manager)\b/i);
+  if(c&&hTitle(hn(c[1])).toLowerCase()!==name.toLowerCase())cur[subj]=hTitle(hn(c[1]));
+  if(cur[subj])name=cur[subj];
+  var st='Applied';for(var i=0;i<HSTAGES.length;i++)if(HSTAGES[i][1].test(r.p)){st=HSTAGES[i][0];break}
+  var sm=r.p.match(/Start Date:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i)||r.p.match(/start date for \w+ (\d{1,2}\/\d{1,2}\/\d{4})/i);
+  return {key:name.toLowerCase(),name:name,pos:hn(pos),tail:hn(tail),via:via,stage:st,sd:sm?sm[1]:'',ds:/docusign/i.test(r.p)?hDay(r.t):'',t:r.t}}
+function hNew(m){var P=m.pos.toUpperCase(),grp=P.indexOf('PRO HUB')>=0?'ProHub':/\bDFS\b/i.test(m.tail)?'DFS':'FDC';
+  var hp=P.indexOf('PRO HUB HELPER')>=0?'ProHub Helper':P.indexOf('ADL DRIVER')>=0?'ADL - Driver':P.indexOf('ADL HELPER')>=0?'ADL - Helper':(P.indexOf('RELAY')>=0&&grp==='FDC')?'Relay Driver':'Driver';
+  return {key:m.key,name:m.name,epos:m.pos,group:grp,pos:hp,via:m.via,loc:m.tail.replace(/^(FDC|DFS)\s*/i,'').replace(/^[ ()]+|[ ()]+$/g,''),status:m.stage,start:m.sd,last:String(m.t).slice(0,10),ds:m.ds}}
+function hFold(h,m){if(hRank(m.stage)<hRank(h.status))h.status=m.stage;if(m.sd)h.start=m.sd;if(m.ds&&!h.ds)h.ds=m.ds;var l=String(m.t).slice(0,10);if(l>h.last)h.last=l;return h}
 /* ===== Weekly driver scorecard email (Monday 7 AM, sent from Dave's Outlook) =====
    Runs every hour. On Monday between 6 and 11 AM (Central) it:
      1. makes sure last week's THD Driver Level Metrics are on the Driver Metrics tab (reads the newest report from Gmail if not),
@@ -325,4 +347,44 @@ function scIssues_(code,R){if(String(S.cfg['scorecard issues']||'')!=='yes')retu
 function scTestGmail(){scLoad_();const code=scLastWeekCode_(),out=scBuild_(code);scSend_('SEND',scWeekLabel_(code),['admin.signin@example.com'],out.html,out.xlsx,[])}
 /* pull the newest Driver Level Metrics into the hub now (same as the Monday job does) */
 function scPullNow(){scDaily_()}
+
+/* ===== Hiring emails → Incoming tab, every 5 minutes (hireTick). =====
+   The "640 Hiring to Gmail" flow sends each 640 hiring email from Dave's Outlook to this Gmail with the subject
+   "640 HIRING || <original subject>". This reads them with the same parser as the hub (hub-hireparse.js) and keeps only
+   name, position, group, stage and dates on the Incoming tab. It does not send email or change Gmail. Run hireSetup once. */
+const HIRE_Q='subject:"640 HIRING" newer_than:5d';
+function hireSetup(){ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerFunction()==='hireTick')ScriptApp.deleteTrigger(t)});
+  ScriptApp.newTrigger('hireTick').timeBased().everyMinutes(5).create();hireTick()}
+function hireTick(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return;const P=PropertiesService.getScriptProperties();let n=0,add=0,err='';
+  try{const since=+P.getProperty('hireAt')||0;let cur={};try{cur=JSON.parse(P.getProperty('hireCur')||'{}')}catch(e){}
+    const msgs=[];GmailApp.search(HIRE_Q,0,100).forEach(t=>t.getMessages().forEach(m=>{const at=m.getDate().getTime();if(at>since&&/^\s*640 HIRING\s*\|\|/i.test(m.getSubject()||''))msgs.push(m)}));
+    msgs.sort((a,b)=>a.getDate()-b.getDate());
+    if(msgs.length){const sh=SpreadsheetApp.openById(HUB_ID).getSheetByName('Incoming'),last=Math.max(sh.getLastRow(),1);
+      const V=last>1?sh.getRange(2,1,last-1,16).getDisplayValues():[];const inc=V.map((r,i)=>({row:i+2,key:r[0],name:r[1],status:r[7],start:r[8],last:r[9],dec:r[10],when:r[12],ds:r[13],r}));
+      const touch={};let next=last+1,top=since;
+      msgs.forEach(m=>{top=Math.max(top,m.getDate().getTime());
+        const r={t:m.getDate().toISOString(),s:hn(String(m.getSubject()).replace(/^\s*640 HIRING\s*\|\|\s*/i,'')),p:hn(hireText_(m)).slice(0,6000)};
+        const h=hMsg(r,cur);if(!h)return;n++;
+        let x=inc.find(y=>y.key===h.key||String(y.name).toLowerCase()===h.key);
+        if(!x){const z=hNew(h);x={row:next++,key:z.key,name:z.name,status:z.status,start:z.start,last:z.last,dec:'',when:'',ds:z.ds,r:[z.key,z.name,z.epos,z.group,z.pos,z.via,z.loc,z.status,z.start,z.last,'','','',z.ds,'','']};inc.push(x);add++}
+        else hFold(x,h);
+        /* marked not coming or removed, then a newer email: back in process */
+        const wi=String(x.when).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/),wiso=wi?wi[3]+'-'+wi[1].padStart(2,'0')+'-'+wi[2].padStart(2,'0'):'';
+        if((String(x.dec).indexOf('Not coming')===0||(x.dec==='Removed - checked'&&x.status!=='Removed'))&&wiso&&String(h.t).slice(0,10)>wiso){x.dec='Back in process (was '+x.dec+' '+x.when+')';x.when='';x.r[11]=''}
+        touch[x.row]=x});
+      Object.keys(touch).forEach(k=>{const x=touch[k],r=x.r.slice();r[7]=x.status;r[8]=x.start;r[9]=x.last;r[10]=x.dec;r[12]=x.when;r[13]=x.ds;
+        sh.getRange(x.row,1,1,14).setValues([r.slice(0,14)])});
+      P.setProperty('hireAt',String(top));P.setProperty('hireCur',JSON.stringify(cur).slice(0,8000))}
+  }catch(e){err=String(e&&e.message||e)}
+  try{cfgSet_('Hiring read',JSON.stringify({at:Date.now(),n:n,add:add,err:err}))}catch(e){}
+  lock.releaseLock()}
+/* the flow attaches the original as hiring.eml (GmailApp's getAttachments() skips attached emails, so read the raw mail
+   with the inbox code's parts_/latin_). Plain text part first, else the HTML with the tags taken out. */
+function hireText_(m){let txt='',html='';
+  const go=(raw,d)=>parts_(raw,[]).forEach(p=>{if(/\.eml$/i.test(p.name)||p.type==='message/rfc822')go(latin_(p.bytes()),d+1);
+    else if(d>0&&p.type==='text/plain'&&!txt)txt=Utilities.newBlob(p.bytes()).getDataAsString();
+    else if(d>0&&p.type==='text/html'&&!html)html=Utilities.newBlob(p.bytes()).getDataAsString()});
+  try{go(m.getRawContent(),0)}catch(e){}
+  if(!txt&&html)txt=html.replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<br\s*\/?>|<\/p>|<\/div>|<\/tr>/gi,'\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"');
+  return txt||m.getPlainBody()}
 

@@ -140,7 +140,7 @@ function rAtt(){
       return `<button class="asec" data-sec="${esc(k)}" aria-expanded="${open}"><span class="t">${esc(lbl)}</span><span class="c">${inN} of ${g.length} in</span>${todo?`<span class="stodo">${todo} need a code</span>`:'<span class="done">Done</span>'}<span class="chev">▾</span></button>${open?g.map(row).join(''):''}`}).join('')}
   if(dt<archCut()&&!S.archLoaded)loadArchive();
   const lockedDay=attLocked(d)||attLocked(nightDay(d));
-  return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}${fLabel()?' · '+esc(fLabel()):''}</p>${scBanner()}
+  return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}${fLabel()?' · '+esc(fLabel()):''}</p>${scBanner()}${hsBanner()}
   ${apprCard()}${lockedDay?`<div class="mwarn">This day is closed (it locks at ${(S.lists.due||10)%12||12} ${(S.lists.due||10)>=12?'PM':'AM'} the next day). Changes you make here go to Dave or Erik for approval. Rows marked ⏳ are waiting.</div>`:''}${dt<archCut()&&!S.archLoaded?'<div class="mwarn">Loading older attendance…</div>':''}
   <div class="bar">
     <input class="in" type="date" id="attDate" value="${isoOf(d)}" aria-label="Date">
@@ -172,14 +172,14 @@ function rIncoming(){
     if(f==='done')return `<span class="sub" style="margin:0">${esc(x.dec)}${x.by?' by '+esc(x.by):''}${x.when?' · '+esc(x.when):''}</span>`;
     if(x.status==='Removed')return p&&p.status!=='Terminated'?`<span class="tag bad">Still ${esc(p.status)} on People</span> <button class="btn ghost sm" data-person="${p.row}">Open</button> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Removed - checked">Done</button>`:`<button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Removed - checked">Clear</button>`;
     if(p)return `<span class="tag off">On People · ${esc(p.status)}</span> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Already on People">Clear</button>`;
-    return `<button class="btn red sm" data-incadd="${x.row}">Add to People</button> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Not coming">Not coming</button>`};
-  return `<h1>People</h1><p class="sub">New hires found in the recruiting emails (Debra, Allison, People Source). Add them when they're set to start. Nothing is added until a manager clicks.</p>
+    return `<button class="btn red sm" data-incadd="${x.row}">Add to People</button> <button class="btn ghost sm" data-hs="open" data-k="${x.row}">Start date</button> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Not coming">Not coming</button>`};
+  return `<h1>People</h1><p class="sub">New hires found in the recruiting emails (Debra, Allison, People Source). Once the DocuSign is out they can start the next business day. Nothing is added to People until a manager clicks.</p>
   ${pBar()}
   <div class="pips" role="group" aria-label="Hiring stage"><span class="pl">Stage</span>${[['ready','Ready to add'],['proc','Still in process'],['removed','Removed'],['done','Handled']].map(([k,l])=>`<button class="pip ${f===k?'on':''}" data-incf="${k}"><i></i>${l}<span class="n">${sets[k].length}</span></button>`).join('')}</div>
-  <div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Position</th><th>Group</th><th>Hired through</th><th>Location</th><th>Stage</th><th>Start date</th><th>Last email</th><th></th></tr></thead><tbody>
-  ${list.map(x=>`<tr><td><b>${esc(x.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(x.epos)}</div></td><td>${esc(POSLABEL[x.pos]||x.pos)}</td><td><span class="pill ${esc(x.group)}">${esc(x.group)}</span></td><td>${esc(x.via)}</td><td>${esc(x.loc)}</td><td>${tag(x.status)}${incBack(x)?' <span class="tag warn" title="'+esc(x.dec)+'">Back in process</span>':''}</td><td>${esc(x.start)}</td><td>${esc(x.last)}</td><td style="white-space:nowrap">${act(x)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Nobody here.</td></tr>'}
+  <div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Position</th><th>Group</th><th>Hired through</th><th>Location</th><th>Stage</th><th>Can start</th><th>Last email</th><th></th></tr></thead><tbody>
+  ${list.map(x=>`<tr><td><b>${esc(x.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(x.epos)}</div></td><td>${esc(POSLABEL[x.pos]||x.pos)}</td><td><span class="pill ${esc(x.group)}">${esc(x.group)}</span></td><td>${esc(x.via)}</td><td>${esc(x.loc)}</td><td>${tag(x.status)}${incBack(x)?' <span class="tag warn" title="'+esc(x.dec)+'">Back in process</span>':''}</td><td>${(()=>{const c=hsCan(x);return c?`<b>${esc(hsDay(c))}</b><div style="font-size:12px;color:var(--mute)">${esc(hsWhy(x))}</div>`:''})()}</td><td>${esc(hsDay(mdyFromIso(x.last))||x.last)}</td><td style="white-space:nowrap">${act(x)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Nobody here.</td></tr>'}
   </tbody></table></div>
-  <p class="sub">Dave or Erik updates this list from Settings → Check hiring emails. The stage is read from the latest replies, so check it before adding.</p>`}
+  <p class="sub">The hub reads the hiring emails every few minutes. Once the DocuSign goes out they can start the next business day, so they show on every manager's to-do and on Attendance. Dave or Erik can also run Settings → Check hiring emails.</p>`}
 async function incDecide(row,dec){const x=(S.inc||[]).find(y=>y.row===row);if(!x)return;const by=(me||'').split('@')[0];logAdd([['Incoming',x.name,'Hiring',x.dec||'',dec]]);x.dec=dec;x.by=by;x.when=todayStr();
   try{if(!PREVIEW)await write([{range:`Incoming!K${row}:M${row}`,values:[[dec,by,x.when]]}])}catch(e){toast('Not saved: '+e.message)}render()}
 let incAdding=0;

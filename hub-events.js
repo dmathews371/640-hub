@@ -6,7 +6,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.incf){view.inc=t.dataset.incf;render();return}
   if(t.dataset.offbv){view.offb=t.dataset.offbv;render();return}
   if(t.dataset.incdone){incDecide(+t.dataset.incdone,t.dataset.incdec);return}
-  if(t.dataset.incadd){const x=S.inc.find(y=>y.row===+t.dataset.incadd);incAdding=x.row;const sd=pd(x.start),started=x.status==='Started'||(sd&&sd<=new Date());openDim(personForm({name:x.name,status:started?'Active':'Offered',group:x.group,position:x.pos,via:x.via,hire:x.start,review:'Added from hiring email - finish their info'}));return}
+  if(t.dataset.incadd){const x=S.inc.find(y=>y.row===+t.dataset.incadd);incAdding=x.row;const sd=pd(hsCan(x)),started=x.status==="Started"||(sd&&sd<=new Date());openDim(personForm({name:x.name,status:started?'Active':'Offered',group:x.group,position:x.pos,via:x.via,hire:started?(pd(x.start)&&pd(x.start)<=new Date()?x.start:todayStr()):hsCan(x),review:'Added from hiring email - finish their info'}));return}
   if(t.dataset.pg){const g=t.dataset.pg;view.pg=(g==='*'||view.pg===g)?'':g;view.ppos='';render();return}
   if(t.dataset.pvia!==undefined){const k=t.dataset.pvia;view.pvia=(k==='*'||view.pvia===k)?'':k;view.ppos='';render();return}
   if(t.dataset.fg!==undefined){view.fg=t.dataset.fg;view.fv=[];view.fp=[];saveF();render();return}

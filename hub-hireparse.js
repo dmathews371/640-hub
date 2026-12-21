@@ -1,0 +1,33 @@
+/* ===== Hiring emails: one parser shared by the hub (Settings › Check hiring emails) and the Apps Script that reads them
+   from Gmail every 5 minutes (tools/build_sc_gs.py copies these functions). Keeps only name, position, group, stage and dates.
+   Rule (Dave, 12/21/2026): once the DocuSign is sent, the hire can start as soon as the next business day. ===== */
+var HSTAGES=[['Removed',/\bREMOVED\b|Terminated in THD|removed from the account|found employment elsewhere/i],['Started',/started today/i],['Start date set',/Start date (entered|added|updated)|confirmed the start date|Start Date:/i],['Paperwork sent',/Docusign/i],['Safety approved',/Safety is approved/i],['Background',/Background (Eligible|in progress|request|has returned)/i]];
+function hn(s){return String(s==null?'':s).replace(/_x000D_/g,' ').replace(/\s+/g,' ').trim()}
+function hTitle(s){return s===s.toUpperCase()?s.toLowerCase().replace(/\b\w/g,function(c){return c.toUpperCase()}):s}
+/* lower = further along; Applied is last */
+function hRank(st){for(var i=0;i<HSTAGES.length;i++)if(HSTAGES[i][0]===st)return i;return HSTAGES.length}
+/* the email's day in Dallas, M/D/YYYY */
+function hDay(t){var d=new Date(t);if(isNaN(d))return '';return d.toLocaleDateString('en-US',{timeZone:'America/Chicago',year:'numeric',month:'numeric',day:'numeric'})}
+/* next Monday–Friday after a M/D/YYYY day */
+function hNextBiz(s){var m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return '';var d=new Date(+m[3],+m[1]-1,+m[2]);
+  do{d.setDate(d.getDate()+1)}while(d.getDay()===0||d.getDay()===6);return (d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear()}
+/* one email -> who it is about and what it says. cur remembers "Candidate:" renames per subject. null if not a 640 hiring email. */
+function hMsg(r,cur){var s=r.s;if(s.indexOf('640')<0)return null;
+  var m2=s.match(/Contractor People Source\)\s*-\s*([^-]+?)\s*(-|$)/),m=s.match(/640[^()]*?\bUL\s+(.*?)\s*\(([^)]+)\)\s*(.*)$/),name,pos,tail,via;
+  if(m2){name=m2[1];pos='CDL FDC Flatbed';tail='FDC';via='People Source'}
+  else if(m&&!/Contractor/.test(m[2])){name=m[2];pos=m[1];tail=m[3];via='Estes'}else return null;
+  name=hTitle(hn(name));var subj=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').toLowerCase();
+  var c=r.p.match(/Candidate:\s*([A-Za-z'.-]+(?:\s+[A-Za-z'.-]+){1,3}?)\s+(Phone|Email|Manager)\b/i);
+  if(c&&hTitle(hn(c[1])).toLowerCase()!==name.toLowerCase())cur[subj]=hTitle(hn(c[1]));
+  if(cur[subj])name=cur[subj];
+  var st='Applied';for(var i=0;i<HSTAGES.length;i++)if(HSTAGES[i][1].test(r.p)){st=HSTAGES[i][0];break}
+  var sm=r.p.match(/Start Date:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i)||r.p.match(/start date for \w+ (\d{1,2}\/\d{1,2}\/\d{4})/i);
+  return {key:name.toLowerCase(),name:name,pos:hn(pos),tail:hn(tail),via:via,stage:st,sd:sm?sm[1]:'',ds:/docusign/i.test(r.p)?hDay(r.t):'',t:r.t}}
+/* a new person from their first email */
+function hNew(m){var P=m.pos.toUpperCase(),grp=P.indexOf('PRO HUB')>=0?'ProHub':/\bDFS\b/i.test(m.tail)?'DFS':'FDC';
+  var hp=P.indexOf('PRO HUB HELPER')>=0?'ProHub Helper':P.indexOf('ADL DRIVER')>=0?'ADL - Driver':P.indexOf('ADL HELPER')>=0?'ADL - Helper':(P.indexOf('RELAY')>=0&&grp==='FDC')?'Relay Driver':'Driver';
+  return {key:m.key,name:m.name,epos:m.pos,group:grp,pos:hp,via:m.via,loc:m.tail.replace(/^(FDC|DFS)\s*/i,'').replace(/^[ ()]+|[ ()]+$/g,''),status:m.stage,start:m.sd,last:String(m.t).slice(0,10),ds:m.ds}}
+/* add a later email to what we know: the furthest stage wins, the latest written start date wins, the first DocuSign day stays */
+function hFold(h,m){if(hRank(m.stage)<hRank(h.status))h.status=m.stage;if(m.sd)h.start=m.sd;if(m.ds&&!h.ds)h.ds=m.ds;var l=String(m.t).slice(0,10);if(l>h.last)h.last=l;return h}
+function hiresFromRows(rows){rows.sort(function(a,b){return String(a.t).localeCompare(String(b.t))});var th={},cur={},out=[];
+  rows.forEach(function(r){var m=hMsg(r,cur);if(!m)return;if(th[m.key])hFold(th[m.key],m);else{th[m.key]=hNew(m);out.push(th[m.key])}});return out}
