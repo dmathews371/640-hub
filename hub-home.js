@@ -76,11 +76,20 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
     const pl=plan&&plan[g];if(pl==null||!routed.length)return;const n=T.G[g]?T.G[g].routed:routed.length;
     if(n<pl){const av=T.A.filter(a=>a.code==='Available'&&hmGroupOf(a.name)===g).map(a=>a.name);add(g,`${pl-n} under plan`,`${n} ran, THD planned ${pl}.${av.length?' Available: '+av.join(', ')+'.':''} No ${g} route file today to check names against.`,['grp',g,0])}
     else if(n>pl)add(g,`${n-pl} over plan`,`${n} ran, THD planned ${pl}. No ${g} route file today to check names against.`,['grp',g,0])});
+  /* Dave 12/21: routes not on a route file (ProHub, BOPIS; DFS when its file didn't come through) are checked against
+     the resource sheet: a start time there should mean they're coded as running, and the other way round. */
+  const day=typeof R!=='undefined'&&R.res&&R.res.map&&R.res.map[t];
+  if(day)['ProHub','DFS'].forEach(g=>{if(g==='DFS'&&rc&&fileG.has('DFS'))return;
+    const onRes=day.filter(x=>tabGroup(x.tab)===g&&normTime(x.val)),seen=new Set();
+    onRes.forEach(x=>{const p=byName(x.name);if(!p||!hmMine(p.name))return;seen.add(p.name);const c=codeOf(p.name);if(HM_RAN.test(c||''))return;
+      add(g,p.name,`On the ${g} resource sheet at ${normTime(x.val)} but coded ${c||'nothing yet'}`)});
+    T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g&&!seen.has(a.name)).forEach(a=>{const p=person(a.name);if(p&&isShut(p))return;
+      add(g,a.name,`Coded ${a.code} but has no start time on the ${g} resource sheet`)})});
   const SL=hmSlots();Object.entries(SL).forEach(([g,slots])=>{if(!T.G[g]||!T.G[g].n)return;const ppl=S.people.filter(p=>p.status==='Active'&&p.group===g&&hmMine(p.name));
     Object.entries(slots).forEach(([pos,want])=>{const mine=ppl.filter(p=>posKey(p)===pos),r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')),lbl=HM_SLOTLBL[pos]||pos;
       if(r.length===+want)return;
       if(r.length<want){const left=mine.filter(p=>!HM_RAN.test(codeOf(p.name)||'')).map(p=>`${p.name} (${codeOf(p.name)||'blank'})`);
-        add(g,`${lbl}: ${r.length} of ${want} ran`,left.length?`Not coded as running: ${left.join(', ')}.${mine.length<want?` Only ${mine.length} ${lbl} driver${mine.length===1?'':'s'} on People.`:''} Ran a route? Code them Routed (or Late).`:`No ${lbl} drivers on People.`,['grp',g,0])}
+        add(g,`${lbl}: ${r.length} of ${want} ran`,`${want-r.length} ${lbl} route${want-r.length===1?'':'s'} not covered in Attendance.${mine.length<want?` Only ${mine.length} ${lbl} driver${mine.length===1?'':'s'} on People.`:''}`,['grp',g,0])}
       else add(g,`${lbl}: ${r.length} ran, ${want} routes`,`Ran: ${r.map(p=>p.name).join(', ')}. One may belong on another route type, or the route count changed.`,['grp',g,0])})});
   return {list:out,haveFile:!!rc}}
 let HM_RC=null;
