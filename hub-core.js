@@ -41,6 +41,7 @@ function niceErr(e){let m=String((e&&e.message)||e||'');
   if(/failed to fetch|networkerror|load failed/i.test(m))return 'Couldn\'t reach Google. Check the internet connection and try again.';
   const st=+(m.match(/^(\d{3})\b/)||[])[1],j=m.indexOf('{');let g='';if(j>-1){try{g=JSON.parse(m.slice(j)).error.message}catch(x){const k=m.match(/"message":\s*"([^"]+)/);g=k?k[1]:''}}
   if(st===401)return 'Your Google sign-in ran out. Click Refresh, or sign in again.';
+  if(st===403&&/insufficient authentication scopes/i.test(g||m)){setTimeout(()=>{try{scopeFix()}catch(x){}},300);return 'Not saved: this sign-in didn\'t give the hub permission to save. Sign in again and leave every box ticked.'}
   if(st===403)return 'Google said no access'+(g?': '+g:'.');
   if(st===429)return 'Google is busy. Wait a minute and try again.';
   if(st>=500)return 'Google had a problem ('+st+'). Try again in a minute.';
@@ -96,6 +97,9 @@ function initAuth(){
     tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:async r=>{
       if(r.error){banner('Sign-in failed: '+r.error,true);return}
       token=r.access_token;tokenAt=Date.now();
+      /* Google's sign-in lets people untick boxes. Without "edit your spreadsheets" the hub can read but every save fails
+         (Mitchell, 12/21, on his phone). Catch it here and ask them to sign in again with the box ticked. */
+      try{if(!google.accounts.oauth2.hasGrantedAllScopes(r,'https://www.googleapis.com/auth/spreadsheets'))setTimeout(scopeFix,300)}catch(e){}
       if(window.__tokOk){const k=window.__tokOk;window.__tokOk=null;tokenWait=null;k();return}
       try{const u=await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+token}})).json();me=u.email||'';try{if(me)localStorage.setItem('hubWho',me)}catch(e){}}catch(e){}
       renderWho(); loadAll();
@@ -103,6 +107,15 @@ function initAuth(){
     renderWho();
   }; wait();
 }
+/* sign in again asking for every permission, with Google's consent screen shown so nothing is left unticked */
+let SCOPE_ASKED=0;
+function scopeFix(){if(Date.now()-SCOPE_ASKED<60000||document.getElementById('scopeFix'))return;SCOPE_ASKED=Date.now();
+  openDim(`<div class="dim" id="scopeFix"><div class="drawer" style="max-width:460px"><h2>Sign in again to save</h2>
+  <p>Google signed you in, but the box that lets the hub <b>save to the 640 – Operations sheet</b> wasn't ticked. You can look at everything, but nothing you change will save.</p>
+  <p class="sub">On the Google screen, tick <b>every</b> box (or press "Select all"), then Continue.</p>
+  <div class="actions"><button class="btn red" data-act="scopeGo">Sign in again</button><button class="btn ghost" data-act="closeDim">Not now</button></div></div></div>`)}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-act="scopeGo"]'))return;e.stopPropagation();closeDim();let h='';try{h=localStorage.getItem('hubWho')||''}catch(x){}
+  tokenClient&&tokenClient.requestAccessToken(h?{prompt:'consent',login_hint:h}:{prompt:'consent'})},true);
 function signIn(){let h='';try{h=localStorage.getItem('hubWho')||''}catch(e){}tokenClient&&tokenClient.requestAccessToken(h?{prompt:'',login_hint:h}:{prompt:'select_account'})}
 async function api(path,opt={}){
   const r=await gfetch(API+path,{...opt,headers:{'Content-Type':'application/json'}});
