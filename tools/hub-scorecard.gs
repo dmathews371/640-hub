@@ -113,13 +113,17 @@ function dscScore(o){if(!o)return null;const sec={};let tw=0,ts=0;
 function dscWhy(o){const w=[];if(o.ep>0)w.push([0,o.ep+' premium earl'+(o.ep>1?'ies':'y')]);if(o.pl>0)w.push([1,o.pl+' premium late'+(o.pl>1?'s':'')]);if(o.ccm>0)w.push([2,o.ccm+' controllable miss'+(o.ccm>1?'es':'')]);
   [['pod','POD',.99],['pc','Pre-call',.95],['otp','Premium on time',.97],['otw','On time',.99],['hh','Handheld',.95],['db','Driver back',.95]].forEach(([k,l,g])=>{if(o[k]!=null&&o[k]<g-1e-9)w.push([3+(g-o[k]),l+' '+Math.round(o[k]*100)+'%'])});
   return w.sort((a,b)=>a[0]<3&&b[0]<3?a[0]-b[0]:a[0]<3?-1:b[0]<3?1:b[0]-a[0]).slice(0,2).map(x=>x[1]).join(' · ')}
-var HSTAGES=[['Removed',/\bREMOVED\b|Terminated in THD|removed from the account|found employment elsewhere/i],['Started',/started today/i],['Start date set',/Start date (entered|added|updated)|confirmed the start date|Start Date:/i],['Paperwork sent',/Docusign/i],['Safety approved',/Safety is approved/i],['Background',/Background (Eligible|in progress|request|has returned)/i]];
+var HSTAGES=[['Removed',/\bREMOVED\b|Terminated in THD|removed from the account|found employment elsewhere/i],['Started',/started today/i],['Start date set',/Start date (entered|added|updated)|Start date \S+ entered|confirmed the start date|Start Date:/i],['Paperwork sent',/Docusign/i],['Safety approved',/Safety is approved/i],['Background',/Background (Eligible|in progress|request|has returned)/i]];
 function hn(s){return String(s==null?'':s).replace(/_x000D_/g,' ').replace(/\s+/g,' ').trim()}
 function hTitle(s){return s===s.toUpperCase()?s.toLowerCase().replace(/\b\w/g,function(c){return c.toUpperCase()}):s}
 function hRank(st){for(var i=0;i<HSTAGES.length;i++)if(HSTAGES[i][0]===st)return i;return HSTAGES.length}
 function hDay(t){var d=new Date(t);if(isNaN(d))return '';return d.toLocaleDateString('en-US',{timeZone:'America/Chicago',year:'numeric',month:'numeric',day:'numeric'})}
 function hNextBiz(s){var m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!m)return '';var d=new Date(+m[3],+m[1]-1,+m[2]);
   do{d.setDate(d.getDate()+1)}while(d.getDay()===0||d.getDay()===6);return (d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear()}
+function hStartIn(p,t){var re=/(?:Start date(?: entered in Salesforce| change to| changed to| of [A-Za-z]+day| was| for(?: [A-Za-z]+)?)?:?|start (?:him |her )?on|starting)\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/ig,m,out='',e=new Date(t);if(isNaN(e))e=new Date();
+  while((m=re.exec(p))){var y=m[3]?+m[3]:e.getFullYear();if(y<100)y+=2000;var d=new Date(y,+m[1]-1,+m[2]);if(!m[3]&&d<new Date(e.getTime()-60*864e5))d.setFullYear(y+1);
+    if(+m[1]>=1&&+m[1]<=12&&+m[2]>=1&&+m[2]<=31)out=(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear()}
+  return out}
 function hMsg(r,cur){var s=r.s;if(s.indexOf('640')<0)return null;
   var m2=s.match(/Contractor People Source\)\s*-\s*([^-]+?)\s*(-|$)/),m=s.match(/640[^()]*?\bUL\s+(.*?)\s*\(([^)]+)\)\s*(.*)$/),name,pos,tail,via;
   if(m2){name=m2[1];pos='CDL FDC Flatbed';tail='FDC';via='People Source'}
@@ -129,8 +133,8 @@ function hMsg(r,cur){var s=r.s;if(s.indexOf('640')<0)return null;
   if(c&&hTitle(hn(c[1])).toLowerCase()!==name.toLowerCase())cur[subj]=hTitle(hn(c[1]));
   if(cur[subj])name=cur[subj];
   var st='Applied';for(var i=0;i<HSTAGES.length;i++)if(HSTAGES[i][1].test(r.p)){st=HSTAGES[i][0];break}
-  var sm=r.p.match(/Start Date:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i)||r.p.match(/start date for \w+ (\d{1,2}\/\d{1,2}\/\d{4})/i);
-  return {key:name.toLowerCase(),name:name,pos:hn(pos),tail:hn(tail),via:via,stage:st,sd:sm?sm[1]:'',ds:/docusign/i.test(r.p)?hDay(r.t):'',t:r.t}}
+  var sd=hStartIn(r.p,r.t);
+  return {key:name.toLowerCase(),name:name,pos:hn(pos),tail:hn(tail),via:via,stage:st,sd:sd,ds:/docusign/i.test(r.p)?hDay(r.t):'',t:r.t}}
 function hNew(m){var P=m.pos.toUpperCase(),grp=P.indexOf('PRO HUB')>=0?'ProHub':/\bDFS\b/i.test(m.tail)?'DFS':'FDC';
   var hp=P.indexOf('PRO HUB HELPER')>=0?'ProHub Helper':P.indexOf('ADL DRIVER')>=0?'ADL - Driver':P.indexOf('ADL HELPER')>=0?'ADL - Helper':(P.indexOf('RELAY')>=0&&grp==='FDC')?'Relay Driver':'Driver';
   return {key:m.key,name:m.name,epos:m.pos,group:grp,pos:hp,via:m.via,loc:m.tail.replace(/^(FDC|DFS)\s*/i,'').replace(/^[ ()]+|[ ()]+$/g,''),status:m.stage,start:m.sd,last:String(m.t).slice(0,10),ds:m.ds}}

@@ -1,7 +1,7 @@
 /* ===== Hiring emails: one parser shared by the hub (Settings › Check hiring emails) and the Apps Script that reads them
    from Gmail every 5 minutes (tools/build_sc_gs.py copies these functions). Keeps only name, position, group, stage and dates.
    Rule (Dave, 12/21/2026): once the DocuSign is sent, the hire can start as soon as the next business day. ===== */
-var HSTAGES=[['Removed',/\bREMOVED\b|Terminated in THD|removed from the account|found employment elsewhere/i],['Started',/started today/i],['Start date set',/Start date (entered|added|updated)|confirmed the start date|Start Date:/i],['Paperwork sent',/Docusign/i],['Safety approved',/Safety is approved/i],['Background',/Background (Eligible|in progress|request|has returned)/i]];
+var HSTAGES=[['Removed',/\bREMOVED\b|Terminated in THD|removed from the account|found employment elsewhere/i],['Started',/started today/i],['Start date set',/Start date (entered|added|updated)|Start date \S+ entered|confirmed the start date|Start Date:/i],['Paperwork sent',/Docusign/i],['Safety approved',/Safety is approved/i],['Background',/Background (Eligible|in progress|request|has returned)/i]];
 function hn(s){return String(s==null?'':s).replace(/_x000D_/g,' ').replace(/\s+/g,' ').trim()}
 function hTitle(s){return s===s.toUpperCase()?s.toLowerCase().replace(/\b\w/g,function(c){return c.toUpperCase()}):s}
 /* lower = further along; Applied is last */
@@ -21,8 +21,14 @@ function hMsg(r,cur){var s=r.s;if(s.indexOf('640')<0)return null;
   if(c&&hTitle(hn(c[1])).toLowerCase()!==name.toLowerCase())cur[subj]=hTitle(hn(c[1]));
   if(cur[subj])name=cur[subj];
   var st='Applied';for(var i=0;i<HSTAGES.length;i++)if(HSTAGES[i][1].test(r.p)){st=HSTAGES[i][0];break}
-  var sm=r.p.match(/Start Date:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i)||r.p.match(/start date for \w+ (\d{1,2}\/\d{1,2}\/\d{4})/i);
-  return {key:name.toLowerCase(),name:name,pos:hn(pos),tail:hn(tail),via:via,stage:st,sd:sm?sm[1]:'',ds:/docusign/i.test(r.p)?hDay(r.t):'',t:r.t}}
+  var sd=hStartIn(r.p,r.t);
+  return {key:name.toLowerCase(),name:name,pos:hn(pos),tail:hn(tail),via:via,stage:st,sd:sd,ds:/docusign/i.test(r.p)?hDay(r.t):'',t:r.t}}
+/* a start date written in the email: "Start Date: 1/5/2027", "Start date 1/3/27 entered in Salesforce", "start date change to 1/5",
+   "start on 12/14". The last one written wins. No year: the email's year, or next year if that's more than 60 days back. */
+function hStartIn(p,t){var re=/(?:Start date(?: entered in Salesforce| change to| changed to| of [A-Za-z]+day| was| for(?: [A-Za-z]+)?)?:?|start (?:him |her )?on|starting)\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/ig,m,out='',e=new Date(t);if(isNaN(e))e=new Date();
+  while((m=re.exec(p))){var y=m[3]?+m[3]:e.getFullYear();if(y<100)y+=2000;var d=new Date(y,+m[1]-1,+m[2]);if(!m[3]&&d<new Date(e.getTime()-60*864e5))d.setFullYear(y+1);
+    if(+m[1]>=1&&+m[1]<=12&&+m[2]>=1&&+m[2]<=31)out=(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear()}
+  return out}
 /* a new person from their first email */
 function hNew(m){var P=m.pos.toUpperCase(),grp=P.indexOf('PRO HUB')>=0?'ProHub':/\bDFS\b/i.test(m.tail)?'DFS':'FDC';
   var hp=P.indexOf('PRO HUB HELPER')>=0?'ProHub Helper':P.indexOf('ADL DRIVER')>=0?'ADL - Driver':P.indexOf('ADL HELPER')>=0?'ADL - Helper':(P.indexOf('RELAY')>=0&&grp==='FDC')?'Relay Driver':'Driver';
