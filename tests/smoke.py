@@ -284,6 +284,26 @@ with sync_playwright() as p:
     ok(r['cards']>=1 and r['you'] and r['a'],'Home (Dave / Erik): group cards, out or late, week, needs you')
     ok(r['went'],'Home: clicking a group card opens Attendance')
     ok(r['m'],'Home (manager): own drivers view, no Needs you')
+    r=pg.evaluate("""async()=>{const t=__t;t.setAdmin(true);closeDim();const out={},m=String(me||'dave@x.com').toLowerCase(),past=new Date(Date.now()-3600e3),soon=new Date(Date.now()+3600e3);
+      TA.rows=[{row:2,id:'T-a',at:taStamp(),by:'erik@x.com',to:[m],lbl:'Dave',title:'Code the box drivers',det:'',drv:'',due:taStamp(soon),urg:true,status:'Open',seen:'',dby:'',dat:'',rep:'',why:''},
+        {row:3,id:'T-b',at:taStamp(),by:m,to:['mitch@x.com'],lbl:'Mitchell',title:'Fix truck key',det:'',drv:'',due:taStamp(past),urg:false,status:'Open',seen:'',dby:'',dat:'',rep:'',why:''},
+        {row:4,id:'T-c',at:taStamp(),by:m,to:['al@x.com'],lbl:'Alesha',title:'Take him off',det:'',drv:'',due:'',urg:false,status:"Can't do",seen:'',dby:'al@x.com',dat:'',rep:'',why:'not mine'}];
+      const k=tdSections().map(x=>x.k);out.secs=['tamine','taover','taback'].filter(x=>!k.includes(x));
+      TD.tab='mine';tdOpen();const box=document.getElementById('tdBox');out.mine=!!box.querySelector('.ta-mine .ta-card')&&/Assigned to you/.test(box.innerText)&&!!box.querySelector('.ta-tabs');
+      out.seen=!!TA.rows[0].seen;
+      box.querySelector('[data-ta="done"]').click();await new Promise(r=>setTimeout(r,50));out.done=TA.rows[0].status==='Done'&&!document.querySelector('.ta-mine');
+      document.querySelector('[data-ta="tab"][data-k="asg"]').click();out.form=!!document.querySelector('.ta-form');
+      TA.f.to=['mitch@x.com'];TA.f.title='Test task';await taAssign();out.made=TA.rows.length===4&&TA.rows[3].to[0]==='mitch@x.com'&&TD.tab==='by';
+      out.track=/PAST DUE/.test(document.getElementById('tdBox').innerText)&&/CAN'T DO/.test(document.getElementById('tdBox').innerText);
+      document.querySelector('[data-ta="close"]').click();await new Promise(r=>setTimeout(r,50));out.closed=TA.rows[2].status==='Closed';
+      closeDim();out.col=String(axGrab).includes('axAsg');
+      TA.rows=[];TD.tab='mine';view.tab='att';t.render();return out}""")
+    ok(not r['secs'],'tasks on the to-do: assigned to you, past due, can\'t do '+json.dumps(r['secs']))
+    ok(r['mine'] and r['seen'],'to-do shows Assigned to you with tabs, and marks it seen')
+    ok(r['done'],'Done closes the task')
+    ok(r['form'] and r['made'],'+ Assign a task saves a task and shows Assigned by me')
+    ok(r['track'] and r['closed'],'Assigned by me: past due / can\'t do shown, Close it works')
+    ok(r['col'],'Settings: Assign tasks column on page access')
     ok(not errs,'no page errors '+json.dumps(errs[:5]))
     b.close()
 print('FAILED: %d'%len(fails) if fails else 'ALL PASSED');sys.exit(1 if fails else 0)

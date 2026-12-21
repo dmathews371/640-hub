@@ -105,20 +105,23 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
     ST.staff.filter(p=>p.status!=='Gone').forEach(p=>{const s=stepState(p.name,ST_CTX);if(s.due.length)items.push({b:p.name,m:`${s.pts.toFixed(1)} pts · ${s.due.join(' + ')} due`,go:['stwho',p.name]})});
     if(items.length)L.push({k:'staff',t:'Staff Attendance',n:items.length,go:['tab','staff','Open Staff Attendance'],items})}
   else if(A&&ST.err)L.push({k:'staff',t:'Staff Attendance',n:'?',items:[],wait:ST.err});
-  const ord=['inbox','appr','dsrev','termrev','scip','start','hire','plan','att','notes','sci','steps','eq','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));
+  if(typeof taSections==='function')taSections().forEach(x=>L.push(x));
+  const ord=['tamine','inbox','appr','taback','taover','dsrev','termrev','scip','start','hire','plan','att','notes','sci','steps','eq','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));{const i=L.findIndex(x=>x.k==='tamine');if(i>0)L.unshift(L.splice(i,1)[0])}
   return L}
 function tdCount(){try{return tdSections().reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
 function tdBody(){const L=tdSections(),name=String(me||'').split('@')[0].replace(/[._\d]+/g,' ').trim().split(' ')[0]||'';
   const h=new Date().getHours(),hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
-  const sec=x=>`<section class="tds"><h3>${esc(x.t)} <span class="tdn ${x.bad?'':'g'}">${esc(x.n)}</span>${x.toggle||''}${x.items&&x.items.length&&!FU_SKIP.includes(x.k)&&!/data-askupd/.test(x.toggle||'')?`<button class="btn ghost sm" data-askupd="sec:${esc(x.k)}">Ask for update</button>`:''}${x.go?`<button class="btn ghost sm" data-td="go" data-g="${esc(JSON.stringify(x.go))}">${esc(x.go[2])}</button>`:''}</h3>
+  const sec=x=>x.k==='tamine'&&typeof taMineHtml==='function'?taMineHtml():`<section class="tds"><h3>${esc(x.t)} <span class="tdn ${x.bad?'':'g'}">${esc(x.n)}</span>${x.toggle||''}${x.items&&x.items.length&&!FU_SKIP.includes(x.k)&&!/data-askupd/.test(x.toggle||'')?`<button class="btn ghost sm" data-askupd="sec:${esc(x.k)}">Ask for update</button>`:''}${x.go?`<button class="btn ghost sm" data-td="go" data-g="${esc(JSON.stringify(x.go))}">${esc(x.go[2])}</button>`:''}</h3>
     ${x.wait?`<p class="sub" style="margin:0">${esc(x.wait)}</p>`:''}<ul>${x.items.slice(0,x.k==='eq'&&TD.allEq?99:8).map(i=>`<li data-td="go" data-g="${esc(JSON.stringify(i.go))}"><b>${esc(i.b)}</b><span>${esc(i.m)}</span></li>`).join('')}</ul>
     ${x.items.length>(x.k==='eq'&&TD.allEq?99:8)?`<div class="sub" style="margin:4px 0 0">+${x.items.length-8} more</div>`:''}${x.note?`<div class="sub" style="margin:4px 0 0">${esc(x.note)}</div>`:''}</section>`;
-  return `<div class="tdtop"><div><h2>${hi}${name?', '+esc(name[0].toUpperCase()+name.slice(1)):''}</h2><p class="sub" style="margin:0">What needs you or a manager. Click a line to go to it. ${A_()?'Only you and Erik see everything; managers see only their own items.':'Only your drivers and equipment. Dave and Erik see everything.'}</p></div><button class="btn ghost sm" data-act="closeDim" aria-label="Close">✕</button></div>
-  <div class="tdsum">${L.map(x=>`<span><b>${esc(x.n)}</b> ${esc(x.t)}</span>`).join('')||'<span class="ok">Nothing waiting on you.</span>'}</div>
+  const top=`<div class="tdtop"><div><h2>${hi}${name?', '+esc(name[0].toUpperCase()+name.slice(1)):''}</h2><p class="sub" style="margin:0">What needs you or a manager. Click a line to go to it. ${A_()?'Only you and Erik see everything; managers see only their own items.':'Only your drivers and equipment. Dave and Erik see everything.'}</p></div><button class="btn ghost sm" data-act="closeDim" aria-label="Close">✕</button></div>`,bar=typeof taBar==='function'?taBar():'';
+  if(bar&&TD.tab&&TD.tab!=='mine')return top+bar+taPane();
+  return top+bar+`<div class="tdsum">${L.map(x=>`<span><b>${esc(x.n)}</b> ${esc(x.t)}</span>`).join('')||'<span class="ok">Nothing waiting on you.</span>'}</div>
   ${L.map(sec).join('')}
   <div class="tdfoot"><label class="cb"><input type="checkbox" data-td="auto" ${tdOn()?'checked':''}> Show this when I open the hub</label><span class="spacer"></span><button class="btn red" data-act="closeDim">Got it</button></div>`}
-function tdRedraw(){const b=document.getElementById('tdBox');if(b)b.innerHTML=tdBody();const c=document.getElementById('tdCt');if(c)c.textContent=tdCount()||''}
-function tdOpen(){if(!isAdmin()&&!tdMgr())return;closeDim();openDim(`<div class="dim" data-tdbg="1"><div class="tdbox" id="tdBox">${tdBody()}</div></div>`);tdFetch()}
+function tdRedraw(force){const b=document.getElementById('tdBox');if(b&&(force||typeof taTyping!=='function'||!taTyping()))b.innerHTML=tdBody();const c=document.getElementById('tdCt');if(c)c.textContent=tdCount()||''}
+function tdCan(){return isAdmin()||tdMgr()||(typeof taMine==='function'&&taMine().length>0)||(typeof taCanAssign==='function'&&taCanAssign())}
+function tdOpen(){if(!tdCan())return;closeDim();openDim(`<div class="dim" data-tdbg="1"><div class="tdbox" id="tdBox">${tdBody()}</div></div>`);tdFetch();if(typeof taMarkSeen==='function')taMarkSeen()}
 /* the slower sources load in the background and the popup redraws as each arrives */
 function tdFetch(){if(PREVIEW)return;
   if(!CI.rows&&!TD.busy.ci){TD.busy.ci=1;ciLoad().finally(()=>{TD.busy.ci=0;tdRedraw()})}
@@ -131,8 +134,8 @@ function tdFetch(){if(PREVIEW)return;
   if(!TD.busy.plan&&!TD.planDone){TD.busy.plan=1;TD.planDone=1;(async()=>{try{await planLoad(true);let last=0;try{last=+localStorage.getItem('planChecked')||0}catch(e){}
     if(mailOn()&&Date.now()-last>3*3600e3){await planPull(false);await planLoad(true)}}catch(e){}TD.busy.plan=0;tdRedraw()})()}
   tdRedraw()}
-function tdAuto(){if((!isAdmin()&&!tdMgr())||!tdOn())return;let d='';try{d=sessionStorage.getItem('tdShown')||''}catch(e){}if(d===todayStr())return;try{sessionStorage.setItem('tdShown',todayStr())}catch(e){}setTimeout(tdOpen,400)}
-function tdGo(g){closeDim();const [k,v]=g;
+function tdAuto(){if(!tdCan()||!tdOn())return;let d='';try{d=sessionStorage.getItem('tdShown')||''}catch(e){}if(d===todayStr())return;try{sessionStorage.setItem('tdShown',todayStr())}catch(e){}setTimeout(tdOpen,400)}
+function tdGo(g){const [k,v]=g;if(k==='task'){TD.tab=v;if(document.getElementById('tdBox'))tdRedraw(true);else tdOpen();return}closeDim();
   if(k==='tab'){view.tab=v;render()}else if(k==='att'){view.tab='att';view.date=v;render()}else if(k==='pts'){view.tab='points';view.pts=v;render()}
   else if(k==='who'){view.who=v;view.tab='lookup';render()}else if(k==='sync'){view.tab='people';render();syncOpen()}else if(k==='syncnext'){view.tab='people';render();syncOpen(true)}
   else if(k==='ng'){ngDone(v);return}

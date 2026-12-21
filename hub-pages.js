@@ -61,7 +61,7 @@ function renderWho(){
   const w=document.getElementById('who');
   if(PREVIEW){w.innerHTML='<span>Preview mode</span>';return}
   const ini=String(me||'?').split('@')[0].replace(/[^a-z]/gi,'').slice(0,2).toUpperCase()||'?';
-  w.innerHTML=token?`${(isAdmin()||tdMgr())&&S.lists?`<button class="btn tdbtn" data-td="open">To-do <span id="tdCt">${tdCount()||''}</span></button>`:''}${canMail()?`<button class="rbtn" data-ml="open" title="Write an email">✉ Email</button>`:''}<button class="rbtn" data-act="reload" title="Reload everything from the sheet">⟳ Refresh</button><span class="acct" title="${esc(me)}"><i>${esc(ini)}</i><span>${esc(String(me).split('@')[0])}</span></span>`:`<button data-act="signin">Sign in with Google</button>`;
+  w.innerHTML=token?`${tdCan()&&S.lists?`<button class="btn tdbtn" data-td="open">To-do <span id="tdCt">${tdCount()||''}</span></button>`:''}${canMail()?`<button class="rbtn" data-ml="open" title="Write an email">✉ Email</button>`:''}<button class="rbtn" data-act="reload" title="Reload everything from the sheet">⟳ Refresh</button><span class="acct" title="${esc(me)}"><i>${esc(ini)}</i><span>${esc(String(me).split('@')[0])}</span></span>`:`<button data-act="signin">Sign in with Google</button>`;
   if(!token)document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">Sign in with your Google account to open attendance and the roster.</p><button class="btn red" data-act="signin">Sign in with Google</button></div>';
 }
 function render(){
