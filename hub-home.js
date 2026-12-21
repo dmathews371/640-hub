@@ -15,6 +15,8 @@ function hmGroupOf(n){return (person(n)||{}).group||''}
    A driver on the other group's resource sheet with a start time today (FDC floater running DFS, etc.) counts for that group. */
 function hmRunGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.position||''))return 'ADL';
   try{const day=R&&R.res&&R.res.map&&R.res.map[t];if(day){const hit=day.filter(x=>nameMatch(x.name,p.name)&&normTime(x.val));const other=hit.find(x=>tabGroup(x.tab)!==p.group);if(other&&!hit.some(x=>tabGroup(x.tab)===p.group))return tabGroup(other.tab)}}catch(e){}
+  /* no resource sheet loaded: the attendance note can say it ("Covering Roanoke Store DFS side") */
+  try{const a=S.att.find(x=>!x.arch&&x.name===p.name&&x.date===t),nt=String(a&&a.note||'');for(const g of ['FDC','DFS','ProHub'])if(g!==p.group&&new RegExp('\\b'+g+'\\b','i').test(nt)&&/cover|side|ran|running|for/i.test(nt))return g}catch(e){}
   return p.group}
 /* what someone ran today, by the resource sheet first (managers rotate people; People is what they were hired for):
    the row's note / truck type ("Pro Route Recovery" = PRR, "BOPIS", "Box", "Flat"); People position only if the sheet says nothing */
