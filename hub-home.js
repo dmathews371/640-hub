@@ -110,17 +110,26 @@ function rHome(){
   if(!S.lists)return '<h1>Home</h1><p class="sub">Loading…</p>';
   if(typeof CI!=='undefined'&&!CI.rows&&!CI.busy&&typeof ciLoad==='function')ciLoad().then(()=>{if(view.tab==='home')render()}).catch(()=>{});
   if(typeof PL!=='undefined'&&!PL.rows&&!PL.busy&&!HM.plTry&&typeof planLoad==='function'){HM.plTry=1;planLoad().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}
-  const T=hmToday(),now=new Date(),L=hmTd(),A=isAdmin(),time=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  const T=hmToday(),now=new Date(),L=hmTd(),A=isAdmin(),time=new Date(HM.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   const day=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
   const groups=HM_GRP.map(g=>T.G[g]).filter(g=>g.active||g.n),routed=groups.reduce((s,g)=>s+g.routed,0),shuts=groups.reduce((s,g)=>s+(g.shut||0),0),blank=groups.reduce((s,g)=>s+g.blank,0);
   try{HM_RC=hmRc(T)}catch(e){console.warn('home routed check',e);HM_RC=null}
   const ci=typeof CI!=='undefined'&&CI.rows?CI.rows.filter(x=>x.date===T.t&&hmMine(x.name)).length:null;
   HM.shuts=shuts;return A?hmAdmin(T,L,groups,routed,blank,day,time,ci):hmMgr(T,L,groups,routed,blank,day,ci)}
-const HM={plTry:0};
+const HM={plTry:0,at:Date.now()};
+/* live (Dave 12/21): Home reloads the sheet every 10 minutes while it's open, unless someone is typing or has a
+   form open. "As of" shows when the numbers were last loaded, and turns red past 30 minutes. */
+{const _la=loadAll;loadAll=async function(...a){const r=await _la.apply(this,a);HM.at=Date.now();return r}}
+setInterval(()=>{if(view.tab!=='home'||document.hidden||typeof token==='undefined'||!token||PREVIEW)return;
+  if(document.querySelector('.dim')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))return;
+  if(Date.now()-HM.at<9*60000)return;
+  loadAll().then(()=>{try{if(typeof R!=='undefined'&&typeof loadRes==='function'&&R.date===todayStr())loadRes().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}catch(e){}}).catch(()=>{})},60000);
+/* the "as of" line ticks over even when nothing reloads */
+setInterval(()=>{const el=document.getElementById('hmAsOf');if(!el)return;const m=Math.round((Date.now()-HM.at)/60000);el.className=m>30?'hm-bad':'';el.querySelector('b').textContent=m<1?'just now':m+' min ago'},30000);
 function hmAdmin(T,L,groups,routed,blank,day,time,ci){const plan=hmPlan(),W=hmWeek(),c=W.cur,l=W.last;
   const steps=hmSec(L,'steps'),cis=hmSec(L,'ci'),sci=hmSec(L,'sci'),feeds=hmSec(L,'feeds');
   const outrep=hmSec(L,'outrep'),hire=hmSec(L,'hire');
-  return `<div class="hm"><div class="hm-top"><h1>${hmEsc(day)}</h1><p class="sub">As of ${hmEsc(time)} · ${routed} drivers routed · ${HM.shuts} shuttles · ${T.out.length} out or late · ${blank} still need${blank===1?'s':''} a code${plan?` · plan from FW${String(plan.fw).slice(-2)}`:''}</p></div>
+  return `<div class="hm"><div class="hm-top"><h1>${hmEsc(day)}</h1><p class="sub"><span id="hmAsOf" class="${Date.now()-HM.at>30*60000?'hm-bad':''}">Numbers from ${hmEsc(time)} (<b>${Math.round((Date.now()-HM.at)/60000)<1?'just now':Math.round((Date.now()-HM.at)/60000)+' min ago'}</b>) · <button type="button" class="lnk" data-act="reload">Refresh</button></span> · ${routed} drivers routed · ${HM.shuts} shuttles · ${T.out.length} out or late · ${blank} still need${blank===1?'s':''} a code${plan?` · plan from FW${String(plan.fw).slice(-2)}`:''}</p></div>
   <section class="hm-grid3" aria-label="Today by group">${groups.map(g=>hmGroupCard(g,plan)).join('')}</section>
   ${hmRcSec()}<p class="sub hm-key">Bar: black = routed · gold = available or training · grey = off or other · red = out, late, terminated or blank</p>
   <div class="hm-cols"><div class="hm-main">
