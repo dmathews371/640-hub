@@ -53,6 +53,7 @@ function peDecide(row){const i=S.issues.find(x=>x.row===row);if(!i)return;if(!pe
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal sm" data-stop role="dialog"><h2>Premium early · ${esc(i.name)}</h2><p class="sub" style="margin:0 0 10px">${esc(i.date)} · ${esc(i.what)}</p>
   <fieldset style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px"><legend style="font-weight:600;font-size:13px">Take compliance</legend>
    <label style="display:block;font-size:13px;margin-bottom:4px" for="peStep">Step given</label><select class="in" id="peStep" style="width:100%"><option value="">Pick the step…</option>${['Coaching','Verbal','Written','Final'].map(x=>`<option>${x}</option>`).join('')}</select>
+   ${typeof coachSlot==='function'?sgnSlot('')+coachSlot({name:i.name,rk:'premium',ssel:'#peStep',step:''}):''}
    ${paid?`<div class="mwarn" style="margin:8px 0 0">Pay for the week of ${esc(i.date)} is already done. The compliance day comes out of the next open pay week, <b>${mdShort(ns)}–${fd(nx)}</b>. The early date stays on the record.</div>`:''}
    <div style="text-align:right;margin-top:8px"><button class="btn red" data-pe="take" data-row="${row}">Take compliance</button></div></fieldset>
   <fieldset style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0"><legend style="font-weight:600;font-size:13px">Excuse it</legend>
@@ -78,7 +79,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-pe]'
       if(b.dataset.pe==='appr'){await write([{range:`'Driver Issues'!E${row}:I${row}`,values:[[base,'Excused',i.mgr,'Closed',d]]}]);Object.assign(i,{what:base,action:'Excused',open:'Closed',closed:d});toast('Excuse approved')}
       else{await write([{range:`'Driver Issues'!E${row}:H${row}`,values:[[base,'','','Open']]}]);Object.assign(i,{what:base,action:'',mgr:''});toast('Sent back to the manager')}closeDim();render()}
     else if(b.dataset.pe==='take'){const step=document.getElementById('peStep').value;if(!step){err('Pick the step given.');return}
+      const sgn=sgnVal(b.closest('.modal')),needSgn=sgnNeeded(step);if(needSgn&&!sgn){err('Pick whether the driver signed the write-up.');return}
       const ed=pd(i.date);let pw='';if(ed&&pePaid(ed)){const nx=peNextOpen();pw=` (taken from pay week ending ${fd(nx)}; the early was ${i.date})`}
       const what=`${PE_WHY}: ${i.what.replace(/^Order /,'order ')} (lost: 1 day)${pw} - ${step} by ${by}`;
-      await write([{range:`'Driver Issues'!D${row}:I${row}`,values:[['Compliance',what,step,by,'Closed',d]]}]);Object.assign(i,{type:'Compliance',what,action:step,mgr:by,open:'Closed',closed:d});closeDim();toast('Compliance taken');render()}}
+      await write([{range:`'Driver Issues'!D${row}:I${row}`,values:[['Compliance',what,step,by,'Closed',d]]}]);Object.assign(i,{type:'Compliance',what,action:step,mgr:by,open:'Closed',closed:d});if(needSgn)await sgnAfter(row,i.name,step,sgn);closeDim();toast('Compliance taken');render()}}
   catch(er){toast('Not saved: '+er.message)}},true);

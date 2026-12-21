@@ -354,7 +354,7 @@ function rLookup(){
   </section>
   ${lv.todo&&pts>=1.5?`<div class="todo"><b>Next step:</b> ${esc(stepTodo(stepState(p.name),lv))}</div>`:''}
   ${lkTabs(p.name)}${view.lkt==='sc'?(()=>{try{return dscCard(p.name)}catch(e){console.error(e);return `<div class="mwarn">Scorecard error: ${esc(e.message)} <span class="sub">${esc(String(e.stack||'').split('\n')[1]||'')}</span></div>`}})():view.lkt==='hist'?histCard(p.name):view.lkt==='trl'?trCard(p.name):view.lkt==='mof'?ciLookupCard(p.name):`
-  ${stepsCard(p.name)}
+  ${typeof tallyCard==='function'?tallyCard(p.name):''}${stepsCard(p.name)}
   <div class="grid3">
     <section class="card blk"><h3>Contact</h3><dl>
       ${row('Personal phone',tel(p.phone))}${row('Work phone',tel(p.work))}${row('Email',p.email?`<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>`:'<span class="no">Not on file</span>')}
@@ -393,7 +393,7 @@ function rIssues(){
   <div class="bar">${['Open','Closed','Compliance','All'].map(k=>`<button class="chip ${view.istat===k?'on':''}" data-istat="${k}">${k}<span class="n">${cnt(k)}</span></button>`).join('')}
     <span class="spacer"></span><input class="in" type="search" id="iQ" placeholder="Find a name" value="${esc(view.q)}" style="width:180px"><button class="btn red" data-act="newIssue">Log an issue</button></div>
   <div class="card scroll tall"><table class="t sticky"><thead><tr><th>Date</th><th>Name</th><th>Type</th><th>What happened</th><th>Action</th><th>Manager</th><th>Status</th><th></th></tr></thead><tbody>
-  ${is.map(i=>`<tr><td>${esc(i.date)}</td><td><b>${esc(i.name)}</b></td><td><span class="tag ${i.type==='Compliance'?'bad':''}">${esc(i.type)}</span></td><td class="nt" style="max-width:420px">${esc(i.what)}</td><td>${esc(i.action)}</td><td>${esc(i.mgr)}</td>
+  ${is.map(i=>`<tr><td>${esc(i.date)}</td><td><b>${esc(i.name)}</b></td><td><span class="tag ${i.type==='Compliance'?'bad':''}">${esc(i.type)}</span>${typeof rsnOf==='function'&&rsnOf(i)?`<span class="rsnt">${esc(rsnLabel(rsnOf(i)))}${isAdmin()&&rsnAuto(i)?' <i>(auto)</i>':''}</span>`:''}</td><td class="nt" style="max-width:420px">${esc(i.what)}</td><td>${esc(i.action)}</td><td>${esc(i.mgr)}</td>
   <td>${i.open==='Open'?`<span class="tag ${pd(i.date)&&(new Date()-pd(i.date))/864e5>14?'bad':'warn'}">Open</span> ${i.type===PE_TYPE&&i.action===PE_PEND?(isAdmin()?`<button class="btn red sm" data-pe="open" data-row="${i.row}">Approve excuse</button>`:'<span class="sub" style="font-size:12px">Excuse waiting on Dave / Erik</span>'):i.type===PE_TYPE?(peCan(i)?`<button class="btn red sm" data-pe="open" data-row="${i.row}">Decide</button>`:`<span class="sub" style="font-size:12px">${esc(peWho(i).map(w=>w.split(' ')[0]).join(' / ')||'Dave / Erik')} to decide</span>`):i.type===SCI_TYPE?(i.action===SCI_PEND?(isAdmin()?`<button class="btn red sm" data-sci="open" data-row="${i.row}">Approve step</button>`:'<span class="sub" style="font-size:12px">Step change waiting on Dave / Erik</span>'):sciCan(i)?`<button class="btn red sm" data-sci="open" data-row="${i.row}">Review</button>`:`<span class="sub" style="font-size:12px">${esc(mgrOf(i.name).list.map(w=>w.split(' ')[0]).join(' / ')||'Dave / Erik')} to review</span>`):`<button class="btn ghost sm" data-close="${i.row}">Close it</button>`}`:'<span class="tag">Closed</span>'}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-issue="${i.row}">Edit</button>${fmFormOf(i)?` <button class="btn ghost sm" data-fmi="${i.row}">Make form</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nothing here.</td></tr>'}</tbody></table></div>`;
 }
 function issueForm(it){
@@ -402,8 +402,11 @@ function issueForm(it){
   const sel=(f,list,v)=>`<select class="in" data-if="${f}">${['',...list].map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
   return `<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>${it.row?'Edit issue':'Log an issue'}</h2>
   <div class="form"><label>Date<input class="in" type="date" data-if="date" value="${isoOf(it.date||todayStr())}"></label>
-  <label>Name${sel('name',names,it.name||'')}</label><label>Type${sel('type',L.itype,it.type||'Driver issue')}</label><label>Action taken${sel('action',L.action,it.action||'')}</label>
-  <label class="full">What happened<input class="in" data-if="what" value="${esc(it.what||'')}"></label><label>Manager${sel('mgr',L.managers,it.mgr||'')}</label><label>Status${sel('open',L.oc,it.open||'Open')}</label></div>
+  <label>Name${sel('name',names,it.name||'')}</label><label>Type${sel('type',L.itype,it.type||'Driver issue')}</label>
+  <label>Reason<select class="in" data-if="reason"><option value="">Pick the reason…</option>${RSN.map(r=>`<option value="${r.k}" ${it.row&&rsnOf(it)===r.k?'selected':''}>${esc(r.l)}</option>`).join('')}</select></label><label>Action taken${sel('action',L.action,it.action||'')}</label>
+  <label class="full">What happened<input class="in" data-if="what" value="${esc(it.what||'')}"></label><label>Manager${sel('mgr',L.managers,it.mgr||'')}</label><label>Status${sel('open',L.oc,it.open||'Open')}</label>
+  ${sgnSlot('')}${talkSlot('data-if="talk"')}
+  ${coachSlot({name:it.name||'',nsel:'[data-if="name"]',rk:it.row?rsnOf(it):'other',rsel:'[data-if="reason"]',ssel:'[data-if="action"]',step:it.action||''})}</div>
   <div class="err" id="iErr"></div><div class="actions" id="iAct">${it.row&&isAdmin()?`<button class="btn ghost" data-idel="${it.row}" style="color:var(--red);border-color:var(--red);margin-right:auto">Delete issue</button>`:''}<button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="saveIssue" data-irow="${it.row||''}">Save</button></div></div></div>`;
 }
 

@@ -18,6 +18,7 @@ function sciDecide(row){const i=S.issues.find(x=>x.row===row);if(!i)return;if(!s
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal sm" data-stop role="dialog"><h2>Scorecard · ${esc(i.name)}</h2><p class="sub" style="margin:0 0 10px">${esc(i.date)} · ${esc(i.what)}</p>
   <p style="margin:0 0 10px">Suggested step: <b>${esc(sug)}</b>. <a href="#" data-sci="card" data-n="${esc(i.name)}">Open the scorecard</a></p>
   <label style="display:block;font-size:13px;margin-bottom:4px" for="sciStep">Step given</label><select class="in" id="sciStep" style="width:100%">${SCI_STEPS.map(x=>`<option ${x===sug?'selected':''}>${x}</option>`).join('')}</select>
+  ${typeof coachSlot==='function'?sgnSlot(sug)+coachSlot({name:i.name,rk:'scorecard',ssel:'#sciStep',step:sug}):''}
   <label style="display:block;font-size:13px;margin:10px 0 4px" for="sciNote">What you went over with the driver</label><input class="in" id="sciNote" style="width:100%" placeholder="e.g. premium windows, POD photos, selling surveys">
   <div id="sciWhyBox" style="display:none;margin-top:10px"><label style="display:block;font-size:13px;margin-bottom:4px" for="sciWhy">Why a lower step than ${esc(sug)}</label><input class="in" id="sciWhy" style="width:100%" placeholder="e.g. truck was down two days, new route">
    <p class="sub" style="margin:6px 0 0">${isAdmin()?'You can close it at a lower step.':'Dave or Erik approve a lower step. It stays open until they do.'}</p></div>
@@ -36,12 +37,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-sci]
   const err=t=>{const el=document.getElementById('sciErr');if(el)el.textContent=t};
   try{if(a==='save'){if(!sciCan(i))return;const step=document.getElementById('sciStep').value,note=document.getElementById('sciNote').value.trim(),sug=b.dataset.sug;
       if(!note){err('Type what you went over with the driver.');return}
+      const sgn=sgnVal(b.closest('.modal')),needSgn=sgnNeeded(step);if(needSgn&&!sgn){err('Pick whether the driver signed the write-up.');return}
       const lower=SCI_STEPS.indexOf(step)<SCI_STEPS.indexOf(sug),why=(document.getElementById('sciWhy')||{}).value||'';
       if(lower&&!why.trim()){err('Type why a lower step than '+sug+'.');return}
       if(lower&&!isAdmin()){const what=`${i.what} · ${step} asked by ${by} instead of ${sug}: ${why.trim()} (went over: ${note})`;
         await write([{range:`'Driver Issues'!E${row}:H${row}`,values:[[what,SCI_PEND,by,'Open']]}]);Object.assign(i,{what,action:SCI_PEND,mgr:by});closeDim();toast('Sent to Dave and Erik to approve');render();return}
       const what=`${i.what} · ${step} by ${by} on ${d}: ${note}${lower?' (lower than '+sug+': '+why.trim()+')':''}`;
-      await write([{range:`'Driver Issues'!E${row}:I${row}`,values:[[what,step,by,'Closed',d]]}]);Object.assign(i,{what,action:step,mgr:by,open:'Closed',closed:d});closeDim();toast(step+' saved');render()}
+      await write([{range:`'Driver Issues'!E${row}:I${row}`,values:[[what,step,by,'Closed',d]]}]);Object.assign(i,{what,action:step,mgr:by,open:'Closed',closed:d});if(needSgn)await sgnAfter(row,i.name,step,sgn);closeDim();toast(step+' saved');render()}
     else if(a==='appr'||a==='deny'){if(!isAdmin())return;const m=String(i.what).match(/· (\w+) asked by ([^:]+) instead of (\w+): (.*)$/);
       if(a==='appr'&&m){const what=i.what.replace(/ · (\w+) asked by ([^:]+) instead of (\w+): (.*)$/,` · ${m[1]} by ${m[2]} (lower than ${m[3]}, approved by ${by}): ${m[4]}`);
         await write([{range:`'Driver Issues'!E${row}:I${row}`,values:[[what,m[1],i.mgr,'Closed',d]]}]);Object.assign(i,{what,action:m[1],open:'Closed',closed:d});toast('Approved')}

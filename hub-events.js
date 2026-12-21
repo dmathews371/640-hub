@@ -16,7 +16,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.wkc){openWkc(t.dataset.wkc);return}
   if(t.dataset.appr){t.disabled=true;decideAppr(t.dataset.appr,t.dataset.ok==='1');return}
   if(t.dataset.idel){if(!isAdmin())return;const i=S.issues.find(x=>x.row===+t.dataset.idel);if(!i||!confirm(`Remove this ${i.type.toLowerCase()} for ${i.name} on ${i.date}?\n\n${i.what}\n\nIt stays in the Change Log.`))return;
-    write([{range:`'Driver Issues'!A${i.row}:B${i.row}`,values:[['','']]},{range:`'Driver Issues'!D${i.row}:I${i.row}`,values:[['','','','','','']]}]).then(()=>{S.issues=S.issues.filter(x=>x!==i);toast('Removed');render()}).catch(e=>toast('Not removed: '+e.message));return}
+    write([{range:`'Driver Issues'!A${i.row}:B${i.row}`,values:[['','']]},{range:`'Driver Issues'!D${i.row}:I${i.row}`,values:[['','','','','','']]},{range:`'Driver Issues'!K${i.row}:M${i.row}`,values:[['','','']]}]).then(()=>{S.issues=S.issues.filter(x=>x!==i);toast('Removed');render()}).catch(e=>toast('Not removed: '+e.message));return}
   if(t.dataset.ptab){view.ptab=t.dataset.ptab;render();return}
   if(t.dataset.ppos!==undefined){const k=t.dataset.ppos;view.ppos=(k==='*'||view.ppos===k)?'':k;render();return}
   if(t.dataset.rg){view.rg=t.dataset.rg;view.rpos='';if(view.fg&&view.fg!==view.rg){view.fg=view.rg;view.fp=[];saveF()}render();return}

@@ -249,7 +249,7 @@ function logTable(list,showRec){return `<div class="scroll"><table class="t"><th
 async function loadAll(){
   banner('Loading…');
   try{
-    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AG','Attendance!A3:J',"'Driver Issues'!A2:K",'Lists!A1:V30','Settings!A2:B','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:M500','Approvals!A2:K3000']);
+    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AG','Attendance!A3:J',"'Driver Issues'!A2:M",'Lists!A1:V30','Settings!A2:B','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:M500','Approvals!A2:K3000']);
     S.appr=(ap||[]).map((r,ix)=>({row:ix+2,id:r[0]||'',type:r[1]||'',key:r[2]||'',from:jp(r[3]),to:jp(r[4]),by:r[5]||'',at:String(r[6]||''),status:r[7]||'',dby:r[8]||'',dat:String(r[9]||''),note:r[10]||''})).filter(x=>x.id);S.archLoaded=false;S.archBusy=false;
     S.inc=(inc||[]).map((r,ix)=>({row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||'')})).filter(x=>x.name);
     takeSharedRoutes(rt);
@@ -258,7 +258,7 @@ async function loadAll(){
     S.overrides={};(ov||[]).forEach(r=>{if(r[0])S.overrides[String(r[0]).trim().toLowerCase()]={name:String(r[0]).trim(),base:num(r[1]),comp:num(r[2]),note:r[3]||''}});
     S.people=p.filter(r=>r[1]).map((r,ix)=>rowToPerson(r,ix+2));
     S._loadedAt=Date.now();S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},1500);
-    S.issues=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||''),note:String(r[10]||'')})).filter(x=>x.name);
+    S.issues=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||''),note:String(r[10]||''),reason:String(r[11]||''),signed:String(r[12]||'')})).filter(x=>x.name);
     S.lists=parseLists(l);S.lists.raw=l;
     if(view.tab==='settings'&&!isAdmin())view.tab='att';
     banner('');
@@ -316,8 +316,20 @@ async function ensureToday(){
 /* ===== Calculations ===== */
 function pointsFor(name,asOf=new Date()){
   const L=S.lists, from=new Date(asOf); from.setDate(from.getDate()-L.lookback);
-  return S.att.filter(a=>a.name===name&&!a.exc).reduce((s,a)=>{const d=pd(a.date);return d&&d>=from&&d<=asOf?s+((L.codes[a.code]||{}).pts||0):s},0);
+  return attOccRows(name,from,asOf).reduce((s,x)=>s+x.pts,0);
 }
+/* HR 5.00: Call Outs on back-to-back work days (up to 3, days off in between don't break it) all with the Dr note box ticked count as ONE occurrence.
+   No note = each day counts. Returns the counted rows: {a, pts} (pts 0 for the 2nd/3rd day of a noted run). */
+function attOccRows(name,from,asOf=new Date()){const L=S.lists,out=[];let run=null;
+  S.att.filter(a=>a.name===name&&!a.exc&&((L.codes[a.code]||{}).pts||0)>0).map(a=>({a,d:pd(a.date)})).filter(x=>x.d&&x.d>=from&&x.d<=asOf).sort((x,y)=>x.d-y.d).forEach(({a,d})=>{
+    const p=(L.codes[a.code]||{}).pts||0;
+    if(a.code==='Call Out'&&a.doc){if(run&&run.n<3&&attNextDay(name,run.d,d)){run.n++;run.d=d;out.push({a,pts:0,grouped:true});return}run={n:1,d};out.push({a,pts:p});return}
+    run=null;out.push({a,pts:p})});
+  return out}
+/* true when nothing but days off sit between two dates (so they're back-to-back work days) */
+function attNextDay(name,d1,d2){const x=new Date(d1);x.setDate(x.getDate()+1);let guard=0;
+  while(x<d2&&guard++<7){const ds=fd(x),r=S.att.find(a=>a.name===name&&a.date===ds);if(!(isOffDay(name,ds)||(r&&r.code==='Scheduled Off')))return false;x.setDate(x.getDate()+1)}
+  return fd(x)===fd(d2)}
 function levelFor(p){let r=S.lists.levels[0]||{level:'OK',todo:''};S.lists.levels.forEach(l=>{if(p>=l.from)r=l});return r}
 /* compliance days a Compliance issue takes: "(lost: 3 days)" = 3, "(lost: All Week)" = the whole week, no tag = 1 day, an "Add …" note = none */
 function compDaysLost(i){const t=String(i.what||''),m=t.match(/\(lost:\s*([^)]*)\)/i);if(!m)return /^\s*add\b/i.test(t)?0:1;if(/all\s*week/i.test(m[1]))return 6;const n=m[1].match(/(\d+)/);return n?Math.max(1,+n[1]):1}

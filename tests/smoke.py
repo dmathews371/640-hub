@@ -62,7 +62,7 @@ with sync_playwright() as p:
       const A=(name,days)=>days.map(([n,c])=>({name,date:d(n),code:c,exc:false})),P=a=>n=>a.filter(x=>x.name===n).reduce((s,x)=>s+((S.lists.codes[x.code]||{}).pts||0),0);
       const I=(name,n,act,type='Attendance')=>({name,date:d(n),type,action:act,note:''});
       const out={};
-      let att=A('X',[[50,'Call Out'],[40,'Call Out'],[30,'Call Out'],[20,'Call Out'],[10,'Call Out'],[5,'No Call / No Show']]);
+      let att=A('X',[[50,'Call Out'],[40,'Call Out'],[30,'Call Out'],[20,'Call Out'],[10,'Call Out'],[5,'Call Out']]);
       let s=stepState('X',{att,iss:[],pts:P(att)});out.none=[s.due.join('+'),s.behind];
       s=stepState('X',{att,iss:[I('X',45,'Coaching',),I('X',45,'Verbal')],pts:P(att)});out.afterV=[s.due.join('+'),s.behind];
       s=stepState('X',{att,iss:[I('X',45,'Coaching'),I('X',45,'Verbal'),I('X',4,'Written')],pts:P(att)});out.waitF=[s.due.join('+'),s.wait];
@@ -70,7 +70,13 @@ with sync_playwright() as p:
       s=stepState('X',{att,iss:[I('X',45,'Verbal','Driver issue')],pts:P(att)});out.type=s.due.join('+');
       let a3=A('Y',[[20,'Call Out'],[10,'Call Out'],[5,'Call Out']]);s=stepState('Y',{att:a3,iss:[],pts:P(a3)});out.coach=s.due.join('+');
       s=stepState('Y',{att:a3,iss:[I('Y',3,'Coaching')],pts:P(a3)});out.coachWait=[s.due.length,s.wait];
+      let n1=A('Z',[[30,'Late'],[6,'No Call / No Show']]);s=stepState('Z',{att:n1,iss:[],pts:P(n1)});out.nc1=[s.due.join('+'),s.term];
+      let n2=A('Z',[[30,'No Call / No Show'],[6,'No Call / No Show']]);s=stepState('Z',{att:n2,iss:[I('Z',20,'Final')],pts:P(n2)});out.nc2=s.term;
+      let n3=A('Z',[[20,'Call Out'],[15,'Call Out'],[12,'Call Out'],[10,'Call Out'],[8,'Call Out'],[6,'Call Out'],[2,'Late']]);s=stepState('Z',{att:n3,iss:[I('Z',13,'Coaching'),I('Z',11,'Verbal'),I('Z',9,'Written'),I('Z',5,'Final')],pts:P(n3)});out.afterF=s.term;
       return out}""")
+    ok(r['nc1']==['Final',''],'HR 5.00: 1st no call / no show = Final, no waiting on points')
+    ok('2nd no call' in r['nc2'],'HR 5.00: 2nd no call / no show = termination review')
+    ok('after a Final' in r['afterF'],'HR 5.00: next occurrence after a Final = termination review')
     ok(r['none']==['Coaching+Verbal',True],'nothing documented at 6 pts: Coaching + Verbal due, behind')
     ok(r['afterV']==['Written',True],'after Verbal at 6 pts: Written due (no skipping to Final), behind')
     ok(r['waitF'][0]=='' and 'Final on next occurrence' in r['waitF'][1],'after Written with no new occurrence: Final waits for next occurrence')
@@ -211,6 +217,27 @@ with sync_playwright() as p:
     if pg.locator('[data-thd="mode1"]').count():
         pg.click('[data-thd="mode1"]');pg.wait_for_timeout(300);ok(pg.evaluate("document.body.classList.contains('thdpres')"),'THD presentation mode on');pg.click('[data-thd="mode0"]')
     pg.click('[data-tab="settings"]');pg.wait_for_timeout(300);ok(pg.locator('#sArch').count()==1,'archive card on Settings');ok(pg.locator('#sAcc .axlist').count()==1,'people with access list on Settings')
+    # reasons, tally, coaching card, signed / refused, doctor-note grouping (HR 5.00)
+    r=pg.evaluate("""async()=>{const t=__t,S=t.S,out={};t.setAdmin(true);
+      out.g=[rsnGuess({type:'Compliance',what:'Continued use of phone while truck is in motion (lost: 1 day)'}),rsnGuess({type:'Compliance',what:'Did not anwer phone for dispatch and ignored instruction'}),
+        rsnGuess({type:'Compliance',what:'Arrived early to a 10-2 time window (lost: 1 day)'}),rsnGuess({type:'Driver issue',what:'T-191 done: out 12/15/2026'}),rsnGuess({type:'Attendance',what:'Attendance: 5 points'})];
+      const nm=S.people[2].name,dd=k=>{const x=new Date();x.setDate(x.getDate()-k);return fd(x)};
+      S.att=S.att.filter(a=>a.name!==nm);let r=9000;[[9,true],[8,true],[7,true],[6,true],[3,false]].forEach(([k,doc])=>S.att.push({row:r++,date:dd(k),name:nm,code:'Call Out',min:'',exc:false,doc,note:''}));
+      const offs=[9,8,7,6].map(k=>isOffDay(nm,dd(k)));out.occ=pointsFor(nm);out.offs=offs;
+      openDim(issueForm({name:nm}));const dr=document.querySelector('.drawer');dr.querySelector('[data-if="reason"]').value='phone';dr.querySelector('[data-if="action"]').value='Written';
+      dr.querySelector('[data-if="reason"]').dispatchEvent(new Event('change',{bubbles:true}));dr.querySelector('[data-if="action"]').dispatchEvent(new Event('change',{bubbles:true}));
+      out.card=dr.querySelector('.coach').innerText.includes('Direct');out.sgnShown=dr.querySelector('.sgnrow').style.display!=='none';
+      dr.querySelector('[data-if="what"]').value='On phone at 7th street';const n=S.issues.length;await saveIssue(0);out.blocked=S.issues.length===n&&/signed/.test(document.getElementById('iErr').textContent);
+      dr.querySelector('[data-sgn]').value='Refused';await saveIssue(0);out.saved=S.issues.filter(i=>i.name===nm).map(i=>[i.reason,i.action,i.signed,i.open]);
+      out.term=termReviews().some(x=>x.name===nm);out.tally=tallyHtml(nm).includes('Phone while driving');closeDim();
+      view.who=nm;view.tab='lookup';view.lkt='';t.render();out.lk=document.getElementById('app').innerText.includes('Issue tally');
+      return out}""")
+    ok(r['g']==['phone','dispatch','premium','','attendance'],'reason guesses from old text '+json.dumps(r['g']))
+    ok(r['card'] and r['sgnShown'],'coaching card shows, and signed box shows on Written')
+    ok(r['blocked'],'Written needs signed / refused')
+    ok(any(x[0]=='phone' and x[2]=='Refused' for x in r['saved']) and any(x[0]=='refusesign' and x[3]=='Open' for x in r['saved']),'refused to sign opens a termination review row '+json.dumps(r['saved']))
+    ok(r['term'] and r['tally'] and r['lk'],'termination review in to-do list, tally in Driver Lookup')
+    print('doc-note occurrences',r['occ'],r['offs'])
     ok(not errs,'no page errors '+json.dumps(errs[:5]))
     b.close()
 print('FAILED: %d'%len(fails) if fails else 'ALL PASSED');sys.exit(1 if fails else 0)

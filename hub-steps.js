@@ -14,7 +14,7 @@ const isStep=i=>i&&i.type==='Attendance'&&STEPS.includes(i.action);
 /* ctx: {att, iss, pts(name)} so the same rules work for drivers and for staff */
 const DRV_CTX={get att(){return S.att},get iss(){return S.issues},pts:n=>pointsFor(n)};
 /* What to do follows the steps (no skipping): the step due now, or nothing until the next occurrence. Termination review only once a Final was given. */
-function stepTodo(st,lv){if(!st)return lv?lv.todo:'';const t=k=>k==='Final'?'Final warning':((((S.lists&&S.lists.levels)||[]).find(l=>l.level===k)||{}).todo||k);
+function stepTodo(st,lv){if(!st)return lv?lv.todo:'';if(st.term)return 'Termination review: '+st.term;const t=k=>k==='Final'?'Final written warning + 2-day suspension':((((S.lists&&S.lists.levels)||[]).find(l=>l.level===k)||{}).todo||k);
   if(st.due.length)return t(st.due[st.due.length-1]);if(st.wait==='Final given')return lv&&lv.level==='Final'?lv.todo:'Watch';if(st.wait)return 'Nothing now · '+st.wait;return lv?lv.todo:''}
 function stepState(name,ctx=DRV_CTX){
   const lb=((S.lists&&S.lists.lookback)||365),from=new Date();from.setHours(0,0,0,0);from.setDate(from.getDate()-lb);
@@ -29,14 +29,23 @@ function stepState(name,ctx=DRV_CTX){
     if(pts>=need&&newOcc){due=li<0&&pts>=stepFrom('Verbal')?['Coaching','Verbal']:[STEPS[ni]]}
     else if(pts>=need)wait=`${STEPS[ni]} on next occurrence`;
     else if(last||pts>=1.5)wait=`${STEPS[ni]} at ${need}`}
-  const behind=due.length>0&&lvIdx>STEPS.indexOf(due[due.length-1]);
-  return {done,last,li,due,behind,wait,pts,occ}}
+  /* HR 5.00 no call / no show: 1st = Final written warning (no waiting on points). 2nd, or 2 in a row = job abandonment, termination.
+     After a Final, the next absence or tardy = termination. Dave / Erik can override (Escalate, or excuse the day). */
+  let term='',ncnsDue=false;const nc=occ.filter(a=>a.code==='No Call / No Show').sort((a,b)=>pd(a.date)-pd(b.date));
+  const twoInRow=nc.some((a,k)=>k&&typeof attNextDay==='function'&&attNextDay(name,pd(nc[k-1].date),pd(a.date)));
+  if(nc.length>=2||twoInRow)term=twoInRow?'No call / no show 2 days in a row':'2nd no call / no show';
+  else if(nc.length===1&&(!last||pd(nc[0].date)>pd(last.date))){if(li<3){due=['Final'];wait='';ncnsDue=true}else term='No call / no show after a Final'}
+  if(!term&&li>=3&&occ.some(a=>pd(a.date)>pd(last.date)))term='Absence or tardy after a Final';
+  if(term){due=[];wait='Termination review · '+term}
+  const behind=due.length>0&&!ncnsDue&&lvIdx>STEPS.indexOf(due[due.length-1]);
+  return {done,last,li,due,behind,wait,pts,occ,term,ncnsDue}}
 const mdS=d=>String(d||'').replace(/\/\d{4}$/,'');
 function stepChip(name,kind='drv',ctx){const s=stepState(name,ctx||(kind==='drv'?DRV_CTX:ST_CTX));
-  if(s.due.length)return `<span class="sdoc no">${esc(s.due.join(' + '))} due${s.behind?' · behind':''} <button data-stp="due" data-kind="${kind}" data-k="${esc(name)}">Log it</button></span>`;
+  if(s.term)return `<span class="sdoc no">Termination review</span>`;
+  if(s.due.length)return `<span class="sdoc no">${esc(s.due.join(' + '))} due${s.ncnsDue?' (NC/NS)':''}${s.behind?' · behind':''} <button data-stp="due" data-kind="${kind}" data-k="${esc(name)}">Log it</button></span>`;
   if(s.last)return `<span class="sdoc ok">✓ ${esc(s.last.action)} ${esc(mdS(s.last.date))}</span>`;return ''}
 function stepLast(s){return s.last?`<span class="sdoc ok">✓ ${esc(s.last.action)} ${esc(mdS(s.last.date))}</span>`:(s.due.length||s.wait?'<span class="sub" style="margin:0">None</span>':'')}
-function stepNow(name,kind,s){return s.due.length?`<span class="sdoc no">${esc(s.due.join(' + '))} due${s.behind?' · behind':''} <button data-stp="due" data-kind="${kind}" data-k="${esc(name)}">Log it</button></span>`:`<span class="sub" style="margin:0">${esc(s.wait)}</span>`}
+function stepNow(name,kind,s){if(s.term)return `<span class="sdoc no">Termination review</span> <span class="sub" style="margin:0">${esc(s.term)}</span>`;return s.due.length?`<span class="sdoc no">${esc(s.due.join(' + '))} due${s.ncnsDue?' (NC/NS)':''}${s.behind?' · behind':''} <button data-stp="due" data-kind="${kind}" data-k="${esc(name)}">Log it</button></span>`:`<span class="sub" style="margin:0">${esc(s.wait)}</span>`}
 /* Driver Lookup / staff person card */
 function stepsCard(name,kind='drv'){const ctx=kind==='drv'?DRV_CTX:ST_CTX,s=stepState(name,ctx),adm=isAdmin();
   if(!s.done.length&&!s.due.length&&!s.wait)return `<section class="card blk"><h3>Attendance steps</h3><p class="sub" style="margin:0 0 8px">No steps needed. Coaching starts at ${stepFrom('Coaching')} points.</p>
@@ -49,7 +58,7 @@ function stepsCard(name,kind='drv'){const ctx=kind==='drv'?DRV_CTX:ST_CTX,s=step
   <table class="t" style="margin-top:10px"><thead><tr><th>Step</th><th>Date</th><th>Manager</th><th>How</th></tr></thead><tbody>
   ${s.done.map(i=>`<tr><td><span class="lv ${esc(i.action)}">${esc(i.action)}</span></td><td>${esc(i.date)}</td><td>${esc(i.mgr||i.by||'')}</td><td>${how(i)}</td></tr>`).join('')}
   ${s.due.map(k=>`<tr><td><span class="lv ${esc(k)}">${esc(k)}</span></td><td></td><td></td><td><span class="sdoc no">Due now</span></td></tr>`).join('')}</tbody></table>
-  <div class="lkadm" style="margin:10px 0 0"><span class="sub" style="margin:0">Rolling ${(S.lists&&S.lists.lookback)||365} days. Steps go in order; only Coaching and Verbal can be given together.</span><span class="spacer"></span>
+  <div class="lkadm" style="margin:10px 0 0"><span class="sub" style="margin:0">Rolling ${(S.lists&&S.lists.lookback)||365} days. Steps go in order; only Coaching and Verbal can be given together. 1st no call / no show = Final; 2nd = termination.</span><span class="spacer"></span>
   <button class="btn ghost sm" data-stp="past" data-kind="${kind}" data-k="${esc(name)}">Add one already done</button>${adm?` <button class="btn ghost sm" data-stp="esc" data-kind="${kind}" data-k="${esc(name)}">Escalate</button>`:''}</div></section>`}
 
 /* ---- the form: mode due | past | esc ---- */
@@ -66,15 +75,16 @@ function stepForm(name,kind,mode){const ctx=kind==='drv'?DRV_CTX:ST_CTX,s=stepSt
   <label>Date given<input class="in" type="date" data-sp="date" value="${isoOf(todayStr())}" max="${isoOf(todayStr())}" ${mode==='due'?'disabled':''}></label>
   <label>Manager who gave it<input class="in" data-sp="mgr" list="spMgr"><datalist id="spMgr">${mgrs.map(m=>`<option>${esc(m)}</option>`).join('')}</datalist></label><label></label>
   <label class="full">What happened<input class="in" data-sp="what" value="${esc(what)}"></label>
-  ${mode==='esc'?'<label class="full">Reason for escalating (required)<input class="in" data-sp="why"></label>':''}</div>
+  ${mode==='esc'?'<label class="full">Reason for escalating (required)<input class="in" data-sp="why"></label>':''}
+  ${kind==='drv'&&mode!=='past'?sgnSlot(opts[0])+talkSlot('data-sp="talk"'):''}${kind==='drv'&&typeof coachSlot==='function'?coachSlot({name,rk:'attendance',ssel:'[data-sp="step"]',step:opts[0]}):''}</div>
   <p class="sub">${esc(note)}</p><div class="err" id="spErr"></div>
   <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-stp="save" data-kind="${kind}" data-mode="${mode}" data-k="${esc(name)}">${mode==='esc'?'Save escalation':'Save'}</button></div></div></div>`)}
 const spv=f=>{const e=document.querySelector(`.drawer [data-sp="${f}"]`);return e?String(e.value).trim():''};
 /* write one step row */
 async function addStep(kind,name,date,step,what,mgr,note){
   if(kind==='drv'){const r=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[date,name]]);
-    if(!PREVIEW)await write([{range:`'Driver Issues'!D${r}:I${r}`,values:[['Attendance',what,step,mgr,'Closed',date]]},{range:`'Driver Issues'!K${r}`,values:[[note||'']]}]);
-    S.issues.push({row:r,date,name,type:'Attendance',what,action:step,mgr,open:'Closed',closed:date,note:note||''})}
+    if(!PREVIEW)await write([{range:`'Driver Issues'!D${r}:I${r}`,values:[['Attendance',what,step,mgr,'Closed',date]]},{range:`'Driver Issues'!K${r}:L${r}`,values:[[note||'','attendance']]}]);
+    S.issues.push({row:r,date,name,type:'Attendance',what,action:step,mgr,open:'Closed',closed:date,note:note||'',reason:'attendance',signed:''});return r}
   else{const r=PREVIEW?Math.max(1,...ST.iss.map(x=>x.row))+1:await sAppend('Issues!A:I',[[date,name,'Attendance',what,step,mgr||me,'Closed',date,note||'']]);
     ST.iss.push({row:r,date,name,type:'Attendance',what,action:step,by:mgr||me,mgr,open:'Closed',closed:date,note:note||''});sLog('Issues',`${name} (${date})`,`step ${step}${note?' · '+note:''}`)}}
 async function saveStep(kind,mode,name){const err=document.getElementById('spErr'),adm=isAdmin(),who=String(me||'').split('@')[0]||'preview';
@@ -85,9 +95,12 @@ async function saveStep(kind,mode,name){const err=document.getElementById('spErr
     const lb=new Date();lb.setDate(lb.getDate()-((S.lists&&S.lists.lookback)||365));if(pd(date)<lb)return err.textContent='That date is over 365 days ago, so it no longer counts.';
     if(STEPS.indexOf(steps[0])!==s.li+1&&!(s.li<0&&steps[0]==='Verbal'))return err.textContent=`The next step on record is ${STEPS[s.li+1]}. Steps go in order (only Coaching and Verbal can go together).`;
     if(s.li<0&&steps[0]==='Verbal')steps.unshift('Coaching')}
-  const note=mode==='esc'?`Escalated by ${who}: ${why}`:mode==='past'?`Entered after the fact by ${who}`:'';
+  const talk=spv('talk'),sgn=sgnVal(document.querySelector('.drawer')),lastSt=steps[steps.length-1],needSgn=kind==='drv'&&mode!=='past'&&sgnNeeded(lastSt);
+  if(needSgn&&!sgn)return err.textContent='Pick whether the driver signed the write-up.';
+  const note=[mode==='esc'?`Escalated by ${who}: ${why}`:mode==='past'?`Entered after the fact by ${who}`:'',talk?'Went over: '+talk:''].filter(Boolean).join(' · ');
   try{if(mode==='past'&&!adm&&kind==='drv'){await askAppr('step',name+'|'+date+'|'+steps.join('+'),{},{name,date,steps,what,mgr});closeDim();toast('Sent to Dave and Erik to approve');render();return}
-    for(const st of steps)await addStep(kind,name,date,st,what,mgr,note);closeDim();toast('Saved');render()}
+    let lr=0;for(const st of steps)lr=await addStep(kind,name,date,st,what,mgr,note);
+    if(needSgn)await sgnAfter(lr,name,lastSt,sgn);closeDim();toast('Saved');render()}
   catch(e){err.textContent='Not saved: '+e.message}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-stp],[data-stpbg]');if(!b)return;
   if(b.dataset.stpbg){if(e.target===b)closeDim();return}

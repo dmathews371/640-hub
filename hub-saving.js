@@ -72,17 +72,24 @@ async function savePerson(rowNum){
 }
 async function saveIssue(editRow){
   const g=f=>{const e=document.querySelector(`[data-if="${f}"]`);return e.type==='date'?fromIso(e.value):e.value.trim()};
-  const i={date:g('date'),name:g('name'),type:g('type'),what:g('what'),action:g('action'),mgr:g('mgr'),open:g('open')};
+  const i={date:g('date'),name:g('name'),type:g('type'),what:g('what'),action:g('action'),mgr:g('mgr'),open:g('open'),reason:g('reason')};
+  const talk=g('talk'),sgn=sgnVal(document.querySelector('.drawer'));
   if(!i.date||!i.name||!i.type||!i.what)return document.getElementById('iErr').textContent='Date, name, type and what happened are required.';
   const old=editRow?S.issues.find(x=>x.row===editRow):null;
   if(!isAdmin()&&i.type==='Attendance'&&STEPS.includes(i.action)&&!(old&&old.type==='Attendance'&&old.action===i.action&&old.date===i.date))return document.getElementById('iErr').textContent='Attendance steps are logged from Points or Driver Lookup (Log it), so they stay in order.';
+  if(!i.reason)return document.getElementById('iErr').textContent='Pick the reason.';
+  const needSgn=sgnNeeded(i.action)&&!(old&&old.action===i.action);
+  if(needSgn&&!sgn)return document.getElementById('iErr').textContent='Pick whether the driver signed the write-up.';
+  const note=talk?((old&&old.note?old.note+' · ':'')+'Went over: '+talk):(old?old.note||'':'');
   let row=editRow;
   const closed=i.open==='Closed'?((old&&old.closed)||i.date):'';
-  try{const data=[{range:`'Driver Issues'!D${row}:I${row}`,values:[[i.type,i.what,i.action,i.mgr,i.open,closed]]}];
-    if(!row){row=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[i.date,i.name]]);data[0].range=`'Driver Issues'!D${row}:I${row}`}
+  try{const data=[{range:`'Driver Issues'!D${row}:I${row}`,values:[[i.type,i.what,i.action,i.mgr,i.open,closed]]},{range:`'Driver Issues'!K${row}:L${row}`,values:[[note,i.reason]]}];
+    if(!row){row=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[i.date,i.name]]);data[0].range=`'Driver Issues'!D${row}:I${row}`;data[1].range=`'Driver Issues'!K${row}:L${row}`}
     else data.unshift({range:`'Driver Issues'!A${row}:B${row}`,values:[[i.date,i.name]]});
     await write(data)}catch(e){return document.getElementById('iErr').textContent='Not saved: '+e.message}
-  if(old)Object.assign(old,i,{closed}); else S.issues.push({...i,row,closed}); closeDim(); toast(old?'Saved':'Logged'); render();
+  if(old)Object.assign(old,i,{closed,note}); else S.issues.push({...i,row,closed,note,signed:''});
+  try{if(needSgn)await sgnAfter(row,i.name,i.action,sgn)}catch(e){toast('Saved, but signed / refused not saved: '+e.message)}
+  closeDim(); toast(old?'Saved':'Logged'); render();
 }
 async function closeIssue(row){
   const i=S.issues.find(x=>x.row===row); const d=todayStr();
