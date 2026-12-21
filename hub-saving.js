@@ -1,19 +1,23 @@
 /* ===== Saving ===== */
 const pending={};
-function saveAtt(rowNum){
-  const a=S.att.find(x=>x.row===rowNum); if(!a)return;
-  clearTimeout(pending[rowNum]);
-  const el=document.querySelector(`.arow[data-row="${rowNum}"] [data-st]`); if(el){el.textContent='…';el.className='c7 st'}
-  if(attLocked(a.date)){pending[rowNum]=setTimeout(async()=>{try{const first=!pendFor('att',a.date+'|'+a.name);await askAppr('att',a.date+'|'+a.name,a._o||snap(a),snap(a));
+/* Attendance and Attendance Archive both number rows from 3, so a row number alone can point at the wrong sheet: use attKey (archive rows get an "a" in front) */
+function attKey(a){return (a.arch?'a':'')+a.row}
+function attBy(k){k=String(k);return S.att.find(x=>attKey(x)===k)}
+function saveAtt(key){
+  if(typeof key==='object')key=attKey(key);key=String(key);
+  const a=attBy(key); if(!a)return;const rowNum=a.row;
+  clearTimeout(pending[key]);
+  const el=document.querySelector(`.arow[data-row="${key}"] [data-st]`); if(el){el.textContent='…';el.className='c7 st'}
+  if(attLocked(a.date)){pending[key]=setTimeout(async()=>{try{const first=!pendFor('att',a.date+'|'+a.name);await askAppr('att',a.date+'|'+a.name,a._o||snap(a),snap(a));
       if(el){el.textContent='⏳';el.className='c7 st';el.title='Waiting for Dave or Erik to approve'}if(first)toast('This day is closed. Your change went to Dave or Erik for approval.')}catch(e){if(el){el.textContent='!';el.className='c7 st bad'};toast('Not sent: '+e.message)}},1500);return}
-  pending[rowNum]=setTimeout(async()=>{
+  pending[key]=setTimeout(async()=>{
     if(a._busy)await a._busy.catch(()=>{});let done;a._busy=new Promise(r=>done=r);
     try{if(!PREVIEW&&a._o){const sh=attSheet(a),[cv]=await batchGet([`${sh}!A${rowNum}:I${rowNum}`]),c=(cv||[])[0]||[];
         if(normK(c[0])===normK(a.date)&&normK(c[1])===normK(a.name)){const now=snap({code:c[4]||'',min:c[5]??'',exc:b(c[6]),doc:b(c[7]),note:c[8]||''});
           if(JSON.stringify(now)!==JSON.stringify(a._o)){Object.assign(a,now,{_o:now});if(el){el.textContent='!';el.className='c7 st bad'};toast(`${a.name} (${a.date}) was changed since this page loaded. It now shows what's saved. Make your change again if needed.`);render();return}}}
       /* remember exactly what was written, not what's in the box by the time the write comes back (typing keeps going) */
       a.by=me.split('@')[0];const sent=snap(a);await write([{range:`${attSheet(a)}!E${rowNum}:J${rowNum}`,values:[[sent.code,sent.code==='Late'?sent.min:'',sent.exc,sent.doc,sent.note,a.by]]}]);a._o=sent;
-      if(JSON.stringify(snap(a))!==JSON.stringify(sent)){done();a._busy=null;return saveAtt(rowNum)}  /* more was typed while saving: save that too */
+      if(JSON.stringify(snap(a))!==JSON.stringify(sent)){done();a._busy=null;return saveAtt(key)}  /* more was typed while saving: save that too */
       if(el){el.textContent='✓';el.className='c7 st ok'}}catch(e){if(el){el.textContent='!';el.className='c7 st bad'};toast('Not saved: '+e.message)}
     finally{done();a._busy=null}
   },500);

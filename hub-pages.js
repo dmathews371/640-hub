@@ -121,7 +121,7 @@ function rAtt(){
   const w=dt.getDay(), pvn=pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+(nightDay(d)===d?`Shuttle rows are tonight's shift (${pvn} night). It switched over at 9 PM.`:`Shuttle rows are last night's shift (${pvn} night), coded the morning after.`)+(w===0?' Saturday night shuttles are off.':'');
   const OUTC=['Late','Call Out','No Call / No Show','Sick','Appointment','Vacation','FMLA'];
   const row=a=>{const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
-    return `<div class="arow ${cls} g-${esc(a.p.group||'x')}" data-row="${a.row}">
+    return `<div class="arow ${cls} g-${esc(a.p.group||'x')}" data-row="${attKey(a)}">
       ${isNight(a.p)?`<div class="c0s sh">Shuttle<small>${esc(pd(a.date).toLocaleDateString('en-US',{weekday:'short'}))} night ${esc(String(a.date).replace(/\/\d{4}$/,''))}</small></div>`:`<div class="c0s">${esc(a.p.start||'—')}</div>`}<div class="c0p">${esc(POSLABEL[posKey(a.p)]||posKey(a.p)||'—')}</div>
       <div class="c1"><div class="nm">${esc(a.name)}</div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?' · <b style="color:var(--red)">entered twice</b>':''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&['Routed','Available','Late'].includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
       <div class="c3 codes">${QUICK.map(c=>`<button class="q ${a.code===c?'on '+CODECLS[c]:''}" data-q="${c}">${c==='No Call / No Show'?'NCNS':c}</button>`).join('')}
@@ -498,7 +498,7 @@ async function markPaid(week){if(PREVIEW||paidWeeks().includes(week))return;try{
 function openWkc(key){const [name,d]=key.split('|'),p=person(name)||{},a=S.att.find(x=>x.name===name&&x.date===d)||null,paid=paidWeeks().includes(weekEndOf(d));
   if(paid&&!canEditPaid()){toast('Payroll for this week is already exported. Ask Dave, Erik or D\'Andrea to change it.');return}
   const cs=compOn(name,d),day=pd(d).toLocaleDateString('en-US',{weekday:'long',month:'numeric',day:'numeric'});
-  window.__wkc={name,d,row:a?a.row:0};
+  window.__wkc={name,d,row:a?a.row:0,a};
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal sm" data-stop role="dialog" aria-label="Change attendance"><h2>${esc(name)}</h2><p class="sub" style="margin:0 0 12px">${esc([p.position,p.group,p.via].filter(Boolean).join(' · '))}<br><b>${esc(day)}</b> · now: ${a?esc(a.code||'Blank'):'not on the schedule'}</p>
   ${paid?'<div class="mwarn">Payroll for this week was already exported. If you change pay, tell payroll.</div>':''}
   ${isOffDay(name,d)?`<div class="mwarn">${esc(d)} is ${esc(name.split(' ')[0])}'s scheduled day off. A worked code here needs a second click to save.</div>`:''}
@@ -518,8 +518,8 @@ async function saveWkc(){const w=window.__wkc;if(!w)return;const v=id=>{const e=
   if(isDrug(p)&&isCont(p)&&['Routed','Available','Late'].includes(code))return err.textContent='Pending drug test: use Training.';
   if(code==='Late'&&!/^\d+$/.test(min))return err.textContent='Enter how many minutes late.';
   if(why&&!what)return err.textContent='Say what happened before taking compliance.';
-  const wa=w.row?S.att.find(x=>x.row===w.row):null;if(WORKC.includes(code)&&(!wa||wa.code!==code)&&(isOffDay(w.name,w.d)||(wa&&notStarted(wa)))&&w.okOff!==code){w.okOff=code;return err.textContent=(wa&&notStarted(wa)?'This shift hasn\'t started yet.':'This is their scheduled day off.')+' Click Save again if they really worked.'}
-  const by=(me||'').split('@')[0],data=[];let a=w.row?S.att.find(x=>x.row===w.row):null,r=w.row,isNew=false;
+  const wa=w.a||null;if(WORKC.includes(code)&&(!wa||wa.code!==code)&&(isOffDay(w.name,w.d)||(wa&&notStarted(wa)))&&w.okOff!==code){w.okOff=code;return err.textContent=(wa&&notStarted(wa)?'This shift hasn\'t started yet.':'This is their scheduled day off.')+' Click Save again if they really worked.'}
+  const by=(me||'').split('@')[0],data=[];let a=w.a||null,r=w.row,isNew=false;
   const changed=!a||a.code!==code||String(a.min||'')!==(code==='Late'?min:'')||!!a.exc!==exc||(a.note||'')!==note;
   if(attLocked(w.d)&&(changed||why)){try{await askAppr('att',w.d+'|'+w.name,a?(a._o||snap(a)):{code:''},{code,min:code==='Late'?min:'',exc,doc:a?a.doc:false,note,why,what});closeDim();toast('This day is closed. Sent to Dave or Erik for approval.');render()}catch(e){err.textContent='Not sent: '+e.message}return}
   try{

@@ -24,7 +24,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.rpos!==undefined){const k=t.dataset.rpos;view.rpos=(k==='*'||view.rpos===k)?'':k;render();return}
   if(t.dataset.pos!==undefined){const k=t.dataset.pos;view.pos=(k==='*'||view.pos===k)?'':k;render();return}
   if(t.dataset.pip!==undefined){const k=t.dataset.pip;if(k==='*')view.off.clear();else view.off.has(k)?view.off.delete(k):view.off.add(k);render()}
-  else if(t.dataset.q){const row=t.closest('.arow'),a=S.att.find(x=>x.row===+row.dataset.row);if(a.code!==t.dataset.q&&!offOk(a,t.dataset.q))return;a.code=a.code===t.dataset.q?'':t.dataset.q;if(a.code!=='Late')a.min='';saveAtt(a.row);render()}
+  else if(t.dataset.q){const row=t.closest('.arow'),a=attBy(row.dataset.row);if(a.code!==t.dataset.q&&!offOk(a,t.dataset.q))return;a.code=a.code===t.dataset.q?'':t.dataset.q;if(a.code!=='Late')a.min='';saveAtt(attKey(a));render()}
   else if(t.dataset.tab){view.tab=t.dataset.tab;view.q='';render();window.scrollTo(0,0)}
   else if(t.dataset.show){view.show=t.dataset.show;view.off.clear();view.pos='';render()}
   else if(t.dataset.sort){view.sort=t.dataset.sort;render()}
@@ -43,9 +43,9 @@ document.addEventListener('click',e=>{
   else if(t.dataset.fmd){fmOpen({name:t.dataset.fmd})}
   else if(t.dataset.fmi){const i=S.issues.find(x=>String(x.row)===t.dataset.fmi);if(i)fmOpen({name:i.name,form:fmFormOf(i),issue:{date:i.date,what:i.what,type:i.type}})}
   else if(t.dataset.look){view.who=t.dataset.look;view.tab='lookup';render();window.scrollTo(0,0)}
-  else if(t.dataset.act==='clrAtt'){const row=t.closest('.arow'),a=row&&S.att.find(x=>x.row===+row.dataset.row);if(!a)return;
+  else if(t.dataset.act==='clrAtt'){const row=t.closest('.arow'),a=row&&attBy(row.dataset.row);if(!a)return;
     if(a.note&&!confirm(`Clear ${a.name}'s ${a.code||'entry'} and the note "${a.note}"?`))return;
-    a.code='';a.min='';a.exc=false;a.doc=false;a.note='';saveAtt(a.row);render()}
+    a.code='';a.min='';a.exc=false;a.doc=false;a.note='';saveAtt(attKey(a));render()}
   else {const a=t.dataset.act;
     if(a==='signin')signIn(); else if(a==='reload')loadAll(); else if(a==='closeDim')closeDim(); else if(a==='fToggle'){} else if(a==='xmenu'){t.closest('.xmenu').classList.toggle('open')} else if(a==='doCopyMail')doCopyMail(); else if(a==='lkAll'){view.lkAll=!view.lkAll;render()} else if(a==='lkAddDay'){const v=document.getElementById('lkDate').value;if(!v)return toast('Pick a date first');openWkc(view.who+'|'+fromIso(v))} else if(a==='lkIssue'){openDim(issueForm({name:view.who}))} else if(a==='saveWkc')saveWkc();
     else if(a==='newPerson'){incAdding=0;openDim(personForm({}))} else if(a==='savePerson')savePerson(+t.dataset.prow||0);
@@ -71,7 +71,7 @@ document.addEventListener('click',e=>{
     else if(a==='loadArch'){loadArchive()}
     else if(a==='archiveNow'){archiveNow().catch(e=>toast('Archive stopped: '+e.message))}
     else if(a==='doBulk'){const left=attRows().rows.filter(x=>!attLocked(x.date)&&!x.code&&!notStarted(x)&&!isOffDay(x.name,x.date)&&!(isDrug(x.p)&&isCont(x.p))&&!(view.sort==='start'&&view.col&&view.col.has(String(x.p.start||'')))),by=me.split('@')[0];closeDim();
-      left.forEach(x=>{const r=S.att.find(y=>y.row===x.row);r.code='Routed';r.by=by});
+      left.forEach(x=>{const r=attBy(attKey(x));if(!r)return;r.code='Routed';r.by=by});
       write(left.map(x=>({range:`${attSheet(x)}!E${x.row}:J${x.row}`,values:[['Routed','',x.exc,x.doc,x.note,by]]}))).then(()=>toast(left.length+' marked Routed')).catch(e=>toast('Not saved: '+e.message));render()}
     else if(a==='doAddNew')addNewPerson();
     else if(a==='doAddAtt'){const n=document.getElementById('addWho').value;closeDim();addAttRow(n)}
@@ -79,7 +79,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-jump]');if(!a)return;e.preventDefault();const el=document.getElementById(a.dataset.jump);el&&el.scrollIntoView({behavior:'smooth',block:'start'})},true);
 document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('fdd'))view.fdo=d.open?d.dataset.fdk:(view.fdo===d.dataset.fdk?'':view.fdo)},true);
-document.addEventListener('change',e=>{const t=e.target;if(t.closest&&t.closest('.arow')&&t.dataset.f==='note'){const a=S.att.find(x=>x.row===+t.closest('.arow').dataset.row);if(!a)return;a.note=t.value;saveAtt(a.row);if(a.code==='Terminated')termFromAtt(a)}});
+document.addEventListener('change',e=>{const t=e.target;if(t.closest&&t.closest('.arow')&&t.dataset.f==='note'){const a=attBy(t.closest('.arow').dataset.row);if(!a)return;a.note=t.value;saveAtt(attKey(a));if(a.code==='Terminated')termFromAtt(a)}});
 /* Dragging to highlight text and letting go outside a window used to count as a click outside and close it. Ignore those. */
 let __downT=null;
 document.addEventListener('mousedown',e=>{__downT=e.target},true);
@@ -87,11 +87,11 @@ document.addEventListener('click',e=>{const d=__downT;__downT=null;if(d&&d!==e.t
 document.addEventListener('change',e=>{
   const t=e.target, row=t.closest('.arow');
   if(t.dataset.fvv!==undefined||t.dataset.fpv!==undefined){const k=t.dataset.fvv!==undefined?'fv':'fp',v=t.dataset.fvv??t.dataset.fpv;view[k]=t.checked?[...view[k],v]:view[k].filter(x=>x!==v);if(k==='fv')view.fp=view.fp.filter(x=>x);view.fdo=k==='fv'?'v':'p';saveF();render();return}
-  if(row&&t.dataset.f){const a=S.att.find(x=>x.row===+row.dataset.row);
+  if(row&&t.dataset.f){const a=attBy(row.dataset.row);
     if(t.dataset.f==='code'&&!offOk(a,t.value)){render();return}
     if(t.dataset.f==='exc'||t.dataset.f==='doc')a[t.dataset.f]=t.checked; else a[t.dataset.f]=t.value;
-    if(t.dataset.f==='code'){if(a.code!=='Late')a.min='';saveAtt(a.row);if(a.code==='Terminated')termFromAtt(a);render();t191Check(a);return}
-    saveAtt(a.row);if(t.dataset.f==='exc')t191Check(a); return}
+    if(t.dataset.f==='code'){if(a.code!=='Late')a.min='';saveAtt(attKey(a));if(a.code==='Terminated')termFromAtt(a);render();t191Check(a);return}
+    saveAtt(attKey(a));if(t.dataset.f==='exc')t191Check(a); return}
   if(t.dataset.offb){offbToggle(+t.dataset.offb,t.dataset.k,t.checked);return}
   if(t.id==='rDay'){showRouteDay(t.value);return}
   if(t.id==='attDate'){view.date=fromIso(t.value)||todayStr();render()}
@@ -100,7 +100,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target;
-  if(t.closest('.arow')&&t.dataset.f==='note'){const a=S.att.find(x=>x.row===+t.closest('.arow').dataset.row);if(a)a.note=t.value}  /* saved on change (done typing), not every key */
+  if(t.closest('.arow')&&t.dataset.f==='note'){const a=attBy(t.closest('.arow').dataset.row);if(a)a.note=t.value}  /* saved on change (done typing), not every key */
   if(t.id==='logQ'){view.logq=t.value;const pos=t.selectionStart;render();const n=document.getElementById('logQ');n.focus();n.setSelectionRange(pos,pos);return}
   if(['attQ','pQ','iQ'].includes(t.id)){view.q=t.value;const pos=t.selectionStart;render();const n=document.getElementById(t.id);n.focus();n.setSelectionRange(pos,pos)}
 });
