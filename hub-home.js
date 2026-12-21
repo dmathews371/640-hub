@@ -58,7 +58,10 @@ const hmEsc=s=>esc(String(s??''));
 function hmBar(g){const tot=Math.max(1,g.n),seg=(n,c)=>n?`<i class="hm-${c}" style="width:${(100*n/tot).toFixed(1)}%"></i>`:'';
   const by={r:0,a:0,o:0,b:g.blank};Object.entries(g.codes).forEach(([c,n])=>{by[hmCls(c)]+=n});
   return `<div class="hm-bar" aria-hidden="true">${seg(by.r,'r')}${seg(by.a,'a')}${seg(by.o,'o')}${seg(by.b,'b')}</div>`}
-function hmCodes(g){const L=Object.entries(g.codes).filter(([c])=>c!=='Routed').sort((a,b)=>b[1]-a[1]).map(([c,n])=>`${n} ${c==='No Call / No Show'?'NC/NS':/^Other/.test(c)?c:c.toLowerCase()}`);return L.length?L.join(' · '):'Nothing but routed'}
+/* the line under the bar: every code with a dot in its bar colour, in the bar's order (Dave 12/21: wording should match the bar) */
+function hmCodes(g){const ord={r:0,a:1,o:2,b:3},L=Object.entries(g.codes).map(([c,n])=>({c,n,k:hmCls(c)}));if(g.blank)L.push({c:'No code yet',n:g.blank,k:'b'});
+  L.sort((x,y)=>ord[x.k]-ord[y.k]||y.n-x.n);
+  return L.map(x=>`<span class="hm-cd"><i class="hm-${x.k}"></i>${x.n} ${hmEsc(x.c==='No Call / No Show'?'NC/NS':x.c)}</span>`).join(' ')||'—'}
 function hmGroupCard(g,plan){
   if(g.g==='ProHub'){const sl0=hmSlots().ProHub||{},tot=hmTrucks(sl0);plan=Object.assign({},plan||{},{ProHub:tot||null});g=Object.assign({},g,{routed:g.routed+(g.prr||0)})}
   const p=plan&&plan[g.g],useR=g.g==='FDC'&&g.routes!=null,big=useR?g.routes:g.routed,unit=g.g==='FDC'?(useR?'routes on the Routing page':'drivers ran'):'drivers ran';
@@ -69,7 +72,7 @@ function hmGroupCard(g,plan){
     return `<div style="display:flex;gap:28px;flex-wrap:wrap"><div class="hm-big"><b>${big}</b><span>drivers${pp!=null?` · plan ${pp}`:''}${pp!=null&&big<pp?` <em class="hm-bad">${pp-big} short</em>`:pp!=null&&big>pp?` <em class="hm-bad">${big-pp} over</em>`:''}</span></div>
     <div class="hm-big"><b>${h}</b><span>helpers${hw!=null?` · plan ${hw}`:''}${hw!=null&&h<hw?` <em class="hm-bad">${hw-h} short</em>`:hw!=null&&h>hw?` <em class="hm-bad">${h-hw} over</em>`:''}</span></div></div>`})():''}
   ${g.g==='ProHub'?'':`<div class="hm-big"><b>${big}</b><span>${unit}${p!=null?` · plan ${p}`:''}${p!=null&&big<p?` <em class="hm-bad">${p-big} short</em>`:p!=null&&big>p?` <em class="hm-bad">${big-p} over</em>`:''}</span></div>`}${extra}
-  ${g.cross&&g.cross.length?`<p class="hm-line sub">Includes ${hmEsc(g.cross.join(', '))} from another group (on the ${g.g} resource sheet)</p>`:''}${hmBar(g)}<p class="hm-line">${hmEsc(hmCodes(g))}</p>
+  ${g.cross&&g.cross.length?`<p class="hm-line sub">Includes ${hmEsc(g.cross.join(', '))} from another group (on the ${g.g} resource sheet)</p>`:''}${hmBar(g)}<p class="hm-line hm-cds">${hmCodes(g)}</p>
   ${!g.n?'<p class="hm-line sub">Nobody on today\'s attendance yet</p>':g.blank?`<p class="hm-line hm-bad"><b>${g.blank} still need${g.blank===1?'s':''} a code</b></p>`:'<p class="hm-line hm-ok"><b>Every driver coded</b></p>'}${hmRcLine(g.g)}</div>`}
 /* ---- routed vs routes: who doesn't line up (Dave 12/21) ----
    FDC / DFS: today's route file against everyone coded Routed (shuttles aren't on the route file, so they're left out).
@@ -150,7 +153,7 @@ function hmAdmin(T,L,groups,routed,blank,day,time,ci){const plan=hmPlan(),W=hmWe
   const outrep=hmSec(L,'outrep'),hire=hmSec(L,'hire');
   return `<div class="hm"><div class="hm-top"><h1>${hmEsc(day)}</h1><p class="sub"><span id="hmAsOf" class="${Date.now()-HM.at>30*60000?'hm-bad':''}">Numbers from ${hmEsc(time)} (<b>${Math.round((Date.now()-HM.at)/60000)<1?'just now':Math.round((Date.now()-HM.at)/60000)+' min ago'}</b>) · <button type="button" class="lnk" data-act="reload">Refresh</button></span> · ${routed} drivers routed · ${HM.shuts} shuttles · ${T.out.length} out or late · ${blank} still need${blank===1?'s':''} a code${plan?` · plan from FW${String(plan.fw).slice(-2)}`:''}</p></div>
   <section class="hm-grid3" aria-label="Today by group">${groups.map(g=>hmGroupCard(g,plan)).join('')}</section>
-  ${hmRcSec()}<p class="sub hm-key">Bar: black = routed · gold = available or training · grey = off or other · red = out, late, terminated or blank</p>
+  ${hmRcSec()}
   <div class="hm-cols"><div class="hm-main">
   <section class="hm-card"><div class="hm-h"><h2>Out or late today</h2><button type="button" class="lnk" data-hm='["tab","att"]'>Open Attendance</button></div>${hmOutTable(T.out)}</section>
   <section class="hm-card"><div class="hm-h"><h2>This week so far</h2><span class="sub">since Monday vs all of last week</span></div>
