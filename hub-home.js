@@ -7,6 +7,12 @@ const HM_OUT=/^(Late|Call Out|No Call \/ No Show|Sick)$/;
 const HM_GRP=['FDC','DFS','ProHub'];
 function hmMine(n){return isAdmin()||(typeof mgIsMine==='function'&&mgIsMine(n))}
 function hmGroupOf(n){return (person(n)||{}).group||''}
+/* where a Routed driver actually ran today (Dave 12/21):
+   ADL doesn't count toward any THD routing (Estes-side only), so ADL is its own bucket.
+   A driver on the other group's resource sheet with a start time today (FDC floater running DFS, etc.) counts for that group. */
+function hmRunGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.position||''))return 'ADL';
+  try{const day=R&&R.res&&R.res.map&&R.res.map[t];if(day){const hit=day.filter(x=>nameMatch(x.name,p.name)&&normTime(x.val));const other=hit.find(x=>tabGroup(x.tab)!==p.group);if(other&&!hit.some(x=>tabGroup(x.tab)===p.group))return tabGroup(other.tab)}}catch(e){}
+  return p.group}
 function hmCls(code){if(!code)return 'b';if(/^(Routed)$/.test(code))return 'r';if(HM_OUT.test(code)||code==='Terminated')return 'b';if(/^(Available|Training)$/.test(code))return 'a';return 'o'}
 function hmPlan(){try{if(typeof planList!=='function'||!PL||!PL.rows||!PL.rows.length)return null;const W=planWeeks(planList()[0]),mon=fd(plMonday(new Date()));
   const w=W.find(x=>x.mon&&fd(pd(x.mon))===mon);if(!w)return null;const sat=new Date().getDay()===6;
@@ -17,10 +23,12 @@ function hmPlan(){try{if(typeof planList!=='function'||!PL||!PL.rows||!PL.rows.l
 function hmToday(){const t=todayStr(),act=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&hmMine(p.name)),A=S.att.filter(a=>{if(a.arch||!hmMine(a.name))return false;const p=person(a.name);if(!p||(typeof preStart==='function'&&preStart(a,p)))return false;
     /* same rule as the Attendance page: shuttle drivers' row for today's page is last night's shift (tonight's from 9 PM on) */
     return a.date===(typeof attDateFor==='function'?attDateFor(a.name,t):t)});
-  const G={};HM_GRP.forEach(g=>G[g]={g,active:0,codes:{},blank:0,routed:0,n:0,shut:0,prr:0,routes:null});
+  const G={};HM_GRP.forEach(g=>G[g]={g,active:0,codes:{},blank:0,routed:0,n:0,shut:0,prr:0,adl:0,cross:[],routes:null});
   act.forEach(p=>{if(G[p.group])G[p.group].active++});
   A.forEach(a=>{const g=G[hmGroupOf(a.name)];if(!g)return;g.n++;if(!a.code){g.blank++;return}g.codes[a.code]=(g.codes[a.code]||0)+1;
-    if(a.code!=='Routed')return;const p=person(a.name);
+    if(a.code!=='Routed')return;const p=person(a.name),rg=hmRunGroup(a.name,t);
+    if(rg==='ADL'){g.adl=(g.adl||0)+1;return} /* ADL: not THD routing */
+    if(rg&&rg!==g.g&&G[rg]){G[rg].routed++;G[rg].cross=(G[rg].cross||[]).concat(a.name);return}
     if(g.g==='FDC'&&p&&typeof isShut==='function'&&isShut(p)){g.shut=(g.shut||0)+1;return} /* shuttles take trailers to stores: not routes */
     if(p&&posKey(p)==='PRR'){g.prr=(g.prr||0)+1;return} /* PRR = rescue trucks, outside the plan */
     g.routed++});
@@ -37,10 +45,10 @@ function hmBar(g){const tot=Math.max(1,g.n),seg=(n,c)=>n?`<i class="hm-${c}" sty
   return `<div class="hm-bar" aria-hidden="true">${seg(by.r,'r')}${seg(by.a,'a')}${seg(by.o,'o')}${seg(by.b,'b')}</div>`}
 function hmCodes(g){const L=Object.entries(g.codes).filter(([c])=>c!=='Routed').sort((a,b)=>b[1]-a[1]).map(([c,n])=>`${n} ${c==='No Call / No Show'?'NC/NS':/^Other/.test(c)?c:c.toLowerCase()}`);return L.length?L.join(' · '):'Nothing but routed'}
 function hmGroupCard(g,plan){const p=plan&&plan[g.g],useR=g.g==='FDC'&&g.routes!=null,big=useR?g.routes:g.routed,unit=g.g==='FDC'?(useR?'routes':'drivers routed'):g.g==='DFS'?'trucks routed':'routed';
-  const extra=g.g==='FDC'?`<p class="hm-line">${useR?`<b>${g.routed}</b> coded Routed in Attendance (relay drivers run 2 turns) · `:''}<b>${g.shut||0} shuttle${g.shut===1?'':'s'}</b>${plan&&plan.shut!=null?` (plan ${plan.shut})`:''}</p>`:g.g==='ProHub'?`<p class="hm-line">PRR rescue: <b>${g.prr||0}</b> of ${((hmSlots().ProHub||{}).PRR)||2}</p>`:'';
+  const extra=g.g==='FDC'?`<p class="hm-line">${useR?`<b>${g.routed}</b> coded Routed in Attendance (relay drivers run 2 turns) · `:''}<b>${g.shut||0} shuttle${g.shut===1?'':'s'}</b>${plan&&plan.shut!=null?` (plan ${plan.shut})`:''}${g.adl?` · ${g.adl} ADL (not THD routes)`:''}</p>`:g.g==='ProHub'?`<p class="hm-line">PRR rescue: <b>${g.prr||0}</b> of ${((hmSlots().ProHub||{}).PRR)||2}</p>`:'';
   return `<div class="hm-card hm-grp"><div class="hm-h"><h2><button type="button" class="lnk" data-hm='["grp","${g.g}",${g.blank?1:0}]'>${g.g}</button></h2><span class="sub">${g.active} active</span></div>
   <div class="hm-big"><b>${big}</b><span>${unit}${p!=null?` · plan ${p}`:''}${p!=null&&big<p?` <em class="hm-bad">${p-big} short</em>`:p!=null&&big>p?` <em class="hm-bad">${big-p} over</em>`:''}</span></div>${extra}
-  ${hmBar(g)}<p class="hm-line">${hmEsc(hmCodes(g))}</p>
+  ${g.cross&&g.cross.length?`<p class="hm-line sub">Includes ${hmEsc(g.cross.join(', '))} from another group (on the ${g.g} resource sheet)</p>`:''}${hmBar(g)}<p class="hm-line">${hmEsc(hmCodes(g))}</p>
   ${!g.n?'<p class="hm-line sub">Nobody on today\'s attendance yet</p>':g.blank?`<p class="hm-line hm-bad"><b>${g.blank} still need${g.blank===1?'s':''} a code</b></p>`:'<p class="hm-line hm-ok"><b>Every driver coded</b></p>'}${hmRcLine(g.g)}</div>`}
 /* ---- routed vs routes: who doesn't line up (Dave 12/21) ----
    FDC / DFS: today's route file against everyone coded Routed (shuttles aren't on the route file, so they're left out).
@@ -58,9 +66,9 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
     onFile.add(p.name);fileG.add(p.group);if(!hmMine(p.name))return;const c=codeOf(p.name);if(c==='Routed')return;
     const cov=(x.flags||[]).find(f=>/covered by/.test(f[1]));if(cov){const m=cov[1].match(/covered by (.+)$/);if(m)covd.add(m[1].trim());return} /* out, and a note says who covered it: fine */
     add(p.group,p.name,`On the route file (${x.routes.map(r=>shortRoute(r.truck)).join(', ')}) but coded ${c?c:'nothing yet'}`)})}
-  ['FDC','DFS'].forEach(g=>{const routed=T.A.filter(a=>a.code==='Routed'&&hmGroupOf(a.name)===g);
+  ['FDC','DFS'].forEach(g=>{const routed=T.A.filter(a=>a.code==='Routed'&&hmRunGroup(a.name,t)===g);
     if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||covd.has(a.name)||(p&&isShut(p)))return;add(g,a.name,`Coded Routed but not on today's ${g} route file. Running for another group, or covering? Say so in the note.`)});return}
-    const pl=plan&&plan[g];if(pl==null||!routed.length)return;const n=g==='FDC'?routed.length:routed.length;
+    const pl=plan&&plan[g];if(pl==null||!routed.length)return;const n=T.G[g]?T.G[g].routed:routed.length;
     if(n<pl){const av=T.A.filter(a=>a.code==='Available'&&hmGroupOf(a.name)===g).map(a=>a.name);add(g,`${pl-n} under plan`,`${n} coded Routed, THD planned ${pl}.${av.length?' Available: '+av.join(', ')+'.':''} No ${g} route file today to check names against.`,['grp',g,0])}
     else if(n>pl)add(g,`${n-pl} over plan`,`${n} coded Routed, THD planned ${pl}. No ${g} route file today to check names against.`,['grp',g,0])});
   const SL=hmSlots();Object.entries(SL).forEach(([g,slots])=>{if(!T.G[g]||!T.G[g].n)return;const ppl=S.people.filter(p=>p.status==='Active'&&p.group===g&&hmMine(p.name));
