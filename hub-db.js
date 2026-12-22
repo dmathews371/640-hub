@@ -200,7 +200,14 @@ api=async function(path,opt={}){path=String(path);const body=opt.body?(()=>{try{
   if(/^\/values:batchUpdate/.test(path)){const data=body.data||[];const mine=data.filter(d=>where(d.range)!=='sheet'),rest=data.filter(d=>where(d.range)==='sheet');
     if(mine.length)await write(mine,{log:false});
     if(rest.length){if(DB_LIVE)throw new Error('Not saved: '+rest.map(d=>dbRange(d.range).sheet).join(', ')+' is not a hub tab the database knows. Tell Dave.');rest.forEach(d=>dbBlocked(dbRange(d.range).sheet))}return {}}
-  if(/^\/values:batchGet/.test(path)){const q=new URLSearchParams(path.split('?')[1]||'');const rs=q.getAll('ranges');return {valueRanges:(await batchGet(rs)).map((values,i)=>({range:rs[i],values}))}}
+  /* many ranges at once: sheet-only ranges go straight to Google (going back through batchGet here looped forever and froze the page) */
+  if(/^\/values:batchGet/.test(path)){const q=new URLSearchParams(path.split('?')[1]||'');const rs=q.getAll('ranges');
+    if(rs.every(r=>where(r)==='sheet'))return _api(path,opt);
+    const out=new Array(rs.length),sh=rs.map((r,i)=>[r,i]).filter(([r])=>where(r)==='sheet');
+    if(sh.length){q.delete('ranges');const p2='/values:batchGet?'+sh.map(([r])=>'ranges='+encodeURIComponent(r)).join('&')+(q.toString()?'&'+q.toString():'');
+      const got=(await _api(p2,opt)).valueRanges||[];sh.forEach(([,i],j)=>out[i]=(got[j]||{}).values||[])}
+    for(let i=0;i<rs.length;i++)if(out[i]===undefined){await dbReady();out[i]=where(rs[i])==='grid'?await gridRead(rs[i]):await dbRead(rs[i])}
+    return {valueRanges:rs.map((r,i)=>({range:r,values:out[i]}))}}
   /* sheet structure (delete rows, add rows, tab locks): never on a tab the database owns */
   if(/^:batchUpdate/.test(path)){const sid=await dbSheetIds(),reqs=body.requests||[];
     const ok=reqs.filter(q=>{const r=Object.values(q)[0]||{},id=(r.range||r.protectedRange&&r.protectedRange.range||{}).sheetId??r.sheetId;return id===undefined||!dbOwned(sid[id])});
