@@ -24,7 +24,11 @@ function eqParse(text){
       .filter(x=>x.unit&&/640/.test(x.grp)&&!/turned in/i.test(x.status));
 }
 /* who used which unit which day: THD check-in (trailers) + hub check-ins (everything) */
-function eqUse(){const U={},add=(u,date,name,src)=>{u=String(u||'').trim().toUpperCase();if(!u||!date)return;(U[u]=U[u]||[]).push({date,name,src})};
+/* drivers often type a moffett or leased unit without Fleetio's letter prefix (070158B for WS070158B): map those to the Fleetio unit */
+function eqAlias(){const F=EQ.fleet||[];if(EQ._al&&EQ._alN===F.length)return EQ._al;const m={},dup=new Set();
+  F.forEach(x=>{const k=(x.unit.match(/^[A-Z]{1,4}(\d{4,}[A-Z]?)$/)||[])[1];if(k){if(m[k]&&m[k]!==x.unit)dup.add(k);else m[k]=x.unit}});dup.forEach(k=>delete m[k]);
+  const have=new Set(F.map(x=>x.unit));Object.keys(m).forEach(k=>{if(have.has(k))delete m[k]});EQ._al=m;EQ._alN=F.length;return m}
+function eqUse(){const U={},al=eqAlias(),add=(u,date,name,src)=>{u=String(u||'').trim().toUpperCase();u=al[u]||u;if(!u||!date)return;(U[u]=U[u]||[]).push({date,name,src})};
   (typeof trAll==='function'&&TR.rows?trAll():[]).forEach(x=>{if(x.trailer&&!x.note)add(x.trailer,x.date,x.name,'THD')});
   (CI.rows||[]).forEach(x=>{['tractor','trailer','trailer2','moffett','box'].forEach(k=>add(x[k],x.date,x.name,'Check-in'))});
   Object.values(U).forEach(L=>L.sort((a,b)=>pd(b.date)-pd(a.date)));return U}
