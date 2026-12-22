@@ -44,9 +44,9 @@ function igFind(){
 function igCard(){
   if (!isAdmin()) return '';
   const f = igFind(), db = igDB(), n = f.people.length + f.att.length + f.iss.length + f.blank.length;
-  const fixBtn = (attr, label) => db ? `<button class="btn red sm" ${attr}>${label}</button>` : '';
+  const fixBtn = (attr, label) => db ? `<button class="btn red sm" data-act="ig" ${attr}>${label}</button>` : '';
   const sec = (title, help, list) => `<h3 style="margin:16px 0 4px">${esc(title)} <span class="sub">(${list.length ? list.length : 'none'})</span></h3>${list.length ? `<p class="sub" style="margin:0 0 6px">${help}</p>` : ''}`;
-  const peopleRows = f.people.map((x, i) => `<tr><td><b>${esc(x.a.name)}</b> <span class="sub">${esc(x.a.id || '')} · ${esc(x.a.status || '')}</span></td><td><b>${esc(x.b.name)}</b> <span class="sub">${esc(x.b.id || '')} · ${esc(x.b.status || '')}</span></td><td>${esc(x.why.join(', '))}</td><td style="white-space:nowrap">${fixBtn(`data-ig="pp" data-i="${i}"`, 'Compare')} <button class="btn ghost sm" data-ig="notsame" data-i="${i}">Not the same person</button></td></tr>`).join('');
+  const peopleRows = f.people.map((x, i) => `<tr><td><b>${esc(x.a.name)}</b> <span class="sub">${esc(x.a.id || '')} · ${esc(x.a.status || '')}</span></td><td><b>${esc(x.b.name)}</b> <span class="sub">${esc(x.b.id || '')} · ${esc(x.b.status || '')}</span></td><td>${esc(x.why.join(', '))}</td><td style="white-space:nowrap">${fixBtn(`data-ig="pp" data-i="${i}"`, 'Compare')} <button class="btn ghost sm" data-act="ig" data-ig="notsame" data-i="${i}">Not the same person</button></td></tr>`).join('');
   const dupRows = (list, kind) => list.map((x, i) => `<tr><td><b>${esc(x[0].name)}</b></td><td>${esc(x[0].date)}</td><td>${esc(x.map(r => kind === 'att' ? (r.code || 'blank') + (r.arch ? ' (archive)' : '') : (r.action || r.type || '')).join(' / '))}</td><td>${fixBtn(`data-ig="${kind}" data-i="${i}"`, 'Compare')}</td></tr>`).join('');
   const sel = IG.sel, blankRows = f.blank.map((x, i) => { const k = attKey(x.a); return `<tr><td>${db ? `<input type="checkbox" data-igb="${esc(k)}" ${sel[k] ? 'checked' : ''}>` : ''}</td><td><b>${esc(x.a.name)}</b></td><td>${esc(x.a.date)}</td><td>${esc(x.why)}</td></tr>`; }).join('');
   const nSel = f.blank.filter(x => sel[attKey(x.a)]).length;
@@ -56,7 +56,7 @@ function igCard(){
   ${f.people.length ? sec('Same person on People twice', 'Compare shows both records side by side. Merge keeps one, fills in what you pick, moves their attendance, issues and check-ins over, and hides the other.', f.people) + `<table class="tbl"><thead><tr><th>Record 1</th><th>Record 2</th><th>Why</th><th></th></tr></thead><tbody>${peopleRows}</tbody></table>` : ''}
   ${f.att.length ? sec('Attendance entered twice', 'Same person, same day, two rows. Pick the one to keep; the other is hidden.', f.att) + `<table class="tbl"><thead><tr><th>Name</th><th>Day</th><th>Codes</th><th></th></tr></thead><tbody>${dupRows(f.att, 'att')}</tbody></table>` : ''}
   ${f.iss.length ? sec('Driver Issue entered twice', 'Same person, day, type and text. Pick the one to keep; the other is hidden.', f.iss) + `<table class="tbl"><thead><tr><th>Name</th><th>Day</th><th>Action</th><th></th></tr></thead><tbody>${dupRows(f.iss, 'iss')}</tbody></table>` : ''}
-  ${f.blank.length ? sec('Blank attendance rows that shouldn\'t be there', 'No code and no note, on a day before the person was hired or after their last day.', f.blank) + `<table class="tbl"><thead><tr><th>${db ? `<input type="checkbox" data-igball ${f.blank.length && nSel === f.blank.length ? 'checked' : ''} title="Select all">` : ''}</th><th>Name</th><th>Day</th><th>Why</th></tr></thead><tbody>${blankRows}</tbody></table>${db ? `<div class="bar" style="margin-top:8px"><button class="btn red sm" data-ig="blank" ${nSel ? '' : 'disabled'}>Hide ${nSel || ''} selected</button></div>` : ''}` : ''}
+  ${f.blank.length ? sec('Blank attendance rows that shouldn\'t be there', 'No code and no note, on a day before the person was hired or after their last day.', f.blank) + `<table class="tbl"><thead><tr><th>${db ? `<input type="checkbox" data-igball ${f.blank.length && nSel === f.blank.length ? 'checked' : ''} title="Select all">` : ''}</th><th>Name</th><th>Day</th><th>Why</th></tr></thead><tbody>${blankRows}</tbody></table>${db ? `<div class="bar" style="margin-top:8px"><button class="btn red sm" data-act="ig" data-ig="blank" ${nSel ? '' : 'disabled'}>Hide ${nSel || ''} selected</button></div>` : ''}` : ''}
   <p class="sub" style="margin:12px 0 0">Covers the last ${typeof ARCH_DAYS !== 'undefined' ? ARCH_DAYS : 60} days of attendance${S.archLoaded ? ' plus the archive' : ''}.</p></div>`;
 }
 
@@ -80,7 +80,7 @@ function igPeopleBody(){
   const m = IG.m, {x} = m, kp = m.keep === 'a' ? x.a : x.b, dp = m.keep === 'a' ? x.b : x.a;
   const rows = m.fields.map((fl, j) => { const A = fl.a.trim(), B = fl.b.trim(), st = A === B ? '' : (!A || !B ? 'miss' : 'diff');
     const bg = st === 'diff' ? 'background:#fff4cc' : st === 'miss' ? 'background:#e6f0ff' : '';
-    const use = (s, lab) => st === 'diff' ? ` <button class="btn ghost sm" data-ig="use" data-j="${j}" data-s="${s}" style="padding:1px 6px">${lab}</button>` : '';
+    const use = (s, lab) => st === 'diff' ? ` <button class="btn ghost sm" data-act="ig" data-ig="use" data-j="${j}" data-s="${s}" style="padding:1px 6px">${lab}</button>` : '';
     return `<tr style="${bg}"><td><b>${esc(fl.head)}</b>${st === 'diff' ? '<br><span class="sub">different</span>' : st === 'miss' ? '<br><span class="sub">only on one</span>' : ''}</td><td>${esc(fl.a) || '<span class="sub">blank</span>'}${use('a', 'Use')}</td><td>${esc(fl.b) || '<span class="sub">blank</span>'}${use('b', 'Use')}</td><td><input class="in" data-igv="${j}" value="${esc(fl.v)}" style="width:100%"></td></tr>`; }).join('');
   const same = igNm(x.a.name) === igNm(x.b.name);
   const days = same ? [] : [...new Set(S.att.filter(a => a.name === x.a.name).map(a => a.date))].filter(d => S.att.some(a => a.name === x.b.name && a.date === d));
@@ -88,11 +88,11 @@ function igPeopleBody(){
     : days.length ? `Both have a row on ${days.length} day${days.length > 1 ? 's' : ''} (${days.slice(0, 6).join(', ')}${days.length > 6 ? '…' : ''}). A coded row wins over a blank one; if both are coded, ${esc(kp.name)}'s row stays.` : 'No days where both have a row.';
   return `<p class="sub" style="margin:0 0 8px">Yellow: the two records disagree. Blue: only one has it. The last column is what the kept record will say; change anything you need.</p>
   <div class="bar" style="gap:16px;margin:0 0 8px"><b>Keep:</b>
-   <label><input type="radio" name="igKeep" data-ig="keep" value="a" ${m.keep === 'a' ? 'checked' : ''}> ${esc(x.a.id || '')} ${esc(x.a.name)}</label>
-   <label><input type="radio" name="igKeep" data-ig="keep" value="b" ${m.keep === 'b' ? 'checked' : ''}> ${esc(x.b.id || '')} ${esc(x.b.name)}</label></div>
+   <label><input type="radio" name="igKeep" data-act="ig" data-ig="keep" value="a" ${m.keep === 'a' ? 'checked' : ''}> ${esc(x.a.id || '')} ${esc(x.a.name)}</label>
+   <label><input type="radio" name="igKeep" data-act="ig" data-ig="keep" value="b" ${m.keep === 'b' ? 'checked' : ''}> ${esc(x.b.id || '')} ${esc(x.b.name)}</label></div>
   <div style="max-height:52vh;overflow:auto"><table class="tbl"><thead><tr><th>Field</th><th>${esc(x.a.id || 'Record 1')}</th><th>${esc(x.b.id || 'Record 2')}</th><th>Merged record</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p class="sub" style="margin:8px 0">${dayLine} ${esc(dp.name)} (${esc(dp.id || '')}) will be hidden, and their attendance, Driver Issues and check-ins move to ${esc(kp.id || '')}.</p>
-  <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-ig="ppGo">Merge</button></div>`;
+  <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="ig" data-ig="ppGo">Merge</button></div>`;
 }
 function igVal(fl){ const s = String(fl.v ?? '').trim().replace(/^'/, '');
   if (fl.k === 'd') { if (!s) return null; const d = pd(s); if (!d) throw new Error(fl.head + ': "' + s + '" is not a date (use m/d/yyyy)'); return isoOf(fd(d)); }
@@ -106,7 +106,7 @@ function igConfirm(lines, go){
   b.innerHTML = `<p style="margin:0 0 6px"><b>This will:</b></p><ul style="margin:0 0 10px;padding-left:18px">${lines.map(l => `<li>${l}</li>`).join('')}</ul>
    <label class="sub">Type CONTINUE to make the change<br><input class="in" id="igOk" autocomplete="off" style="width:220px;margin-top:4px"></label>
    <p class="bad" id="igErr" style="margin:6px 0 0"></p>
-   <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" id="igGo" disabled>Make the change</button></div>`;
+   <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" id="igGo" data-act="ig" disabled>Make the change</button></div>`;
   const ok = document.getElementById('igOk'), btn = document.getElementById('igGo');
   ok.focus(); ok.addEventListener('input', () => { btn.disabled = ok.value.trim() !== 'CONTINUE'; });
   btn.addEventListener('click', async () => { if (ok.value.trim() !== 'CONTINUE' || IG.busy) return; IG.busy = true; btn.disabled = true; btn.textContent = 'Working…';
@@ -136,7 +136,7 @@ function igAfter(name){
   const gaps = T.cols.map((spec, c) => { const f = (spec || '').split(':')[0]; return f && !IG_SKIP.test(f) && !spec.startsWith('=') && !spec.startsWith('x:') && h && (h.rec[f] == null || h.rec[f] === '') ? heads[c] || f : null; }).filter(Boolean);
   openDim(igShell(p.name + ' (' + (p.id || '') + ')', `<p style="margin:0 0 8px">Merged. This is the one record now.</p>
    ${gaps.length ? `<p class="sub" style="margin:0 0 4px">Still blank:</p><p style="margin:0 0 10px">${gaps.map(g => `<span style="display:inline-block;background:#e6f0ff;border-radius:6px;padding:2px 8px;margin:2px">${esc(g)}</span>`).join('')}</p>` : '<p class="ok">Nothing blank.</p>'}
-   <div class="actions"><button class="btn ghost" data-act="closeDim">Done</button><button class="btn red" data-ig="fill" data-n="${esc(p.name)}">Fill in missing info</button></div>`));
+   <div class="actions"><button class="btn ghost" data-act="closeDim">Done</button><button class="btn red" data-act="ig" data-ig="fill" data-n="${esc(p.name)}">Fill in missing info</button></div>`));
 }
 
 function igDupOpen(kind, i){
@@ -151,8 +151,8 @@ function igDupOpen(kind, i){
     return `<tr style="${diff ? 'background:#fff4cc' : ''}"><td><b>${lab}</b></td>${vals.map(v => `<td>${esc(v) || '<span class="sub">blank</span>'}</td>`).join('')}</tr>`; }).join('');
   openDim(igShell((kind === 'att' ? 'Attendance' : 'Driver Issue') + ' entered twice: ' + x[0].name + ', ' + x[0].date,
     `<p class="sub" style="margin:0 0 8px">Yellow rows are where they differ. Keep one; the other is hidden.</p>
-    <table class="tbl"><thead><tr><th></th>${x.map((r, j) => `<th><label><input type="radio" name="igDk" data-ig="dkeep" value="${j}" ${j === IG.d.keep ? 'checked' : ''}> Keep this one</label></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
-    <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-ig="dupGo">Keep the selected one</button></div>`));
+    <table class="tbl"><thead><tr><th></th>${x.map((r, j) => `<th><label><input type="radio" name="igDk" data-act="ig" data-ig="dkeep" value="${j}" ${j === IG.d.keep ? 'checked' : ''}> Keep this one</label></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+    <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="ig" data-ig="dupGo">Keep the selected one</button></div>`));
 }
 function igDupGo(){
   const d = IG.d, kind = d.kind, hide = d.hits.filter((h, j) => j !== d.keep), k = d.x[d.keep];
