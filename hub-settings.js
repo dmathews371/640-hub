@@ -321,7 +321,10 @@ function takeSharedRoutes(rt){R.hist={};(rt||[]).forEach((r,ix)=>{if(!ix)return;
   try{const j=JSON.parse((rt&&rt[0]&&rt[0][0])||'null');if(!j||!j.routes||!j.routes.length)return;
   if(!R.hist[j.date])R.hist[j.date]={...j,row:0};if(R.pin)return;
   if(dnum(j.date)>dnum(R.date)||(j.date===R.date&&(j.at||0)>(R.at||0))){R.routes=j.routes;R.date=j.date;R.files=j.files||[];R.at=j.at||0;R.by=j.by||'';R.res=null;R.resState='';saveRoutesLocal()}}catch(e){}}
-async function shareRoutes(){if(PREVIEW||!R.routes.length)return;R.at=Date.now();let by='';try{by=localStorage.getItem('hubWho')||''}catch(e){}R.by=by;
+async function shareRoutes(){if(PREVIEW||!R.routes.length)return;
+  /* the email check runs every 15 min on every open hub: only save (and log) when the routes or files really changed */
+  const h0=R.hist[R.date];if(h0&&JSON.stringify(h0.routes)===JSON.stringify(R.routes)&&JSON.stringify(h0.files||[])===JSON.stringify(R.files||[]))return;
+  R.at=Date.now();let by='';try{by=localStorage.getItem('hubWho')||''}catch(e){}R.by=by;
   const js=JSON.stringify({date:R.date,files:R.files,routes:R.routes,at:R.at,by}),h=R.hist[R.date];
   const row=h&&h.row?h.row:Math.max(1,...Object.values(R.hist).map(x=>x.row||0))+1;
   const newest=!Object.keys(R.hist).some(d=>dnum(d)>dnum(R.date));

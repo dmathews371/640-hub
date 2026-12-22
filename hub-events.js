@@ -64,7 +64,6 @@ document.addEventListener('click',e=>{
     else if(a==='exportPay'){const end=pd(view.week);end.setHours(23,59);if(new Date()<end&&!confirm('This week isn\'t over yet (it ends Saturday '+view.week+'). Exporting now locks it for managers. Dave or Erik can unlock it on this page. Export anyway?'))return;exportPay()}
     else if(a==='unlockWeek'){if(!isAdmin())return;setPaid(view.week,false).then(()=>{toast('Unlocked. Managers can edit '+view.week+' again. Exporting again re-locks it.');render()}).catch(e=>toast('Not saved: '+e.message))}
     else if(a==='exportWeek')exportWeek();
-    else if(a==='clearRoutes'){R.routes=[];R.files=[];R.date='';R.by='';saveRoutesLocal();render()}
     else if(a==='copyEmail')copyEmail();
     else if(a==='bulkRouted'){const left=attRows().rows.filter(x=>!x.code&&!notStarted(x)&&!isOffDay(x.name,x.date)&&!(isDrug(x.p)&&isCont(x.p))&&!(view.sort==='start'&&view.col&&view.col.has(String(x.p.start||''))));
       openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>Mark ${left.length} Routed?</h2><p class="sub">Everyone still blank in this view gets Routed for ${esc(view.date)}. Fix anyone who was late or out first.</p><div style="font-size:14px;line-height:1.8">${left.map(x=>esc(x.name)).join('<br>')}</div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="doBulk">Mark ${left.length} Routed</button></div></div></div>`)}

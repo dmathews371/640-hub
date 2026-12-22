@@ -240,7 +240,7 @@ function rRoutes(){
     ${keys.map(k=>`<div class="stat"><div class="k">${esc(k)}</div><div class="v">${slots[k].length}</div></div>`).join('')}
     <div class="stat" style="border-top-color:var(--red)"><div class="k">Problems</div><div class="v">${nBad}</div></div>
     <div class="stat"><div class="k">To look at</div><div class="v">${nWarn}</div></div></div>
-  <p class="sub">From: ${esc(R.files.join(' · '))} <button class="btn ghost sm" data-act="clearRoutes">Clear</button></p>
+  <p class="sub">From: ${esc(R.files.join(' · '))}</p>
   ${keys.map(k=>`<h2 class="slot">${esc(k==='Relays'?'Relays (relay stop time)':k)} <span>${slots[k].length} driver${slots[k].length===1?'':'s'}</span></h2>
   <div class="card scroll"><table class="t rt"><thead><tr><th>Driver</th><th>Route</th><th>Time</th><th>Attendance</th><th>Resource sheet</th><th>Check</th><th></th></tr></thead><tbody>
   ${slots[k].sort((a,b)=>(b.flags.length>0)-(a.flags.length>0)||a.name.localeCompare(b.name)).map(row).join('')}</tbody></table></div>`).join('')}
