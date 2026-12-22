@@ -125,7 +125,7 @@ function routeCheck0(){
     else{
       if(p.status!=='Active')flags.push(['bad',`${p.status} on People${p.term?' ('+p.term+')':''}`]);
       if(/Trainee/i.test(p.position))flags.push(['warn','Trainee routed']);
-      if(isDrug(p)&&isCont(p))flags.push(['bad','Drug test pending: can\'t drive']);
+      if((isDrug(p)&&isCont(p))||(typeof afDrugPending==='function'&&afDrugPending(p)))flags.push(['bad','Drug test pending: can\'t drive']);
       if(!x.relay&&p.start&&mins(p.start)!==mins(r0.start))flags.push(['warn',`People says ${p.start}`]);
       const a=S.att.find(y=>y.date===R.date&&y.name===p.name),cd=a&&a.code&&S.lists.codes[a.code];
       /* out today, but someone's note says they covered this route or this driver (route not reassigned in RP) */

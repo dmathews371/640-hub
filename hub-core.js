@@ -297,7 +297,7 @@ async function loadAll(){
     if(view.tab==='settings'&&!isAdmin())view.tab='att';
     banner('');
     if(ROSTER_PG.some(canTab))await ensureToday();
-    render();renderWho();tdAuto();if(typeof taLoad==='function')taLoad();if(typeof cmLoad==='function')cmLoad().then(()=>{if(document.getElementById('tdBox'))tdRedraw()});if(typeof dsDaily==='function')dsDaily();setTimeout(()=>{try{schedApply()}catch(e){}},1500);setTimeout(()=>{try{peScan()}catch(e){}},4000);setTimeout(()=>{try{dmIngest()}catch(e){}},9000);
+    render();renderWho();tdAuto();if(typeof taLoad==='function')taLoad();if(typeof afLoad==='function')afLoad();if(typeof cmLoad==='function')cmLoad().then(()=>{if(document.getElementById('tdBox'))tdRedraw()});if(typeof dsDaily==='function')dsDaily();setTimeout(()=>{try{schedApply()}catch(e){}},1500);setTimeout(()=>{try{peScan()}catch(e){}},4000);setTimeout(()=>{try{dmIngest()}catch(e){}},9000);
   }catch(e){banner('Could not load the sheet: '+e.message,true)}
 }
 function rowToPerson(r,row){

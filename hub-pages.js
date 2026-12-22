@@ -179,6 +179,7 @@ function rIncoming(){
     return `<button class="btn red sm" data-incadd="${x.row}">Add to People</button> <button class="btn ghost sm" data-hs="open" data-k="${x.row}">Start date</button> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Not coming">Not coming</button>`};
   return `<h1>People</h1><p class="sub">New hires found in the recruiting emails (Debra, Allison, People Source). Once the DocuSign is out they can start the next business day. Nothing is added to People until a manager clicks.</p>
   ${pBar()}
+  ${typeof afCard==='function'?afCard():''}
   <div class="pips" role="group" aria-label="Hiring stage"><span class="pl">Stage</span>${[['ready','Ready to add'],['proc','Still in process'],['removed','Removed'],['done','Handled']].map(([k,l])=>`<button class="pip ${f===k?'on':''}" data-incf="${k}"><i></i>${l}<span class="n">${sets[k].length}</span></button>`).join('')}</div>
   <div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Position</th><th>Group</th><th>Hired through</th><th>Location</th><th>Stage</th><th>Can start</th><th>Last email</th><th></th></tr></thead><tbody>
   ${list.map(x=>`<tr><td><b>${esc(x.name)}</b><div style="font-size:12px;color:var(--mute)">${esc(x.epos)}</div></td><td>${esc(POSLABEL[x.pos]||x.pos)}</td><td><span class="pill ${esc(x.group)}">${esc(x.group)}</span></td><td>${esc(x.via)}</td><td>${esc(x.loc)}</td><td>${tag(x.status)}${incBack(x)?' <span class="tag warn" title="'+esc(x.dec)+'">Back in process</span>':''}</td><td>${(()=>{const c=hsCan(x);return c?`<b>${esc(hsDay(c))}</b><div style="font-size:12px;color:var(--mute)">${esc(hsWhy(x))}</div>`:''})()}</td><td>${esc(hsDay(mdyFromIso(x.last))||x.last)}</td><td style="white-space:nowrap">${act(x)}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Nobody here.</td></tr>'}
@@ -188,7 +189,7 @@ async function incDecide(row,dec){const x=(S.inc||[]).find(y=>y.row===row);if(!x
   try{if(!PREVIEW)await write([{range:`Incoming!K${row}:M${row}`,values:[[dec,by,x.when]]}])}catch(e){toast('Not saved: '+e.message)}render()}
 let incAdding=0;
 const isDrug=p=>/drug/i.test((p&&p.cont)||''), isCont=p=>!!(p&&p.cont)&&p.status!=='Terminated';
-function contTag(p){if(!isCont(p))return '';return isDrug(p)?`<span class="tag bad" title="Hired on contingency. Can train but cannot drive until the drug test clears.">Drug test pending: train only</span>`:`<span class="tag warn" title="Hired on contingency. Can do everything while the background check finishes.">Background pending</span>`}
+function contTag(p){if(!isCont(p))return typeof afTag==='function'?afTag(p):'';return isDrug(p)?`<span class="tag bad" title="Hired on contingency. Can train but cannot drive until the drug test clears.">Drug test pending: train only</span>`:`<span class="tag warn" title="Hired on contingency. Can do everything while the background check finishes.">Background pending</span>`}
 function startFlag(p){const h=pd(p.hire),t=pd(todayStr());if(!h||h>t)return '';const days=(t-h)/864e5;if(days>14)return '';
   if(p.status==='Offered')return 'Hire date passed, still Offered';
   if(p.status==='Active'&&h<t&&!S.att.some(a=>a.name===p.name&&a.date===fd(h)))return 'No attendance on start day ('+fd(h)+')';return ''}
@@ -508,7 +509,7 @@ function openWkc(key){const [name,d]=key.split('|'),p=person(name)||{},a=S.att.f
   ${isOffDay(name,d)?`<div class="mwarn">${esc(d)} is ${esc(name.split(' ')[0])}'s scheduled day off. A worked code here needs a second click to save.</div>`:''}
   ${a&&notStarted(a)?'<div class="mwarn">This shift hasn\'t started yet. A worked code here needs a second click to save.</div>':''}
   ${!a?'<div class="mwarn">No attendance row for this day. Saving adds one.</div>':''}
-  ${isDrug(p)&&isCont(p)?'<div class="mwarn bad">Pending drug test: can\'t be Routed, Available or Late. Use Training.</div>':''}
+  ${isDrug(p)&&isCont(p)?'<div class="mwarn bad">Pending drug test: can\'t be Routed, Available or Late. Use Training.</div>':typeof afTag==='function'&&afTag(p)?'<div class="mwarn bad">The AFM report shows the drug test still pending: train only. Routed, Available or Late will be flagged to Dave and Erik.</div>':''}
   <div class="form"><label>Code<select class="in" id="wkCode">${['',...CODES].map(c=>`<option ${a&&a.code===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
   <label>Minutes late<input class="in" id="wkMin" inputmode="numeric" value="${esc(a&&a.min||'')}" placeholder="Only for Late"></label>
   <label class="cb full"><input type="checkbox" id="wkExc" ${a&&a.exc?'checked':''}> Excused</label>

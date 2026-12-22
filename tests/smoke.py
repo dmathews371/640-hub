@@ -331,6 +331,15 @@ with sync_playwright() as p:
       R.hist=Object.assign({},R.hist||{});R.hist[t]={routes:R.routes,date:t,files:R.files};R.date=t;const a=hmRc(hmToday()).haveFile;
       const d=new Date();d.setDate(d.getDate()+1);R.date=fd(d);R.routes=[];const b=hmRc(hmToday()).haveFile,back=R.date;Object.assign(R,keep);return {a,b,restored:back===fd(d)}}""")
     ok(r.get('skip') or (r['a'] and r['b'] and r['restored']),'Home still uses the route file for today after the next one arrives '+json.dumps(r))
+    r=pg.evaluate("""()=>{const t=__t;t.setAdmin(true);closeDim();const out={},td=todayStr(),p=S.people.find(x=>x.status==='Active'&&!x.cont);const d=new Date();d.setDate(d.getDate()-4);
+      AF.rows=[{name:p.name,pos:'Driver',group:p.group,rec:'Debra Patterson',mvr:'Passed',bg:'Eligible',dt:'In Progress',ch:'Passed',wait:'Drug test',since:fd(d),first:fd(d),rep:'',hold:'Waiting on drug test'},
+        {name:'Zed Applicant',pos:'Driver',group:'FDC',rec:'Debra Patterson',mvr:'Passed',bg:'Eligible',dt:'Passed',ch:'Passed',wait:'',since:td,first:td,rep:'',hold:'Ready for DocuSign'}];AF.info={report:Date.now(),n:2};
+      out.tag=/train only/.test(contTag(p));let a=S.att.find(x=>!x.arch&&x.date===td&&x.name===p.name);const had=!!a;if(!a){a={row:99999,date:td,name:p.name,code:''};S.att.push(a)}const was=a.code;a.code='Routed';
+      const L=tdSections();out.crit=L.some(x=>x.k==='afmdrive'&&x.items.some(i=>i.b===p.name))&&tdTier(L.find(x=>x.k==='afmdrive'))==='c';out.stuck=L.some(x=>x.k==='afmstuck'&&x.n===1);
+      a.code=was;if(!had)S.att.splice(S.att.indexOf(a),1);
+      view.tab='people';view.pstat='incoming';t.render();out.card=/Applicants/.test(document.getElementById('app').innerHTML)&&/Zed Applicant/.test(document.getElementById('app').innerHTML);
+      AF.rows=[];view.pstat='';view.tab='att';t.render();return out}""")
+    ok(r['tag'] and r['crit'] and r['stuck'] and r['card'],'AFM applicants: train-only tag, Critical when coded Routed, stuck 3+ days, Applicants card '+json.dumps(r))
     ok(not errs,'no page errors '+json.dumps(errs[:5]))
     b.close()
 print('FAILED: %d'%len(fails) if fails else 'ALL PASSED');sys.exit(1 if fails else 0)

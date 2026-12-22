@@ -106,14 +106,14 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
     ST.staff.filter(p=>p.status!=='Gone').forEach(p=>{const s=stepState(p.name,ST_CTX);if(s.due.length)items.push({b:p.name,m:`${s.pts.toFixed(1)} pts · ${s.due.join(' + ')} due`,go:['stwho',p.name]})});
     if(items.length)L.push({k:'staff',t:'Staff Attendance',n:items.length,go:['tab','staff','Open Staff Attendance'],items})}
   else if(A&&ST.err)L.push({k:'staff',t:'Staff Attendance',n:'?',items:[],wait:ST.err});
-  if(typeof taSections==='function')taSections().forEach(x=>L.push(x));
+  if(typeof taSections==='function')taSections().forEach(x=>L.push(x));if(typeof afSections==='function')afSections().forEach(x=>L.push(x));
   /* Critical (Dave 12/21): equipment that shouldn't run checked in today, a route with no driver */
   if(typeof ruInUse==='function'){const u=ruInUse().filter(o=>emine(o.d.unit));if(u.length)L.push({k:'eqinuse',t:'Equipment in use that should be down',n:u.length,bad:true,go:['tab','repairs','Open Repairs'],items:u.map(o=>({b:o.d.type+' '+o.d.unit,m:`checked in by ${o.c.name} today · ${o.why} · ${o.d.prob||o.d.what}`,go:['rpupd',o.d.id]}))})}
   {const h=(R.hist||{})[today];if(h&&h.routes){const nd=h.routes.filter(r=>r.id&&!String(r.name||'').trim()&&!String(r.key||'').trim());if(nd.length)L.push({k:'nodrv',t:'Routes with no driver',n:nd.length,bad:true,go:['tab','routes','Open Routing'],items:nd.map(r=>({b:shortRoute(r.truck)||r.id,m:'No driver on today\'s route file'+(r.start?' · starts '+r.start:''),go:['tab','routes']}))})}}
   const ord=['tamine','inbox','appr','taback','taover','dsrev','termrev','scip','start','hire','plan','att','notes','sci','steps','eq','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));{const i=L.findIndex(x=>x.k==='tamine');if(i>0)L.unshift(L.splice(i,1)[0])}
   return L}
 /* priority (Dave 12/21/2026): Critical on top and on the To-do button, then High, Medium; Routine folded. Nothing is hidden. */
-const TD_TIER={eqinuse:'c',nodrv:'c',inbox:'c',feeds:'c',
+const TD_TIER={eqinuse:'c',nodrv:'c',afmdrive:'c',afmmiss:'r',inbox:'c',feeds:'c',
   att:'h',steps:'h',t191:'h',rtw:'h',term:'h',pepay:'h',psmail:'h',taover:'h',taback:'h',tamine:'h',start:'h',eq:'h',
   hire:'r',resn:'r',ppl:'r',staff:'r',ng:'r',dc:'r',names:'r',sedit:'r'};
 function tdTier(x){if(x.k==='tamine'&&typeof taMine==='function'&&taMine().some(t=>t.urg))return 'c';return TD_TIER[x.k]||'m'}
@@ -147,7 +147,7 @@ function tdFetch(){if(PREVIEW)return;
     if(mailOn()&&Date.now()-last>3*3600e3){await planPull(false);await planLoad(true)}}catch(e){}TD.busy.plan=0;tdRedraw()})()}
   tdRedraw()}
 function tdAuto(){if(!tdCan()||!tdOn())return;let d='';try{d=sessionStorage.getItem('tdShown')||''}catch(e){}if(d===todayStr())return;try{sessionStorage.setItem('tdShown',todayStr())}catch(e){}setTimeout(tdOpen,400)}
-function tdGo(g){const [k,v]=g;if(k==='rpupd'&&typeof ruForm==='function'){closeDim();ruForm(v);return}if(k==='cimiss'&&typeof cmForm==='function'){const [d,...n]=String(v).split('|');closeDim();cmForm(d,n.join('|'));return}if(k==='task'){TD.tab=v;if(document.getElementById('tdBox'))tdRedraw(true);else tdOpen();return}closeDim();
+function tdGo(g){const [k,v]=g;if(k==='afm'){closeDim();view.tab='people';view.pstat='incoming';render();return}if(k==='rpupd'&&typeof ruForm==='function'){closeDim();ruForm(v);return}if(k==='cimiss'&&typeof cmForm==='function'){const [d,...n]=String(v).split('|');closeDim();cmForm(d,n.join('|'));return}if(k==='task'){TD.tab=v;if(document.getElementById('tdBox'))tdRedraw(true);else tdOpen();return}closeDim();
   if(k==='tab'){view.tab=v;render()}else if(k==='att'){view.tab='att';view.date=v;render()}else if(k==='pts'){view.tab='points';view.pts=v;render()}
   else if(k==='who'){view.who=v;view.tab='lookup';render()}else if(k==='sync'){view.tab='people';render();syncOpen()}else if(k==='syncnext'){view.tab='people';render();syncOpen(true)}
   else if(k==='ng'){ngDone(v);return}

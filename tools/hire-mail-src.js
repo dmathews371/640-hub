@@ -7,7 +7,7 @@ function hireSetup(){ScriptApp.getProjectTriggers().forEach(t=>{if(t.getHandlerF
   ScriptApp.newTrigger('hireTick').timeBased().everyMinutes(5).create();hireTick()}
 function hireTick(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000))return;const P=PropertiesService.getScriptProperties();let n=0,add=0,err='',skip=[];try{skip=JSON.parse(P.getProperty('hireSkip')||'[]')}catch(e){}
   try{const since=+P.getProperty('hireAt')||0;let cur={};try{cur=JSON.parse(P.getProperty('hireCur')||'{}')}catch(e){}
-    const msgs=[];GmailApp.search(HIRE_Q,0,100).forEach(t=>t.getMessages().forEach(m=>{const at=m.getDate().getTime();if(at>since&&/^\s*640 HIRING\s*\|\|/i.test(m.getSubject()||''))msgs.push(m)}));
+    const msgs=[];GmailApp.search(HIRE_Q,0,100).forEach(t=>t.getMessages().forEach(m=>{const at=m.getDate().getTime();if(at>since&&/^\s*640 HIRING\s*\|\|/i.test(m.getSubject()||'')&&!/AFM REPORT/i.test(m.getSubject()||''))msgs.push(m)}));
     msgs.sort((a,b)=>a.getDate()-b.getDate());
     if(msgs.length){const sh=SpreadsheetApp.openById(HUB_ID).getSheetByName('Incoming'),last=Math.max(sh.getLastRow(),1);
       const V=last>1?sh.getRange(2,1,last-1,16).getDisplayValues():[];const inc=V.map((r,i)=>({row:i+2,key:r[0],name:r[1],status:r[7],start:r[8],last:r[9],dec:r[10],when:r[12],ds:r[13],r}));
@@ -28,6 +28,7 @@ function hireTick(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000
   }catch(e){err=String(e&&e.message||e)}
   /* hiring emails the reader couldn't understand: kept so the hub can list them for Dave and Erik */
   skip=skip.filter(x=>Date.now()-Date.parse(x.t)<14*864e5).slice(-15);try{P.setProperty('hireSkip',JSON.stringify(skip))}catch(e){}
+  try{if(typeof afmRead_==='function')afmRead_()}catch(e){err=err||('AFM report: '+e.message)}
   try{cfgSet_('Hiring read',JSON.stringify({at:Date.now(),n:n,add:add,err:err,skip:skip}))}catch(e){}
   lock.releaseLock()}
 /* the flow attaches the original as hiring.eml (GmailApp's getAttachments() skips attached emails, so read the raw mail
