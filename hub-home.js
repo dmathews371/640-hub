@@ -51,6 +51,7 @@ function hmToday(){const t=todayStr(),act=S.people.filter(p=>(p.status==='Active
     if(rg&&rg!==g.g&&G[rg]){G[rg].routed++;G[rg].cross=(G[rg].cross||[]).concat(a.name);return}
     if(g.g==='FDC'&&p&&typeof isShut==='function'&&isShut(p)){g.shut=(g.shut||0)+1;return} /* shuttles take trailers to stores: not routes */
     if(p&&hmRole(p,t)==='PRR'){g.prr=(g.prr||0)+1;g.pos.PRR=(g.pos.PRR||0)+1;return} /* PRR: counted on its own line, and in ProHub's total */
+    if(g.g==='ProHub'&&p&&/helper/i.test(p.position||''))return; /* helpers (even coded Late) are counted as helpers, not drivers */
     if(g.g==='ProHub'&&p){const k=hmRole(p,t);g.pos[k]=(g.pos[k]||0)+1}
     g.routed++});
   /* FDC routes: today's route file, when it's loaded */
