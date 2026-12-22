@@ -17,7 +17,7 @@ header button{background:transparent;color:#fff;border:1px solid #666}
 main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;padding:2px;max-width:1400px;margin:0}
 body{background:transparent}
 
-@media(max-width:1000px){main{grid-template-columns:1fr}}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:14px}
 .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;margin:0 0 10px;color:var(--ink2);border-left:4px solid var(--red);padding-left:8px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
@@ -875,7 +875,7 @@ if (typeof module !== 'undefined') module.exports = {
 };
 
 </script>
-<script src="hub-pick.js?v=2026-12-22-252"></script>
+<script src="hub-pick.js?v=2026-12-22-253"></script>
 <script>
 
 /* ---------- settings ---------- */
@@ -987,7 +987,28 @@ $('empSearch').oninput = function () {
   box.style.display = 'block';
   box.querySelectorAll('[data-i]').forEach(function (d) { d.onclick = function () { pick(roster[+d.dataset.i]); box.style.display = 'none'; }; });
 };
+
+/* ---------- a different driver: nothing typed for the last one carries over ----------
+   Boxes go back to how they were when the page opened. Manager details stay (email To/Cc, titles, who authorized). */
+var KEEP_IDS = { formSel: 1, empSearch: 1, market: 1, terminal: 1, xTerminal: 1, mailTo: 1, mailCc: 1, psMailTo: 1, psMailCc: 1, wSupTitle: 1, wWitTitle: 1, aBy: 1, aPhone: 1 };
+var FORM_SNAP = null;
+function snapForms() { FORM_SNAP = {}; document.querySelectorAll('input,textarea,select').forEach(function (el) { if (!el.id || el.closest('#dlg')) return; FORM_SNAP[el.id] = (el.type === 'checkbox' || el.type === 'radio') ? el.checked : el.value; }); }
+function clearBox(el) {
+  if (el.type === 'file') { el.value = ''; return; }
+  var has = FORM_SNAP && el.id && Object.prototype.hasOwnProperty.call(FORM_SNAP, el.id);
+  if (el.type === 'checkbox' || el.type === 'radio') el.checked = has ? FORM_SNAP[el.id] : el.defaultChecked;
+  else if (el.tagName === 'SELECT') { if (has) el.value = FORM_SNAP[el.id]; else el.selectedIndex = Math.max(0, [].findIndex.call(el.options, function (o) { return o.defaultSelected; })); }
+  else el.value = has ? FORM_SNAP[el.id] : el.defaultValue;
+}
+function clearDriver() {
+  document.querySelectorAll('input,textarea,select').forEach(function (el) { if (el.closest('#dlg') || (el.id && KEEP_IDS[el.id])) return; clearBox(el); });
+  vUp = null; vCount = 1; if (typeof vRender === 'function') { vRender(); if ($('vRow_0')) $('vRow_0').value = 1; }
+  if ($('vClear')) $('vClear').classList.add('hidden'); ['vUploadStatus', 't9UpStatus'].forEach(function (id) { if ($(id)) $(id).textContent = ''; });
+}
+/* SSNs are typed each time and never kept: empty them once the PDFs are made */
+function clearSsn() { ['t9Ssn', 'aSsn', 'adSsn'].forEach(function (id) { if ($(id)) clearBox($(id)); }); }
 function pick(e) {
+  if (picked && picked.key !== e.key) clearDriver();
   picked = e;
   var first = e.first, last = e.last;
   if (!first || !last) { var parts = e.name.split(/\s+/); first = first || parts[0]; last = last || parts.slice(1).join(' '); }
@@ -1252,7 +1273,7 @@ $('btnBuild').onclick = async function () {
       var bytes = await tpl('BLANK');
       out = await fillPcf(PDFLib, bytes, gather());
     }
-    saveBlob(out, fileName(), isAD() ? 'ad' : 'pcf');
+    saveBlob(out, fileName(), isAD() ? 'ad' : 'pcf'); clearSsn();
     var j = $('cur_jobCode').value.trim();
     
   } catch (err) { alert('Could not build the PDF: ' + err.message); }
@@ -1827,7 +1848,7 @@ async function xBuild(btn) {
     }
     if (xHas('auth')) { S.authBy = xv('aBy'); S.authPhone = xv('aPhone'); }
     if (xHas('written') && xv('wSupTitle')) S.supTitle = xv('wSupTitle');
-    saveSettings();
+    saveSettings(); clearSsn();
   } catch (err) { alert('Could not build the PDF: ' + err.message); }
   update();
 }
@@ -2053,7 +2074,7 @@ xInit(); applyTx(); applyMarket(true); update();
 if (!window.PDFLib) $('rosterStatus').textContent = 'Couldn\'t load the PDF library — this page needs an internet connection the first time it opens.';
 
 var updateBase = update; update = function () { var r = updateBase.apply(this, arguments); try { driveNote(); } catch (e) {} return r; };
-warm(); driveNote(); toHub({ t: 'ready' });
+warm(); driveNote(); snapForms(); toHub({ t: 'ready' });
 </script>
 </body>
 </html>
