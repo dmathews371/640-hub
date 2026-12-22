@@ -46,7 +46,7 @@ function cellOut(spec,rec){if(!spec)return '';
   const [f,k]=spec.split(':'),v=rec[f];if(v===null||v===undefined)return '';
   if(k==='d')return usd(v);if(k==='b')return v===true;return v}
 function cellIn(spec,v,rec,set,extra){if(!spec||spec.startsWith('='))return;
-  const s=v===null||v===undefined?'':String(v).replace(/^'(?=[=+\-@])/,'');
+  const s=v===null||v===undefined?'':String(v).replace(/^'/,'');
   if(spec.startsWith('x:')){extra[spec.slice(2)]=s;return}
   const [f,k]=spec.split(':');
   if(k==='d'){const d=isoOf(s);if(d===undefined){set[f]=null;extra['raw '+f]=s}else{set[f]=d;delete extra['raw '+f]}return}
@@ -83,6 +83,7 @@ async function dbReadLog(R){const {data,error}=await DBC.from('change_log').sele
     Object.entries(e.changes||{}).forEach(([f,v])=>{if(f==='extra'||f==='person_id')return;out.push([when,e.who,tab,rec,e.action==='changed'?head(f):e.action+': '+head(f),v.was==null?'':String(v.was),v.now==null?'':String(v.now)])})});
   return out.slice(R.r1-2>0?R.r1-2:0)}
 
+/* a leading ' is the sheet's "keep this as text" mark (IDs, fuel card digits); the database stores the text itself */
 /* save: by permanent ID, refused if someone saved that record after this page read it */
 async function dbWrite(data){const byRow={};
   for(const d of data){const R=dbRange(d.range),T=DBT[R.sheet];
