@@ -73,6 +73,7 @@ async function savePerson0(rowNum){
   if(ex0&&p.name!==ex0.name){if(S.people.some(x=>x!==ex0&&x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='Someone else on People already has that name.';
     if(isAdmin()){try{const n=await renameEverywhere(ex0.name,p.name);renamed=` Name changed everywhere (${n} places).`}catch(e){return err.textContent='Name not changed: '+e.message}}
     else{try{await askAppr('rename',ex0.name,{name:ex0.name},{name:p.name});renamed=' Name change sent to Dave or Erik for approval.'}catch(e){return err.textContent='Name change not sent: '+e.message}p.name=ex0.name}}
+  if(ex0&&!renamed&&Object.keys(p).every(k=>String(p[k]??'')===String(k==='hire'||k==='cdl'||k==='dot'||k==='term'?(ex0[k]||''):(ex0[k]??''))))return err.textContent='Nothing changed.';
   let row=rowNum, existing=S.people.find(x=>x.row===rowNum);
   let id=existing?existing.id:'P-'+String(Math.max(0,...S.people.map(x=>+String(x.id).replace(/\D/g,'')||0))+1).padStart(4,'0');
   const left=[id,p.name,p.status,p.group,p.position,p.start,p.via,p.empId?"'"+p.empId:'',p.login,p.hire,p.term,p.reason,p.rehire,p.cdl,p.dot,p.daysOff,p.phone];

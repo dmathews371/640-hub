@@ -34,7 +34,11 @@ document.addEventListener('click',e=>{
   else if(t.dataset.person){openDim(personForm(S.people.find(p=>p.row===+t.dataset.person)))}
   else if(t.dataset.close){closeIssue(+t.dataset.close)}
   else if(t.dataset.issue){openDim(issueForm(S.issues.find(x=>x.row===+t.dataset.issue)))}
-  else if(t.dataset.clearrev){const p=S.people.find(x=>x.row===+t.dataset.clearrev);p.review='';write([{range:`People!AA${p.row}`,values:[['']]}]).then(()=>toast('Marked reviewed: '+p.name)).catch(er=>toast('Not saved: '+er.message));render()}
+  else if(t.dataset.clearrev){const p=S.people.find(x=>x.row===+t.dataset.clearrev);if(!p)return;const was=String(p.review||'').trim();
+    if(!confirm(`Mark ${p.name} reviewed?\n\n"${was}"\n\nThis note moves to their Notes so nothing is lost.`))return;
+    /* keep what the review note said: it can hold real history (why they left, what's missing) */
+    const stamp=`${todayStr()} reviewed: ${was}`;p.review='';if(was)p.notes=p.notes?p.notes+' | '+stamp:stamp;
+    write([{range:`People!Z${p.row}:AA${p.row}`,values:[[p.notes||'','']]}]).then(()=>toast('Marked reviewed: '+p.name+'. The note is in their Notes.')).catch(er=>toast('Not saved: '+er.message));render()}
   else if(t.dataset.termmake){termMake(t.dataset.termmake)}
   else if(t.dataset.termlog){termLog(t.dataset.termlog)}
   else if(t.dataset.t191){t191Log(t.dataset.t191,t.dataset.t191from)}
