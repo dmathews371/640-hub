@@ -41,7 +41,7 @@ function rCheckin(){if(!CI.rows){ciLoad().then(()=>{if(view.tab==='checkin')rend
   const total=new Set([...routed.map(x=>x.name),...doneN]).size,pct=total?Math.round(doneN.size/total*100):0;
   const hit=x=>!q||x.name.toLowerCase().includes(q)||x.routes.some(r=>r.label.toLowerCase().includes(q)||r.t1.includes(q.toUpperCase()));
   const others=q?S.people.filter(p=>p.status==='Active'&&CI_GROUPS.includes(p.group)&&!doneN.has(p.name)&&!routed.some(x=>x.name===p.name)&&p.name.toLowerCase().includes(q)).slice(0,6):[];
-  const card=(x)=>`<button class="cid" data-ci="open" data-n="${esc(x.name)}"><span><b>${esc(x.name)}</b><span class="sub">${x.routes.map(r=>`${esc(r.label)}${r.t1?' · Trailer '+esc(r.t1):''}${r.t2?' · T2 '+esc(r.t2):''}`).join(' / ')}${x.cover?' · covering':''}</span></span><span class="tag warn">Out</span></button>`;
+  const card=(x)=>`<button class="cid" data-ci="open" data-n="${esc(x.name)}"><span><b>${esc(ciShow(x.name))}</b><span class="sub">${x.routes.map(r=>`${esc(r.label)}${r.t1?' · Trailer '+esc(r.t1):''}${r.t2?' · T2 '+esc(r.t2):''}`).join(' / ')}${x.cover?' · covering':''}</span></span><span class="tag warn">Out</span></button>`;
   const had=(CI.rows||[]).some(x=>x.src==='Old app'),old=isAdmin()&&!(CI.rows||[]).some(x=>x.src==='Hub'&&pd(x.date)<pd(todayStr()));
   const rpN=(CI.defs||[]).filter(x=>x.status==='Open'&&x.vendor).length;
   return `<div class="bar" style="margin:0"><h1 style="margin:0;flex:1">Check-in</h1><button class="btn ${rpN?'red':'ghost'} sm" data-rp="open">Repairs to send${rpN?' ('+rpN+')':''}</button></div><p class="sub">${esc(new Date().toLocaleDateString('en-US',{weekday:'long',month:'numeric',day:'numeric'}))} · FDC and ProHub · DFS doesn't check in</p>
@@ -82,7 +82,7 @@ function ciForm(){const f=CI.f,mh=ciLastHolder('moffett',ciNum(f.moffett),f.name
   const fld=(k,l,src)=>`<label class="ciu"><span>${l}</span><input class="in" data-cif="${k}" value="${esc(f[k]||'')}" list="cidl-${k}" placeholder="Pick or type" autocapitalize="characters" autocomplete="off">${ciUnitTag(f[k])}${src||''}${ciDL(k)}</label>`;
   const m=(a,b)=>a&&b&&ciNum(a)===ciNum(b)?'<span class="tag ok">match</span>':'';
   const seg=(k,opts)=>`<div class="ciseg">${opts.map(o=>`<button type="button" class="${f[k]===o?'on':''}${o==='Missing'||o==='No'?' neg':''}" data-cis="${k}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-  return `<div class="cihead"><button class="btn ghost sm" data-ci="back">‹ Back</button><h1 style="margin:0">${f.edit?'Change check-in: ':'Check in '}${esc(f.name)}</h1></div>${f.edit?(()=>{const r=CI.rows.find(x=>x.id===f.edit)||{};return `<p class="sub">Checked in ${esc(r.time||'')} by ${esc(r.by||'')}${r.edited?' · edited '+esc(r.edited):''}. Defects already reported stay as they are; add new ones below.</p>`})():''}
+  return `<div class="cihead"><button class="btn ghost sm" data-ci="back">‹ Back</button><h1 style="margin:0">${f.edit?'Change check-in: ':'Check in '}${esc(ciShow(f.name))}</h1></div>${f.edit?(()=>{const r=CI.rows.find(x=>x.id===f.edit)||{};return `<p class="sub">Checked in ${esc(r.time||'')} by ${esc(r.by||'')}${r.edited?' · edited '+esc(r.edited):''}. Defects already reported stay as they are; add new ones below.</p>`})():''}
   <div class="card cicard"><p class="sub" style="margin:0 0 6px">${f.route?`${esc(f.route)}${f.start?' · routed '+esc(f.start):''} · filled from dispatch and THD's check-in sheet`:'Not routed today'}</p>
   ${f.isBox?fld('box','Box truck',''):fld('tractor','Tractor / truck','')}
   ${f.isBox?'':fld('trailer','Trailer',m(f.trailer,f.thd1))}${f.thd2?fld('trailer2','Trailer turn 2',m(f.trailer2,f.thd2)):''}
@@ -102,6 +102,8 @@ function ciForm(){const f=CI.f,mh=ciLastHolder('moffett',ciNum(f.moffett),f.name
   <div class="cil">Notes (optional)</div><input class="in" data-cif="notes" value="${esc(f.notes)}" style="width:100%">
   <div class="err" id="ciErr"></div>
   <button class="btn red cigo" data-ci="save">${CI.busy?'Saving…':'Check in'}</button></div>`}
+/* names from dispatch come as "Last, First" when they aren't on People (managers covering a route): show them the normal way */
+function ciShow(n){n=String(n||'');const m=n.match(/^([^,]+),\s*(.+)$/);return m&&!person(n)?m[2]+' '+m[1]:n}
 async function ciSave(){const f=CI.f,err=document.getElementById('ciErr');if(!f||CI.busy)return;
   if(f.def===null){err.textContent='Tap No defects or Yes.';return}
   if(f.def){for(const d of f.defs){if(!d.type||!d.prob||!d.sev||!String(d.what||'').trim()){err.textContent='Each defect needs the unit, the problem, how bad, and what\'s wrong.';return}
@@ -120,6 +122,7 @@ async function ciSave(){const f=CI.f,err=document.getElementById('ciErr');if(!f|
     const nOld=old?(+old.defects||0):0;
     const ciSum=r=>[r[9]&&'route '+r[9],r[10]&&'tractor '+r[10],r[11]&&'trailer '+r[11],r[12]&&'trailer 2 '+r[12],r[13]&&'moffett '+r[13],r[14]&&'box '+r[14],r[15]&&'paperwork '+r[15]].filter(Boolean).join(', ');
     const was0=old?ciSum([0,0,0,0,0,0,0,0,0,old.route,old.tractor,old.trailer,old.trailer2,old.moffett,old.box,old.paper]):'';
+    if(old&&!f.def&&ciSum(row)===was0&&String(f.checked||'')===String(old.checked||'')&&String(f.notes||'')===String(old.notes||'')){CI.busy=false;render();const er=document.getElementById('ciErr');if(er)er.textContent='Nothing changed.';return}
     if(old){/* edit: keep who/when it was first checked in, update the rest, stamp the edit */
       row[1]=old.date;row[2]=old.time;row[3]=old.by;row[4]=old.byEm;row[17]=nOld+(f.def?f.defs.length:0);row[18]=old.mofFrom||row[18];row[20]=old.src||'Hub';
       const ed=`${todayStr().replace(/\/\d{4}$/,'')} ${time} by ${by}`;if(!PREVIEW){const r0=await ciRowOf(old.id);
