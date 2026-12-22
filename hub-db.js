@@ -1,0 +1,153 @@
+/* ===== Test hub only (test.html): the record tabs live in Supabase, not the Google Sheet. =====
+   The hub's pages still ask for "People!A2:AG" or save "People!F113:AA113". This file answers those from the database:
+   each record keeps a row number only for this page visit, tied to its permanent ID, so sorting can never point a save
+   at the wrong record. Every save checks the record's version: if someone else saved it first, nothing is overwritten.
+   Tabs not moved yet are read from the live sheet and can't be saved from the test hub. */
+const DB_URL='https://iedwutgkhwvueqwcadsm.supabase.co';
+const DB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImllZHd1dGdraHd2dWVxd2NhZHNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5MjMzMDksImV4cCI6MjExMzQ5OTMwOX0.YypUqz50SrhAdclR3Rhjk1L63T4eMRTrhG4ugskhprQ';
+const DBC=window.supabase.createClient(DB_URL,DB_KEY,{auth:{persistSession:true,detectSessionInUrl:true,flowType:'pkce'}});
+window.HUB_DB=true;
+
+/* column layout of each tab, A, B, C…: field name, then :d date, :b yes/no, :i whole number, :n number,
+   x:<name> kept in the record's extra fields, = a column the sheet calculates (read-only), '' an unused column */
+const ATT_COLS=['work_date:d','name','grp','start_time','code','min_late:i','excused:b','doctor_note:b','note','entered_by','points:n','worked_day','compliance_day'];
+const DBT={
+  People:{t:'people',start:2,cols:['code','name','status','grp','position','start_time','hired_through','employee_no','driver_login','hire_date:d','term_date:d','term_reason','rehire_ok','cdl_expires:d','dot_expires:d','days_off','phone','email','emergency_contact','emergency_phone','uniform_size','fuel_card_last4','samsara_setup','rp_login_setup','=setup','notes','needs_review','legacy_key','x:Work phone','x:Resource sync kept','x:Hired on contingency','x:Offboarding done','x:Start check']},
+  Attendance:{t:'attendance',start:3,cols:ATT_COLS,arch:false},
+  'Attendance Archive':{t:'attendance',start:3,cols:ATT_COLS,arch:true},
+  'Driver Issues':{t:'driver_issues',start:2,cols:['issue_date:d','name','grp','issue_type','what_happened','action_taken','manager','status','closed_date:d','comp_pay','step_note','source','signed']},
+  Incoming:{t:'incoming',start:2,cols:['inc_key','name','email_position','grp','hub_position','hired_through','location','status','start_date:d','last_email','decision','decided_by','decided_at','docusign_sent','confirmed_start','start_check']},
+  Applicants:{t:'applicants',start:2,cols:['applicant','position','grp','recruiter','mvr','background','drug_test','clearinghouse','waiting_on','since','first_seen','report','holding_up']},
+  'Check-ins':{t:'checkins',start:2,cols:['record','checkin_date:d','checkin_time','checked_in_by','by_email','driver','x:employee key','grp','route_id','route','tractor','trailer','trailer_turn2','moffett','box_truck','paperwork','route_checked','defects','moffett_from','notes','source','edited']},
+  'Check-in misses':{t:'checkin_misses',start:2,cols:['code','date_missed:d','driver','whose_fault','step','reason','responsible','marked_by','marked_at','status','approval_code']},
+  Defects:{t:'defects',start:2,cols:['code','record','defect_date:d','unit_type','unit','severity','whats_wrong','photo','reported_by','driver','status','loves_tracker','closed_by','closed_at','problem','vendor','sent_by','sent_at','red_tagged','location','repair_stage','expected_back','repair_history']},
+  'Equipment notes':{t:'equipment_notes',start:2,cols:['note_date:d','unit','issue','action','note','note_by']},
+  Trailers:{t:'trailers',start:2,cols:['route_date:d','route_id','driver','thd_label','turn','trailer','spot','bird_box','coffin','note','gmail_id']},
+  'Route changes':{t:'route_changes',start:2,cols:['change_date:d','route_id','route','turn','routed_driver','driver_ran','not_in_people','thd_trailer','trailer_used','why_changed','note','entered_by','x:col 13']},
+  Tasks:{t:'tasks',start:2,cols:['code','created','assigned_by','assigned_to','to_label','task','details','driver','due','urgent','status','seen','done_by','done_at','replies','cant_do_reason']},
+  Approvals:{t:'approvals',start:2,cols:['code','appr_type','which_record','was','change_to','asked_by','asked_at','status','decided_by','decided_at','note']},
+  'THD Notes':{t:'thd_notes',start:2,cols:['note_key','kind','ord','day','note','fields','note_by','updated']},
+  'Nightly Check':{t:'nightly_check',start:2,cols:['check_date:d','name','grp','what_to_fix','fixed']}
+};
+const DB={rows:{},meta:{},warned:{}};   /* rows[tab] = [{h,id,version,rec}] in sheet order for this visit */
+const dbCol=n=>{let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+/* "People!A2:AG" -> rows 2..end, columns A..AG; "People!B113:B113" -> one cell; "People!F113" -> one cell; "'Driver Issues'!A2:M" */
+function dbRange(range){const m=String(range).match(/^(.*?)!([A-Z]+)?(\d+)?(?::([A-Z]+)?(\d+)?)?$/);if(!m)return null;
+  const sheet=m[1].replace(/^'|'$/g,'').replace(/''/g,"'"),hasEnd=String(range).includes(':');
+  const c1=m[2]?colNum(m[2]):1,r1=m[3]?+m[3]:1;
+  let c2,r2;if(hasEnd){c2=m[4]?colNum(m[4]):99;r2=m[5]?+m[5]:null}else{c2=c1;r2=r1}
+  return {sheet,c1,r1,c2,r2}}
+const usd=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${+m[2]}/${+m[3]}/${m[1]}`:''};
+function isoOf(v){const s=String(v??'').trim().replace(/^'/,'');if(!s)return null;let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`}return undefined}
+function cellOut(spec,rec){if(!spec)return '';
+  if(spec==='=setup'){if(!rec.name)return '';const n=(rec.employee_no?1:0)+(rec.driver_login?1:0)+(b(rec.samsara_setup)?1:0)+(b(rec.rp_login_setup)?1:0)+(rec.uniform_size?1:0);return n+' of 5'}
+  if(spec.startsWith('x:'))return (rec.extra||{})[spec.slice(2)]??'';
+  const [f,k]=spec.split(':'),v=rec[f];if(v===null||v===undefined)return '';
+  if(k==='d')return usd(v);if(k==='b')return v===true;return v}
+function cellIn(spec,v,rec,set,extra){if(!spec||spec.startsWith('='))return;
+  const s=v===null||v===undefined?'':String(v).replace(/^'(?=[=+\-@])/,'');
+  if(spec.startsWith('x:')){extra[spec.slice(2)]=s;return}
+  const [f,k]=spec.split(':');
+  if(k==='d'){const d=isoOf(s);if(d===undefined){set[f]=null;extra['raw '+f]=s}else{set[f]=d;delete extra['raw '+f]}return}
+  if(k==='b'){set[f]=s===''?null:(v===true||/^(true|yes|y|x)$/i.test(s));return}
+  if(k==='i'){const n=parseInt(s,10);set[f]=isNaN(n)?null:n;return}
+  if(k==='n'){const n=parseFloat(s);set[f]=isNaN(n)?null:n;return}
+  set[f]=s===''?null:s}
+function dbLabel(tab,rec){const n=rec.name||rec.driver||rec.applicant||rec.unit||rec.code||rec.record||rec.inc_key||rec.note_key||'';
+  const d=rec.work_date||rec.issue_date||rec.checkin_date||rec.route_date||rec.change_date||rec.note_date||rec.defect_date||'';return d&&tab!=='People'?`${n} (${usd(d)})`:n}
+
+async function dbAll(q){const out=[];for(let from=0;;from+=1000){const {data,error}=await q().range(from,from+999);if(error)throw new Error(error.message);out.push(...data);if(data.length<1000)break}return out}
+async function dbLoadTab(tab){const T=DBT[tab];
+  let rows=await dbAll(()=>DBC.from(T.t).select('*').is('removed_at',null).order('sheet_row',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true}).order('id'));
+  if(T.t==='attendance')rows=rows.filter(r=>!!(r.extra&&r.extra.archived)===T.arch);
+  DB.rows[tab]=rows.map((rec,i)=>({h:T.start+i,id:rec.id,version:rec.version,rec}));return DB.rows[tab]}
+const dbHit=(tab,h)=>(DB.rows[tab]||[]).find(x=>x.h===h);
+async function dbFresh(tab,hits){if(!hits.length)return;const {data,error}=await DBC.from(DBT[tab].t).select('*').in('id',hits.map(x=>x.id));if(error)throw new Error(error.message);
+  hits.forEach(x=>{const r=(data||[]).find(d=>d.id===x.id);if(r){x.rec=r;x.version=r.version}})}
+
+/* read: same shape the Sheets API gives back */
+async function dbRead(range){const R=dbRange(range);
+  if(R.sheet==='Change Log')return dbReadLog(R);
+  const T=DBT[R.sheet];
+  if(R.r2===null||!DB.rows[R.sheet])await dbLoadTab(R.sheet);
+  let list=DB.rows[R.sheet];
+  if(R.r2!==null){list=list.filter(x=>x.h>=R.r1&&x.h<=R.r2);await dbFresh(R.sheet,list)}else list=list.filter(x=>x.h>=R.r1);
+  const out=[];list.forEach(x=>{const row=[];for(let c=R.c1;c<=Math.min(R.c2,T.cols.length);c++)row.push(cellOut(T.cols[c-1],x.rec));while(row.length&&(row[row.length-1]===''||row[row.length-1]===null))row.pop();out[x.h-R.r1]=row});
+  for(let i=0;i<out.length;i++)if(!out[i])out[i]=[];return out}
+async function dbReadLog(R){const {data,error}=await DBC.from('change_log').select('*').order('at',{ascending:true}).limit(5000);if(error)throw new Error(error.message);
+  const tabOf=t=>Object.keys(DBT).find(k=>DBT[k].t===t)||t,out=[];
+  (data||[]).forEach(e=>{const tab=tabOf(e.tbl),T=DBT[tab],hit=Object.values(DB.rows).flat().find(x=>x.id===e.record_id),rec=hit?dbLabel(tab,hit.rec):'';
+    const when=new Date(e.at).toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+    const head=f=>{if(!T)return f;const i=T.cols.findIndex(s=>s.split(':')[0]===f);return i>=0&&S.lists?(DB.heads&&DB.heads[tab]&&DB.heads[tab][i])||f:f};
+    Object.entries(e.changes||{}).forEach(([f,v])=>{if(f==='extra'||f==='person_id')return;out.push([when,e.who,tab,rec,e.action==='changed'?head(f):e.action+': '+head(f),v.was==null?'':String(v.was),v.now==null?'':String(v.now)])})});
+  return out.slice(R.r1-2>0?R.r1-2:0)}
+
+/* save: by permanent ID, refused if someone saved that record after this page read it */
+async function dbWrite(data){const byRow={};
+  for(const d of data){const R=dbRange(d.range),T=DBT[R.sheet];
+    if(R.sheet==='Change Log')continue;   /* the database keeps its own Change Log */
+    (d.values||[]).forEach((vals,i)=>{const h=R.r1+i,k=R.sheet+'|'+h;(byRow[k]=byRow[k]||{tab:R.sheet,h,cells:[]}).cells.push({c1:R.c1,vals})})}
+  for(const w of Object.values(byRow)){const T=DBT[w.tab],hit=dbHit(w.tab,w.h);
+    if(!hit)throw new Error(`Row ${w.h} on ${w.tab} isn't a record in the database. Refresh and try again.`);
+    const set={},extra={...(hit.rec.extra||{})};w.cells.forEach(c=>c.vals.forEach((v,j)=>cellIn(T.cols[c.c1-1+j],v,hit.rec,set,extra)));
+    if(JSON.stringify(extra)!==JSON.stringify(hit.rec.extra||{}))set.extra=extra;
+    if(!Object.keys(set).length)continue;
+    const {data:got,error}=await DBC.from(T.t).update(set).eq('id',hit.id).eq('version',hit.version).select();
+    if(error)throw new Error(dbErr(error,w.tab));
+    if(!got||!got.length){setTimeout(()=>loadAll(),300);throw new Error(`${dbLabel(w.tab,hit.rec)} was changed by someone else since this page loaded, so nothing was overwritten. The page is refreshing; enter your change again.`)}
+    hit.rec=got[0];hit.version=got[0].version}}
+async function dbAppend(range,rows){const R=dbRange(range),T=DBT[R.sheet];
+  const recs=rows.map(vals=>{const set={},extra=T.arch?{archived:true}:{};vals.forEach((v,j)=>cellIn(T.cols[R.c1-1+j],v,{},set,extra));set.extra=extra;return set});
+  if(!DB.rows[R.sheet])await dbLoadTab(R.sheet);const list=DB.rows[R.sheet];let h=list.length?Math.max(...list.map(x=>x.h))+1:T.start;
+  recs.forEach((r,i)=>r.sheet_row=null);
+  const {data:got,error}=await DBC.from(T.t).insert(recs).select();if(error)throw new Error(dbErr(error,R.sheet));
+  const h0=h;(got||[]).forEach(rec=>{list.push({h:h++,id:rec.id,version:rec.version,rec})});return h0}
+function dbErr(e,tab){const m=String(e.message||e);if(/attendance_one_per_day/.test(m))return 'That driver already has an attendance row for that day.';
+  if(/people_code_unique/.test(m))return 'Someone else on People already has that ID.';if(/fuel_card/.test(m))return 'Fuel card: last 4 digits only.';
+  if(/row-level security|permission denied/i.test(m))return 'Your login isn\'t allowed to save this in the database. Ask Dave or Erik.';return tab+': '+m}
+function dbBlocked(what){const k=what;if(!DB.warned[k]){DB.warned[k]=1;toast(`Test hub: ${what} still lives in the Google Sheet, so it isn't saved from here.`)}console.warn('[test hub] blocked save:',what)}
+
+/* swap the hub's sheet calls */
+const _batchGet=batchGet,_api=api,_gfetch=gfetch;
+/* header rows (row 1, or row 2 on Attendance) still come from the live sheet; they're labels only */
+const onDb=range=>{const R=dbRange(range);if(!R)return null;if(R.sheet==='Change Log')return R;const T=DBT[R.sheet];if(!T)return null;if(R.r2!==null&&R.r2<T.start)return null;return R};
+batchGet=async function(ranges){await dbReady();const out=[];
+  const live=ranges.map((r,i)=>[r,i]).filter(([r])=>!onDb(r));const got=live.length?await _batchGet(live.map(x=>x[0])):[];
+  live.forEach(([,i],j)=>out[i]=got[j]);
+  for(let i=0;i<ranges.length;i++)if(out[i]===undefined)out[i]=await dbRead(ranges[i]);return out};
+write=async function(data,opt={}){if(PREVIEW)return;await dbReady();
+  const db=data.filter(d=>onDb(d.range)),other=data.filter(d=>!onDb(d.range));
+  other.forEach(d=>dbBlocked(dbRange(d.range).sheet));if(db.length)await dbWrite(db)};
+appendRows=async function(range,rows,opt={}){if(PREVIEW)return 0;await dbReady();
+  if(!onDb(range)){dbBlocked(dbRange(range).sheet);return 0}if(dbRange(range).sheet==='Change Log')return 0;
+  if(/^'?Attendance'?!/.test(range)&&S.att){const dup=rows.find(r=>r[0]&&r[1]&&S.att.some(a=>normK(a.date)===normK(r[0])&&normK(a.name)===normK(r[1])));if(dup)throw new Error(`${dup[1]} already has an attendance row for ${dup[0]}.`)}
+  return dbAppend(range,rows)};
+api=async function(path,opt={}){const m=String(path).match(/^\/values\/([^?:]+)(:append|:clear)?/);
+  if(m){const range=decodeURIComponent(m[1]);
+    if(onDb(range)){await dbReady();const body=opt.body?JSON.parse(opt.body):{};
+      if(m[2]===':append')return {updates:{updatedRange:`x!A${await appendRows(range,body.values||[])}`}};
+      if(m[2]===':clear'){dbBlocked('clearing rows');return {}}
+      if(opt.method==='PUT'){await dbWrite([{range,values:body.values||[]}]);return {}}
+      return {values:await dbRead(range)}}}
+  if(opt.method&&opt.method!=='GET'){dbBlocked(String(path).slice(0,40));return {}}
+  return _api(path,opt)};
+/* other Google files (inbox sheet, THD data, staff sheet, Drive, Gmail): read is fine, nothing is changed from the test hub */
+gfetch=async function(url,opt={}){if(opt.method&&opt.method!=='GET'&&/googleapis\.com\/(v4\/spreadsheets|drive|upload|gmail)/.test(url)&&!/\/messages\/[^/]+\?|\/attachments\//.test(url)){dbBlocked('that file');return new Response('{}',{status:200,headers:{'Content-Type':'application/json'}})}return _gfetch(url,opt)};
+/* moving old attendance to the archive is a sheet chore; the database keeps one table */
+if(typeof archiveNow==='function')archiveNow=async()=>{toast('Test hub: the database keeps old attendance in one table, so there is nothing to archive.')};
+
+/* database login (Google), separate from the hub's own Google login */
+let DB_SESSION=null;
+async function dbReady(){if(DB_SESSION)return;const {data}=await DBC.auth.getSession();DB_SESSION=data.session;if(!DB_SESSION){dbGate();throw new Error('Sign in to the test database first (button at the top).')}}
+function dbGate(){if(document.getElementById('dbGate'))return;const d=document.createElement('div');d.id='dbGate';
+  d.style.cssText='position:fixed;inset:0;background:rgba(43,43,43,.86);z-index:9999;display:flex;align-items:center;justify-content:center';
+  d.innerHTML=`<div style="background:#fff;border-radius:10px;padding:24px 26px;max-width:380px;text-align:center;font:15px system-ui">
+    <h2 style="margin:0 0 8px;font-size:20px">640 hub, test copy</h2><p style="margin:0 0 16px;color:#555">This copy runs on the new database. Sign in with the Google account you use for the hub.</p>
+    <button id="dbIn" style="background:#C8102E;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:15px;cursor:pointer">Sign in to the database</button></div>`;
+  document.body.appendChild(d);d.querySelector('#dbIn').onclick=()=>DBC.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}})}
+function dbBar(){const t=document.createElement('div');t.id='dbBar';t.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#FFB81C;color:#2B2B2B;font:600 13px system-ui;padding:5px 12px;display:flex;gap:12px;align-items:center';
+  t.innerHTML=`<span>TEST COPY: record tabs save to the new database. Live hub is unchanged.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
+  document.body.appendChild(t);t.querySelector('#dbOut').onclick=async()=>{await DBC.auth.signOut();location.reload()}}
+DBC.auth.onAuthStateChange((ev,s)=>{DB_SESSION=s;const w=document.getElementById('dbWho');if(w)w.textContent=s?'Database: '+s.user.email:''});
+document.addEventListener('DOMContentLoaded',()=>{dbBar();DBC.auth.getSession().then(({data})=>{DB_SESSION=data.session;if(!DB_SESSION)dbGate();else{const w=document.getElementById('dbWho');if(w)w.textContent='Database: '+DB_SESSION.user.email}})});
