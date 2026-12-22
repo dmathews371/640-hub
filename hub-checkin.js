@@ -105,6 +105,7 @@ function ciForm(){const f=CI.f,mh=ciLastHolder('moffett',ciNum(f.moffett),f.name
 /* names from dispatch come as "Last, First" when they aren't on People (managers covering a route): show them the normal way */
 function ciShow(n){n=String(n||'');const m=n.match(/^([^,]+),\s*(.+)$/);return m&&!person(n)?m[2]+' '+m[1]:n}
 async function ciSave(){const f=CI.f,err=document.getElementById('ciErr');if(!f||CI.busy)return;
+  if(!ciNum(f.tractor)&&((f.p&&f.p.group==='FDC')||/FDC|relay/i.test(String(f.route||'')))){err.textContent='Add the tractor. Tap the box for the list, or type the unit number.';return}
   if(f.def===null){err.textContent='Tap No defects or Yes.';return}
   if(f.def){for(const d of f.defs){if(!d.type||!d.prob||!d.sev||!String(d.what||'').trim()){err.textContent='Each defect needs the unit, the problem, how bad, and what\'s wrong.';return}
     if(d.sev==='Out of service'&&!d.tag){err.textContent='Tap Red tagged or Not tagged yet on each out-of-service defect.';return}
@@ -175,5 +176,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ci],[data-
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='ciQ'){CI.q=t.value;const pos=t.selectionStart;render();const n=document.getElementById('ciQ');if(n){n.focus();n.setSelectionRange(pos,pos)}return}
   if(!CI.f)return;if(t.dataset.cif)CI.f[t.dataset.cif]=t.value;else if(t.dataset.cidt!==undefined)CI.f.defs[+t.dataset.cidt].what=t.value});
 document.addEventListener('change',e=>{const t=e.target;if(CI.f&&t.dataset.cidc!==undefined)CI.f.defs[+t.dataset.cidc].cat=t.value;
-  if(CI.f&&CI_KIND[t.dataset.cif]){CI.f[t.dataset.cif]=ciNum(t.value);render()}});
+  if(CI.f&&CI_KIND[t.dataset.cif]){CI.f[t.dataset.cif]=ciNum(t.value);if(ciPress)return;render()}});
+/* leaving a unit box by tapping a button (Check in, No defects…) fires change first: redrawing then would swallow that tap, so let the button's own click redraw */
+let ciPress=null;document.addEventListener('pointerdown',e=>{ciPress=e.target.closest&&e.target.closest('button');if(ciPress)setTimeout(()=>{ciPress=null},600)},true);
 async function ciCats(){try{const r=await gfetch(`${TRK}/values/${encodeURIComponent('Lists!A2:A200')}`);if(r.ok){T.eqCats=((await r.json()).values||[]).map(x=>String(x[0]||'').trim()).filter(Boolean);render()}}catch(e){}}
