@@ -67,14 +67,15 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   else if(TD.busy.eq)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:'…',items:[],wait:'Loading the Loves tracker…'});
   /* outside repairs (tires, Moffetts, Penske, Ryder, day cabs): emailed, not Fixed, 1+ day */
   if(CI.defs){const od=outDown().filter(o=>emine(o.x.unit));if(od.length)L.push({k:'outrep',t:'Outside repairs still down',n:od.length,bad:true,go:['tab','repairs','Open Repairs'],toggle:'<button class="btn red sm" data-askupd="out">Ask for updates</button>',
-    note:`Emailed to a vendor 1+ day ago and not marked Fixed · ${od.filter(o=>o.stale).length} with no update in ${FU_STALE}+ days`,items:od.map(o=>({b:o.x.type+' '+o.x.unit,m:fuLine(o),go:['tab','repairs']}))})}
+    note:`Emailed to a vendor 1+ day ago and not marked Fixed · ${od.filter(o=>o.stale).length} with no update in ${FU_STALE}+ days`,items:od.map(o=>({b:o.x.type+' '+o.x.unit,m:fuLine(o)+' · tap to update',go:['rpupd',o.x.id]}))})}
   /* trailers swapped off on Routing (last 7 days) */
   {const sw=rcSwaps();sw.L=sw.L.filter(c=>emine(c.thd));if(sw.L.length){const rep=Object.keys(sw.n).filter(k=>sw.n[k]>1);
     L.push({k:'swap',t:'Equipment: trailers swapped off',n:sw.L.length,bad:rep.length>0,go:['tab','routes','Open Routing'],note:rep.length?`${rep.length} trailer${rep.length===1?'':'s'} swapped off more than once this week`:'Last 7 days, from Change on Routing',
       items:sw.L.map(c=>({b:'Trailer '+c.thd+(sw.n[c.thd]>1?' (×'+sw.n[c.thd]+')':''),m:`Swapped off ${c.route?shortRoute(c.route):c.rid} on ${c.date}${c.why?' · '+c.why:''} · now ${c.trailer} · ${c.by} ${c.at}`,go:['tab','routes']}))})}}
-  /* check-in: routed drivers nobody checked in (last 7 days) */
-  if(CI.rows&&R.hist){const items=[];for(let i=1;i<=7;i++){const d=new Date();d.setDate(d.getDate()-i);const ds=fd(d),m=ciMissing(ds).filter(x=>mine(x.name));if(m.length)items.push({b:ds,m:m.length+' not checked in: '+m.slice(0,6).map(x=>x.name).join(', ')+(m.length>6?' …':''),go:['tab','checkin']})}
-    if(items.length)L.push({k:'ci',t:'Check-ins missed',n:items.reduce((a,x)=>a+ +x.m.split(' ')[0],0),bad:true,go:['tab','checkin','Open Check-in'],items})}
+  /* check-in: routed drivers nobody checked in, counted from 12/21/2026; each one gets a decision (hub-cimiss.js) */
+  if(CI.rows&&R.hist&&typeof cmOpen==='function'){if(!CM.rows&&!CM.busy)cmLoad().then(()=>{if(document.getElementById('tdBox'))tdRedraw()});
+    const m=cmOpen().filter(x=>mine(x.name));if(m.length)L.push({k:'ci',t:'Check-ins missed',n:m.length,bad:true,go:['tab','checkin','Open Check-in'],note:"Tap one to say whose fault it was. Counted from 12/21.",
+      items:m.map(x=>({b:x.name,m:x.date+(x.p?' · '+x.p.group:'')+' · tap to decide',go:['cimiss',x.date+'|'+x.name]}))})}
   /* check-in staff who still need a Gmail to get into the hub */
   {let ng=[];if(A)try{ng=JSON.parse((S.cfg&&S.cfg['check-in needs gmail'])||'[]')}catch(e){}
     if(ng.length)L.push({k:'ng',t:'Check-in access: needs a Gmail',n:ng.length,go:['tab','settings','Open Settings'],note:'They can check drivers in once they have a Gmail. Add it under "Who sees which pages" with Check-in ticked, then click the name here to take it off this list.',items:ng.map(x=>({b:x.name,m:x.note,go:['ng',x.name]}))})}
@@ -106,8 +107,17 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
     if(items.length)L.push({k:'staff',t:'Staff Attendance',n:items.length,go:['tab','staff','Open Staff Attendance'],items})}
   else if(A&&ST.err)L.push({k:'staff',t:'Staff Attendance',n:'?',items:[],wait:ST.err});
   if(typeof taSections==='function')taSections().forEach(x=>L.push(x));
+  /* Critical (Dave 12/21): equipment that shouldn't run checked in today, a route with no driver */
+  if(typeof ruInUse==='function'){const u=ruInUse().filter(o=>emine(o.d.unit));if(u.length)L.push({k:'eqinuse',t:'Equipment in use that should be down',n:u.length,bad:true,go:['tab','repairs','Open Repairs'],items:u.map(o=>({b:o.d.type+' '+o.d.unit,m:`checked in by ${o.c.name} today · ${o.why} · ${o.d.prob||o.d.what}`,go:['rpupd',o.d.id]}))})}
+  {const h=(R.hist||{})[today];if(h&&h.routes){const nd=h.routes.filter(r=>r.id&&!String(r.name||'').trim()&&!String(r.key||'').trim());if(nd.length)L.push({k:'nodrv',t:'Routes with no driver',n:nd.length,bad:true,go:['tab','routes','Open Routing'],items:nd.map(r=>({b:shortRoute(r.truck)||r.id,m:'No driver on today\'s route file'+(r.start?' · starts '+r.start:''),go:['tab','routes']}))})}}
   const ord=['tamine','inbox','appr','taback','taover','dsrev','termrev','scip','start','hire','plan','att','notes','sci','steps','eq','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));{const i=L.findIndex(x=>x.k==='tamine');if(i>0)L.unshift(L.splice(i,1)[0])}
   return L}
+/* priority (Dave 12/21/2026): Critical on top and on the To-do button, then High, Medium; Routine folded. Nothing is hidden. */
+const TD_TIER={eqinuse:'c',nodrv:'c',inbox:'c',feeds:'c',
+  att:'h',steps:'h',t191:'h',rtw:'h',term:'h',pepay:'h',psmail:'h',taover:'h',taback:'h',tamine:'h',start:'h',eq:'h',
+  hire:'r',resn:'r',ppl:'r',staff:'r',ng:'r',dc:'r',names:'r',sedit:'r'};
+function tdTier(x){if(x.k==='tamine'&&typeof taMine==='function'&&taMine().some(t=>t.urg))return 'c';return TD_TIER[x.k]||'m'}
+function tdCrit(){try{return tdSections().filter(x=>tdTier(x)==='c').reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
 function tdCount(){try{return tdSections().reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
 function tdBody(){const L=tdSections(),name=String(me||'').split('@')[0].replace(/[._\d]+/g,' ').trim().split(' ')[0]||'';
   const h=new Date().getHours(),hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
@@ -116,10 +126,12 @@ function tdBody(){const L=tdSections(),name=String(me||'').split('@')[0].replace
     ${x.items.length>(x.k==='eq'&&TD.allEq?99:8)?`<div class="sub" style="margin:4px 0 0">+${x.items.length-8} more</div>`:''}${x.note?`<div class="sub" style="margin:4px 0 0">${esc(x.note)}</div>`:''}</section>`;
   const top=`<div class="tdtop"><div><h2>${hi}${name?', '+esc(name[0].toUpperCase()+name.slice(1)):''}</h2><p class="sub" style="margin:0">What needs you or a manager. Click a line to go to it. ${A_()?'Only you and Erik see everything; managers see only their own items.':'Only your drivers and equipment. Dave and Erik see everything.'}</p></div><button class="btn ghost sm" data-act="closeDim" aria-label="Close">✕</button></div>`,bar=typeof taBar==='function'?taBar():'';
   if(bar&&TD.tab&&TD.tab!=='mine')return top+bar+taPane();
-  return top+bar+`<div class="tdsum">${L.map(x=>`<span><b>${esc(x.n)}</b> ${esc(x.t)}</span>`).join('')||'<span class="ok">Nothing waiting on you.</span>'}</div>
-  ${L.map(sec).join('')}
+  return top+bar+`<div class="tdsum">${L.slice().sort((a,b)=>'chmr'.indexOf(tdTier(a))-'chmr'.indexOf(tdTier(b))).map(x=>`<span class="${tdTier(x)==='c'?'crit':''}"><b>${esc(x.n)}</b> ${esc(x.t)}</span>`).join('')||'<span class="ok">Nothing waiting on you.</span>'}</div>
+  ${(()=>{const T=[['c','Critical'],['h','High'],['m','Medium'],['r','Routine']];return T.map(([k,lbl])=>{const G=L.filter(x=>tdTier(x)===k);if(!G.length)return '';const n=G.reduce((a,x)=>a+(+x.n||0),0);
+    if(k==='r'&&!TD.showR)return `<div class="td-tier r"><h3>Routine <span class="tdn g">${n}</span><button class="btn ghost sm" data-td="showr">Show</button></h3><p class="sub" style="margin:0">${G.map(x=>esc(x.t)).join(' · ')}</p></div>`;
+    return `<div class="td-tier ${k}"><div class="td-th">${lbl} <span class="tdn ${k==='c'||k==='h'?'':'g'}">${n}</span>${k==='r'?'<button class="btn ghost sm" data-td="showr">Fold</button>':''}</div>${G.map(sec).join('')}</div>`}).join('')})()}
   <div class="tdfoot"><label class="cb"><input type="checkbox" data-td="auto" ${tdOn()?'checked':''}> Show this when I open the hub</label><span class="spacer"></span><button class="btn red" data-act="closeDim">Got it</button></div>`}
-function tdRedraw(force){const b=document.getElementById('tdBox');if(b&&(force||typeof taTyping!=='function'||!taTyping()))b.innerHTML=tdBody();const c=document.getElementById('tdCt');if(c)c.textContent=tdCount()||''}
+function tdRedraw(force){const b=document.getElementById('tdBox');if(b&&(force||typeof taTyping!=='function'||!taTyping()))b.innerHTML=tdBody();const c=document.getElementById('tdCt');if(c)c.textContent=tdCount()||'';const k=document.getElementById('tdCrit');if(k){const n=tdCrit();k.textContent=n?n+' critical':'';k.hidden=!n}}
 function tdCan(){return isAdmin()||tdMgr()||(typeof taMine==='function'&&taMine().length>0)||(typeof taCanAssign==='function'&&taCanAssign())}
 function tdOpen(){if(!tdCan())return;closeDim();openDim(`<div class="dim" data-tdbg="1"><div class="tdbox" id="tdBox">${tdBody()}</div></div>`);tdFetch();if(typeof taMarkSeen==='function')taMarkSeen()}
 /* the slower sources load in the background and the popup redraws as each arrives */
@@ -135,7 +147,7 @@ function tdFetch(){if(PREVIEW)return;
     if(mailOn()&&Date.now()-last>3*3600e3){await planPull(false);await planLoad(true)}}catch(e){}TD.busy.plan=0;tdRedraw()})()}
   tdRedraw()}
 function tdAuto(){if(!tdCan()||!tdOn())return;let d='';try{d=sessionStorage.getItem('tdShown')||''}catch(e){}if(d===todayStr())return;try{sessionStorage.setItem('tdShown',todayStr())}catch(e){}setTimeout(tdOpen,400)}
-function tdGo(g){const [k,v]=g;if(k==='task'){TD.tab=v;if(document.getElementById('tdBox'))tdRedraw(true);else tdOpen();return}closeDim();
+function tdGo(g){const [k,v]=g;if(k==='rpupd'&&typeof ruForm==='function'){closeDim();ruForm(v);return}if(k==='cimiss'&&typeof cmForm==='function'){const [d,...n]=String(v).split('|');closeDim();cmForm(d,n.join('|'));return}if(k==='task'){TD.tab=v;if(document.getElementById('tdBox'))tdRedraw(true);else tdOpen();return}closeDim();
   if(k==='tab'){view.tab=v;render()}else if(k==='att'){view.tab='att';view.date=v;render()}else if(k==='pts'){view.tab='points';view.pts=v;render()}
   else if(k==='who'){view.who=v;view.tab='lookup';render()}else if(k==='sync'){view.tab='people';render();syncOpen()}else if(k==='syncnext'){view.tab='people';render();syncOpen(true)}
   else if(k==='ng'){ngDone(v);return}
@@ -144,7 +156,7 @@ function tdGo(g){const [k,v]=g;if(k==='task'){TD.tab=v;if(document.getElementByI
   else if(k==='hs'){hsForm(v);return}else if(k==='nc'){ncOpen(isAdmin()?'adm':'mgr');return}else if(k==='dsrev'){dsOpen(v);return}else if(k==='chk'){gdGo(v);return}else if(k==='dcfix'){discSync(v);toast('Recounting '+v+'\'s write-ups…');return}else if(k==='sc'){view.tab='att';render();setTimeout(()=>scForm(v),50)}else if(k==='stday'){view.tab='staff';ST.v='day';ST.who='';ST.date=v;render()}else if(k==='stwho'){view.tab='staff';ST.who=v;render()}scrollTo(0,0)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-td],[data-tdbg]');if(!b)return;
   if(b.dataset.tdbg){if(e.target===b)closeDim();return}e.stopPropagation();const a=b.dataset.td;
-  if(a==='open')tdOpen();else if(a==='go'){try{tdGo(JSON.parse(b.dataset.g))}catch(er){}}else if(a==='alleq'){TD.allEq=!TD.allEq;tdRedraw()}
+  if(a==='open')tdOpen();else if(a==='go'){try{tdGo(JSON.parse(b.dataset.g))}catch(er){}}else if(a==='alleq'){TD.allEq=!TD.allEq;tdRedraw()}else if(a==='showr'){TD.showR=!TD.showR;tdRedraw(true)}
   else if(a==='auto'){try{localStorage.setItem('tdAuto',b.checked?'1':'0')}catch(er){}}},true);
 
 /* take someone off the "needs a Gmail" list once they're set up */

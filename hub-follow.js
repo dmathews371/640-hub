@@ -32,9 +32,9 @@ function fuLastNote(unit){const L=((typeof EQ!=='undefined'&&EQ.notes)||[]).filt
 /* last update = newest of the email going out and the newest Equipment note on the unit */
 function fuInfo(unit,since){const n=fuLastNote(unit),nd=n?pd(n.date):null,s=since||null,last=nd&&(!s||nd>=s)?nd:s;
   return {note:n&&(!s||nd>=s)?n:null,last,stale:last?fuAgo(last)>=FU_STALE:true,quiet:last?fuAgo(last):''}}
-function outDown(){return (CI.defs||[]).filter(x=>x.status==='Sent'&&x.vendor&&x.vendor!==LOVES&&fuDay(x.sentAt)).map(x=>{const s=fuDay(x.sentAt);return {x,sent:s,days:fuAgo(s),...fuInfo(x.unit,s)}})
+function outDown(){return (CI.defs||[]).filter(x=>x.status==='Sent'&&x.vendor&&x.vendor!==LOVES&&fuDay(x.sentAt)&&!(typeof ruQuiet==='function'&&ruQuiet(x))).map(x=>{const s=fuDay(x.sentAt);return {x,sent:s,days:fuAgo(s),...fuInfo(x.unit,s)}})
   .filter(o=>o.days>=FU_DAYS).sort((a,b)=>b.days-a.days)}
-const fuLine=o=>`${o.x.vendor} · sent ${String(o.x.sentAt).split(',')[0]} (${o.days} day${o.days===1?'':'s'})${o.x.sentBy?' by '+whoName(o.x.sentBy):''} · ${o.note?'last note '+o.note.date+': '+o.note.note:'no note yet'}${o.stale?' · NO UPDATE '+o.quiet+' DAYS':''}`;
+const fuLine=o=>`${o.x.stage?o.x.stage+(o.x.eta?' (back '+o.x.eta+(typeof ruEtaPast==='function'&&ruEtaPast(o.x)?', LATE':'')+')':'')+' · ':''}${o.x.vendor} · sent ${String(o.x.sentAt).split(',')[0]} (${o.days} day${o.days===1?'':'s'})${o.x.sentBy?' by '+whoName(o.x.sentBy):''} · ${o.note?'last note '+o.note.date+': '+o.note.note:'no note yet'}${o.stale?' · NO UPDATE '+o.quiet+' DAYS':''}`;
 
 /* ---- the update request email ---- */
 const FU={rows:[],to:'',all:false,subj:'',sender:[]};
@@ -76,7 +76,7 @@ async function fuSend(){const to=(document.getElementById('fuTo')||{}).value||''
   logAdd(R.map(r=>['Repairs',r.kind+' '+r.unit,'Asked for update','',to]));closeDim();
   toast(got==='html'?'Email opened. Click in the body and press Ctrl+V, then Send.':'Email opened with the list in it. Send it.',9000)}
 /* ---- every other to-do section: one email listing what's open, To left for you unless the hub knows who ---- */
-const FU_SKIP=['tamine','taover','taback','appr','inbox','psmail','pe','hire','dsrev','feeds','names','dc','sedit'];
+const FU_SKIP=['eqinuse','nodrv','tamine','taover','taback','appr','inbox','psmail','pe','hire','dsrev','feeds','names','dc','sedit'];
 const FU_INTRO={notes:'These attendance entries have no note, or the note doesn\'t say what happened. Add it in the hub today: the reason for a call out, the arrival time for a late, and who tried to reach them and when for a no call / no show.',
   att:'These attendance days are still blank in the hub. Code every one of them on the Attendance page today.',
   start:'These new hires were scheduled and nothing is coded. Confirm on Attendance today whether each one started, and update the start date if it moved.',

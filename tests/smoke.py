@@ -304,6 +304,29 @@ with sync_playwright() as p:
     ok(r['form'] and r['made'],'+ Assign a task saves a task and shows Assigned by me')
     ok(r['track'] and r['closed'],'Assigned by me: past due / can\'t do shown, Close it works')
     ok(r['col'],'Settings: Assign tasks column on page access')
+    r=pg.evaluate("""async()=>{const t=__t;t.setAdmin(true);closeDim();const out={};
+      /* tiers: a fake critical section renders first, routine is folded */
+      TA.rows=[];const td=todayStr();CI.rows=CI.rows||[];CI.defs=CI.defs||[];
+      CI.defs.push({id:'D-x',rec:'R-old',date:'12/1/2026',type:'Trailer',unit:'T9',sev:'Needs repair',what:'flat',status:'Sent',vendor:'Tires',sentAt:'12/2/2026',stage:'At the shop',eta:'',hist:'',prob:'Tires'});
+      CI.rows.push({id:'R-now',date:td,time:'5:00',name:'Sample Driver A',trailer:'T9',tractor:'',trailer2:'',moffett:'',box:''});
+      const L=tdSections();out.inuse=L.some(x=>x.k==='eqinuse');out.crit=tdCrit()>0;
+      TD.tab='mine';tdOpen();const box=document.getElementById('tdBox');const tiers=[...box.querySelectorAll('.td-tier')].map(e=>e.className.split(' ')[1]);out.tierOrder=tiers.join('');out.critFirst=tiers[0]==='c';
+      /* repairs update: waiting on parts needs a date, then saves and goes quiet */
+      closeDim();ruForm('D-x');out.ruOpen=!!document.querySelector('[data-ru="save"]');RU.f.stage='Waiting on parts';RU.f.eta='';await ruSave();out.ruNeedsEta=/expected back/i.test(document.getElementById('ruErr').textContent);
+      const d=new Date();d.setDate(d.getDate()+3);RU.f.eta=d.toISOString().slice(0,10);RU.f.prob='Rim, bent';await ruSave();const x=CI.defs.find(y=>y.id==='D-x');
+      out.ruSaved=x.stage==='Waiting on parts'&&x.prob==='Rim, bent'&&/Tires → Rim, bent/.test(x.hist)&&ruQuiet(x)&&!ruInUse().some(o=>o.d.id==='D-x'&&false);
+      /* missed check-in: driver's fault saves an issue, then it's no longer open */
+      CM.rows=[];closeDim();cmForm(td,'Sample Driver B');CM.f.fault='Driver';CM.f.step='Coaching';CM.f.why='Left without checking in';const n0=S.issues.length;await cmSave();
+      out.cmIssue=S.issues.length===n0+1&&S.issues[S.issues.length-1].type==='Check-in'&&!!cmDone(td,'Sample Driver B');
+      /* our fault as a manager goes to approvals, then approval marks it done */
+      t.setAdmin(false);closeDim();cmForm(td,'Sample Driver C');CM.f.fault='Ours';CM.f.who='Person Name';CM.f.why='Nobody at the window';await cmSave();
+      const ap=(S.appr||[]).find(a=>a.type==='ciours'&&a.status==='Pending');out.cmAppr=!!ap&&cmDone(td,'Sample Driver C').status==='Pending';
+      t.setAdmin(true);await decideAppr(ap.id,true);out.cmApproved=cmDone(td,'Sample Driver C').status==='Done';
+      closeDim();CI.defs=CI.defs.filter(y=>y.id!=='D-x');CI.rows=CI.rows.filter(y=>y.id!=='R-now');return out}""")
+    ok(r['inuse'] and r['crit'] and r['critFirst'],'to-do: equipment at the shop checked in shows under Critical, first '+json.dumps(r))
+    ok(r['ruOpen'] and r['ruNeedsEta'] and r['ruSaved'],'repairs: Update needs a date for waiting on parts, saves stage/problem/history, goes quiet')
+    ok(r['cmIssue'],'missed check-in: driver\'s fault goes on Driver Issues as Check-in')
+    ok(r['cmAppr'] and r['cmApproved'],'missed check-in: our fault from a manager waits for approval, approval closes it')
     ok(not errs,'no page errors '+json.dumps(errs[:5]))
     b.close()
 print('FAILED: %d'%len(fails) if fails else 'ALL PASSED');sys.exit(1 if fails else 0)

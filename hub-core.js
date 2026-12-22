@@ -218,11 +218,12 @@ async function decideAppr(id,ok){const x=(S.appr||[]).find(y=>y.id===id);if(!x||
   try{if(ok){if(x.type==='att'){const [d,...n]=x.key.split('|');await applyAtt(n.join('|'),d,x.to,by+' (ok by '+String(me).split('@')[0]+')')}
       else if(x.type==='nostart'){const t=x.to||{},p=person(t.name);if(!p)throw new Error(t.name+' is not on People');await scGone(p,t.note||'',by)}
       else if(x.type==='step'){const t=x.to||{},s=stepState(t.name);if(s.last&&pd(t.date)<pd(s.last.date))throw new Error('a later step is already on record for '+t.name);for(const st of (t.steps||[]))await addStep('drv',t.name,t.date,st,t.what,t.mgr,'Entered after the fact by '+by+', approved by '+String(me).split('@')[0])}
+      else if(/^ci(step|ours)$/.test(x.type)&&typeof cmApprove==='function')await cmApprove(x);
       else if(x.type==='rename'){if(S.people.some(p=>p.name.toLowerCase()===String(x.to.name).toLowerCase()))throw new Error(x.to.name+' is already on People');await renameEverywhere(x.from.name,x.to.name)}}
     const when=new Date().toLocaleString('en-US');x.status=ok?'Approved':'Rejected';x.dby=me;x.dat=when;
-    if(!PREVIEW)await write([{range:`Approvals!H${x.row}:J${x.row}`,values:[[x.status,me,when]]}],{log:false});logAdd([['Approvals',String(x.key).split('|').slice(1).join('|')||x.key,x.status+' ('+x.type+')','Asked by '+by,x.status]]);toast(ok?'Approved and saved':'Rejected');render()}
+    if(!PREVIEW)await write([{range:`Approvals!H${x.row}:J${x.row}`,values:[[x.status,me,when]]}],{log:false});if(/^ci(step|ours)$/.test(x.type)&&typeof cmSetStatus==='function')await cmSetStatus(x.id,ok?'Done':'Rejected');logAdd([['Approvals',String(x.key).split('|').slice(1).join('|')||x.key,x.status+' ('+x.type+')','Asked by '+by,x.status]]);toast(ok?'Approved and saved':'Rejected');render()}
   catch(e){toast('Not done: '+e.message)}}
-function apprText(x){if(x.type==='nostart'){const t=x.to||{};return `Not coming: <b>${esc(t.name)}</b> (start date ${esc(t.start||'')}) · by ${esc(String(x.by).split('@')[0])}${t.note?`<br><span class="sub" style="margin:0">${esc(t.note)}</span>`:''}`}
+function apprText(x){if(/^ci(step|ours)$/.test(x.type)&&typeof cmApprText==='function')return cmApprText(x);if(x.type==='nostart'){const t=x.to||{};return `Not coming: <b>${esc(t.name)}</b> (start date ${esc(t.start||'')}) · by ${esc(String(x.by).split('@')[0])}${t.note?`<br><span class="sub" style="margin:0">${esc(t.note)}</span>`:''}`}
   if(x.type==='step'){const t=x.to||{};return `Step already done: <b>${esc(t.name)}</b> · <b>${esc((t.steps||[]).join(' + '))}</b> on ${esc(t.date)} by ${esc(t.mgr)}<br><span class="sub" style="margin:0">${esc(t.what||'')}</span>`}
   if(x.type==='rename')return `Change name <b>${esc(x.from.name)}</b> → <b>${esc(x.to.name)}</b>`;
   const [d,...n]=x.key.split('|'),f=x.from||{},t=x.to||{},c=o=>(o.code||'blank')+(o.code==='Late'&&o.min?` (${o.min} min)`:'')+(o.exc?', excused':'')+(o.doc?', Dr note':'');
@@ -296,7 +297,7 @@ async function loadAll(){
     if(view.tab==='settings'&&!isAdmin())view.tab='att';
     banner('');
     if(ROSTER_PG.some(canTab))await ensureToday();
-    render();renderWho();tdAuto();if(typeof taLoad==='function')taLoad();if(typeof dsDaily==='function')dsDaily();setTimeout(()=>{try{schedApply()}catch(e){}},1500);setTimeout(()=>{try{peScan()}catch(e){}},4000);setTimeout(()=>{try{dmIngest()}catch(e){}},9000);
+    render();renderWho();tdAuto();if(typeof taLoad==='function')taLoad();if(typeof cmLoad==='function')cmLoad().then(()=>{if(document.getElementById('tdBox'))tdRedraw()});if(typeof dsDaily==='function')dsDaily();setTimeout(()=>{try{schedApply()}catch(e){}},1500);setTimeout(()=>{try{peScan()}catch(e){}},4000);setTimeout(()=>{try{dmIngest()}catch(e){}},9000);
   }catch(e){banner('Could not load the sheet: '+e.message,true)}
 }
 function rowToPerson(r,row){

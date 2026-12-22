@@ -10,9 +10,9 @@ const CI_SEV=['Cosmetic','Needs repair','Out of service'];
 const CI_UNITS=['Tractor','Trailer','Moffett','Box truck','Straight truck'];
 const ciNum=v=>String(v||'').trim().toUpperCase();
 async function ciLoad(force){if(CI.rows&&!force)return;if(PREVIEW){CI.rows=CI.rows||[];CI.defs=CI.defs||[];return}
-  try{const [a,d]=await batchGet(["'Check-ins'!A2:V","'Defects'!A2:T"]);CI.at=Date.now();
+  try{const [a,d]=await batchGet(["'Check-ins'!A2:V","'Defects'!A2:W"]);CI.at=Date.now();
     CI.rows=(a||[]).map((r,i)=>({row:i+2,id:r[0]||'',date:String(r[1]||''),time:String(r[2]||''),by:r[3]||'',byEm:r[4]||'',name:r[5]||'',key:r[6]||'',group:r[7]||'',rid:String(r[8]||''),route:r[9]||'',tractor:ciNum(r[10]),trailer:ciNum(r[11]),trailer2:ciNum(r[12]),moffett:ciNum(r[13]),box:ciNum(r[14]),paper:r[15]||'',checked:r[16]||'',defects:r[17]||'',mofFrom:r[18]||'',notes:r[19]||'',src:r[20]||'',edited:r[21]||''})).filter(x=>x.name&&x.date).filter((x,i,A)=>A.findIndex(y=>y.id===x.id)===i);  /* a record id counts once even if it was saved twice */
-    CI.defs=(d||[]).map((r,i)=>({row:i+2,id:r[0]||'',rec:r[1]||'',date:String(r[2]||''),type:r[3]||'',unit:ciNum(r[4]),sev:r[5]||'',what:r[6]||'',by:r[8]||'',name:r[9]||'',status:r[13]?'Fixed':r[16]?'Sent':(r[10]==='Fixed'?'Fixed':'Open'),loves:r[11]||'',closedBy:r[12]||'',prob:r[14]||'',vendor:r[15]||'',sentBy:r[16]||'',sentAt:r[17]||'',tag:r[18]||'',loc:r[19]||''})).filter(x=>x.unit);
+    CI.defs=(d||[]).map((r,i)=>({row:i+2,id:r[0]||'',rec:r[1]||'',date:String(r[2]||''),type:r[3]||'',unit:ciNum(r[4]),sev:r[5]||'',what:r[6]||'',by:r[8]||'',name:r[9]||'',status:r[13]?'Fixed':r[16]?'Sent':(r[10]==='Fixed'?'Fixed':'Open'),loves:r[11]||'',closedBy:r[12]||'',prob:r[14]||'',vendor:r[15]||'',sentBy:r[16]||'',sentAt:r[17]||'',tag:r[18]||'',loc:r[19]||'',stage:r[20]||'',eta:String(r[21]||''),hist:String(r[22]||'')})).filter(x=>x.unit);
     CI.err=''}catch(e){CI.err=e.message;CI.rows=CI.rows||[];CI.defs=CI.defs||[]}}
 async function ciRowOf(id){const [a]=await batchGet(["'Check-ins'!A2:A"]);const i=(a||[]).findIndex(r=>r[0]===id);if(i<0)throw new Error('that check-in is no longer on the sheet');return i+2}
 /* who should check in today: routed FDC/ProHub drivers (after covers) */
