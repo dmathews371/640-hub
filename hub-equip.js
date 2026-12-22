@@ -74,7 +74,7 @@ const EQ_G={all:'Everyone',FDC:'FDC',DFS:'DFS',ProHub:'ProHub',pool:'FDC pool (n
 const eqGTag=g=>g==='pool'?'':`<button type="button" class="eqg ${g==='DFS'?'dfs':g==='FDC'?'fdc':g==='ProHub'?'ph':''}" data-eqg="${esc(g)}" title="Show only ${esc(g)}">${esc(g==='Other'?'not in People':g)}</button>`;
 const eqKind=t=>({Trailers:'Trailer',Tractors:'Tractor',Moffetts:'Moffett',Pup:'Pup trailer','Box trucks':'Box truck','Straight trucks':'Straight truck',Cars:'Car'})[eqCat(t)]||String(t||'').toLowerCase();
 function eqCount(){if(!EQ.fleet)return 0;try{return eqData().fix}catch(e){return 0}}
-function rEquip(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI.rl=1;ciLoad(true).finally(()=>{CI.rl=0;if(view.tab==='equip')render()})}if(!EQ.fleet&&!EQ.busy&&EQ.err!=='none'&&!EQ.err){eqLoad().then(()=>{if(view.tab==='equip')render()})}
+function rEquipOld(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI.rl=1;ciLoad(true).finally(()=>{CI.rl=0;if(view.tab==='equip')render()})}if(!EQ.fleet&&!EQ.busy&&EQ.err!=='none'&&!EQ.err){eqLoad().then(()=>{if(view.tab==='equip')render()})}
   if(!T.trk&&!T.trkErr&&!T.trkBusy)thdTracker().catch(()=>{});if(!CI.rows)ciLoad().then(()=>{if(view.tab==='equip')render()});if(!TR.rows)trLoad().then(()=>{if(view.tab==='equip')render()});
   const head=`<h1>Equipment</h1><p class="sub">${EQ.at?`Fleetio report from ${esc(new Date(EQ.at).toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))} · `:''}What Fleetio has assigned to 640 (Turned In left out), checked against THD's check-in sheet and hub check-ins.</p>`;
   if(EQ.busy&&!EQ.fleet)return head+'<div class="card" style="padding:14px">Reading the Fleetio report…</div>';
@@ -181,3 +181,83 @@ async function eqFixed(u,k){try{const f=await trkFresh(),hit=f.rows.filter(x=>tr
     await trkPut([{range:`'Repair Tracker'!${colL(cc)}${hit[0].row}`,values:[['Yes']]}]);logAdd([['Loves tracker',u,'Estes Check-Off','','Yes (It\'s fixed)']]);
     (EQ.fixed=EQ.fixed||{})[k]=1;T.trkArch=T.trkArch||{};T.trkArch[k]=Date.now();await eqFix(u,'going','Fixed');toast(u+' checked off. It moves to the Archive tab within a minute.');setTimeout(()=>thdTracker(),70000)}
   catch(e){toast('Not saved: '+e.message)}}
+
+/* ===== Equipment, simplified (Dave 12/22/2026) =====
+   One page, four lists named after the job, not after which system disagrees:
+   1 went out today while down · 2 down: get it back (Loves AND outside vendors, one list) · 3 repairs to send · 4 records to clean up (Dave and Erik).
+   The to-do uses the same lists (eqWork) in one Equipment card. */
+function eqDays(s){const d=pd(s);return d?Math.max(0,Math.round((pd(todayStr())-d)/864e5)):0}
+function eqWork(mine){const ok=u=>!mine||eqMine(String(u||'').toUpperCase());let D=null;try{D=eqData()}catch(e){}
+  const by=D?D.by:{},today=pd(todayStr()),kindOf=(u,def)=>by[u]?eqKind(by[u].type):def;
+  /* 1. went out today while down */
+  const out=[];
+  if(D)D.going.filter(z=>ok(z.u)).forEach(z=>{const last=z.days[0]||{};out.push({kind:'loves',u:z.u,label:kindOf(z.u,'Trailer')+' '+z.u,why:(z.o['Reason / Complaint']||z.o['Repair Category']||'Down')+', down since '+z.o['Date Down'],who:last.name||'',when:'went out '+String(last.date||'').replace(/\/\d{4}$/,''),k:trkKey(z.o)})});
+  (typeof ruInUse==='function'?ruInUse():[]).filter(o=>ok(o.d.unit)&&!out.some(x=>x.u===o.d.unit)).forEach(o=>out.push({kind:'def',u:o.d.unit,label:o.d.type+' '+o.d.unit,why:[o.d.prob||o.d.what,o.why].filter(Boolean).join(' · '),who:o.c.name||'',when:'checked in today',id:o.d.id}));
+  /* 2. down: get it back */
+  const down=[],seen=new Set();
+  (T.trk||[]).filter(o=>!(EQ.fixed||{})[trkKey(o)]).forEach(o=>{const u=String(o['Unit #']).toUpperCase();if(!ok(u))return;const etc=pd(o['ETC Date']),st=(o['THD Approval']||'')+' '+(o['Repair Status']||'');
+    seen.add(u);down.push({kind:'loves',u,label:kindOf(u,'Trailer')+' '+u,what:o['Reason / Complaint']||o['Repair Category']||'',who:'Loves',whoSub:/pend|wait/i.test(st)&&/approv|pending/i.test(st)?'waiting on THD approval':(o['Repair Status']||''),
+      days:eqDays(o['Date Down']),upd:etc?('ETC '+o['ETC Date'].replace(/\/\d{4}$/,'')+(etc<today?' passed':'')):'No ETC',late:!etc||etc<today,k:trkKey(o)})});
+  (CI.defs||[]).filter(x=>x.status==='Sent'&&x.vendor&&x.vendor!==LOVES&&ok(x.unit)).forEach(x=>{const late=typeof ruEtaPast==='function'&&!!ruEtaPast(x);seen.add(String(x.unit).toUpperCase());
+    down.push({kind:'def',u:x.unit,label:x.type+' '+x.unit,what:[x.prob,x.what].filter(Boolean).join(' · '),who:x.vendor,whoSub:'emailed '+String(x.sentAt||'').split(',')[0].replace(/\/\d{4}$/,'')+(x.sentBy?' by '+whoName(x.sentBy):''),
+      days:eqDays(x.date),upd:x.eta?('Back '+String(x.eta).replace(/\/\d{4}$/,'')+(late?' (late)':'')):(x.stage||'No update yet'),late,x})});
+  if(D)D.other.filter(x=>ok(x.unit)&&!seen.has(x.unit)).forEach(x=>down.push({kind:'fleet',u:x.unit,label:eqKind(x.type)+' '+x.unit,what:x.oos||x.status,who:(typeof rpOwner==='function'&&rpOwner(x.unit))||x.mgr||'Not sent to a vendor',whoSub:'from Fleetio',days:-1,upd:x.status,late:false}));
+  down.sort((a,b)=>b.days-a.days);
+  /* 3. repairs to send */
+  const send=(CI.defs||[]).filter(x=>x.status==='Open'&&x.vendor&&x.sev!=='Cosmetic'&&ok(x.unit));
+  /* trailers swapped off more than once this week (usually something wrong with it) */
+  let swaps=[];try{if(typeof rcSwaps==='function'&&typeof RC!=='undefined'&&RC.rows&&RC.rows.length){const sw=rcSwaps();swaps=Object.keys(sw.n).filter(u=>sw.n[u]>1&&ok(u)).map(u=>({u,n:sw.n[u],last:sw.L.find(c=>c.thd===u)}))}}catch(e){}
+  /* 4. records to clean up (Dave and Erik) */
+  const rec=[];if(D&&isAdmin()&&EQ.fleet&&EQ.fleet.length){
+    D.dfs.filter(z=>!z.done).forEach(z=>rec.push({u:z.x.unit,label:eqKind(z.x.type)+' '+z.x.unit,t:`Pulled at the FDC ${z.use.length} day${z.use.length>1?'s':''} in the last 2 weeks, but Fleetio has it ${z.x.op?'with '+z.x.op+(z.og?' ('+z.og+')':''):'away from the FDC ('+(z.x.loc||'no home')+')'}.`,ctl:['dfs',['Fixed in Fleetio','Told the DFS driver','THD fixing their sheet','Other']],last:z.last}));
+    D.nf.filter(z=>!z.done).forEach(z=>rec.push({u:z.u,label:'Unit '+z.u,t:`Used ${z.n} time${z.n>1?'s':''} in the last 2 weeks, but it isn't in Fleetio's 640 list. Last: ${z.last.date}${z.last.name?', '+z.last.name:''}.`,ctl:['fleetio',['Asked to add to Fleetio','Not ours, THD fixes their sheet','Other']],last:z.lastNote}));
+    D.fvl.forEach(z=>rec.push({u:z.u,label:'Unit '+z.u,t:z.what.replace(/^On the Loves tracker/,'Down on the Loves tracker').replace(/, Fleetio says/,', but Fleetio says')+'.',add:z.add}));
+    D.rep.forEach(z=>rec.push({u:z.u,label:z.type+' '+z.u,t:`Same problem reported ${z.L.length} times in 7 days (${z.prob}) and still not fixed. The repair didn't happen or didn't hold.`}));
+    D.idle.filter(z=>/rental/i.test(z.x.own)).forEach(z=>rec.push({u:z.x.unit,label:'Rental '+eqKind(z.x.type).toLowerCase()+' '+z.x.unit,t:`Nobody has used it in ${EQ_DAYS}+ days${z.last?' (last '+z.last.date+')':''}. We pay for it every day.`}))}
+  const hot=down.filter(r=>r.days>=3),pastEtc=down.filter(r=>r.late).length;
+  return {D,out,down,hot,pastEtc,send,swaps,rec}}
+
+function rEquip(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI.rl=1;ciLoad(true).finally(()=>{CI.rl=0;if(view.tab==='equip')render()})}
+  if(!EQ.fleet&&!EQ.busy&&EQ.err!=='none'&&!EQ.err){eqLoad().then(()=>{if(view.tab==='equip')render()})}
+  if(!T.trk&&!T.trkErr&&!T.trkBusy)thdTracker().then(()=>{if(view.tab==='equip')render()}).catch(()=>{});if(!CI.rows)ciLoad().then(()=>{if(view.tab==='equip')render()});if(!TR.rows)trLoad().then(()=>{if(view.tab==='equip')render()});
+  const W=eqWork(false),A=isAdmin(),F=EQ.fleet||[],mgr=typeof rpMgr==='function'&&rpMgr(),q=EQ.q.trim().toUpperCase();
+  const B=(attrs,t,red)=>`<button type="button" class="btn ${red?'red':'ghost'} sm" ${attrs}>${t}</button>`;
+  const U_=(u,label)=>`<button type="button" class="lnk eqU" data-equ="${esc(String(u).toUpperCase())}"><b>${esc(label)}</b></button>`;
+  const sub=t=>t?`<div class="sub" style="margin:0">${esc(t)}</div>`:'';
+  const tbl=(hd,rows)=>`<div class="scroll"><table class="t eqt"><thead><tr>${hd.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  const fleetLine=EQ.at?`Fleetio report from ${esc(new Date(EQ.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}))}.`:EQ.err&&EQ.err!=='none'?`<span style="color:var(--red)">Couldn't read the Fleetio report (${esc(EQ.err)}).</span> <button class="btn ghost sm" data-eq="reload">Try again</button>`:EQ.busy?'Reading the Fleetio report…':'';
+  const downUnits=new Set(W.down.map(r=>r.u)).size,ready=F.filter(x=>!eqDown(x.status)&&eqCat(x.type)!=='Cars').length;
+  let o=`<div class="eqhead"><div style="flex:1 1 360px;min-width:0"><h1 style="margin:0">Equipment</h1><p class="sub" style="margin:4px 0 0">What needs doing today, most urgent first. ${fleetLine}</p></div>
+    <label class="sr" for="eqQ">Find a unit or driver</label><input class="in" id="eqQ" placeholder="Find a unit or driver" value="${esc(EQ.q)}" style="width:260px">${EQ.q?B('data-eq="clearq"','Clear'):''}
+    <button class="btn red" data-rp="addu" data-u="">Report a problem</button></div>
+  <div class="eqstats">
+    <div class="eqstat"><div class="k">Ready to run</div><div class="v">${F.length?ready:'—'}</div></div>
+    <div class="eqstat ${downUnits?'bad':''}"><div class="k">Down</div><div class="v">${downUnits}</div><div class="s">${W.pastEtc?W.pastEtc+' past their ETC or no ETC':'all on schedule'}</div></div>
+    <div class="eqstat"><div class="k">Repairs not sent yet</div><div class="v">${W.send.length}</div></div>
+    ${A?`<div class="eqstat"><div class="k">Records to clean up</div><div class="v">${F.length?W.rec.length:'—'}</div><div class="s">Dave and Erik</div></div>`:''}</div>`;
+  /* a search shows matching units first */
+  if(q){const hits=F.filter(x=>x.unit.includes(q)||x.op.toUpperCase().includes(q)||((W.D&&W.D.U[x.unit])||[]).some(y=>String(y.name||'').toUpperCase().includes(q))).slice(0,40);
+    o+=`<section class="card eqbox"><h2 class="sh">Search: “${esc(EQ.q)}” <span class="tag">${hits.length}</span></h2>${hits.length?tbl(['Unit','Status','Fleetio driver','Last used'],hits.map(x=>{const L=(W.D&&W.D.U[x.unit])||[];return `<tr><td>${U_(x.unit,eqKind(x.type)+' '+x.unit)}</td><td><span class="tag ${eqDown(x.status)?'bad':'ok'}">${esc(x.status)}</span></td><td>${esc(x.op||'FDC pool')}</td><td>${L[0]?esc(L[0].date+' · '+(L[0].name||'')):'<span class="sub">not in the last check-ins</span>'}</td></tr>`})):'<p class="sub" style="margin:0">No unit or driver matches.</p>'}</section>`}
+  /* 1 */
+  if(W.out.length)o+=`<section class="card eqbox eqhot"><h2 class="sh" style="color:var(--red)">1. Went out while it's down <span class="tag bad">${W.out.length}</span></h2><p class="sub" style="margin:0 0 8px">Marked down, but a driver took them out after that. Pull them, or if the repair is really done, mark it fixed.</p>
+    ${tbl(['Unit','Why it\'s down','Who has it',''],W.out.map(r=>`<tr><td>${U_(r.u,r.label)}</td><td>${esc(r.why)}</td><td>${esc(r.who)}${sub(r.when)}</td><td class="eqact">${r.kind==='loves'?B(`data-eq="stilldown" data-u="${esc(r.u)}" data-k="${esc(r.k)}"`,'Pulled it',1)+' '+B(`data-eq="fixed" data-u="${esc(r.u)}" data-k="${esc(r.k)}"`,EQ.arm===r.k?'Tap again: it\'s fixed':'It\'s actually fixed'):(typeof ruBtn==='function'?ruBtn({id:r.id,status:'Open'}):'')+(mgr?B(`data-rp="fixed" data-id="${esc(r.id)}"`,RP.arm===r.id?'Tap again: fixed':'It\'s actually fixed'):'')}</td></tr>`))}</section>`;
+  /* 2 */
+  const showAll=!!EQ.allDown,rows=showAll?W.down:W.down.filter(r=>r.days>=2||r.days<0),more=W.down.length-rows.length;
+  o+=`<section class="card eqbox"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><h2 class="sh" style="margin:0;flex:1">${W.out.length?'2. ':''}Down: get it back on the road <span class="tag ${W.down.length?'bad':'ok'}">${downUnits}</span></h2>
+    ${A&&W.down.some(r=>r.kind==='loves')?B('data-askupd="loves"','Ask Loves for updates'):''} ${A&&W.down.some(r=>r.kind==='def')?B('data-askupd="out"','Ask vendors for updates'):''}</div>
+    <p class="sub" style="margin:4px 0 8px">Every down unit in one list, whoever is fixing it. Longest down first. Red means the ETC passed or there isn't one.</p>
+    ${W.down.length?tbl(['Unit','What\'s wrong','Who\'s fixing it','Down','Last update',''],rows.map(r=>`<tr><td>${U_(r.u,r.label)}</td><td>${esc(r.what)}</td><td>${esc(r.who)}${sub(r.whoSub)}</td><td>${r.days>=0?`<b>${r.days} day${r.days===1?'':'s'}</b>`:'<span class="sub">—</span>'}</td><td>${r.late?`<b style="color:var(--red)">${esc(r.upd)}</b>`:esc(r.upd)}</td>
+      <td class="eqact">${r.kind==='loves'?B(`data-eq="fixed" data-u="${esc(r.u)}" data-k="${esc(r.k)}"`,EQ.arm===r.k?'Tap again: take it off the tracker':'Fixed'):r.kind==='def'?(typeof ruBtn==='function'?ruBtn(r.x):'')+(mgr?B(`data-rp="fixed" data-id="${esc(r.x.id)}"`,RP.arm===r.x.id?'Tap again: fixed':'Fixed'):''):B(`data-rp="addu" data-u="${esc(r.u)}"`,'Report it')}</td></tr>`))+(more?`<p style="margin:8px 0 0"><button class="lnk" data-eq="alldown">Show ${more} more down a day or less</button></p>`:showAll&&W.down.some(r=>r.days<2&&r.days>=0)?`<p style="margin:8px 0 0"><button class="lnk" data-eq="alldown">Show only down 2+ days</button></p>`:''):`<p class="sub" style="margin:0">Nothing is down.${T.trkErr?' (Couldn\'t read the Loves tracker: '+esc(T.trkErr)+')':''}</p>`}</section>`;
+  /* 3 */
+  o+=`<section class="card eqbox"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><h2 class="sh" style="margin:0;flex:1">Repairs to send <span class="tag ${W.send.length?'bad':'ok'}">${W.send.length}</span></h2><button class="btn ghost sm" data-tab="repairs">Open Repairs</button></div>
+    <p class="sub" style="margin:4px 0 8px">Drivers reported these. The hub already picked the vendor. Click Email vendor, paste with Ctrl+V, send. Where the unit is and several at once: Open Repairs.</p>
+    ${W.send.length?tbl(['Unit','Problem','Reported','Goes to',''],W.send.map(x=>`<tr><td>${U_(x.unit,x.type+' '+x.unit)}</td><td>${esc(x.prob||'')}${x.prob?' · ':''}<span class="tag ${x.sev==='Out of service'?'bad':''}">${esc(x.sev)}</span>${sub(x.what)}${(W.swaps.find(s=>s.u===String(x.unit).toUpperCase())?sub('swapped off '+W.swaps.find(s=>s.u===String(x.unit).toUpperCase()).n+' routes this week'):'')}</td><td>${esc(String(x.date).replace(/\/\d{4}$/,''))}${sub(x.name||x.by)}</td><td>${esc(x.vendor===LOVES?'Loves (already on the tracker)':x.vendor)}</td><td class="eqact">${mgr?B(`data-rp="mail" data-v="${esc(x.vendor)}" data-id="${esc(x.id)}"`,'Email vendor',1):'<span class="sub">A manager sends it</span>'}</td></tr>`)):'<p class="sub" style="margin:0">Nothing waiting to be sent.</p>'}
+    ${W.swaps.filter(s=>!W.send.some(x=>String(x.unit).toUpperCase()===s.u)).map(s=>`<p class="sub" style="margin:8px 0 0">Trailer <b>${esc(s.u)}</b> was swapped off ${s.n} routes this week${s.last&&s.last.why?' ('+esc(s.last.why)+')':''}. Check it, and report a problem if something's wrong. ${B(`data-rp="addu" data-u="${esc(s.u)}"`,'Report a problem')}</p>`).join('')}</section>`;
+  /* 4 */
+  if(A&&F.length){const op=!!EQ.open.rec;o+=`<details class="card eqbox eqsec" data-eqsec="rec" ${op?'open':''}><summary><b class="eqsum">Records to clean up</b> <span class="tag ${W.rec.length?'warn':'ok'}">${W.rec.length}</span> <span class="sub" style="margin:0">Dave and Erik only</span></summary>
+    <p class="sub" style="margin:8px 0">The trucks are fine. Fleetio or the Loves tracker says something different from what's really happening. Marking what you did hides it until the next Fleetio report; if it's still wrong, it comes back.</p>
+    ${W.rec.length?tbl(['Unit','What\'s off','Fix'],W.rec.map(r=>`<tr><td>${U_(r.u,r.label)}</td><td>${esc(r.t)}${r.last&&r.last.action?sub('Last: '+r.last.action+' · '+r.last.date):''}</td><td class="eqact">${r.ctl?`<select class="in" data-eqfix="${esc(r.u)}" data-iss="${r.ctl[0]}" style="max-width:220px"><option value="">Mark what you did…</option>${r.ctl[1].map(x=>`<option>${esc(x)}</option>`).join('')}</select>`:r.add?B(`data-eq="trkadd" data-u="${esc(r.u)}"`,'Add to the Loves tracker'):''}</td></tr>`)):'<p class="sub" style="margin:0">Nothing to clean up.</p>'}</details>`}
+  /* fleet at a glance, folded */
+  if(W.D&&F.length){if(EQ.open.count===undefined)EQ.open.count=false;o+=eqFleetCount(F,W.D)}
+  return o+(EQ.unit&&W.D?eqPanel(EQ.unit,W.D):'')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-eq="alldown"]');if(!b)return;e.stopPropagation();e.preventDefault();EQ.allDown=!EQ.allDown;render()},true);

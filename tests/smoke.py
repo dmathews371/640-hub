@@ -104,10 +104,11 @@ with sync_playwright() as p:
     # to-do popup (Dave and Erik)
     r=pg.evaluate("""()=>{const d=n=>{const x=new Date();x.setDate(x.getDate()-n);return (x.getMonth()+1)+'/'+x.getDate()+'/'+x.getFullYear()};
       __t.T.trk=[{'Unit #':'A1','Date Down':d(9),'ETC Date':'','THD Approval':'Pending approval','Repair Status':''},{'Unit #':'B2','Date Down':d(1),'ETC Date':d(-2),'THD Approval':'','Repair Status':'In shop'}];
-      tdOpen();const t=document.getElementById('tdBox').innerText;return {t,eq:/Unit A1/.test(t)&&!/Unit B2/.test(t)}}""")
-    ok('Equipment down' in r['t'] and r['eq'],'to-do: equipment shows units down more than 2 days only')
-    pg.click('[data-td="alleq"]');pg.wait_for_timeout(150)
-    ok('Unit B2' in pg.locator('#tdBox').inner_text(),'to-do: show all units down')
+      tdOpen();const t=document.getElementById('tdBox').innerText;return {t,eq:/1 down 3\+ days/.test(t)&&/Trailer A1, 9 days/.test(t)&&!/B2/.test(t)}}""")
+    ok('Equipment' in r['t'] and r['eq'],'to-do: one Equipment card, counts units down 3+ days')
+    pg.evaluate("closeDim();view.tab='equip';render()");pg.wait_for_timeout(300)
+    ok('Down: get it back on the road' in pg.locator('main').inner_text() and 'A1' in pg.locator('main').inner_text() and 'Show 1 more' in pg.locator('main').inner_text(),'Equipment page: one down list with every unit')
+    pg.evaluate("tdOpen()");pg.wait_for_timeout(150)
     ok('Write-up steps due' in r['t'] or 'Attendance not coded' in r['t'] or 'Driver Issues open' in r['t'],'to-do: lists sections')
     pg.screenshot(path='/tmp/smoke-todo.png',full_page=False)
     ok(pg.evaluate("__t.setAdmin(false);const v=document.querySelector('.tdbox')&&(closeDim(),tdOpen(),!!document.querySelector('.tdbox'));__t.setAdmin(true);closeDim();v")==False,'to-do: hidden from managers')
@@ -311,7 +312,7 @@ with sync_playwright() as p:
       TA.rows=[];const td=todayStr();CI.rows=CI.rows||[];CI.defs=CI.defs||[];
       CI.defs.push({id:'D-x',rec:'R-old',date:'12/1/2026',type:'Trailer',unit:'T9',sev:'Needs repair',what:'flat',status:'Sent',vendor:'Tires',sentAt:'12/2/2026',stage:'At the shop',eta:'',hist:'',prob:'Tires'});
       CI.rows.push({id:'R-now',date:td,time:'5:00',name:'Sample Driver A',trailer:'T9',tractor:'',trailer2:'',moffett:'',box:''});
-      const L=tdSections();out.inuse=L.some(x=>x.k==='eqinuse');out.crit=tdCrit()>0;
+      const L=tdSections();out.inuse=L.some(x=>x.k==='equip'&&x.crit);out.crit=tdCrit()>0;
       TD.tab='mine';tdOpen();const box=document.getElementById('tdBox');const tiers=[...box.querySelectorAll('.td-tier')].map(e=>e.className.split(' ')[1]);out.tierOrder=tiers.join('');out.critFirst=tiers[0]==='c';
       /* repairs update: waiting on parts needs a date, then saves and goes quiet */
       closeDim();ruForm('D-x');out.ruOpen=!!document.querySelector('[data-ru="save"]');RU.f.stage='Waiting on parts';RU.f.eta='';await ruSave();out.ruNeedsEta=/expected back/i.test(document.getElementById('ruErr').textContent);

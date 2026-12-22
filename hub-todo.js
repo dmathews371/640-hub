@@ -58,20 +58,18 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   else if(TD.busy.resn)L.push({k:'resn',t:'Resource sheet: next week',n:'…',items:[],wait:'Loading next week\'s resource sheet…'});
   else if(TD.busy.res)L.push({k:'res',t:'Resource sheet',n:'…',items:[],wait:'Loading the resource sheet…'});
   else if(R.resState==='needDrive'||R.resState==='err')L.push({k:'res',t:'Resource sheet',n:'?',items:[],wait:R.resState==='needDrive'?'The hub needs folder access to read the resource sheet. Use Sync with resource sheet on People once.':'Could not read the resource sheet: '+(R.resMsg||'')});
-  /* equipment */
-  if(T.trk){const dd=s=>tdDays(s),pend=r=>/pend|wait/i.test(r['THD Approval']+' '+r['Repair Status'])&&/approv|pending/i.test(r['THD Approval']+' '+r['Repair Status']);
-    const all=T.trk.filter(r=>emine(r['Unit #'])).sort((a,b)=>dd(b['Date Down'])-dd(a['Date Down'])),hot=all.filter(r=>dd(r['Date Down'])>2),show=TD.allEq?all:hot;
-    if(all.length)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:hot.length,bad:hot.length>0,go:['tab','thd','Open THD FDC Call'],toggle:`${hot.length?'<button class="btn red sm" data-askupd="loves">Ask for updates</button>':''}<button class="btn ghost sm" data-td="alleq">${TD.allEq?'Show down 3+ days only':'Show all '+all.length+' down'}</button>`,
-      items:show.map(r=>({b:'Unit '+r['Unit #'],m:`Down ${dd(r['Date Down'])} day${dd(r['Date Down'])===1?'':'s'}${r['Repair Category']?' · '+r['Repair Category']:''}${r['Repair Status']?' · '+r['Repair Status']:''}${pd(r['ETC Date'])?' · ETC '+r['ETC Date']:' · no ETC'}${pend(r)?' · waiting on THD':''}`,go:['tab','thd']})),note:`${hot.length} down more than 2 days · ${all.length} down in all`})}
-  else if(T.trkErr)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:'?',items:[],wait:'Loves tracker: '+T.trkErr});
-  else if(TD.busy.eq)L.push({k:'eq',t:'Equipment down (Loves tracker)',n:'…',items:[],wait:'Loading the Loves tracker…'});
-  /* outside repairs (tires, Moffetts, Penske, Ryder, day cabs): emailed, not Fixed, 1+ day */
-  if(CI.defs){const od=outDown().filter(o=>emine(o.x.unit));if(od.length)L.push({k:'outrep',t:'Outside repairs still down',n:od.length,bad:true,go:['tab','repairs','Open Repairs'],toggle:'<button class="btn red sm" data-askupd="out">Ask for updates</button>',
-    note:`Emailed to a vendor 1+ day ago and not marked Fixed · ${od.filter(o=>o.stale).length} with no update in ${FU_STALE}+ days`,items:od.map(o=>({b:o.x.type+' '+o.x.unit,m:fuLine(o)+' · tap to update',go:['rpupd',o.x.id]}))})}
-  /* trailers swapped off on Routing (last 7 days) */
-  {const sw=rcSwaps();sw.L=sw.L.filter(c=>emine(c.thd));if(sw.L.length){const rep=Object.keys(sw.n).filter(k=>sw.n[k]>1);
-    L.push({k:'swap',t:'Equipment: trailers swapped off',n:sw.L.length,bad:rep.length>0,go:['tab','routes','Open Routing'],note:rep.length?`${rep.length} trailer${rep.length===1?'':'s'} swapped off more than once this week`:'Last 7 days, from Change on Routing',
-      items:sw.L.map(c=>({b:'Trailer '+c.thd+(sw.n[c.thd]>1?' (×'+sw.n[c.thd]+')':''),m:`Swapped off ${c.route?shortRoute(c.route):c.rid} on ${c.date}${c.why?' · '+c.why:''} · now ${c.trailer} · ${c.by} ${c.at}`,go:['tab','routes']}))})}}
+  /* Equipment: one card, same lists as the Equipment page (eqWork in hub-equip.js) */
+  if(T.trk||CI.defs){const W=eqWork(!A),hot=W.hot,lines=[];
+    W.out.forEach(r=>lines.push({b:r.label+': went out while down',m:`${r.why} · ${r.when}${r.who?' ('+r.who+')':''} · pull it, or mark it fixed on Equipment`,go:['tab','equip'],bad:1}));
+    if(hot.length){const pe=hot.filter(r=>r.late).length;lines.push({b:`${hot.length} down 3+ days`,m:`${pe?pe+' past their ETC or no ETC · ':''}longest: ${hot[0].label}, ${hot[0].days} days (${hot[0].who})`,go:['tab','equip']})}
+    if(W.send.length)lines.push({b:`${W.send.length} repair${W.send.length===1?'':'s'} not sent to a vendor yet`,m:W.send.slice(0,3).map(x=>x.type+' '+x.unit).join(', ')+(W.send.length>3?'…':'')+' · open Equipment, Email vendor',go:['tab','equip']});
+    if(A&&W.rec.length)lines.push({b:`${W.rec.length} record${W.rec.length===1?'':'s'} to clean up`,m:'Fleetio or the Loves tracker doesn\'t match what\'s happening. Trucks are fine.',go:['tab','equip']});
+    const n=W.out.length+hot.length+W.send.length+(A?W.rec.length:0);
+    if(lines.length)L.push({k:'equip',t:'Equipment',n,crit:W.out.length>0,bad:W.out.length>0||hot.length>0,go:['tab','equip','Open Equipment'],
+      toggle:A&&hot.length?`${hot.some(r=>r.kind==='loves')?'<button class="btn red sm" data-askupd="loves">Ask Loves for updates</button>':''}${hot.some(r=>r.kind==='def')?' <button class="btn red sm" data-askupd="out">Ask vendors for updates</button>':''}`:'',
+      note:W.out.length?'Something marked down went out. Pull it first.':'Same lists as the Equipment page.',items:lines})}
+  else if(T.trkErr)L.push({k:'equip',t:'Equipment',n:'?',items:[],wait:'Loves tracker: '+T.trkErr});
+  else if(TD.busy.eq)L.push({k:'equip',t:'Equipment',n:'…',items:[],wait:'Loading the Loves tracker…'});
   /* check-in: routed drivers nobody checked in, counted from 12/21/2026; each one gets a decision (hub-cimiss.js) */
   if(CI.rows&&R.hist&&typeof cmOpen==='function'){if(!CM.rows&&!CM.busy)cmLoad().then(()=>{if(document.getElementById('tdBox'))tdRedraw()});
     const m=cmOpen().filter(x=>mine(x.name));if(m.length)L.push({k:'ci',t:'Check-ins missed',n:m.length,bad:true,go:['tab','checkin','Open Check-in'],note:"Tap one to say whose fault it was. Counted from 12/21.",
@@ -79,8 +77,6 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* check-in staff who still need a Gmail to get into the hub */
   {let ng=[];if(A)try{ng=JSON.parse((S.cfg&&S.cfg['check-in needs gmail'])||'[]')}catch(e){}
     if(ng.length)L.push({k:'ng',t:'Check-in access: needs a Gmail',n:ng.length,go:['tab','settings','Open Settings'],note:'They can check drivers in once they have a Gmail. Add it under "Who sees which pages" with Check-in ticked, then click the name here to take it off this list.',items:ng.map(x=>({b:x.name,m:x.note,go:['ng',x.name]}))})}
-  /* equipment mismatches */
-  if(EQ.fleet){const n=A?eqCount():tdEqFix();if(n)L.push({k:'eqfix',t:'Equipment: Fleetio, Loves and THD don\'t match',n,bad:true,go:['tab','equip','Open Equipment'],items:[{b:n+' to fix',m:'Used at FDC but assigned to DFS, down but still going out, Fleetio vs the Loves tracker, units missing from Fleetio',go:['tab','equip']}]})}
   /* THD reports */
   if(A&&new Date().getHours()>=11){const c={...thdCache(),...(T.msgs||{})},t0=new Date().setHours(0,0,0,0);
     if(!Object.values(c).some(v=>v&&v.kind==='dlm'&&+(v.at||v.ts||0)>=t0))L.push({k:'thd',t:'THD reports',n:1,go:['tab','thd','Open THD FDC Call'],items:[{b:'Driver Level Metrics',m:"Today's report isn't loaded yet (usually ~9:50 AM). Opening THD FDC Call checks Gmail.",go:['tab','thd']}]})}
@@ -108,15 +104,14 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   else if(A&&ST.err)L.push({k:'staff',t:'Staff Attendance',n:'?',items:[],wait:ST.err});
   if(typeof taSections==='function')taSections().forEach(x=>L.push(x));if(typeof afSections==='function')afSections().forEach(x=>L.push(x));
   /* Critical (Dave 12/21): equipment that shouldn't run checked in today, a route with no driver */
-  if(typeof ruInUse==='function'){const u=ruInUse().filter(o=>emine(o.d.unit));if(u.length)L.push({k:'eqinuse',t:'Equipment in use that should be down',n:u.length,bad:true,go:['tab','repairs','Open Repairs'],items:u.map(o=>({b:o.d.type+' '+o.d.unit,m:`checked in by ${o.c.name} today · ${o.why} · ${o.d.prob||o.d.what}`,go:['rpupd',o.d.id]}))})}
   {const h=(R.hist||{})[today];if(h&&h.routes){const nd=h.routes.filter(r=>r.id&&!String(r.name||'').trim()&&!String(r.key||'').trim());if(nd.length)L.push({k:'nodrv',t:'Routes with no driver',n:nd.length,bad:true,go:['tab','routes','Open Routing'],items:nd.map(r=>({b:shortRoute(r.truck)||r.id,m:'No driver on today\'s route file'+(r.start?' · starts '+r.start:''),go:['tab','routes']}))})}}
-  const ord=['tamine','inbox','appr','taback','taover','dsrev','termrev','scip','start','hire','plan','att','notes','sci','steps','eq','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));{const i=L.findIndex(x=>x.k==='tamine');if(i>0)L.unshift(L.splice(i,1)[0])}
+  const ord=['tamine','inbox','appr','taback','taover','dsrev','termrev','scip','start','hire','plan','att','notes','sci','steps','equip','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));{const i=L.findIndex(x=>x.k==='tamine');if(i>0)L.unshift(L.splice(i,1)[0])}
   return L}
 /* priority (Dave 12/21/2026): Critical on top and on the To-do button, then High, Medium; Routine folded. Nothing is hidden. */
 const TD_TIER={eqinuse:'c',nodrv:'c',afmdrive:'c',afmmiss:'r',inbox:'c',feeds:'c',
   att:'h',steps:'h',t191:'h',rtw:'h',term:'h',pepay:'h',psmail:'h',taover:'h',taback:'h',tamine:'h',start:'h',eq:'h',
   hire:'r',resn:'r',ppl:'r',staff:'r',ng:'r',dc:'r',names:'r',sedit:'r'};
-function tdTier(x){if(x.k==='tamine'&&typeof taMine==='function'&&taMine().some(t=>t.urg))return 'c';return TD_TIER[x.k]||'m'}
+function tdTier(x){if(x.k==='equip')return x.crit?'c':'h';if(x.k==='tamine'&&typeof taMine==='function'&&taMine().some(t=>t.urg))return 'c';return TD_TIER[x.k]||'m'}
 function tdCrit(){try{return tdSections().filter(x=>tdTier(x)==='c').reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
 function tdCount(){try{return tdSections().reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
 function tdBody(){const L=tdSections(),name=(()=>{const loc=String(me||'').split('@')[0],w=typeof whoName==='function'?String(whoName(me)||''):'';return (w&&w!==loc&&!w.includes('@')?w:loc.replace(/[._\d]+/g,' ').trim()).split(' ')[0]||''})();

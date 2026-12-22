@@ -90,6 +90,7 @@ const FU_INTRO={notes:'These attendance entries have no note, or the note doesn\
   swap:'These trailers were swapped off routes. Put a note on each unit on the Equipment page today: why, and whether it is down.',
   ci:'These drivers were routed but never checked in. Check them in or note why on the Check-in page today.',
   ng:'These people still need a Gmail to get into the hub. Get it to me today.',
+  equip:'These units need action today: pull anything that went out while down, get updates on long-down units, send the repairs that are waiting. Do it on the Equipment page.',
   eqfix:'Fleetio, the Loves tracker and THD don\'t match on these units. Fix each one today and note what you did on the Equipment page.',
   thd:'These THD reports are missing in the hub. Find them and forward them today.',
   plan:'Review the weekly plan in the hub today.',
