@@ -54,6 +54,8 @@ with sync_playwright() as p:
     ok(pg.evaluate("ST.iss.some(i=>i.what==='Test issue'&&i.name==='Sample Clerk Two')"),'log a staff issue')
     pg.click('[data-st="back"]');pg.click('[data-st="v"][data-k="day"]');pg.wait_for_timeout(200)
     pg.select_option('[data-stf="code"][data-k="Sample Manager Three"]','Late');pg.wait_for_timeout(300)
+    ok(pg.locator('#stnNote').count()==1,'staff Late asks for a note first')
+    pg.fill('#stnMin','10');pg.fill('#stnNote','in 6:10, traffic');pg.click('#stnGo');pg.wait_for_timeout(400)
     ok(pg.evaluate("stRow('Sample Manager Three',ST.date).code")=='Late' and pg.locator('[data-stf="min"][data-k="Sample Manager Three"]').count()==1,'code a staff day as Late shows minutes')
     pg.screenshot(path='/tmp/smoke-staff-day.png')
     ok(pg.evaluate("S.people.every(p=>!ST.staff.some(s=>s.name===p.name))"),'staff are not in People')
