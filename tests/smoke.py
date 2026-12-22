@@ -10,7 +10,7 @@ def ok(c,m):
     if not c: fails.append(m)
 # every script tag uses the same version as VERSION, and every hub-*.js file is loaded (stops the "old cached copy" problem)
 import re as _re
-_root=os.path.join(HERE,'..');_ix=open(os.path.join(_root,'index.html')).read()
+_root=os.path.join(HERE,'..');_ix=open(os.path.join(_root,'sheet.html' if os.path.exists(os.path.join(_root,'sheet.html')) else 'index.html')).read()
 _v=_re.search(r"const VERSION = 'v([^']+)'",_ix)
 _tags=_re.findall(r'<script src="(hub-[a-z]+\.js)\?v=([^"]+)"',_ix)
 ok(bool(_v),'index.html has a VERSION')

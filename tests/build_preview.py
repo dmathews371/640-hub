@@ -1,7 +1,7 @@
 """Builds /tmp/prev.html: the hub with every hub-*.js inlined, sign-in turned off (sample data), and test hooks added."""
 import re,sys,os
 d=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')
-s=open(os.path.join(d,'index.html')).read()
+s=open(os.path.join(d,'sheet.html' if os.path.exists(os.path.join(d,'sheet.html')) else 'index.html')).read()   # after the move, sheet.html is the source
 def inline(m):
     js=open(os.path.join(d,m.group(1))).read()
     js=re.sub(r"const CLIENT_ID\s*=\s*'[^']*'","const CLIENT_ID=''",js,count=1)
