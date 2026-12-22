@@ -293,7 +293,7 @@ with sync_playwright() as p:
       const k=tdSections().map(x=>x.k);out.secs=['tamine','taover','taback'].filter(x=>!k.includes(x));
       TD.tab='mine';tdOpen();const box=document.getElementById('tdBox');out.mine=!!box.querySelector('.ta-mine .ta-card')&&/Assigned to you/.test(box.innerText)&&!!box.querySelector('.ta-tabs');
       out.seen=!!TA.rows[0].seen;
-      box.querySelector('[data-ta="done"]').click();await new Promise(r=>setTimeout(r,50));out.done=TA.rows[0].status==='Done'&&!document.querySelector('.ta-mine');
+      box.querySelector('[data-ta="openIn"][data-k="done"]').click();await new Promise(r=>setTimeout(r,50));document.getElementById('tdBox').querySelector('[data-ta="doneNote"]').click();await new Promise(r=>setTimeout(r,50));out.done=TA.rows[0].status==='Done'&&!document.querySelector('.ta-mine');
       document.querySelector('[data-ta="tab"][data-k="asg"]').click();out.form=!!document.querySelector('.ta-form');
       TA.f.to=['mitch@x.com'];TA.f.title='Test task';await taAssign();out.made=TA.rows.length===4&&TA.rows[3].to[0]==='mitch@x.com'&&TD.tab==='by';
       out.track=/PAST DUE/.test(document.getElementById('tdBox').innerText)&&/CAN'T DO/.test(document.getElementById('tdBox').innerText);

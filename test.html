@@ -52,7 +52,7 @@ tr.plnow td{background:#FFF8E6}.bar .sp{flex:1}.plppl{font-size:14px;margin:8px 
 .ta-c{background:#E2E0DB;color:var(--ink);border-radius:999px;font-size:12px;padding:1px 7px}.ta-c.r{background:var(--red);color:#fff}
 .ta-mine{background:#FFFBF2}.ta-card{background:#fff;border:1px solid #E2E0DB;border-radius:10px;padding:12px 14px;margin:8px 0}.ta-card.hot{border:2px solid var(--red)}.ta-card.dim2{opacity:.75}
 .ta-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--mute)}.ta-from{margin-left:auto}.ta-title{display:block;font-size:16px;margin:6px 0 2px}.ta-det{margin:2px 0 0;color:var(--mute);font-size:14px}
-.ta-due{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--mute)}.ta-due.r{color:var(--red)}.ta-rep{margin:6px 0 0;background:#F3F2EF;border-radius:8px;padding:7px 10px;font-size:14px}
+.ta-due{margin:6px 0 0;font-size:13px;font-weight:600;color:var(--mute)}.ta-due.r{color:var(--red)}.ta-rep{margin:6px 0 0;background:#F3F2EF;border-radius:8px;padding:7px 10px;font-size:14px}.ta-rep.r{background:#FDECEE;border-left:3px solid var(--red)}
 .ta-badge{font-weight:700;font-size:12px;padding:2px 8px;border-radius:4px;white-space:nowrap;background:#EEE;color:var(--ink)}.ta-badge.r{background:#FBE7EA;color:#9E0C24}.ta-badge.y{background:#FFF3D6;color:#7A5600}.ta-badge.ok{background:#E3F1E6;color:#1E5E37}
 .ta-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.ta-btns.end{justify-content:flex-end;border-top:1px solid var(--line);padding-top:14px}.ta-btns .btn{min-height:40px}.ta-done{flex:1;max-width:220px}.btn.dark{background:#2B2B2B;color:#fff;border-color:#2B2B2B}
 .ta-in{margin-top:10px;display:flex;flex-direction:column;gap:6px}.ta-in textarea,.ta-in select{width:100%;box-sizing:border-box}
@@ -473,61 +473,61 @@ td.nt{font-size:13px;color:#444}
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-const VERSION = 'v2026-12-22-275';
+const VERSION = 'v2026-12-22-277';
 </script>
 <script>/* if a hub file fails to download (GitHub publishing), reload once instead of showing a broken page */
 addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='SCRIPT'||!/hub-/.test(t.src||''))return;let n=0;try{n=+sessionStorage.getItem('hubRetry')||0}catch(x){}if(n<2){try{sessionStorage.setItem('hubRetry',String(n+1))}catch(x){}setTimeout(()=>location.reload(),2500)}},true);
 addEventListener('load',()=>setTimeout(()=>{try{sessionStorage.removeItem('hubRetry')}catch(x){}},30000));</script>
-<script src="hub-core.js?v=2026-12-22-275"></script>
-<script src="hub-pages.js?v=2026-12-22-275"></script>
-<script src="hub-log.js?v=2026-12-22-275"></script>
-<script src="hub-fiscal.js?v=2026-12-22-275"></script>
-<script src="hub-forms.js?v=2026-12-22-275"></script>
-<script src="hub-absent.js?v=2026-12-22-275"></script>
-<script src="hub-pick.js?v=2026-12-22-275"></script>
-<script src="hub-follow.js?v=2026-12-22-275"></script>
-<script src="hub-reports.js?v=2026-12-22-275"></script>
-<script src="hub-saving.js?v=2026-12-22-275"></script>
-<script src="hub-hireparse.js?v=2026-12-22-275"></script>
-<script src="hub-settings.js?v=2026-12-22-275"></script>
-<script src="hub-inbox.js?v=2026-12-22-275"></script>
-<script src="hub-thd.js?v=2026-12-22-275"></script>
-<script src="hub-plan.js?v=2026-12-22-275"></script>
-<script src="hub-routes.js?v=2026-12-22-275"></script>
-<script src="hub-staff.js?v=2026-12-22-275"></script>
-<script src="hub-steps.js?v=2026-12-22-275"></script>
-<script src="hub-trailers.js?v=2026-12-22-275"></script>
-<script src="hub-newstart.js?v=2026-12-22-275"></script>
-<script src="hub-hirestart.js?v=2026-12-22-275"></script>
-<script src="hub-notes.js?v=2026-12-22-275"></script>
-<script src="hub-guard.js?v=2026-12-22-275"></script>
-<script src="hub-checks.js?v=2026-12-22-275"></script>
-<script src="hub-integrity.js?v=2026-12-22-275"></script>
-<script src="hub-home.js?v=2026-12-22-275"></script>
-<script src="hub-tasks.js?v=2026-12-22-275"></script>
-<script src="hub-cimiss.js?v=2026-12-22-275"></script>
-<script src="hub-rpupd.js?v=2026-12-22-275"></script>
-<script src="hub-afm.js?v=2026-12-22-275"></script>
-<script src="hub-hirestat.js?v=2026-12-22-275"></script>
-<script src="hub-checkin.js?v=2026-12-22-275"></script>
-<script src="hub-equip.js?v=2026-12-22-275"></script>
-<script src="hub-repairs.js?v=2026-12-22-275"></script>
-<script src="hub-access.js?v=2026-12-22-275"></script>
-<script src="hub-todo.js?v=2026-12-22-275"></script>
-<script src="hub-psmail.js?v=2026-12-22-275"></script>
-<script src="hub-prem.js?v=2026-12-22-275"></script>
-<script src="hub-isdel.js?v=2026-12-22-275"></script>
-<script src="hub-mgr.js?v=2026-12-22-275"></script>
-<script src="hub-scis.js?v=2026-12-22-275"></script>
-<script src="hub-coach.js?v=2026-12-22-275"></script>
-<script src="hub-polfmt.js?v=2026-12-22-275"></script>
-<script src="hub-policy.js?v=2026-12-22-275"></script>
-<script src="hub-dmet.js?v=2026-12-22-275"></script>
-<script src="hub-dscore.js?v=2026-12-22-275"></script>
-<script src="hub-score.js?v=2026-12-22-275"></script>
-<script src="hub-events.js?v=2026-12-22-275"></script>
+<script src="hub-core.js?v=2026-12-22-277"></script>
+<script src="hub-pages.js?v=2026-12-22-277"></script>
+<script src="hub-log.js?v=2026-12-22-277"></script>
+<script src="hub-fiscal.js?v=2026-12-22-277"></script>
+<script src="hub-forms.js?v=2026-12-22-277"></script>
+<script src="hub-absent.js?v=2026-12-22-277"></script>
+<script src="hub-pick.js?v=2026-12-22-277"></script>
+<script src="hub-follow.js?v=2026-12-22-277"></script>
+<script src="hub-reports.js?v=2026-12-22-277"></script>
+<script src="hub-saving.js?v=2026-12-22-277"></script>
+<script src="hub-hireparse.js?v=2026-12-22-277"></script>
+<script src="hub-settings.js?v=2026-12-22-277"></script>
+<script src="hub-inbox.js?v=2026-12-22-277"></script>
+<script src="hub-thd.js?v=2026-12-22-277"></script>
+<script src="hub-plan.js?v=2026-12-22-277"></script>
+<script src="hub-routes.js?v=2026-12-22-277"></script>
+<script src="hub-staff.js?v=2026-12-22-277"></script>
+<script src="hub-steps.js?v=2026-12-22-277"></script>
+<script src="hub-trailers.js?v=2026-12-22-277"></script>
+<script src="hub-newstart.js?v=2026-12-22-277"></script>
+<script src="hub-hirestart.js?v=2026-12-22-277"></script>
+<script src="hub-notes.js?v=2026-12-22-277"></script>
+<script src="hub-guard.js?v=2026-12-22-277"></script>
+<script src="hub-checks.js?v=2026-12-22-277"></script>
+<script src="hub-integrity.js?v=2026-12-22-277"></script>
+<script src="hub-home.js?v=2026-12-22-277"></script>
+<script src="hub-tasks.js?v=2026-12-22-277"></script>
+<script src="hub-cimiss.js?v=2026-12-22-277"></script>
+<script src="hub-rpupd.js?v=2026-12-22-277"></script>
+<script src="hub-afm.js?v=2026-12-22-277"></script>
+<script src="hub-hirestat.js?v=2026-12-22-277"></script>
+<script src="hub-checkin.js?v=2026-12-22-277"></script>
+<script src="hub-equip.js?v=2026-12-22-277"></script>
+<script src="hub-repairs.js?v=2026-12-22-277"></script>
+<script src="hub-access.js?v=2026-12-22-277"></script>
+<script src="hub-todo.js?v=2026-12-22-277"></script>
+<script src="hub-psmail.js?v=2026-12-22-277"></script>
+<script src="hub-prem.js?v=2026-12-22-277"></script>
+<script src="hub-isdel.js?v=2026-12-22-277"></script>
+<script src="hub-mgr.js?v=2026-12-22-277"></script>
+<script src="hub-scis.js?v=2026-12-22-277"></script>
+<script src="hub-coach.js?v=2026-12-22-277"></script>
+<script src="hub-polfmt.js?v=2026-12-22-277"></script>
+<script src="hub-policy.js?v=2026-12-22-277"></script>
+<script src="hub-dmet.js?v=2026-12-22-277"></script>
+<script src="hub-dscore.js?v=2026-12-22-277"></script>
+<script src="hub-score.js?v=2026-12-22-277"></script>
+<script src="hub-events.js?v=2026-12-22-277"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="hub-db.js?v=2026-12-22-275-2865b28b"></script>
-<script src="hub-start.js?v=2026-12-22-275"></script>
+<script src="hub-db.js?v=2026-12-22-277-2865b28b"></script>
+<script src="hub-start.js?v=2026-12-22-277"></script>
 </body>
 </html>
