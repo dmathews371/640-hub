@@ -81,7 +81,9 @@ async function dbReadLog(R){const {data,error}=await DBC.from('change_log').sele
   (data||[]).forEach(e=>{const tab=tabOf(e.tbl),T=DBT[tab],hit=Object.values(DB.rows).flat().find(x=>x.id===e.record_id),rec=hit?dbLabel(tab,hit.rec):'';
     const when=new Date(e.at).toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
     const head=f=>{if(!T)return f;const i=T.cols.findIndex(s=>s.split(':')[0]===f);return i>=0&&S.lists?(DB.heads&&DB.heads[tab]&&DB.heads[tab][i])||f:f};
-    Object.entries(e.changes||{}).forEach(([f,v])=>{if(f==='extra'||f==='person_id')return;out.push([when,e.who,tab,rec,e.action==='changed'?head(f):e.action+': '+head(f),v.was==null?'':String(v.was),v.now==null?'':String(v.now)])})});
+    if(e.tbl==='app_users')return;   /* access-list changes are a different shape; they stay in the database */
+    if(e.action==='added'){out.push([when,e.who,tab,rec,'Added','',rec]);return}
+    Object.entries(e.changes||{}).forEach(([f,v])=>{if(f==='extra'||f==='person_id'||!v||typeof v!=='object')return;out.push([when,e.who,tab,rec,e.action==='changed'?head(f):e.action+': '+head(f),v.was==null?'':String(v.was),v.now==null?'':String(v.now)])})});
   return out.slice(R.r1-2>0?R.r1-2:0)}
 
 /* a leading ' is the sheet's "keep this as text" mark (IDs, fuel card digits); the database stores the text itself */

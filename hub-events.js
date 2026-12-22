@@ -55,7 +55,9 @@ document.addEventListener('click',e=>{
     else if(a==='newPerson'){incAdding=0;openDim(personForm({}))} else if(a==='savePerson')savePerson(+t.dataset.prow||0);
     else if(a==='newIssue')openDim(issueForm()); else if(a==='saveIssue')saveIssue(+t.dataset.irow||0);
     else if(a==='addAtt'){const on=new Set(attRows().day.map(x=>x.name));
-      const opts=S.people.filter(p=>p.status!=='Never started').map(p=>p.name).sort().map(n=>`<option ${on.has(n)?'disabled':''}>${esc(n)}</option>`).join('');
+      /* only people who could have worked that day (Dave 12/22): not before their hire date, and a terminated person only up to their last day */
+      const dd=pd(view.date),okDay=p=>{const h=pd(p.hire),t=pd(p.term);if(h&&dd&&dd<h)return false;if(p.status==='Terminated')return !!(t&&dd&&dd<=t);return true};
+      const opts=S.people.filter(p=>p.status!=='Never started'&&okDay(p)).map(p=>p.name).sort().map(n=>`<option ${on.has(n)?'disabled':''}>${esc(n)}</option>`).join('');
       openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>Add a person to ${esc(view.date)}</h2><p class="sub">For someone missed, or a back-dated entry. People already on this day are greyed out.</p>
       <select class="in" id="addWho" style="width:100%">${opts}</select><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="doAddAtt">Add</button></div>
       <h3 style="margin:22px 0 4px;padding-top:16px;border-top:1px solid #E3E0DA">Not on the list yet?</h3><p class="sub">For a new driver starting today. This adds them to People as Active and puts them on today's attendance. Fill in the rest of their info on People later.</p>
