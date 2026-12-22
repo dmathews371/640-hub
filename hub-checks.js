@@ -41,11 +41,19 @@ async function fdRefresh(){if(FD.busy||!isAdmin())return;if(PREVIEW){FD.list=FD.
     if(typeof R!=='undefined'&&R.resState==='err')out.push({k:'res',n:'Resource sheet',late:true,why:R.resMsg||'Could not read it'});
     FD.list=out;FD.at=Date.now()}
   catch(e){console.warn('feeds',e)}finally{FD.busy=false}}
-function fdSkip(){const h=fdJson('hiring read');return (h&&h.skip)||[]}
+/* hiring emails the reader skipped. Gone from the list once someone marks them handled (Settings "Hiring skip done"),
+   or once the reader's parser can read that subject (the person was then added by hand or on the next email). */
+function fdSkipKey(x){return String(x.t)+'|'+String(x.s).slice(0,60)}
+function fdSkipDone(){try{return JSON.parse((S.cfg&&S.cfg['hiring skip done'])||'[]')}catch(e){return []}}
+function fdSkip(){const h=fdJson('hiring read'),done=new Set(fdSkipDone());
+  return ((h&&h.skip)||[]).filter(x=>{if(done.has(fdSkipKey(x)))return false;try{if(typeof hMsg==='function'&&hMsg({t:x.t,s:String(x.s),p:''},{}))return false}catch(e){}return true})}
+async function fdSkipClear(key){const L=fdSkipDone().filter(k=>Date.now()-Date.parse(k.split('|')[0])<30*864e5);if(!L.includes(key))L.push(key);
+  await setCfg('Hiring skip done',JSON.stringify(L));toast('Marked handled');render();if(document.getElementById('tdBox'))tdRedraw()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fdskip]');if(!b)return;e.preventDefault();e.stopPropagation();b.disabled=true;fdSkipClear(b.dataset.fdskip).catch(x=>{b.disabled=false;toast(x.message)})},true);
 function fdCard(){const l=FD.list,sk=fdSkip();
   return `<div class="card spad" id="sFeeds"><h2 class="sh">Automatic feeds</h2><p class="sub" style="margin:0 0 10px">Every email and script the hub reads on its own, and when each last came in. Late ones also go on your to-do.</p>
   ${!l?'<p class="sub">Checking…</p>':`<table class="tbl"><thead><tr><th>Feed</th><th>Expected</th><th>Last one</th><th></th></tr></thead><tbody>${l.map(f=>`<tr><td><b>${esc(f.n)}</b>${f.subj?`<div class="sub" style="margin:0">${esc(String(f.subj).slice(0,70))}</div>`:''}</td><td>${esc(f.when||'')}</td><td>${f.last?esc(fdWhen(f.last))+' <span class="sub">('+fdAgo(f.last)+')</span>':'<span class="sub">—</span>'}</td><td>${f.late?`<b style="color:var(--red)">${esc(f.why||'Late')}</b>`:'<span class="ok">OK</span>'}</td></tr>`).join('')}</tbody></table>`}
-  ${sk.length?`<h3 style="margin:14px 0 6px">Hiring emails the reader couldn't understand (${sk.length})</h3><p class="sub" style="margin:0 0 6px">These came in but didn't update Incoming. Check them by hand, then tell Claude the format so the reader learns it.</p><ul style="margin:0;padding-left:18px">${sk.slice().reverse().map(x=>`<li>${esc(fdWhen(Date.parse(x.t)))} · ${esc(x.s)}</li>`).join('')}</ul>`:''}
+  ${sk.length?`<h3 style="margin:14px 0 6px">Hiring emails the reader couldn't understand (${sk.length})</h3><p class="sub" style="margin:0 0 6px">These came in but didn't update Incoming. Check each by hand (add or update them on Incoming hires), then click Handled.</p><ul style="margin:0;padding-left:18px">${sk.slice().reverse().map(x=>`<li style="margin-bottom:4px">${esc(fdWhen(Date.parse(x.t)))} · ${esc(x.s)} <button class="btn ghost sm" data-fdskip="${esc(fdSkipKey(x))}">Handled</button></li>`).join('')}</ul>`:''}
   ${FD.odd.length?`<h3 style="margin:14px 0 6px">Emails nothing reads (last 3 days)</h3><p class="sub" style="margin:0 0 6px">They reached the hub inbox but no page uses them. Fine if they're not needed.</p><ul style="margin:0;padding-left:18px">${FD.odd.map(m=>`<li>${esc(fdWhen(m.ts))} · ${esc(m.subj)}</li>`).join('')}</ul>`:''}
   <button class="btn ghost" data-fd="1" style="margin-top:10px">Check again</button></div>`}
 
@@ -147,7 +155,7 @@ const SE_LD={on:0};
 function gdTodo(){if(!isAdmin())return [];const L=[];
   const fl=(FD.list||[]).filter(f=>f.late),sk=fdSkip().filter(x=>Date.now()-Date.parse(x.t)<2*864e5);
   if(fl.length||sk.length)L.push({k:'feeds',t:'Automatic feeds late or not read',n:fl.length+sk.length,bad:true,go:['chk','sFeeds','Open Checks'],
-    items:[...fl.map(f=>({b:f.n,m:f.why||'Late',go:['chk','sFeeds']})),...sk.map(x=>({b:'Hiring email not read',m:x.s,go:['chk','sFeeds']}))]});
+    items:[...fl.map(f=>({b:f.n,m:f.why||'Late',go:['chk','sFeeds']})),...sk.map(x=>({b:'Hiring email not read',m:x.s+' · tap to mark handled',go:['fdskip',fdSkipKey(x)]}))]});
   const nl=nlList();if(nl.length)L.push({k:'names',t:'Names that don\'t match People',n:nl.length,bad:false,go:['chk','sNames','Open Checks'],items:nl.slice(0,15).map(x=>({b:x.n,m:'Seen on '+([...x.src].join(', ')||'a report'),go:['chk','sNames']}))});
   const dc=dcList();if(dc.length){const g=dcGroups(dc);L.push({k:'dc',t:'Data check',n:dc.length,bad:true,go:['chk','sData','Open Checks'],items:Object.entries(g).map(([t,x])=>({b:t,m:x.slice(0,6).map(i=>i.b).join(', ')+(x.length>6?` +${x.length-6} more`:''),go:['chk','sData']}))})}
   const se=seList(0);if(se&&se.length)L.push({k:'sedit',t:'Edits made in the Google Sheet today',n:se.length,bad:false,go:['chk','sEdits','Open Checks'],items:se.slice(-10).map(x=>({b:`${logWho(x.who)} · ${x.sheet}`,m:`${x.rec}: ${String(x.field).replace(SE_RE,'').trim()} "${x.was}" → "${x.now}"`,go:['chk','sEdits']}))});
