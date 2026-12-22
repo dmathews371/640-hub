@@ -39,15 +39,18 @@ function logCard(){
   const cnt={};base.forEach(x=>{const p=logPage(x.sheet);cnt[p]=(cnt[p]||0)+1});
   const L=base.filter(x=>!LG.page||logPage(x.sheet)===LG.page).slice().reverse(),shown=L.slice(0,LG.n);
   const who=[...new Set(S.log.map(x=>logWho(x.who)).filter(Boolean))].sort();
-  return `<div class="card spad"><div class="bar" style="margin:0 0 8px"><h2 class="sh" style="margin:0;flex:1">Change log</h2><button class="btn ghost sm" data-lg="reload">↻ Refresh</button></div>
+  return `<details class="card spad lgcard" data-lgcard="log" ${LG_OPEN.__log===false?'':'open'}><summary class="bar" style="margin:0 0 8px"><h2 class="sh" style="margin:0;flex:1">Change log</h2><button class="btn ghost sm" data-lg="reload">↻ Refresh</button></summary>
   <p class="sub" style="margin:0 0 10px">Every change made in the hub: who, when, what it was and what it is now. Click a driver or unit to see all of its history. Driver Lookup, Points and Weekly Pay save into Attendance and Driver Issues, so their changes show under those.</p>
   <div class="lgf"><select class="in" data-lg="page"><option value="">All pages (${base.length})</option>${[...LG_PAGES.map(x=>x[0]).filter(p=>isAdmin()||!['Settings','Staff Attendance','Approvals'].includes(p)),...Object.keys(cnt).filter(p=>!LG_PAGES.some(x=>x[0]===p))].map(p=>`<option value="${esc(p)}" ${LG.page===p?'selected':''}>${esc(p)} (${cnt[p]||0})</option>`).join('')}</select>
     <select class="in" data-lg="who"><option value="">Anyone</option>${who.map(w=>`<option value="${esc(w)}" ${LG.who===w?'selected':''}>${esc(w.startsWith('Claude')?w:whoName(w))}</option>`).join('')}</select>
     ${logRngCtl(LG,'lg')}
     <input class="in" type="search" id="lgQ" placeholder="Driver, unit or word" value="${esc(LG.q)}"></div>
   <p class="sub" style="margin:8px 0 6px">${L.length} change${L.length===1?'':'s'}${L.length>shown.length?` · showing newest ${shown.length}`:''}</p>
-  ${shown.length?`<div class="scroll"><table class="t"><thead><tr><th>When</th><th>By</th><th>Record</th><th>What</th><th>Change</th></tr></thead><tbody>${shown.map(x=>`<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(logWho(x.who))}</td><td><span class="lgpg">${esc(logPage(x.sheet))}</span> <a href="#" class="lgrec" data-lgrec="${esc(x.rec)}">${esc(x.rec)}</a></td><td>${esc(x.field)}</td><td>${logChange(x)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No changes match. Try a longer date range or clear a filter.</div>'}
-  ${L.length>shown.length?`<div style="text-align:center;margin:10px 0 0"><button class="btn ghost" data-lg="more">Show 100 more</button></div>`:''}</div>`}
+  ${shown.length?(()=>{const days=[];shown.forEach(x=>{const d=String(x.when).split(',')[0];let g=days[days.length-1];if(!g||g.d!==d){g={d,L:[]};days.push(g)}g.L.push(x)});
+    return days.map((g,i)=>{const op=LG_OPEN[g.d]!==undefined?LG_OPEN[g.d]:i===0;const dt=pd(g.d);
+      return `<details class="lgday" data-lgday="${esc(g.d)}" ${op?'open':''}><summary><b>${esc(dt?dt.toLocaleDateString('en-US',{weekday:'long',month:'numeric',day:'numeric'}):g.d)}</b> <span class="tag">${g.L.length} change${g.L.length===1?'':'s'}</span> <span class="sub">${esc([...new Set(g.L.map(x=>logWho(x.who)))].slice(0,4).join(', '))}${new Set(g.L.map(x=>logWho(x.who))).size>4?' …':''}</span></summary>
+      <div class="scroll"><table class="t"><thead><tr><th>Time</th><th>By</th><th>Record</th><th>What</th><th>Change</th></tr></thead><tbody>${g.L.map(x=>`<tr><td style="white-space:nowrap">${esc(String(x.when).split(',').slice(1).join(',').trim()||x.when)}</td><td>${esc(logWho(x.who))}</td><td><span class="lgpg">${esc(logPage(x.sheet))}</span> <a href="#" class="lgrec" data-lgrec="${esc(x.rec)}">${esc(x.rec)}</a></td><td>${esc(x.field)}</td><td>${logChange(x)}</td></tr>`).join('')}</tbody></table></div></details>`}).join('')})():'<div class="empty">No changes match. Try a longer date range or clear a filter.</div>'}
+  ${L.length>shown.length?`<div style="text-align:center;margin:10px 0 0"><button class="btn ghost" data-lg="more">Show 100 more</button></div>`:''}</details>`}
 
 /* ---------- Driver Lookup › History ---------- */
 function logForPerson(name){const keys=new Set(),k=x=>x.when+'|'+x.sheet+'|'+x.rec;
@@ -114,14 +117,19 @@ function actCard(){
   const row=s=>`<tr class="${s.adm?'maadm':''}"><td><b>${esc(maName(s.em))}</b>${MA.edit===s.em?`<div style="margin-top:4px;display:flex;gap:4px"><input class="in" id="maNm" value="${esc(maNames()[s.em]||'')}" placeholder="Name" style="width:140px"><button class="btn sm" data-ma="savename" data-em="${esc(s.em)}">Save</button></div>`:` <button class="btn ghost sm" data-ma="name" data-em="${esc(s.em)}" title="Set the name">✎</button>`}<div class="sub" style="margin:0;font-size:11px">${esc(s.em)}</div>${!s.n?'<span class="tag bad">Nothing '+(MA.rng==='all'?'yet':esc(rngTxt.toLowerCase()))+'</span>':''}</td>
     <td>${c(s.nd)}</td><td class="nt">${esc(s.hr)||'<span class="ma0">-</span>'}</td><td>${c(s.codes)}</td><td>${lag(s.lagM)}</td><td>${c(s.notes)}</td><td>${c(s.iss)}</td><td>${c(s.forms)}</td><td>${c(s.rep.size)}</td><td>${c(s.ci)}</td><td>${c(s.routes.size)}</td><td>${c(s.people.size)}</td><td>${c(s.eq)}</td>
     <td class="nt">${s.last?esc(s.last.toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'<span class="ma0">never</span>'}</td></tr>`;
-  return `<div class="card spad"><div class="bar" style="margin:0 0 8px"><h2 class="sh" style="margin:0;flex:1">Manager activity</h2>
+  return `<details class="card spad lgcard" data-lgcard="act" ${LG_OPEN.__act===false?'':'open'}><summary class="bar" style="margin:0 0 8px"><h2 class="sh" style="margin:0;flex:1">Manager activity</h2>
     <select class="in" data-ma="rng">${LG_RNG.filter(x=>x[0]!=='pick').map(([v,l])=>`<option value="${v}" ${MA.rng===v?'selected':''}>${l}</option>`).join('')}</select>
-    <button class="btn ghost sm" data-lg="reload">↻ Refresh</button></div>
+    <button class="btn ghost sm" data-lg="reload">↻ Refresh</button></summary>
     <p class="sub" style="margin:0 0 10px">Who did what in the hub, from the change log. <b>Time to code</b> is how long after the day starts their attendance codes usually go in (night shuttle rows run about a day behind by design). Times come from each person's own computer clock.</p>
     <div class="scroll"><table class="t matab"><thead><tr><th>Who</th><th>Days active</th><th>Usual hours</th><th>Attendance codes</th><th>Time to code</th><th>Notes</th><th>Issues logged</th><th>Forms</th><th>Repairs</th><th>Check-ins</th><th>Route changes</th><th>People edits</th><th>Equipment</th><th>Last active</th></tr></thead>
-    <tbody>${R.map(row).join('')||'<tr><td colspan="14" class="empty">No activity.</td></tr>'}</tbody></table></div></div>`}
+    <tbody>${R.map(row).join('')||'<tr><td colspan="14" class="empty">No activity.</td></tr>'}</tbody></table></div></details>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ma]');if(!b||b.tagName==='SELECT')return;
   if(b.dataset.ma==='name'){MA.edit=b.dataset.em;render();setTimeout(()=>{const i=document.getElementById('maNm');i&&i.focus()},0)}
   else if(b.dataset.ma==='savename'){const em=b.dataset.em,v=(document.getElementById('maNm')||{}).value||'',o=maNames();if(v.trim())o[em]=v.trim();else delete o[em];const j=JSON.stringify(o);
     setCfg('Manager names',j).then(()=>{S.cfg['manager names']=j;MA.edit='';render();toast('Saved')}).catch(er=>toast('Not saved: '+niceErr(er)))}});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.ma==='rng'){MA.rng=t.value;render()}});
+
+/* History: fold the two cards and each day (Dave 12/22: they take too much room). Remembered on this computer. */
+const LG_OPEN=(()=>{try{return JSON.parse(localStorage.getItem('lgOpen')||'{}')}catch(e){return {}}})();
+document.addEventListener('toggle',e=>{const d=e.target;if(!d.dataset)return;const k=d.dataset.lgday||(d.dataset.lgcard?'__'+d.dataset.lgcard:'');if(!k)return;LG_OPEN[k]=d.open;try{localStorage.setItem('lgOpen',JSON.stringify(LG_OPEN))}catch(x){}},true);
+document.addEventListener('click',e=>{if(e.target.closest('summary button[data-lg]'))e.preventDefault()},false);
