@@ -6,7 +6,11 @@
    Fixes only run on the database hub (test link now, live after move-in). The sheet hub only shows what's found. */
 const IG = {heads:null, busy:false, sel:{}};
 /* pairs Dave or Erik said are two different people (same phone in a household, say): kept in this browser */
-function igNot(){ try { return JSON.parse(localStorage.getItem('igNotSame') || '[]'); } catch (e) { return []; } }
+/* pairs Dave or Erik said are two different people: saved in Settings ("Integrity not same") so everyone sees it, plus this browser as a fallback */
+function igNot(){ let a = [], b = []; try { a = JSON.parse((S.cfg && S.cfg['integrity not same']) || '[]'); } catch (e) {} try { b = JSON.parse(localStorage.getItem('igNotSame') || '[]'); } catch (e) {} return [...new Set([...(Array.isArray(a) ? a : []), ...b])]; }
+async function igNotAdd(k){ let a = []; try { a = JSON.parse((S.cfg && S.cfg['integrity not same']) || '[]'); } catch (e) {} if (!Array.isArray(a)) a = []; if (!a.includes(k)) a.push(k);
+  try { localStorage.setItem('igNotSame', JSON.stringify([...new Set([...igNot(), k])])); } catch (e) {}
+  try { await setCfg('Integrity not same', JSON.stringify(a)); toast('Saved: two different people.'); } catch (e) { toast('Saved on this computer only: ' + e.message); } }
 const igPairKey = (a, b) => [a.id || a.name, b.id || b.name].sort().join('|');
 const igDB = () => typeof DBC !== 'undefined' && typeof dbHit === 'function';
 const igNm = s => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -177,7 +181,7 @@ document.addEventListener('click', e => {
   if (t.dataset.igb !== undefined) { IG.sel[t.dataset.igb] = t.checked; render(); return; }
   if (t.dataset.igball !== undefined) { igFind().blank.forEach(x => IG.sel[attKey(x.a)] = t.checked); render(); return; }
   const a = t.dataset.ig;
-  if (a === 'notsame') { const x = igFind().people[+t.dataset.i]; if (x) { const l = igNot(); l.push(igPairKey(x.a, x.b)); try { localStorage.setItem('igNotSame', JSON.stringify(l)); } catch (er) {} render(); } return; }
+  if (a === 'notsame') { const x = igFind().people[+t.dataset.i]; if (x && confirm(`${x.a.name} (${x.a.id}) and ${x.b.name} (${x.b.id}) are two different people?`)) igNotAdd(igPairKey(x.a, x.b)).then(render); return; }
   if (!igDB() && a !== 'keep') return toast('Fixing opens on the database hub (test link now, live after move-in).');
   if (a === 'pp') igPeopleOpen(+t.dataset.i);
   else if (a === 'att' || a === 'iss') igDupOpen(a, +t.dataset.i);
