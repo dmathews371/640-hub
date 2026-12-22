@@ -144,7 +144,7 @@ nav.tabs button .ct.g{background:#5A5A5A}
 .eggrid{display:grid;gap:12px}.egg{border:1px solid #E4E0D8;border-radius:10px;padding:10px 12px}.egg .in{padding:4px 8px;font-size:13px;width:100%}tr.rinfo td{color:#777;background:#FAFAF7}.pkside{align-self:flex-start;margin:70px 10px 0 0}.pkbar{margin:6px 0 0}.pktags{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}.pkt{display:inline-flex;align-items:center;gap:4px;background:#F1EFEA;border-radius:6px;padding:2px 4px 2px 8px;font-size:12px}.pkt button{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 2px;color:#666}.pkgs{display:flex;flex-wrap:wrap;gap:6px}.pkb{border:1px solid #D0CCC4;background:#fff;border-radius:6px;padding:4px 10px;font-size:12.5px;cursor:pointer;font-family:inherit}.pkb.has{background:#FFF4D6;border-color:#FFB81C}.pkb.open{outline:2px solid #2B2B2B}.pkb b{background:#FFB81C;color:#2B2B2B;border-radius:9px;padding:0 6px;font-size:11px;margin-left:2px}.pkpanel{background:#fff;border:1px solid #D0CCC4;border-radius:10px;padding:10px 12px;width:280px;max-height:75vh;overflow:auto}.pkhd{display:flex;align-items:center;margin-bottom:4px}.pkhd b{flex:1}.pkhd button{border:0;background:none;font-size:18px;cursor:pointer}.pkrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #EEEAE2;font-size:13px;cursor:pointer;font-weight:400;margin:0}.pkrow span{flex:1}.pkrow i{font-style:normal;color:#777;font-size:11.5px}.pkall{font-weight:600}.pkfoot{font-size:11.5px;color:#777;margin-top:6px}.fupick{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;margin:6px 0 0}.axlab{font-weight:700;font-size:13px;margin:14px 0 4px}.axgh{font-size:11px;color:#888;margin:6px 0 2px}.axcb{display:inline-flex;gap:5px;align-items:center;margin:2px 12px 2px 0;font-size:13px}
 .note{background:#FBFAF7;border:1px solid #eee;border-radius:6px;padding:8px 10px;font-size:12px;color:#555}
 .sgtabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:2px solid var(--line,#ddd);margin:4px 0 14px}.sgtabs>button{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:8px 14px;font:inherit;font-weight:600;color:#666;cursor:pointer}.sgtabs>button.on{color:var(--ink);border-color:var(--gold)}.sgtabs .n{background:var(--red);color:#fff;border-radius:9px;padding:0 6px;font-size:11px}
-.sgwrap>[data-sgp]{display:none}.sg-access>[data-sgp=access],.sg-appr>[data-sgp=appr],.sg-inbox>[data-sgp=inbox],.sg-rep>[data-sgp=rep],.sg-pay>[data-sgp=pay],.sg-log>[data-sgp=log],.sg-act>[data-sgp=act],.sg-eg>[data-sgp=eg],.sg-mgr>[data-sgp=mgr],.sg-chk>[data-sgp=chk],.sg-mail>[data-sgp=eg],.sg-mail>[data-sgp=inbox],.sg-mail>[data-sgp=rep],.sg-log>[data-sgp=act]{display:block}.sgdesc{margin:-6px 0 14px}.fyd{margin-top:16px}.fyd>summary{cursor:pointer;font-weight:600;padding:10px 2px;color:#555}.fyd[open]>summary{margin-bottom:8px}
+.sgwrap>[data-sgp]{display:none}.sg-access>[data-sgp=access],.sg-appr>[data-sgp=appr],.sg-inbox>[data-sgp=inbox],.sg-rep>[data-sgp=rep],.sg-pay>[data-sgp=pay],.sg-log>[data-sgp=log],.sg-act>[data-sgp=act],.sg-eg>[data-sgp=eg],.sg-mgr>[data-sgp=mgr],.sg-chk>[data-sgp=chk],.sg-int>[data-sgp=int],.sg-mail>[data-sgp=eg],.sg-mail>[data-sgp=inbox],.sg-mail>[data-sgp=rep],.sg-log>[data-sgp=act]{display:block}.sgdesc{margin:-6px 0 14px}.fyd{margin-top:16px}.fyd>summary{cursor:pointer;font-weight:600;padding:10px 2px;color:#555}.fyd[open]>summary{margin-bottom:8px}
 .verTag{font-size:12px;color:#6b6b6b;margin-right:14px;padding:2px 8px;border:1px solid #e2e0da;border-radius:999px;white-space:nowrap;cursor:default}.verTag.old{border-color:#C8102E;color:#C8102E;cursor:pointer;font-weight:600}.egpills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.egpills button{border:1px solid #ccc;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}.egpills button.on{background:#2B2B2B;color:#fff;border-color:#2B2B2B}.egpills .n{opacity:.65;margin-left:4px}.matab td,.matab th{text-align:center;white-space:nowrap}.matab td:first-child,.matab th:first-child{text-align:left;white-space:normal}.ma0{color:var(--mute)}.maadm td{opacity:.65}
 .lgf{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.lgf .in{width:auto;min-width:150px}.lgf #lgQ{flex:1;min-width:200px}
 .lgpg{font-size:11px;padding:1px 6px;border-radius:4px;background:#f1f1f1;color:#555;white-space:nowrap}.lgwas{color:#888;text-decoration:line-through}a.lgrec{color:inherit;text-decoration:underline dotted}
@@ -473,60 +473,61 @@ td.nt{font-size:13px;color:#444}
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-const VERSION = 'v2026-12-22-262';
+const VERSION = 'v2026-12-22-263';
 </script>
 <script>/* if a hub file fails to download (GitHub publishing), reload once instead of showing a broken page */
 addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='SCRIPT'||!/hub-/.test(t.src||''))return;let n=0;try{n=+sessionStorage.getItem('hubRetry')||0}catch(x){}if(n<2){try{sessionStorage.setItem('hubRetry',String(n+1))}catch(x){}setTimeout(()=>location.reload(),2500)}},true);
 addEventListener('load',()=>setTimeout(()=>{try{sessionStorage.removeItem('hubRetry')}catch(x){}},30000));</script>
-<script src="hub-core.js?v=2026-12-22-262"></script>
-<script src="hub-pages.js?v=2026-12-22-262"></script>
-<script src="hub-log.js?v=2026-12-22-262"></script>
-<script src="hub-fiscal.js?v=2026-12-22-262"></script>
-<script src="hub-forms.js?v=2026-12-22-262"></script>
-<script src="hub-absent.js?v=2026-12-22-262"></script>
-<script src="hub-pick.js?v=2026-12-22-262"></script>
-<script src="hub-follow.js?v=2026-12-22-262"></script>
-<script src="hub-reports.js?v=2026-12-22-262"></script>
-<script src="hub-saving.js?v=2026-12-22-262"></script>
-<script src="hub-hireparse.js?v=2026-12-22-262"></script>
-<script src="hub-settings.js?v=2026-12-22-262"></script>
-<script src="hub-inbox.js?v=2026-12-22-262"></script>
-<script src="hub-thd.js?v=2026-12-22-262"></script>
-<script src="hub-plan.js?v=2026-12-22-262"></script>
-<script src="hub-routes.js?v=2026-12-22-262"></script>
-<script src="hub-staff.js?v=2026-12-22-262"></script>
-<script src="hub-steps.js?v=2026-12-22-262"></script>
-<script src="hub-trailers.js?v=2026-12-22-262"></script>
-<script src="hub-newstart.js?v=2026-12-22-262"></script>
-<script src="hub-hirestart.js?v=2026-12-22-262"></script>
-<script src="hub-notes.js?v=2026-12-22-262"></script>
-<script src="hub-guard.js?v=2026-12-22-262"></script>
-<script src="hub-checks.js?v=2026-12-22-262"></script>
-<script src="hub-home.js?v=2026-12-22-262"></script>
-<script src="hub-tasks.js?v=2026-12-22-262"></script>
-<script src="hub-cimiss.js?v=2026-12-22-262"></script>
-<script src="hub-rpupd.js?v=2026-12-22-262"></script>
-<script src="hub-afm.js?v=2026-12-22-262"></script>
-<script src="hub-hirestat.js?v=2026-12-22-262"></script>
-<script src="hub-checkin.js?v=2026-12-22-262"></script>
-<script src="hub-equip.js?v=2026-12-22-262"></script>
-<script src="hub-repairs.js?v=2026-12-22-262"></script>
-<script src="hub-access.js?v=2026-12-22-262"></script>
-<script src="hub-todo.js?v=2026-12-22-262"></script>
-<script src="hub-psmail.js?v=2026-12-22-262"></script>
-<script src="hub-prem.js?v=2026-12-22-262"></script>
-<script src="hub-isdel.js?v=2026-12-22-262"></script>
-<script src="hub-mgr.js?v=2026-12-22-262"></script>
-<script src="hub-scis.js?v=2026-12-22-262"></script>
-<script src="hub-coach.js?v=2026-12-22-262"></script>
-<script src="hub-polfmt.js?v=2026-12-22-262"></script>
-<script src="hub-policy.js?v=2026-12-22-262"></script>
-<script src="hub-dmet.js?v=2026-12-22-262"></script>
-<script src="hub-dscore.js?v=2026-12-22-262"></script>
-<script src="hub-score.js?v=2026-12-22-262"></script>
-<script src="hub-events.js?v=2026-12-22-262"></script>
+<script src="hub-core.js?v=2026-12-22-263"></script>
+<script src="hub-pages.js?v=2026-12-22-263"></script>
+<script src="hub-log.js?v=2026-12-22-263"></script>
+<script src="hub-fiscal.js?v=2026-12-22-263"></script>
+<script src="hub-forms.js?v=2026-12-22-263"></script>
+<script src="hub-absent.js?v=2026-12-22-263"></script>
+<script src="hub-pick.js?v=2026-12-22-263"></script>
+<script src="hub-follow.js?v=2026-12-22-263"></script>
+<script src="hub-reports.js?v=2026-12-22-263"></script>
+<script src="hub-saving.js?v=2026-12-22-263"></script>
+<script src="hub-hireparse.js?v=2026-12-22-263"></script>
+<script src="hub-settings.js?v=2026-12-22-263"></script>
+<script src="hub-inbox.js?v=2026-12-22-263"></script>
+<script src="hub-thd.js?v=2026-12-22-263"></script>
+<script src="hub-plan.js?v=2026-12-22-263"></script>
+<script src="hub-routes.js?v=2026-12-22-263"></script>
+<script src="hub-staff.js?v=2026-12-22-263"></script>
+<script src="hub-steps.js?v=2026-12-22-263"></script>
+<script src="hub-trailers.js?v=2026-12-22-263"></script>
+<script src="hub-newstart.js?v=2026-12-22-263"></script>
+<script src="hub-hirestart.js?v=2026-12-22-263"></script>
+<script src="hub-notes.js?v=2026-12-22-263"></script>
+<script src="hub-guard.js?v=2026-12-22-263"></script>
+<script src="hub-checks.js?v=2026-12-22-263"></script>
+<script src="hub-integrity.js?v=2026-12-22-263"></script>
+<script src="hub-home.js?v=2026-12-22-263"></script>
+<script src="hub-tasks.js?v=2026-12-22-263"></script>
+<script src="hub-cimiss.js?v=2026-12-22-263"></script>
+<script src="hub-rpupd.js?v=2026-12-22-263"></script>
+<script src="hub-afm.js?v=2026-12-22-263"></script>
+<script src="hub-hirestat.js?v=2026-12-22-263"></script>
+<script src="hub-checkin.js?v=2026-12-22-263"></script>
+<script src="hub-equip.js?v=2026-12-22-263"></script>
+<script src="hub-repairs.js?v=2026-12-22-263"></script>
+<script src="hub-access.js?v=2026-12-22-263"></script>
+<script src="hub-todo.js?v=2026-12-22-263"></script>
+<script src="hub-psmail.js?v=2026-12-22-263"></script>
+<script src="hub-prem.js?v=2026-12-22-263"></script>
+<script src="hub-isdel.js?v=2026-12-22-263"></script>
+<script src="hub-mgr.js?v=2026-12-22-263"></script>
+<script src="hub-scis.js?v=2026-12-22-263"></script>
+<script src="hub-coach.js?v=2026-12-22-263"></script>
+<script src="hub-polfmt.js?v=2026-12-22-263"></script>
+<script src="hub-policy.js?v=2026-12-22-263"></script>
+<script src="hub-dmet.js?v=2026-12-22-263"></script>
+<script src="hub-dscore.js?v=2026-12-22-263"></script>
+<script src="hub-score.js?v=2026-12-22-263"></script>
+<script src="hub-events.js?v=2026-12-22-263"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="hub-db.js?v=2026-12-22-262-3c326fb8"></script>
-<script src="hub-start.js?v=2026-12-22-262"></script>
+<script src="hub-db.js?v=2026-12-22-263-3c326fb8"></script>
+<script src="hub-start.js?v=2026-12-22-263"></script>
 </body>
 </html>
