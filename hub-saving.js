@@ -5,7 +5,7 @@ function attKey(a){return (a.arch?'a':'')+a.row}
 function attBy(k){k=String(k);return S.att.find(x=>attKey(x)===k)}
 function saveAtt(key){
   if(typeof key==='object')key=attKey(key);key=String(key);
-  const a=attBy(key); if(!a)return;const rowNum=a.row;
+  const a=attBy(key); if(!a)return;const rowNum=a.row;if(a._pt&&a.code!=='Terminated')termUndo(a);
   clearTimeout(pending[key]);
   const el=document.querySelector(`.arow[data-row="${key}"] [data-st]`); if(el){el.textContent='…';el.className='c7 st'}
   if(attLocked(a.date)){pending[key]=setTimeout(async()=>{try{const first=!pendFor('att',a.date+'|'+a.name);await askAppr('att',a.date+'|'+a.name,a._o||snap(a),snap(a));
@@ -24,11 +24,18 @@ function saveAtt(key){
 }
 /* Marking someone Terminated in attendance also closes them out on People, so they drop off future days */
 async function termFromAtt(a,quiet){const p=person(a.name);if(!p||attLocked(a.date))return;
-  const first=p.status!=='Terminated';p.status='Terminated';if(!p.term||first)p.term=a.date;if(a.note)p.reason=a.note;
+  const first=p.status!=='Terminated';if(first&&!quiet)a._pt={status:p.status,term:p.term||'',reason:p.reason||'',notes:p.notes||''};p.status='Terminated';if(!p.term||first)p.term=a.date;if(a.note)p.reason=a.note;
   const by=(me||'').split('@')[0],stamp=`Terminated in Attendance ${a.date}${by?' by '+by:''}${a.note?': '+a.note:''}`;
   if(first)p.notes=p.notes?p.notes+' | '+stamp:stamp;
   try{if(!PREVIEW)await write([{range:`People!C${p.row}`,values:[['Terminated']]},{range:`People!K${p.row}:L${p.row}`,values:[[p.term,p.reason||'']]},{range:`People!Z${p.row}`,values:[[p.notes||'']]}]);
     if(!quiet&&first)setTimeout(()=>termCheck(p),300);if(!quiet)toast(first?`${p.name} is now Terminated on People (last day ${p.term}). Offboarding steps are on People → Offboarding.${a.note?'':' Type the reason in the note and it goes to People too.'}`:`Reason saved to People for ${p.name}`)}catch(e){toast('People not updated: '+e.message)}}
+/* Terminated picked by mistake on this row: offer to put People back the way it was (only what this row changed) */
+async function termUndo(a){const was=a._pt;a._pt=null;const p=person(a.name);
+  if(!p||p.status!=='Terminated'||p.term!==a.date)return;
+  if(!confirm(`${a.name} was set to Terminated on People from this row.\n\nPut People back to ${was.status||'blank'}?`)){toast(`${a.name} is still Terminated on People.`);return}
+  Object.assign(p,{status:was.status,term:was.term,reason:was.reason,notes:was.notes});
+  try{if(!PREVIEW)await write([{range:`People!C${p.row}`,values:[[p.status]]},{range:`People!K${p.row}:L${p.row}`,values:[[p.term,p.reason]]},{range:`People!Z${p.row}`,values:[[p.notes]]}]);
+    toast(`${p.name} is back to ${p.status} on People.`)}catch(e){toast('People not updated: '+e.message)}}
 let NP_BUSY=false;
 async function addNewPerson(){if(NP_BUSY)return;NP_BUSY=true;try{return await addNewPerson0()}finally{NP_BUSY=false}}
 async function addNewPerson0(){

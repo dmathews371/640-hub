@@ -24,7 +24,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.rpos!==undefined){const k=t.dataset.rpos;view.rpos=(k==='*'||view.rpos===k)?'':k;render();return}
   if(t.dataset.pos!==undefined){const k=t.dataset.pos;view.pos=(k==='*'||view.pos===k)?'':k;render();return}
   if(t.dataset.pip!==undefined){const k=t.dataset.pip;if(k==='*')view.off.clear();else view.off.has(k)?view.off.delete(k):view.off.add(k);render()}
-  else if(t.dataset.q){const row=t.closest('.arow'),a=attBy(row.dataset.row);if(a.code!==t.dataset.q&&!offOk(a,t.dataset.q))return;a.code=a.code===t.dataset.q?'':t.dataset.q;if(a.code!=='Late')a.min='';saveAtt(attKey(a));render()}
+  else if(t.dataset.q){const row=t.closest('.arow'),a=attBy(row.dataset.row);if(a.code!==t.dataset.q&&!offOk(a,t.dataset.q))return;if(a.code===t.dataset.q)return;a.code=t.dataset.q;if(a.code!=='Late')a.min='';saveAtt(attKey(a));render()}
   else if(t.dataset.tab){view.tab=t.dataset.tab;view.q='';render();window.scrollTo(0,0)}
   else if(t.dataset.show){view.show=t.dataset.show;view.off.clear();view.pos='';render()}
   else if(t.dataset.sort){view.sort=t.dataset.sort;render()}
@@ -44,7 +44,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset.fmi){const i=S.issues.find(x=>String(x.row)===t.dataset.fmi);if(i)fmOpen({name:i.name,form:fmFormOf(i),issue:{date:i.date,what:i.what,type:i.type}})}
   else if(t.dataset.look){view.who=t.dataset.look;view.tab='lookup';render();window.scrollTo(0,0)}
   else if(t.dataset.act==='clrAtt'){const row=t.closest('.arow'),a=row&&attBy(row.dataset.row);if(!a)return;
-    if(a.note&&!confirm(`Clear ${a.name}'s ${a.code||'entry'} and the note "${a.note}"?`))return;
+    if((a.code||a.note)&&!confirm(`Clear ${a.name}'s ${a.code||'entry'}${a.note?` and the note "${a.note}"`:''}?`))return;
     a.code='';a.min='';a.exc=false;a.doc=false;a.note='';saveAtt(attKey(a));render()}
   else {const a=t.dataset.act;
     if(a==='signin')signIn(); else if(a==='reload')loadAll(); else if(a==='closeDim')closeDim(); else if(a==='fToggle'){} else if(a==='xmenu'){t.closest('.xmenu').classList.toggle('open')} else if(a==='doCopyMail')doCopyMail(); else if(a==='lkAll'){view.lkAll=!view.lkAll;render()} else if(a==='lkAddDay'){const v=document.getElementById('lkDate').value;if(!v)return toast('Pick a date first');openWkc(view.who+'|'+fromIso(v))} else if(a==='lkIssue'){openDim(issueForm({name:view.who}))} else if(a==='saveWkc')saveWkc();

@@ -25,7 +25,7 @@ async function gdConflict(data){const it=gdItems(data);if(!it.length)return;
   throw new Error(`${x.rec.name||'This row'} was changed by someone else since you opened it (${fields.join(', ')}). The page is reloading to show what's saved now. Make your change again.`)}
 /* after a save, remember what the row holds now */
 async function gdAfter(data){const it=gdItems(data);if(!it.length)return;
-  const got=await batchGet(rows.map(x=>`'${x.sheet}'!A${x.row}:AG${x.row}`));rows.forEach((x,i)=>{const r=((got[i]||[])[0])||null;if(r)x.rec._raw=r})}
+  const got=await batchGet(it.map(x=>`'${x.sheet}'!A${x.row}:AG${x.row}`));it.forEach((x,i)=>{const r=((got[i]||[])[0])||null;if(r)x.rec._raw=r})}
 
 /* - Data version: anything that moves or deletes rows (archive, deleting a Driver Issue, a cleanup) bumps "Data version"
      in Settings. Every open page checks it each minute and reloads its data when it changed, so nobody keeps working

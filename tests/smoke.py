@@ -340,6 +340,10 @@ with sync_playwright() as p:
       view.tab='people';view.pstat='incoming';t.render();out.card=/Applicants/.test(document.getElementById('app').innerHTML)&&/Zed Applicant/.test(document.getElementById('app').innerHTML);
       AF.rows=[];view.pstat='';view.tab='att';t.render();return out}""")
     ok(r['tag'] and r['crit'] and r['stuck'] and r['card'],'AFM applicants: train-only tag, Critical when coded Routed, stuck 3+ days, Applicants card '+json.dumps(r))
+    r=pg.evaluate("""()=>{const out={};out.blank=ncAsk({code:'',note:''},'Late');out.typedFirst=!ncAsk({code:'',note:'x'},'Late');
+      out.change=ncAsk({code:'Late',note:'in 6:12'},'Call Out');out.same=!ncAsk({code:'Late',note:'x'},'Late');out.routed=!ncAsk({code:'Late',note:'x'},'Routed');
+      out.guard=/it\.forEach/.test(gdAfter.toString());out.undo=typeof termUndo==='function';return out}""")
+    ok(all(r.values()),'attendance: note asked again when the code changes, guard remembers saved rows, Terminated undo '+json.dumps(r))
     ok(not errs,'no page errors '+json.dumps(errs[:5]))
     b.close()
 print('FAILED: %d'%len(fails) if fails else 'ALL PASSED');sys.exit(1 if fails else 0)

@@ -13,6 +13,8 @@ const NC_CODES=['Late','Call Out','No Call / No Show'];
 const NC_HINT={'Late':'What time they got in and why.','Call Out':'Why they called out (sick, car trouble, family…), when they called, and who covered.','No Call / No Show':'Who tried to reach them, how and when (e.g. Mitchell called 5:45 and 6:15, no answer).'};
 const NC={tab:'blank',mode:'adm',fix:'',busy:false};
 const ncNeed=c=>NC_CODES.includes(c);
+/* ask for the note when it's blank, or when the code is changing (the old note was written for the old code) */
+const ncAsk=(a,c)=>ncNeed(c)&&a.code!==c&&(!String(a.note||'').trim()||!!a.code);
 const ncKey=a=>a.date+'|'+a.name;
 function ncOkSet(){try{return new Set(JSON.parse((S.cfg&&S.cfg['notes ok'])||'[]'))}catch(e){return new Set()}}
 
@@ -84,7 +86,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-nc],
   finally{NC.busy=false;b.disabled=false;ncDraw();if(view.tab!=='settings')render();else{const c=document.getElementById('sNotes');if(c)c.outerHTML=ncCard()}}},true);
 
 /* ---- 3. a Late / Call Out / NC/NS needs a note ---- */
-function ncPrompt(a,code){closeDim();openDim(`<div class="dim" data-ncpbg="1"><div class="drawer"><h2>${esc(code)} needs a note</h2><p class="sub">${esc(a.name)} · ${esc(a.date)}</p>
+function ncPrompt(a,code){closeDim();openDim(`<div class="dim" data-ncpbg="1"><div class="drawer"><h2>${esc(code)} needs a note</h2><p class="sub">${esc(a.name)} · ${esc(a.date)}${a.code&&a.code!==code&&a.note?` · this note was written for ${esc(a.code)}, change it to fit ${esc(code)}`:''}</p>
   <div class="form">${code==='Late'?`<label>Minutes late<input class="in" data-ncp="min" inputmode="numeric" value="${esc(a.min||'')}"></label><label></label>`:''}
   <label class="full">Note<textarea class="in" rows="3" data-ncp="note" placeholder="${esc(NC_HINT[code])}">${esc(a.note||'')}</textarea></label></div>
   <p class="sub">${esc(NC_HINT[code])}</p><div class="err" id="ncpErr"></div>
@@ -99,10 +101,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ncp="save"
   a.code=code;a.note=note;a.min=code==='Late'?min:'';closeDim();saveAtt(attKey(a));render();if(typeof t191Check==='function')t191Check(a)},true);
 /* catch the code buttons, the More… list and a note wiped out, before the normal save runs */
 document.addEventListener('click',e=>{const t=e.target.closest('.arow [data-q]');if(!t)return;const a=attBy(t.closest('.arow').dataset.row);if(!a)return;
-  const c=t.dataset.q;if(a.code!==c&&ncNeed(c)&&!String(a.note||'').trim()){e.stopImmediatePropagation();e.preventDefault();ncPrompt(a,c)}},true);
+  const c=t.dataset.q;if(a.code===c){e.stopImmediatePropagation();e.preventDefault();toast(`Already ${c}. Use Clear to remove it.`);return}
+  if(ncAsk(a,c)){e.stopImmediatePropagation();e.preventDefault();ncPrompt(a,c)}},true);
 document.addEventListener('focusin',e=>{const t=e.target;if(t.dataset&&t.dataset.f==='note'&&t.closest('.arow')){const a=attBy(t.closest('.arow').dataset.row);if(a)a._nb=a.note}},true);
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('.arow')||!t.dataset)return;const a=attBy(t.closest('.arow').dataset.row);if(!a)return;
-  if(t.dataset.f==='code'&&ncNeed(t.value)&&t.value!==a.code&&!String(a.note||'').trim()){e.stopImmediatePropagation();const c=t.value;t.value=a.code||'';ncPrompt(a,c);return}
+  if(t.dataset.f==='code'&&t.value==='Terminated'&&a.code!=='Terminated'&&!confirm(`Mark ${a.name} Terminated on ${a.date}?\n\nThis also changes them to Terminated on People and starts the offboarding steps.`)){e.stopImmediatePropagation();t.value=a.code||'';return}
+  if(t.dataset.f==='code'&&ncAsk(a,t.value)){e.stopImmediatePropagation();const c=t.value;t.value=a.code||'';ncPrompt(a,c);return}
   if(t.dataset.f==='note'&&ncNeed(a.code)&&!String(t.value).trim()){e.stopImmediatePropagation();a.note=a._nb||a.note||'';t.value=a.note;toast(`A ${a.code} needs a note. ${NC_HINT[a.code]}`,7000)}},true);
 
 /* ---- 4. to-do: notes missing ---- */
