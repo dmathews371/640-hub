@@ -212,14 +212,32 @@ function eqWork(mine){const ok=u=>!mine||eqMine(String(u||'').toUpperCase());let
   /* trailers swapped off more than once this week (usually something wrong with it) */
   let swaps=[];try{if(typeof rcSwaps==='function'&&typeof RC!=='undefined'&&RC.rows&&RC.rows.length){const sw=rcSwaps();swaps=Object.keys(sw.n).filter(u=>sw.n[u]>1&&ok(u)).map(u=>({u,n:sw.n[u],last:sw.L.find(c=>c.thd===u)}))}}catch(e){}
   /* 4. records to clean up (Dave and Erik) */
-  const rec=[];if(D&&isAdmin()&&EQ.fleet&&EQ.fleet.length){
-    D.dfs.filter(z=>!z.done).forEach(z=>rec.push({u:z.x.unit,label:eqKind(z.x.type)+' '+z.x.unit,t:`Pulled at the FDC ${z.use.length} day${z.use.length>1?'s':''} in the last 2 weeks, but Fleetio has it ${z.x.op?'with '+z.x.op+(z.og?' ('+z.og+')':''):'away from the FDC ('+(z.x.loc||'no home')+')'}.`,ctl:['dfs',['Fixed in Fleetio','Told the DFS driver','THD fixing their sheet','Other']],last:z.last}));
-    D.nf.filter(z=>!z.done).forEach(z=>rec.push({u:z.u,label:'Unit '+z.u,t:`Used ${z.n} time${z.n>1?'s':''} in the last 2 weeks, but it isn't in Fleetio's 640 list. Last: ${z.last.date}${z.last.name?', '+z.last.name:''}.`,ctl:['fleetio',['Asked to add to Fleetio','Not ours, THD fixes their sheet','Other']],last:z.lastNote}));
-    D.fvl.forEach(z=>rec.push({u:z.u,label:'Unit '+z.u,t:z.what.replace(/^On the Loves tracker/,'Down on the Loves tracker').replace(/, Fleetio says/,', but Fleetio says')+'.',add:z.add}));
-    D.rep.forEach(z=>rec.push({u:z.u,label:z.type+' '+z.u,t:`Same problem reported ${z.L.length} times in 7 days (${z.prob}) and still not fixed. The repair didn't happen or didn't hold.`}));
-    D.idle.filter(z=>/rental/i.test(z.x.own)).forEach(z=>rec.push({u:z.x.unit,label:'Rental '+eqKind(z.x.type).toLowerCase()+' '+z.x.unit,t:`Nobody has used it in ${EQ_DAYS}+ days${z.last?' (last '+z.last.date+')':''}. We pay for it every day.`}))}
+  /* grouped so the list reads as: what's wrong, why it matters, what to check (Dave 12/22) */
+  const recG=[];if(D&&isAdmin()&&EQ.fleet&&EQ.fleet.length){
+    const md=x=>String(x||'').replace(/\/\d{4}$/,''),nm=x=>x?' by '+x:'',G=(k,title,why,check,items)=>{if(items.length)recG.push({k,title,why,check,items})};
+    const trk=T.trk||[],onTrk={};trk.forEach(o=>onTrk[String(o['Unit #']).toUpperCase()]=o);
+    /* A. Loves tracker and Fleetio disagree on whether it can run */
+    const A=[];trk.forEach(o=>{const u=String(o['Unit #']).toUpperCase(),f=D.by[u];if(D.going.some(z=>z.u===u))return;const why=o['Reason / Complaint']||o['Repair Category']||'';
+      if(!f)A.push({u,label:'Unit '+u,t:`Down on the Loves tracker${o['Date Down']?' since '+md(o['Date Down']):''}${why?' ('+why+')':''}. It isn't in Fleetio's 640 list at all.`,todo:'Find out whose unit it is. If it\'s ours, get it added to Fleetio under 640.'});
+      else if(!eqDown(f.status))A.push({u,label:eqKind(f.type)+' '+u,t:`Down on the Loves tracker${o['Date Down']?' since '+md(o['Date Down']):''}${why?' ('+why+')':''}. Fleetio still says ${f.status}.`,todo:'Set it to Out of Service in Fleetio. If it\'s actually fixed, take it off the Loves tracker instead.'})});
+    (EQ.fleet||[]).filter(x=>eqLoves(x.type)&&eqDown(x.status)&&!onTrk[x.unit]).forEach(x=>A.push({u:x.unit,label:eqKind(x.type)+' '+x.unit,t:`Fleetio says ${x.status}${x.oos?' ('+x.oos.slice(0,70)+')':''}, but it's not on the Loves tracker, so Loves doesn't know to fix it.`,todo:'Add it to the Loves tracker, or set it back to In Use in Fleetio if it runs.',add:true}));
+    G('fvl','Down on one list, running on the other','Fleetio and the Loves tracker don\'t agree on whether these can run. Someone checking Fleetio will send out a unit that\'s down, or a good unit sits.','Make both say the same thing.',A);
+    /* B. pulled at the FDC but Fleetio has it with a DFS driver or a store */
+    G('dfs','Used at the FDC, but Fleetio has it somewhere else','Fleetio says these belong to a DFS driver or a store, but they keep getting pulled at the FDC. Until Fleetio matches, PMs, repairs and damage get charged to the wrong place.','Is it an FDC unit now? Move it to 5824 - FDC in Fleetio. If it belongs to the DFS driver, tell them to keep it out of the FDC.',
+      D.dfs.filter(z=>!z.done).sort((a,b)=>b.use.length-a.use.length).map(z=>({u:z.x.unit,label:eqKind(z.x.type)+' '+z.x.unit,t:`Pulled at the FDC ${z.use.length} day${z.use.length>1?'s':''} in the last 2 weeks (last ${md(z.use[0]&&z.use[0].date)}${nm(z.use[0]&&z.use[0].name)}). Fleetio has it at ${z.x.loc||'no location'}${z.x.op?' with '+z.x.op+(z.og?' ('+z.og+')':''):', no driver'}.`,
+        again:z.last&&z.last.action?`${z.last.action} by ${whoName(z.last.by)} on ${md(z.last.date)}, but last night's Fleetio report still shows it this way.`:'',ctl:['dfs',['Fixed in Fleetio','Told the DFS driver','THD fixing their sheet','Other']]})));
+    /* C. checked in but not in Fleetio */
+    G('nf','Drivers use it, but it isn\'t in Fleetio','Drivers checked these in, but they aren\'t in Fleetio\'s 640 list. Nobody is tracking their PMs, inspections or repairs.','Check the number first (it may be a typo). If it\'s ours, get it added to Fleetio under 640.',
+      D.nf.filter(z=>!z.done).sort((a,b)=>b.n-a.n).map(z=>({u:z.u,label:'Unit '+z.u,t:`Checked in ${z.n===1?"once":z.n+" times"} in the last 2 weeks (last ${md(z.last.date)}${nm(z.last.name)}).`,again:z.lastNote&&z.lastNote.action?`${z.lastNote.action} by ${whoName(z.lastNote.by)} on ${md(z.lastNote.date)}, but it's still not in Fleetio.`:'',ctl:['fleetio',['Asked to add to Fleetio','Not ours, THD fixes their sheet','Other']]})));
+    /* D. same problem twice */
+    G('rep','Same problem reported again','Drivers reported the same problem twice in a week. The repair didn\'t happen or didn\'t hold.','Call the vendor that did the repair.',
+      D.rep.map(z=>({u:z.u,label:z.type+' '+z.u,t:`${z.prob}: reported ${z.L.length} times since ${md(z.L[0].date)}.`})));
+    /* E. idle rentals */
+    G('idle','Rentals nobody is using','We pay rent on these every day.','Send it back, or put it on a route.',
+      D.idle.filter(z=>/rental/i.test(z.x.own)).map(z=>({u:z.x.unit,label:'Rental '+eqKind(z.x.type).toLowerCase()+' '+z.x.unit,t:z.last?`Last used ${md(z.last.date)}${nm(z.last.name)}. Nothing in the last ${EQ_DAYS} days.`:`No check-ins on record in the last ${EQ_DAYS} days.`})))}
+  const rec=recG.flatMap(g=>g.items);
   const hot=down.filter(r=>r.days>=3),pastEtc=down.filter(r=>r.late).length;
-  return {D,out,down,hot,pastEtc,send,swaps,rec}}
+  return {D,out,down,hot,pastEtc,send,swaps,rec,recG}}
 
 function rEquip(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI.rl=1;ciLoad(true).finally(()=>{CI.rl=0;if(view.tab==='equip')render()})}
   if(!EQ.fleet&&!EQ.busy&&EQ.err!=='none'&&!EQ.err){eqLoad().then(()=>{if(view.tab==='equip')render()})}
@@ -259,8 +277,9 @@ function rEquip(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI.
     ${W.swaps.filter(s=>!W.send.some(x=>String(x.unit).toUpperCase()===s.u)).map(s=>`<p class="sub" style="margin:8px 0 0">Trailer <b>${esc(s.u)}</b> was swapped off ${s.n} routes this week${s.last&&s.last.why?' ('+esc(s.last.why)+')':''}. Check it, and report a problem if something's wrong. ${B(`data-rp="addu" data-u="${esc(s.u)}"`,'Report a problem')}</p>`).join('')}</section>`;
   /* 4 */
   if(A&&F.length){const op=!!EQ.open.rec;o+=`<details class="card eqbox eqsec" data-eqsec="rec" ${op?'open':''}><summary><b class="eqsum">Records to clean up</b> <span class="tag ${W.rec.length?'warn':'ok'}">${W.rec.length}</span> <span class="sub" style="margin:0">Dave and Erik only</span></summary>
-    <p class="sub" style="margin:8px 0">The trucks are fine. Fleetio or the Loves tracker says something different from what's really happening. Marking what you did hides it until the next Fleetio report; if it's still wrong, it comes back.</p>
-    ${W.rec.length?tbl(['Unit','What\'s off','Fix'],W.rec.map(r=>`<tr><td>${U_(r.u,r.label)}</td><td>${esc(r.t)}${r.last&&r.last.action?sub('Last: '+r.last.action+' · '+r.last.date):''}</td><td class="eqact">${r.ctl?`<select class="in" data-eqfix="${esc(r.u)}" data-iss="${r.ctl[0]}" style="max-width:220px"><option value="">Mark what you did…</option>${r.ctl[1].map(x=>`<option>${esc(x)}</option>`).join('')}</select>`:r.add?B(`data-eq="trkadd" data-u="${esc(r.u)}"`,'Add to the Loves tracker'):''}</td></tr>`)):'<p class="sub" style="margin:0">Nothing to clean up.</p>'}</details>`}
+    <p class="sub" style="margin:8px 0 4px">The trucks may be fine. These are places where Fleetio or the Loves tracker says something different from what's really happening. Mark what you did and it drops off until tonight's Fleetio report. If the report still shows it wrong, it comes back with a note.</p>
+    ${W.recG.length?W.recG.map(g=>`<div class="recg"><h3>${esc(g.title)} <span class="tag warn">${g.items.length}</span></h3><p class="sub" style="margin:2px 0 0"><b>Why it matters:</b> ${esc(g.why)}</p><p class="sub" style="margin:2px 0 8px"><b>What to check:</b> ${esc(g.check)}</p>
+      ${tbl(['Unit','What the records show','Done'],g.items.map(r=>`<tr><td>${U_(r.u,r.label)}</td><td>${esc(r.t)}${r.todo?sub(r.todo):''}${r.again?`<div class="recagain">${esc(r.again)}</div>`:''}</td><td class="eqact">${r.ctl?`<select class="in" data-eqfix="${esc(r.u)}" data-iss="${r.ctl[0]}" style="max-width:220px"><option value="">Mark what you did…</option>${r.ctl[1].map(x=>`<option>${esc(x)}</option>`).join('')}</select>`:r.add?B(`data-eq="trkadd" data-u="${esc(r.u)}"`,'Add to the Loves tracker'):''}</td></tr>`))}</div>`).join(''):'<p class="sub" style="margin:0">Nothing to clean up.</p>'}</details>`}
   /* fleet at a glance, folded */
   if(W.D&&F.length){if(EQ.open.count===undefined)EQ.open.count=false;o+=eqFleetCount(F,W.D)}
   return o+(EQ.unit&&W.D?eqPanel(EQ.unit,W.D):'')}
