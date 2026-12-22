@@ -58,6 +58,17 @@ function eqData(){const F=EQ.fleet||[],by=Object.fromEntries(F.map(x=>[x.unit,x]
   const td=todayStr(),fixedToday=(EQ.notes||[]).filter(n=>n.date===td).length;
   return {F,U,by,dfs,going,fvl,nf,idle,other,rep,fix:fix+rep.length,fixedToday,grpOf}}
 /* whose unit: the Fleetio driver's group on People; no driver = FDC pool */
+/* fleet count (Dave 12/22): every kind of unit, how many, whose, and how many are down */
+function eqFleetCount(F,D){const cats=['Tractors','Straight trucks','Box trucks','Trailers','Pup','Moffetts','Cars','Other'],cols=[['FDC','FDC'],['DFS','DFS'],['ProHub','ProHub'],['pool','No driver'],['Other','Not in People']];
+  const rows=cats.map(c=>{const L=F.filter(x=>eqCat(x.type)===c);if(!L.length)return null;const by={};L.forEach(x=>{const g=eqGrp(x,D);by[g]=(by[g]||0)+1});
+    return {c,n:L.length,by,down:L.filter(x=>eqDown(x.status)).length,rent:L.filter(x=>/rental/i.test(x.own)).length}}).filter(Boolean);
+  const tot=k=>rows.reduce((a,r)=>a+(k==='n'?r.n:k==='down'?r.down:k==='rent'?r.rent:(r.by[k]||0)),0),z=n=>n?n:'<span class="sub">0</span>';
+  const op=EQ.open.count!==undefined?EQ.open.count:true;
+  return `<details class="card eqsec" data-eqsec="count" ${op?'open':''}><summary><b>Fleet count</b> <span class="tag">${tot('n')} units</span></summary>
+   <div class="scroll"><table class="t"><thead><tr><th>Type</th><th>Total</th>${cols.map(([,l])=>`<th>${l}</th>`).join('')}<th>Down</th><th>Rentals</th></tr></thead><tbody>
+   ${rows.map(r=>`<tr><td><a href="#" data-eqtile="${esc(r.c)}" style="color:inherit"><b>${esc(r.c==='Pup'?'Pup trailers':r.c)}</b></a></td><td><b>${r.n}</b></td>${cols.map(([k])=>`<td>${z(r.by[k]||0)}</td>`).join('')}<td>${r.down?`<span style="color:var(--red);font-weight:600">${r.down}</span>`:z(0)}</td><td>${z(r.rent)}</td></tr>`).join('')}
+   <tr style="border-top:2px solid var(--line,#ddd)"><td><b>All units</b></td><td><b>${tot('n')}</b></td>${cols.map(([k])=>`<td><b>${tot(k)}</b></td>`).join('')}<td><b>${tot('down')}</b></td><td><b>${tot('rent')}</b></td></tr></tbody></table></div>
+   <p class="sub" style="margin:6px 0 0">From the Fleetio report, Turned In left out. "Whose" goes by the operator Fleetio shows; "No driver" is the FDC pool. Down = out of service or in major repair. Click a type to see the units.</p></details>`}
 function eqGrp(x,D){if(!x)return 'pool';if(!x.op)return 'pool';return D.grpOf(x.op)||'Other'}
 const EQ_G={all:'Everyone',FDC:'FDC',DFS:'DFS',ProHub:'ProHub',pool:'FDC pool (no driver)'};
 const eqGTag=g=>g==='pool'?'':`<button type="button" class="eqg ${g==='DFS'?'dfs':g==='FDC'?'fdc':g==='ProHub'?'ph':''}" data-eqg="${esc(g)}" title="Show only ${esc(g)}">${esc(g==='Other'?'not in People':g)}</button>`;
@@ -86,6 +97,7 @@ function rEquip(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI.
   let out=head+`<div class="summary" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">${kp('Tractors',cnt('Tractors'),'Tractors')}${kp('Trailers',cnt('Trailers'),'Trailers')}${kp('Moffetts / Palfingers',cnt('Moffetts'),'Moffetts')}${kp('Box / straight trucks',[...cnt('Box trucks'),...cnt('Straight trucks')],'Box trucks')}
     <button type="button" class="stat eqtile ${D.fix?'bad':''}" data-eqtile="fix"><div class="k">To fix</div><div class="v" style="${D.fix?'color:var(--red)':''}">${D.fix}</div><div class="sub" style="margin:0;font-size:12px">${D.fixedToday?`Marked today: ${D.fixedToday}`:'mismatches'}</div></button>
     <button type="button" class="stat eqtile" data-eqtile="idle"><div class="k">Idle ${EQ_DAYS}+ days</div><div class="v">${D.idle.length}</div><div class="sub" style="margin:0;font-size:12px">${D.idle.filter(z=>/rental/i.test(z.x.own)).length} rentals</div></button></div>
+  ${eqFleetCount(F,D)}
   <div class="eqtabs">${tabs.map(([k,l,n])=>`<button type="button" class="${sub===k?'on':''}" data-eqsub="${k}">${l}${n?` <span class="n ${k==='fix'?'bad':''}">${n}</span>`:''}</button>`).join('')}<span style="flex:1"></span><button class="btn red sm" data-rp="addu" data-u="">+ Report a problem</button> <button class="btn ghost sm" data-eq="reload">${EQ.busy?'Reading…':'↻ Re-read Fleetio'}</button></div>
   <div class="bar" style="margin:0 0 10px">${Object.entries(EQ_G).map(([k,l])=>`<button class="chip ${G===k?'on':''}" data-eqg="${k}">${l}</button>`).join('')}<span style="flex:1"></span><input class="in" id="eqQ" placeholder="Search a unit or driver" value="${esc(EQ.q)}" style="width:220px">${EQ.q?'<button class="btn ghost sm" data-eq="clearq">Clear</button>':''}</div>`;
   if(sub==='fix'){
