@@ -7,6 +7,8 @@ const PLAN_RANGE="'Weekly Plan'!A2:AF3000";
 const plNum=v=>{const n=parseFloat(String(v??'').replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n};
 const plStores=s=>String(s||'').split(/[,\s]+/).map(x=>x.trim()).filter(Boolean);
 const fwLabel=fw=>'FW'+String(fw).slice(-2);
+/* "Last, First" from the resource sheet shown as "First Last" (two drivers can share a last name) */
+function plNm(n){const m=String(n||'').match(/^([^,]+),\s*(.+)$/);return m?m[2].trim()+' '+m[1].trim():String(n||'')}
 function plMonday(d){const x=new Date(d);x.setHours(0,0,0,0);const dw=x.getDay();x.setDate(x.getDate()-(dw===0?6:dw-1));return x}
 function plWeekSpan(mon){const m=pd(mon);if(!m)return '';const s=new Date(m);s.setDate(s.getDate()+5);return mdL(m)+'–'+mdL(s)}
 function fwDiff(a,b){a=+a;b=+b;return (Math.floor(a/100)-Math.floor(b/100))*52+(a%100-b%100)}
@@ -90,7 +92,7 @@ function resTab(rows){const o={fc:[],act:[],under:[],note:'',drivers:[]};let hi=
     else if(/^under\/over/i.test(a))o.under=[4,5,6,7,8,9].map(j=>plNum(r[j]));
     else if(a==='Driver Name')hi=i;
     else if(hi>=0&&i>hi){if(a&&!a.includes(',')&&r.slice(1).every(c=>!String(c||'').trim()))sec=a.toUpperCase();
-      else if(a.includes(','))o.drivers.push({name:a,dom:String(r[2]||'').trim(),type:String(r[3]||'').trim(),sec,days:[4,5,6,7,8,9].map(j=>String(r[j]??'').trim())})}});
+      else if(a.includes(','))o.drivers.push({name:a,dom:String(r[2]||'').trim(),cov:(String(r[12]||'').match(/covering\s+store\s*#?\s*(\d+)/i)||[])[1]||'',type:String(r[3]||'').trim(),sec,days:[4,5,6,7,8,9].map(j=>String(r[j]??'').trim())})}});
   return o}
 async function planResLoad(mon){if(PL.res[mon]!==undefined||PL.resBusy[mon])return;
   if(PREVIEW){PL.res[mon]=planSampleRes(mon);return}
@@ -136,21 +138,21 @@ function planChecks(w,R,later){const L=[],add=(g,st,what,plan,sheet,todo)=>L.pus
     const nm=f.note.match(/(\d+)\s*\/\s*(\d+)/);if(nm){const ok=+nm[1]===plNum(F.dFdc)&&+nm[2]===plNum(F.dExt)+plNum(F.dIntra);add('FDC',ok?'ok':'bad','FDC split note',`${plNum(F.dFdc)} FDC / ${plNum(F.dExt)+plNum(F.dIntra)} relay`,`"${esc(f.note.split('(')[0].trim())}"`,ok?'':`Note should start ${plNum(F.dFdc)} / ${plNum(F.dExt)+plNum(F.dIntra)}.`)}
     const day=core(f).filter(r=>!/SHUTTLE|ADL/.test(r.sec)&&!r.days.every(x=>/training/i.test(x)));
     [['47',F.f47],['22',F.f22]].forEach(([ft,pl])=>{const has=day.filter(r=>r.type.startsWith(ft));if(!has.length&&!plNum(pl))return;const ok=has.length===plNum(pl);
-      add('FDC',ok?'ok':'bad',`FDC ${ft}' trucks`,String(plNum(pl)),`${has.length}${has.length?' ('+has.map(r=>r.name.split(',')[0]).join(', ')+')':''}`,ok?'':(has.length>plNum(pl)?`${has.length-plNum(pl)} should be 36ft, or THD's plan is short a ${ft}'.`:`Plan has ${plNum(pl)}; sheet shows ${has.length}.`))});
+      add('FDC',ok?'ok':'bad',`FDC ${ft}' trucks`,String(plNum(pl)),`${has.length}${has.length?' ('+has.map(r=>plNm(r.name)).join(', ')+')':''}`,ok?'':(has.length>plNum(pl)?`${has.length-plNum(pl)} should be 36ft, or THD's plan is short a ${ft}'.`:`Plan has ${plNum(pl)}; sheet shows ${has.length}.`))});
     const sh=act(f).filter(r=>/SHUTTLE/.test(r.sec)),pend=sh.filter(r=>r.days.some(x=>/pending/i.test(x))).length;
     if(F.shut!=='')add('FDC','ok','Shuttles',`${plNum(F.shut)} shuttle trailers`,`${sh.length-pend} shuttle drivers${pend?' + '+pend+' pending':''}`,'Some run 2 turns, so fewer drivers is fine.')}
   if(D){const t=plNum(D.trucks),s=plNum(D.satTrucks),fc=wkFc(d.fc),odd=d.fc.slice(0,5).map((v,i)=>v&&v!==t?DAYS[i]+' '+v:'').filter(Boolean);
     add('DFS',fc===t&&!odd.length?'ok':'bad','DFS weekday forecast',String(t),odd.length?odd.join(', '):String(fc),fc===t&&!odd.length?'':`Forecast should be ${t}.`);
     if(d.fc[5])add('DFS',d.fc[5]===s?'ok':'bad','DFS Saturday forecast',String(s),String(d.fc[5]),d.fc[5]===s?'':`Saturday should be ${s}.`);
-    const dr=core(d),c22=dr.filter(r=>r.type.startsWith('22'));if(c22.length||plNum(D.f22))add('DFS',c22.length===plNum(D.f22)?'ok':'bad',"DFS 22' trucks",String(plNum(D.f22)),`${c22.length}${c22.length?' ('+c22.map(r=>r.name.split(',')[0]+(r.dom?', '+r.dom:'')).join('; ')+')':''}`,c22.length===plNum(D.f22)?'':'Match the truck type to the plan.');
+    const dr=core(d),c22=dr.filter(r=>r.type.startsWith('22'));if(c22.length||plNum(D.f22))add('DFS',c22.length===plNum(D.f22)?'ok':'bad',"DFS 22' trucks",String(plNum(D.f22)),`${c22.length}${c22.length?' ('+c22.map(r=>plNm(r.name)+(r.dom?', '+r.dom:'')).join('; ')+')':''}`,c22.length===plNum(D.f22)?'':'Match the truck type to the plan.');
     /* every DFS row with a store, even Off all week: these checks are about store numbers, not who runs */
     const allD=act(d),ss=plStores(D.satStores),base=x=>String(x).split('-')[0].trim(),hit=allD.filter(r=>ss.includes(base(r.dom)));
     if(ss.length){const satBlank=allD.every(r=>!r.days[5]),wrong=hit.filter(r=>!/off|sdo/i.test(r.days[5]));
-      add('DFS',satBlank?'wait':wrong.length?'bad':'ok','Saturday stores off',ss.join(', '),satBlank?'Saturday not filled in yet':wrong.length?wrong.map(r=>`${r.name.split(',')[0]} (${r.dom}) is ${r.days[5]}`).join('; '):'All off',
-        satBlank||wrong.length?hit.map(r=>`${r.name.split(',')[0]} (${r.dom})`).join(', ')+' should be Off or SDO Saturday.':'');
+      add('DFS',satBlank?'wait':wrong.length?'bad':'ok','Saturday stores off',ss.join(', '),satBlank?'Saturday not filled in yet':wrong.length?wrong.map(r=>`${plNm(r.name)} (${r.dom}) is ${r.days[5]}`).join('; '):'All off',
+        satBlank||wrong.length?hit.map(r=>`${plNm(r.name)} (${r.dom})`).join(', ')+' should be Off or SDO Saturday.':'');
       const missing=ss.filter(s=>!allD.some(r=>base(r.dom)===s));if(missing.length)add('DFS','bad','Saturday stores with no driver',ss.join(', '),`No driver on ${missing.join(', ')}`,'Check the store numbers on the DFS tab.')}
-    const nod=dr.filter(r=>!r.dom);if(nod.length)add('DFS','bad','DFS drivers with no store','Every driver with a start time has a store',`${nod.length} blank: ${nod.map(r=>r.name.split(',')[0]+' ('+r.days.map((v,i)=>normTime(v)?DAYS[i]:'').filter(Boolean).join(', ')+')').join('; ')}`,'Add their store for the days they run, or mark those days Extra. Extras don\'t need a store.')}
-  if(F&&D){const two=core(f).filter(a=>core(d).some(b=>nameMatch(a.name,b.name)));if(two.length)add('','bad','On two tabs','—',`${two.map(r=>r.name.split(',')[0]).join(', ')} on both 640 FDC and 640 DFS`,'Keep each driver on one tab.')}
+    const nod=dr.filter(r=>!r.dom&&!r.cov);if(nod.length)add('DFS','bad','DFS drivers with no store','Every driver with a start time has a store',`${nod.length} blank: ${nod.map(r=>plNm(r.name)+' ('+r.days.map((v,i)=>normTime(v)?DAYS[i]:'').filter(Boolean).join(', ')+')').join('; ')}`,'Add their store for the days they run, or mark those days Extra. Extras don\'t need a store.')}
+  if(F&&D){const two=core(f).filter(a=>core(d).some(b=>nameMatch(a.name,b.name)));if(two.length)add('','bad','On two tabs','—',`${two.map(r=>plNm(r.name)).join(', ')} on both 640 FDC and 640 DFS`,'Keep each driver on one tab.')}
   [['FDC',f],['DFS',d]].forEach(([g,x])=>{if(!(g==='FDC'?F:D))return;const live=x.fc.map((v,i)=>v?i:-1).filter(i=>i>=0);if(!live.length)return;
     const filled=live.filter(i=>x.act[i]),short=live.filter(i=>x.act[i]&&x.under[i]<0);
     if(!filled.length)add(g,'wait',`${g} daily start times`,`${live.map(i=>x.fc[i]).join(' / ')} a day`,'Not filled in yet','Re-checks every time the page opens.');
@@ -175,7 +177,7 @@ function rPlanWeekly(){
   if(!PL.plan)return `<h1>Weekly Plan · Dallas 640</h1><p class="sub">THD's truck plan for the next 4 weeks.</p><div class="bar">${admin}</div><div class="card empty" style="padding:24px">${PL.err?esc(PL.err):'No plan saved yet. It shows up here after THD\'s Tuesday plan email comes in.'}</div>`;
   const W=planWeeks(PL.plan),r0=planRows(PL.plan)[0]||{},g=PL.g,show=x=>!g||!x||x===g;
   const cur=W.find(w=>pd(w.mon)<=new Date()&&new Date()<new Date(pd(w.mon).getTime()+7*864e5));
-  const wkList=W;if(!PL.wk||!W.some(w=>w.mon===PL.wk)){const nx=W[W.indexOf(cur)+1]||W[1]||W[0];PL.wk=nx.mon}
+  const wkList=W;if(PL.wkAuto||!PL.wk||!W.some(w=>w.mon===PL.wk)){PL.wkAuto=true;const nx=W[W.indexOf(cur)+1]||W[1]||W[0];/* next week only once dispatch has built its sheet, else this week */PL.wk=(PL.res[nx.mon]||!cur)?nx.mon:cur.mon}
   W.forEach(w=>planResLoad(w.mon));
   const w=W.find(x=>x.mon===PL.wk),R=PL.res[PL.wk],later=W.filter(x=>pd(x.mon)>pd(PL.wk)&&PL.res[x.mon]===null).map(x=>({w:x,has:false,prev:W[W.indexOf(x)-1]}));
   const chk=planChecks(w,R,later).filter(c=>show(c.g)),bad=chk.filter(c=>c.st==='bad'),okc=chk.filter(c=>c.st==='ok'||c.st==='info'),rest=chk.filter(c=>c.st==='bad'||c.st==='wait');
@@ -244,7 +246,7 @@ function planEmail(){const W=planWeeks(PL.plan),g=PL.g,show=x=>!g||!x||x===g,F='
 document.addEventListener('click',e=>{const t=e.target.closest('[data-pl],[data-plp],[data-plg],[data-plw]');if(!t||t.tagName==='INPUT')return;
   if(t.dataset.plp!==undefined){PL.plan=t.dataset.plp;PL.wk='';render();return}
   if(t.dataset.plg!==undefined){PL.g=t.dataset.plg;render();return}
-  if(t.dataset.plw!==undefined){PL.wk=t.dataset.plw;render();return}
+  if(t.dataset.plw!==undefined){PL.wk=t.dataset.plw;PL.wkAuto=false;render();return}
   const a=t.dataset.pl;
   if(a==='pull')planPull(true);
   else if(a==='resref')planResRefresh();
