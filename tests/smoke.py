@@ -260,8 +260,8 @@ with sync_playwright() as p:
       /* feeds + sheet edits on the to-do */
       FD.list=[{k:'dlm',n:'Driver Level Metrics',late:true,why:'Not in yet today (due by 11 AM)'}];
       S.log=[{when:new Date().toLocaleString('en-US'),who:'manager@example.com',sheet:'People',rec:p0.name,field:'Phone (edited in the sheet)',was:'1',now:'2'}];
-      const g=gdTodo().map(x=>x.k);out.todo=['feeds','names','dc','sedit'].filter(k=>!g.includes(k));
-      view.tab='settings';view.sg='chk';t.render();out.cards=['sFeeds','sNames','sData','sEdits'].filter(id=>!document.getElementById(id));
+      const g=gdTodo().map(x=>x.k);out.todo=['feeds','names','dc'].filter(k=>!g.includes(k));
+      view.tab='settings';view.sg='chk';t.render();out.cards=['sFeeds','sNames','sData'].filter(id=>!document.getElementById(id));
       out.shown=getComputedStyle(document.getElementById('sData').parentElement).display!=='none';
       /* changed since you opened it */
       const rec=S.people.find(p=>p._raw)||Object.assign(p0,{_raw:Array(33).fill('')});rec._raw=rec._raw.slice();rec._raw[1]=rec.name;rec._raw[2]='Active';
@@ -276,7 +276,7 @@ with sync_playwright() as p:
     ok(not r['dc'],'data check finds planted problems (missing: '+json.dumps(r['dc'])+')')
     ok(r['link'] and r['hid'] and r['miss'],'name links: saved link matches, "not ours" hidden, unknown name listed')
     ok(not r['todo'],'feeds / names / data check / sheet edits on the admin to-do (missing: '+json.dumps(r['todo'])+')')
-    ok(not r['cards'] and r['shown'],'Settings > Checks shows the four cards '+json.dumps(r['cards']))
+    ok(not r['cards'] and r['shown'],'Settings > Checks shows its cards '+json.dumps(r['cards']))
     ok(r['c1'] and r['c2'] and r['c3'],'changed-since-opened: blocks overwriting, allows same value and other columns '+json.dumps([r['c1'],r['c2'],r['c3']]))
     ok(r['clicks']==1,'double click on Save saves once (%s)'%r['clicks'])
     r=pg.evaluate("""()=>{const t=__t;t.setAdmin(true);closeDim();view.tab='home';t.render();const a=document.getElementById('app').innerText;

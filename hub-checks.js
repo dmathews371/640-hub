@@ -95,7 +95,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-nl]');if(!
 /* ---------- 3. data check ---------- */
 const DC_DAYS=30;
 function dcList(){if(!S.people||!S.att||!S.lists)return [];const out=[],L=S.lists,today=pd(todayStr()),soon=new Date(today);soon.setDate(soon.getDate()+DC_DAYS);
-  const add=(t,b,m,go)=>out.push({t,b,m,go:go||['who',b]});
+  const add=(t,b,m,go)=>out.push({t,b,m,go:go||['pedit',b]});
   /* People */
   const gN={},gI={};S.people.filter(p=>p.status!=='Removed').forEach(p=>{(gN[normK(p.name)]=gN[normK(p.name)]||[]).push(p);if(String(p.empId).trim())(gI[String(p.empId).trim()]=gI[String(p.empId).trim()]||[]).push(p)});
   Object.values(gN).filter(x=>x.length>1).forEach(x=>add('People listed twice',x[0].name,`${x.length} rows (rows ${x.map(p=>p.row).join(', ')})`,['tab','people']));
@@ -144,7 +144,7 @@ function seCard(){const l=seList(7);
 
 /* ---------- Settings tab + to-do ---------- */
 function gdCards(){if(!isAdmin())return '';if(!FD.list&&!FD.busy&&!FD.tried){FD.tried=1;fdRefresh().then(()=>{if(view.tab==='settings'&&FD.list)render()})}if(!S.log&&typeof loadLog==='function'&&!SE_LD.on){SE_LD.on=1;loadLog().then(()=>{if(view.tab==='settings')render()}).catch(()=>{})}
-  return fdCard()+nlCard()+dcCard()+seCard()+rsCard()}
+  return fdCard()+nlCard()+dcCard()+rsCard()}
 /* ---------- 5. route slots: how many routes of each kind run a day (Home checks routed against these) ---------- */
 function rsCard(){const sl=typeof hmSlots==='function'?hmSlots():{};
   return `<div class="card spad" id="sSlots"><h2 class="sh">Routes we run each day</h2><p class="sub" style="margin:0 0 10px">Home checks who's coded Routed against these. FDC and DFS are checked against the route file instead (or THD's plan when there's no file).</p>
@@ -156,11 +156,11 @@ document.addEventListener('click',async e=>{if(!e.target.closest('[data-rs]'))re
 const SE_LD={on:0};
 function gdTodo(){if(!isAdmin())return [];const L=[];
   const fl=(FD.list||[]).filter(f=>f.late),sk=fdSkip().filter(x=>Date.now()-Date.parse(x.t)<2*864e5);
-  if(fl.length||sk.length)L.push({k:'feeds',t:'Automatic feeds late or not read',n:fl.length+sk.length,bad:true,go:['chk','sFeeds','Open Checks'],
+  if(fl.length||sk.length)L.push({k:'feeds',t:'Automatic feeds late or not read',n:fl.length+sk.length,bad:true,go:['chk','sFeeds','Open Checks'],note:'Late feeds clear by themselves when the email or script comes in. Hiring emails clear when you tap them and mark handled.',
     items:[...fl.map(f=>({b:f.n,m:f.why||'Late',go:['chk','sFeeds']})),...sk.map(x=>({b:'Hiring email not read',m:x.s+' · tap to mark handled',go:['fdskip',fdSkipKey(x)]}))]});
-  const nl=nlList();if(nl.length)L.push({k:'names',t:'Names that don\'t match People',n:nl.length,bad:false,go:['chk','sNames','Open Checks'],items:nl.slice(0,15).map(x=>({b:x.n,m:'Seen on '+([...x.src].join(', ')||'a report'),go:['chk','sNames']}))});
-  const dc=dcList();if(dc.length){const g=dcGroups(dc);L.push({k:'dc',t:'Data check',n:dc.length,bad:true,go:['chk','sData','Open Checks'],items:Object.entries(g).map(([t,x])=>({b:t,m:x.slice(0,6).map(i=>i.b).join(', ')+(x.length>6?` +${x.length-6} more`:''),go:['chk','sData']}))})}
-  const se=seList(0);if(se&&se.length)L.push({k:'sedit',t:'Edits made in the Google Sheet today',n:se.length,bad:false,go:['chk','sEdits','Open Checks'],items:se.slice(-10).map(x=>({b:`${logWho(x.who)} · ${x.sheet}`,m:`${x.rec}: ${String(x.field).replace(SE_RE,'').trim()} "${x.was}" → "${x.now}"`,go:['chk','sEdits']}))});
+  const nl=nlList();if(nl.length)L.push({k:'names',t:'Names that don\'t match People',n:nl.length,bad:false,go:['chk','sNames','Open Checks'],note:'Clears when you pick who each name is on Checks, or mark it Not ours.',items:nl.slice(0,15).map(x=>({b:x.n,m:'Seen on '+([...x.src].join(', ')||'a report'),go:['chk','sNames']}))});
+  const dc=dcList().filter(x=>!/^(CDL|DOT medical card) /.test(x.t));if(dc.length){const g=dcGroups(dc);L.push({k:'dc',t:'Data check: records that don\'t line up',n:dc.length,bad:true,go:['chk','sData','Open Checks'],note:'Each one clears when the record is fixed. Open Checks and click a name to fix it.',items:Object.entries(g).map(([t,x])=>({b:t,m:x.slice(0,6).map(i=>i.b).join(', ')+(x.length>6?` +${x.length-6} more`:''),go:['chk','sData']}))})}
+  /* "Edits made in the Google Sheet" is gone (Dave 12/22): the sheet is a locked backup now, nobody edits it */
   return L}
 function gdGo(id){view.tab='settings';view.sg='chk';try{localStorage.setItem('hubSg','chk')}catch(e){}render();setTimeout(()=>{const e=document.getElementById(id);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},120)}
 /* admins: check the feeds when the hub loads and every 10 minutes; load the change log once for the sheet-edit list */

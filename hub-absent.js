@@ -104,3 +104,7 @@ async function termMade(name,kind){const p=person(name);if(!p||termDone(p))retur
   try{const row=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[date,name]]);
     if(!PREVIEW)await write([{range:`'Driver Issues'!D${row}:I${row}`,values:[['Driver issue',what,'','','Closed',date]]}]);
     S.issues.push({row,date,name,type:'Driver issue',what,action:'',mgr:'',open:'Closed',closed:date});render()}catch(e){toast('Made, but not logged in the Issues log: '+e.message)}}
+/* open the same T-191 pop-up from the to-do (kind|name|first day out) */
+function t191Open(v){const [kind,name,from]=String(v).split('|'),r=t191Run(name,from);if(!r){toast('Nothing open for '+name+'.');return}
+  const a=kind==='rtw'?r.back:r.days[r.days.length-1];if(!a){toast('Nothing open for '+name+'.');return}
+  T191_SEEN.delete(kind+'|'+name+'|'+r.days[0].date);t191Check(a)}

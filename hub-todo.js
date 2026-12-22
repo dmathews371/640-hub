@@ -26,9 +26,9 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   if(A&&typeof gdTodo==='function')gdTodo().forEach(x=>L.push(x));
   /* steps */
   const due=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&mine(p.name)).map(p=>({p,s:stepState(p.name)})).filter(x=>x.s.due.length).sort((a,b)=>b.s.pts-a.s.pts);
-  if(due.length)L.push({k:'steps',t:'Write-up steps due',n:due.length,bad:true,go:['pts','due','Open Points'],items:due.map(x=>({b:x.p.name,m:`${x.s.pts.toFixed(1)} pts · ${x.s.due.join(' + ')} due${x.s.behind?' · behind':''}`,go:['who',x.p.name]}))});
+  if(due.length)L.push({k:'steps',t:'Write-up steps due',n:due.length,bad:true,go:['pts','due','Open Points'],note:'Each one clears when the step is logged on their Driver Lookup page (Points, Log the step).',items:due.map(x=>({b:x.p.name,m:`${x.s.pts.toFixed(1)} pts · ${x.s.due.join(' + ')} due${x.s.behind?' · behind':''}`,go:['who',x.p.name]}))});
   /* termination reviews: refused to sign, NC/NS twice, or an occurrence after a Final (HR 5.00) */
-  {const tr=A&&typeof termReviews==='function'?termReviews():[];if(tr.length)L.push({k:'termrev',t:'Termination reviews',n:tr.length,bad:true,go:['tab','points','Open Points'],items:tr.map(x=>({b:x.name,m:x.m,go:['who',x.name]}))})}
+  {const tr=A&&typeof termReviews==='function'?termReviews():[];if(tr.length)L.push({k:'termrev',t:'Termination reviews',n:tr.length,bad:true,go:['tab','points','Open Points'],note:'Each one clears when you decide: terminate them, or keep them and excuse or recode one of the days.',items:tr.map(x=>({b:x.name,m:x.m+' · tap to decide',go:['trdo',x.name]}))})}
   /* termination paperwork (PCF / Big E Add/Delete / People Source emails) */
   const tm=A?termDue():[];
   if(tm.length)L.push({k:'term',t:'Termination paperwork not done',n:tm.length,bad:true,go:['tab','forms','Open Forms'],items:tm.map(p=>({b:p.name,m:`${TERM_LBL[termKind(p)]} · terminated ${p.term}`,go:['who',p.name]}))});
@@ -47,13 +47,14 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   {const we=lastSat(),dow=new Date().getDay();if(A&&(dow===6||dow===0||dow===1)&&!psSentWeeks().includes(we)&&psWeek(we).rows.length)L.push({k:'psmail',t:'People Source payroll email not sent',n:1,bad:dow!==6,go:['psmail',we,'Open the email'],items:[{b:'Week ending '+we,m:psWeek(we).rows.length+' People Source drivers',go:['psmail',we]}]})}
   /* T-191: 3 unexcused days out in a row */
   const t9=t191Lists();t9.due=t9.due.filter(x=>mine(x.p.name));t9.rtw=t9.rtw.filter(x=>mine(x.p.name));
-  if(t9.due.length)L.push({k:'t191',t:'T-191 due (out 3+ days)',n:t9.due.length,bad:true,go:['tab','forms','Open Forms'],items:t9.due.map(x=>({b:x.p.name,m:t191Txt(x.r),go:['who',x.p.name]}))});
-  if(t9.rtw.length)L.push({k:'rtw',t:'T-191 return to work due',n:t9.rtw.length,bad:true,go:['tab','forms','Open Forms'],items:t9.rtw.map(x=>({b:x.p.name,m:`Back ${x.r.back.date} after ${t191Span(x.r)} · physician release + Section C`,go:['who',x.p.name]}))});
+  if(t9.due.length)L.push({k:'t191',t:'T-191 due (out 3+ days)',n:t9.due.length,bad:true,go:['tab','forms','Open Forms'],note:'Clears when the T-191 is made or logged as done, or one of the days is marked Excused.',items:t9.due.map(x=>({b:x.p.name,m:t191Txt(x.r)+' · tap to make or log it',go:['t191','out|'+x.p.name+'|'+x.r.days[0].date]}))});
+  if(t9.rtw.length)L.push({k:'rtw',t:'T-191 return to work due',n:t9.rtw.length,bad:true,go:['tab','forms','Open Forms'],items:t9.rtw.map(x=>({b:x.p.name,m:`Back ${x.r.back.date} after ${t191Span(x.r)} · physician release + Section C · tap to open or log it`,go:['t191','rtw|'+x.p.name+'|'+x.r.days[0].date]}))});
+  if(t9.rtw.length){const s=L[L.length-1];s.note='Clears when Section C is logged as done.'}
   /* old open issues */
   const old=S.issues.filter(i=>i.open==='Open'&&tdDays(i.date)>14&&mine(i.name)).sort((a,b)=>pd(a.date)-pd(b.date));
-  if(old.length)L.push({k:'iss',t:'Driver Issues open 14+ days',n:old.length,go:['tab','issues','Open Driver Issues'],items:old.map(i=>({b:i.name,m:`${i.type}: ${i.what} · open since ${i.date} (${tdDays(i.date)} days)`,go:['who',i.name]}))});
+  if(old.length)L.push({k:'iss',t:'Driver Issues open 14+ days',n:old.length,go:['tab','issues','Open Driver Issues'],items:old.map(i=>({b:i.name,m:`${i.type}: ${i.what} · open since ${i.date} (${tdDays(i.date)} days)`,go:['who',i.name]})),note:'Clears when the issue is closed on Driver Issues (or their Driver Lookup page).'});
   /* resource sheet */
-  if(R.res){const its=syncBuild().filter(x=>!['info','sched'].includes(x.kind)&&(A||mine(x.name)));if(its.length)L.push({k:'res',t:'Resource sheet',n:its.length,go:['sync','','Sync with resource sheet'],note:'Checking People against '+R.res.title,src:R.res.title,items:its.map(x=>({b:x.name,m:x.what+(x.kind==='chg'?`: People ${x.ppl}, resource sheet ${x.res}`:''),go:['sync']}))})}
+  if(R.res){const its=syncBuild().filter(x=>!['info','sched'].includes(x.kind)&&(A||mine(x.name)));if(its.length)L.push({k:'res',t:'Resource sheet',n:its.length,go:['sync','','Sync with resource sheet'],note:'Checking People against '+R.res.title+'. Each line clears when People and the resource sheet agree: fix whichever one is wrong.',src:R.res.title,items:its.map(x=>({b:x.name,m:x.what+(x.kind==='chg'?`: People ${x.ppl}, resource sheet ${x.res}`:''),go:['sync']}))})}
   if(R.resNext){const its=syncBuild(R.resNext).filter(x=>!['info','sched'].includes(x.kind)&&(A||mine(x.name)));if(its.length)L.push({k:'resn',t:'Resource sheet: next week',n:its.length,go:['syncnext','','Open next week\'s check'],note:'Checking People against '+R.resNext.title+'. Fix these before the week starts.',src:R.resNext.title,items:its.map(x=>({b:x.name,m:x.what+(x.kind==='chg'?`: People ${x.ppl}, resource sheet ${x.res}`:''),go:['syncnext']}))})}
   else if(TD.busy.resn)L.push({k:'resn',t:'Resource sheet: next week',n:'…',items:[],wait:'Loading next week\'s resource sheet…'});
   else if(TD.busy.res)L.push({k:'res',t:'Resource sheet',n:'…',items:[],wait:'Loading the resource sheet…'});
@@ -79,7 +80,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
     if(ng.length)L.push({k:'ng',t:'Check-in access: needs a Gmail',n:ng.length,go:['tab','settings','Open Settings'],note:'They can check drivers in once they have a Gmail. Add it under "Who sees which pages" with Check-in ticked, then click the name here to take it off this list.',items:ng.map(x=>({b:x.name,m:x.note,go:['ng',x.name]}))})}
   /* THD reports */
   if(A&&new Date().getHours()>=11){const c={...thdCache(),...(T.msgs||{})},t0=new Date().setHours(0,0,0,0);
-    if(!Object.values(c).some(v=>v&&v.kind==='dlm'&&+(v.at||v.ts||0)>=t0))L.push({k:'thd',t:'THD reports',n:1,go:['tab','thd','Open THD FDC Call'],items:[{b:'Driver Level Metrics',m:"Today's report isn't loaded yet (usually ~9:50 AM). Opening THD FDC Call checks Gmail.",go:['tab','thd']}]})}
+    if(!Object.values(c).some(v=>v&&v.kind==='dlm'&&+(v.at||v.ts||0)>=t0))L.push({k:'thd',t:'THD reports',n:1,go:['tab','thd','Open THD FDC Call'],items:[{b:'Driver Level Metrics',m:"Today's report isn't loaded yet (usually ~9:50 AM). Opening THD FDC Call loads it from the hub inbox, and this clears.",go:['tab','thd']}]})}
   /* email fetch script */
   if(A&&(ibDb()||inboxOn())){const st=inboxStatus()||{},ok=+st.ok||0,h=(Date.now()-ok)/3600e3;
     if(st.err||h>2)L.push({k:'inbox',t:'Email fetch',n:1,bad:true,go:['tab','settings','Open Settings'],items:[{b:st.err?'Last run failed':'Not running',m:st.err?st.err:`No good fetch since ${ok?new Date(ok).toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'it was set up'}. Dispatch, THD and plan emails aren't coming in.`,go:['tab','settings']}]})}
@@ -93,9 +94,11 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   else if(A&&(PL.state==='loading'||TD.busy.plan))L.push({k:'plan',t:'Weekly Plan',n:'…',items:[],wait:'Checking for a new plan…'});
   /* people */
   const pp=[],soon=new Date(cut);soon.setDate(soon.getDate()+30);
-  S.people.filter(p=>p.status==='Active'&&mine(p.name)).forEach(p=>{[['CDL',p.cdl],['DOT medical card',p.dot]].forEach(([k,v])=>{const d=pd(v);if(d&&d<=soon)pp.push({b:p.name,m:d<cut?`${k} expired ${v}`:`${k} expires ${v} (${Math.round((d-cut)/864e5)} days)`,go:['who',p.name],o:+d})});
-    if(isCont(p))pp.push({b:p.name,m:`On contingency: ${p.cont} not cleared${p.hire?' · hired '+p.hire:''}`,go:['who',p.name],o:9e15})});
-  if(pp.length)L.push({k:'ppl',t:'People',n:pp.length,go:['tab','people','Open People'],items:pp.sort((a,b)=>a.o-b.o)});
+  S.people.filter(p=>p.status==='Active'&&mine(p.name)).forEach(p=>{const drv=/driver/i.test(p.position||'')&&!/helper/i.test(p.position||'');
+    [['CDL',p.cdl],['DOT medical card',p.dot]].forEach(([k,v])=>{const d=pd(v);if(d&&d<=soon)pp.push({b:p.name,m:(d<cut?`${k} expired ${v}`:`${k} expires ${v} (${Math.round((d-cut)/864e5)} days)`)+' · tap to enter the new date',go:['pedit',p.name],o:+d});
+      else if(drv&&!String(v||'').trim())pp.push({b:p.name,m:`No ${k} date · tap to enter it`,go:['pedit',p.name],o:8e15})});
+    if(isCont(p))pp.push({b:p.name,m:`On contingency: ${p.cont} not cleared${p.hire?' · hired '+p.hire:''} · tap to clear it when results are in`,go:['pedit',p.name],o:9e15})});
+  if(pp.length)L.push({k:'ppl',t:'People: CDL, DOT card, contingency',n:pp.length,bad:pp.some(x=>/expired/.test(x.m)),go:['tab','people','Open People'],note:'Each line clears when the date or contingency is updated on their People record.',items:pp.sort((a,b)=>a.o-b.o)});
   /* staff */
   if(A&&ST.loaded){const y=new Date(cut);const items=[];for(let i=1;i<=7;i++){const d=new Date(cut);d.setDate(d.getDate()-i);const ds=fd(d),n=ST.staff.filter(p=>p.status==='Active'&&!stOffDay(p,ds)&&(!p.since||pd(p.since)<=d)&&!(stRow(p.name,ds)||{}).code).length;
       if(n&&d>=pd('12/13/2026'))items.push({b:ds,m:`${n} not coded`,go:['stday',ds]})}
@@ -104,14 +107,14 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   else if(A&&ST.err)L.push({k:'staff',t:'Staff Attendance',n:'?',items:[],wait:ST.err});
   if(typeof taSections==='function')taSections().forEach(x=>L.push(x));if(typeof afSections==='function')afSections().forEach(x=>L.push(x));
   /* Critical (Dave 12/21): equipment that shouldn't run checked in today, a route with no driver */
-  {const h=(R.hist||{})[today];if(h&&h.routes){const nd=h.routes.filter(r=>r.id&&!String(r.name||'').trim()&&!String(r.key||'').trim());if(nd.length)L.push({k:'nodrv',t:'Routes with no driver',n:nd.length,bad:true,go:['tab','routes','Open Routing'],items:nd.map(r=>({b:shortRoute(r.truck)||r.id,m:'No driver on today\'s route file'+(r.start?' · starts '+r.start:''),go:['tab','routes']}))})}}
+  {const h=(R.hist||{})[today];if(h&&h.routes){const ok=tdNdOk(today),nd=h.routes.filter(r=>r.id&&!String(r.name||'').trim()&&!String(r.key||'').trim()&&!ok.includes(String(r.id)));if(nd.length)L.push({k:'nodrv',t:'Routes with no driver',n:nd.length,bad:true,go:['tab','routes','Open Routing'],items:nd.map(r=>({b:shortRoute(r.truck)||r.id,m:'No driver on today\'s route file'+(r.start?' · starts '+r.start:'')+' · tap once a driver is on it or the route is cut',go:['nodrv',String(r.id)]})),note:'Clears when a newer route file shows a driver, or when you tap one and say it\'s handled.'})}}
   const ord=['tamine','inbox','appr','taback','taover','dsrev','termrev','scip','start','hire','plan','att','notes','sci','steps','equip','res','iss','thd','ppl','staff'];L.sort((a,b)=>ord.indexOf(a.k)-ord.indexOf(b.k));{const i=L.findIndex(x=>x.k==='tamine');if(i>0)L.unshift(L.splice(i,1)[0])}
   return L}
 /* priority (Dave 12/21/2026): Critical on top and on the To-do button, then High, Medium; Routine folded. Nothing is hidden. */
 const TD_TIER={eqinuse:'c',nodrv:'c',afmdrive:'c',afmmiss:'r',inbox:'c',feeds:'c',
   att:'h',steps:'h',t191:'h',rtw:'h',term:'h',pepay:'h',psmail:'h',taover:'h',taback:'h',tamine:'h',start:'h',eq:'h',
   hire:'r',resn:'r',ppl:'r',staff:'r',ng:'r',dc:'r',names:'r',sedit:'r'};
-function tdTier(x){if(x.k==='equip')return x.crit?'c':'h';if(x.k==='tamine'&&typeof taMine==='function'&&taMine().some(t=>t.urg))return 'c';return TD_TIER[x.k]||'m'}
+function tdTier(x){if(x.k==='equip')return x.crit?'c':'h';if(x.k==='ppl')return x.bad?'h':'r';if(x.k==='tamine'&&typeof taMine==='function'&&taMine().some(t=>t.urg))return 'c';return TD_TIER[x.k]||'m'}
 function tdCrit(){try{return tdSections().filter(x=>tdTier(x)==='c').reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
 function tdCount(){try{return tdSections().reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
 function tdBody(){const L=tdSections(),name=(()=>{const loc=String(me||'').split('@')[0],w=typeof whoName==='function'?String(whoName(me)||''):'';return (w&&w!==loc&&!w.includes('@')?w:loc.replace(/[._\d]+/g,' ').trim()).split(' ')[0]||''})();
@@ -128,7 +131,9 @@ function tdBody(){const L=tdSections(),name=(()=>{const loc=String(me||'').split
   <div class="tdfoot"><label class="cb"><input type="checkbox" data-td="auto" ${tdOn()?'checked':''}> Show this when I open the hub</label><span class="spacer"></span><button class="btn red" data-act="closeDim">Got it</button></div>`}
 function tdRedraw(force){const b=document.getElementById('tdBox');if(b&&(force||typeof taTyping!=='function'||!taTyping()))b.innerHTML=tdBody();const c=document.getElementById('tdCt');if(c)c.textContent=tdCount()||'';const k=document.getElementById('tdCrit');if(k){const n=tdCrit();k.innerHTML=n?n+'<span class="crw"> critical</span>':'';k.hidden=!n}}
 function tdCan(){return isAdmin()||tdMgr()||(typeof taMine==='function'&&taMine().length>0)||(typeof taCanAssign==='function'&&taCanAssign())}
-function tdOpen(){if(!tdCan())return;closeDim();openDim(`<div class="dim" data-tdbg="1"><div class="tdbox" id="tdBox">${tdBody()}</div></div>`);tdFetch();if(typeof taMarkSeen==='function')taMarkSeen()}
+function tdOpen(){if(!tdCan())return;closeDim();openDim(`<div class="dim" data-tdbg="1"><div class="tdbox" id="tdBox">${tdBody()}</div></div>`);tdFetch();
+  /* re-read before judging (Dave 12/22): older than 2 minutes, reload and redraw */
+  if(!PREVIEW&&typeof HM!=='undefined'&&Date.now()-HM.at>2*60000&&typeof HM_RL!=='undefined'&&!HM_RL){HM_RL=loadAll().then(()=>tdRedraw()).catch(()=>{}).finally(()=>{HM_RL=null})}if(typeof taMarkSeen==='function')taMarkSeen()}
 /* the slower sources load in the background and the popup redraws as each arrives */
 function tdFetch(){if(PREVIEW)return Promise.resolve();const W=[];const w=p=>{W.push(Promise.resolve(p).catch(()=>{}));return p};
   if(!CI.rows&&!TD.busy.ci){TD.busy.ci=1;w(ciLoad().finally(()=>{TD.busy.ci=0;tdRedraw()}))}
@@ -142,7 +147,7 @@ function tdFetch(){if(PREVIEW)return Promise.resolve();const W=[];const w=p=>{W.
     if(mailOn()&&Date.now()-last>3*3600e3){await planPull(false);await planLoad(true)}}catch(e){}TD.busy.plan=0;tdRedraw()})())}
   tdRedraw();return Promise.all(W)}
 function tdAuto(){if(!tdCan()||!tdOn())return;let d='';try{d=sessionStorage.getItem('tdShown')||''}catch(e){}if(d===todayStr())return;try{sessionStorage.setItem('tdShown',todayStr())}catch(e){}setTimeout(tdOpen,400)}
-function tdGo(g){const [k,v]=g;if(k==='rcfix'&&typeof rcFix==='function'){closeDim();rcFix(v);return}if(k==='fdskip'){fdSkipClear(v).catch(e=>toast(e.message));return}if(k==='afm'){closeDim();view.tab='people';view.pstat='incoming';render();return}if(k==='rpupd'&&typeof ruForm==='function'){closeDim();ruForm(v);return}if(k==='cimiss'&&typeof cmForm==='function'){const [d,...n]=String(v).split('|');closeDim();cmForm(d,n.join('|'));return}if(k==='task'){TD.tab=v;if(document.getElementById('tdBox'))tdRedraw(true);else tdOpen();return}closeDim();
+function tdGo(g){const [k,v]=g;if(k==='rcfix'&&typeof rcFix==='function'){closeDim();rcFix(v);return}if(k==='trdo'){closeDim();trDecide(v);return}if(k==='afmtrain'){tdTrain(v);return}if(k==='t191'){closeDim();t191Open(v);return}if(k==='pedit'){const p=person(v);if(!p){toast(v+' is not on People.');return}closeDim();openDim(personForm(p));return}if(k==='nodrv'){tdNdDone(v);return}if(k==='fdskip'){fdSkipClear(v).catch(e=>toast(e.message));return}if(k==='afm'){closeDim();view.tab='people';view.pstat='incoming';render();return}if(k==='rpupd'&&typeof ruForm==='function'){closeDim();ruForm(v);return}if(k==='cimiss'&&typeof cmForm==='function'){const [d,...n]=String(v).split('|');closeDim();cmForm(d,n.join('|'));return}if(k==='task'){TD.tab=v;if(document.getElementById('tdBox'))tdRedraw(true);else tdOpen();return}closeDim();
   if(k==='tab'){view.tab=v;render()}else if(k==='att'){view.tab='att';view.date=v;render()}else if(k==='pts'){view.tab='points';view.pts=v;render()}
   else if(k==='who'){view.who=v;view.tab='lookup';render()}else if(k==='sync'){view.tab='people';render();syncOpen()}else if(k==='syncnext'){view.tab='people';render();syncOpen(true)}
   else if(k==='ng'){ngDone(v);return}
@@ -161,3 +166,33 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-ngdo
 const A_=()=>isAdmin();
 /* equipment mismatches a manager owns (Equipment page fixes, filtered to their units) */
 function tdEqFix(){try{const D=eqData(),u=[...D.dfs.filter(z=>!z.done).map(z=>z.x.unit),...D.going.map(z=>z.u),...D.fvl.map(z=>z.u),...D.nf.filter(z=>!z.done).map(z=>z.u),...D.rep.map(z=>z.u)];return u.filter(eqMine).length}catch(e){return 0}}
+
+/* "Routes with no driver": Dave or a manager says it's handled (driver put on in Route Planner, or the route was cut). Kept per day in Settings. */
+function tdNdOk(d){try{return JSON.parse((S.cfg&&S.cfg['no driver ok '+String(d).toLowerCase()])||'[]')}catch(e){return []}}
+function tdNdDone(id){const d=todayStr();if(!confirm('Route '+id+': a driver is on it in Route Planner, or the route was cut?\n\nOK takes it off the list for today.'))return;
+  const L=tdNdOk(d);if(!L.includes(id))L.push(id);setCfg('No driver ok '+d,JSON.stringify(L)).then(()=>{S.cfg['no driver ok '+d.toLowerCase()]=JSON.stringify(L);toast('Taken off for today.');tdRedraw(true)}).catch(e=>toast('Not saved: '+e.message))}
+/* Termination review (HR 5.00): decide here. Terminate opens their People record; Keep recodes or excuses one of the days, with a reason. */
+function trDecide(name){const s=stepState(name),p=person(name);if(!p){toast(name+' is not on People.');return}
+  const days=(s.occ||[]).filter(a=>a.code==='No Call / No Show'||(s.last&&pd(a.date)>pd(s.last.date))).sort((a,b)=>pd(b.date)-pd(a.date)).slice(0,6);
+  const codes=CODES.map(c=>`<option>${esc(c)}</option>`).join('');
+  openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop style="max-width:540px"><h2>Termination review: ${esc(name)}</h2>
+    <p class="sub" style="margin:0 0 10px">${esc(s.term||'')}. HR 5.00. This stays on the to-do until you decide.</p>
+    <ul style="margin:0 0 12px;padding-left:18px">${days.map(a=>`<li><b>${esc(a.date)}</b> ${esc(a.code)}${a.note?' · '+esc(a.note):''}</li>`).join('')}</ul>
+    <label class="rclbl">Decision<select class="in" id="trWhat"><option value="">Pick one…</option><option value="term">Terminate (opens their People record)</option>${days.length?'<option value="keep">Keep them: one of these days was wrong or excused</option>':''}</select></label>
+    <div id="trKeep" style="display:none"><label class="rclbl">Which day<select class="in" id="trDay">${days.map(a=>`<option value="${esc(attKey(a))}">${esc(a.date)} ${esc(a.code)}</option>`).join('')}</select></label>
+    <label class="rclbl">What it should be<select class="in" id="trCode"><option value="">Keep the code, just mark it Excused</option>${codes}</select></label>
+    <label class="rclbl">Why (goes on the attendance note)<input class="in" id="trWhy" placeholder="Required"></label></div>
+    <p class="sub" id="trErr" style="color:var(--red);margin:6px 0 0"></p>
+    <div class="actions"><button class="btn ghost" data-act="closeDim">Later</button><button class="btn red" id="trSave">Save</button></div></div></div>`);
+  const w=document.getElementById('trWhat');w.addEventListener('change',()=>{document.getElementById('trKeep').style.display=w.value==='keep'?'':'none'});
+  document.getElementById('trSave').addEventListener('click',()=>{const err=m=>{document.getElementById('trErr').textContent=m};
+    if(!w.value)return err('Pick a decision.');
+    if(w.value==='term'){closeDim();setTimeout(()=>{openDim(personForm(p));const st=document.querySelector('[data-pf="status"]');if(st){st.value='Terminated';st.dispatchEvent(new Event('change',{bubbles:true}))}const t=document.querySelector('[data-pf="term"]');if(t&&!t.value){t.value=isoOf?isoOf(todayStr()):'';t.dispatchEvent(new Event('change',{bubbles:true}))}},80);return}
+    const key=document.getElementById('trDay').value,a=S.att.find(x=>attKey(x)===key),why=document.getElementById('trWhy').value.trim(),code=document.getElementById('trCode').value;
+    if(!a)return err('That day is not loaded. Open Attendance for it.');if(!why)return err('Say why, for the record.');
+    if(code)a.code=code;else a.exc=true;a.note=[String(a.note||'').trim(),'Termination review: kept - '+why].filter(Boolean).join(' · ');saveAtt(attKey(a));closeDim();toast('Saved. '+name+' is off the termination review list.');tdRedraw&&tdRedraw()})}
+
+/* "Driving before the drug test passed": code today Training from the to-do */
+function tdTrain(name){const t=todayStr(),a=S.att.find(x=>!x.arch&&x.date===t&&x.name===name);if(!a){toast(name+' has no attendance row today. Add them on Attendance first.');return}
+  if(!confirm(`Change ${name}'s code today from ${a.code||'blank'} to Training?\n\nDrug test is still pending, so training only.`))return;
+  a.code='Training';a.min='';a.note=[String(a.note||'').trim(),'Drug test pending - training only'].filter(Boolean).join(' · ');saveAtt(attKey(a));toast(name+' coded Training.');setTimeout(()=>tdRedraw(true),300)}

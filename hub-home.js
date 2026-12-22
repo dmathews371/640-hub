@@ -155,9 +155,16 @@ const HM={plTry:0,at:Date.now()};
 /* live (Dave 12/21): Home reloads the sheet every 10 minutes while it's open, unless someone is typing or has a
    form open. "As of" shows when the numbers were last loaded, and turns red past 30 minutes. */
 {const _la=loadAll;loadAll=async function(...a){const r=await _la.apply(this,a);HM.at=Date.now();return r}}
+/* every page, not just Home (Dave 12/22): lists and the to-do judge from data at most 5 minutes old */
+const hmIdle=()=>!document.querySelector('.dim')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+let HM_RL=null;
+function hmFresh(age){if(document.hidden||typeof token==='undefined'||!token||PREVIEW||HM_RL||!hmIdle()||Date.now()-HM.at<age)return null;
+  HM_RL=loadAll().then(()=>{try{if(typeof R!=='undefined'&&typeof loadRes==='function'&&(R.date===todayStr()||(R.hist&&R.hist[todayStr()])))loadRes().then(()=>{if(hmIdle())render()}).catch(()=>{})}catch(e){}}).catch(()=>{}).finally(()=>{HM_RL=null});return HM_RL}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)hmFresh(2*60000)});
+setInterval(()=>{if(view.tab==='home')return;hmFresh(5*60000)},60000);
 setInterval(()=>{if(view.tab!=='home'||document.hidden||typeof token==='undefined'||!token||PREVIEW)return;
-  if(document.querySelector('.dim')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))return;
-  if(Date.now()-HM.at<9*60000)return;
+  if(!hmIdle())return;
+  if(Date.now()-HM.at<5*60000)return;
   loadAll().then(()=>{try{if(typeof R!=='undefined'&&typeof loadRes==='function'&&(R.date===todayStr()||(R.hist&&R.hist[todayStr()])))loadRes().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}catch(e){}}).catch(()=>{})},60000);
 /* the "as of" line ticks over even when nothing reloads */
 setInterval(()=>{const el=document.getElementById('hmAsOf');if(!el)return;const m=Math.round((Date.now()-HM.at)/60000);el.className=m>30?'hm-bad':'';el.querySelector('b').textContent=m<1?'just now':m+' min ago'},30000);
@@ -177,7 +184,7 @@ function hmAdmin(T,L,groups,routed,blank,day,time,ci){const plan=hmPlan(),W=hmWe
   <button type="button" class="hm-mini" data-hm='["tab","checkin"]'><span class="sub">Check-ins today</span><b>${ci==null?'…':ci}</b>${cis?`<span class="hm-bad">${cis.n} missed earlier</span>`:''}</button></div></section>
   </div><div class="hm-side">
   <section class="hm-card hm-you"><h2>Needs you</h2><p class="sub" style="margin:2px 0 8px">Only you and Erik see this</p><ul class="hm-ul">
-  ${hmItem(hmSec(L,'taover'),'Tasks you assigned: past due')}${hmItem(hmSec(L,'taback'),"Tasks they can't do")}${hmItem(hmSec(L,'termrev'),'Termination reviews')}${hmItem(hmSec(L,'term'),'Termination paperwork')}${hmItem(hmSec(L,'pe'),'Premium early excuses')}${hmItem(hmSec(L,'peov'),'Premium earlies overdue')}${hmItem(hmSec(L,'dsrev'),'Write-ups under their points')}${hmItem(hmSec(L,'dc'),'Data check')}${hmItem(hmSec(L,'appr'),'Approvals','Nothing waiting')}</ul></section>
+  ${hmItem(hmSec(L,'taover'),'Tasks you assigned: past due')}${hmItem(hmSec(L,'taback'),"Tasks they can't do")}${hmItem(hmSec(L,'termrev'),'Termination reviews')}${hmItem(hmSec(L,'term'),'Termination paperwork')}${hmItem(hmSec(L,'pe'),'Premium early excuses')}${hmItem(hmSec(L,'peov'),'Premium earlies overdue')}${hmItem(hmSec(L,'dsrev'),'Write-ups under their points')}${hmItem(hmSec(L,'dc'),"Records that don't line up")}${hmItem(hmSec(L,'appr'),'Approvals','Nothing waiting')}</ul></section>
   <section class="hm-card"><h2>Equipment</h2>${outrep?`<button type="button" class="hm-li" data-hm='["td","equip"]'><b class="hm-bad">${hmEsc((outrep.items||[])[0]?outrep.items[0].b:outrep.n+' to do')}</b><br><span class="sub">${hmEsc((outrep.items||[]).slice(1,4).map(i=>i.b).join(' · '))}</span></button>`:'<p class="hm-ok" style="margin:6px 0 0"><b>Nothing down past 3 days, nothing waiting to send.</b></p>'}
   ${typeof EQ!=='undefined'&&EQ.fleet?`<p class="sub" style="margin:8px 0 0">${EQ.fleet.filter(f=>/out of service/i.test(f.status)).length} units out of service in Fleetio</p>`:''}</section>
   <section class="hm-card"><h2>Coming up</h2>${hire&&hire.items&&hire.items.length?`<ul class="hm-hire">${hire.items.map(i=>`<li><b>${hmEsc(i.b)}</b> · ${hmEsc(i.m)}</li>`).join('')}</ul>`:'<p class="sub" style="margin:6px 0 0">No new hires on the way.</p>'}</section>
