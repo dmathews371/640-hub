@@ -37,7 +37,7 @@ function weekSummary(){
 /* ===== Copy for attendance email ===== */
 async function copyEmail(){
   if(!PREVIEW&&!R.res&&R.resState!=='loading'){toast('Getting the resource sheet…');try{await loadRes()}catch(e){}}
-  const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p)&&a.code!=='Scheduled Off');
+  const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p)&&!(typeof attSetOff==='function'&&attSetOff(a))&&a.code!=='Scheduled Off');
   const nowD=new Date(), now=nowD.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   const isToday=view.date===todayStr(), nowM=nowD.getHours()*60+nowD.getMinutes();
   const HERE=['Routed','Late'], IN=['Routed','Available','Training'];

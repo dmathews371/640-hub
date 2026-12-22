@@ -22,6 +22,8 @@ const fdAgo=ts=>{if(!ts)return 'never';const m=Math.round((Date.now()-ts)/60000)
 const fdWhen=ts=>ts?new Date(ts).toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'never';
 function fdJson(k){try{return JSON.parse((S.cfg&&S.cfg[k])||'null')}catch(e){return null}}
 async function fdRefresh(){if(FD.busy||!isAdmin())return;if(PREVIEW){FD.list=FD.list||[];return}FD.busy=true;
+  /* the scripts write their status into Settings all day; re-read it so the page doesn't judge them by the copy from when it opened */
+  try{const [x]=await batchGet(['Settings!A2:B']);(x||[]).forEach(r=>{const k=String(r[0]||'').trim().toLowerCase();if(/^(inbox status|hiring read|afm read)$/.test(k))S.cfg[k]=String(r[1]||'').trim()})}catch(e){}
   try{const out=[],now=new Date(),day=now.getDay(),mid=new Date(now);mid.setHours(0,0,0,0);
     /* the scripts */
     const ib=fdJson('inbox status');out.push({k:'ibs',n:'Email fetch script (every 5 min)',last:ib&&ib.at,when:'every 5 min',
