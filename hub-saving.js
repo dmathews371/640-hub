@@ -72,6 +72,13 @@ async function savePerson0(rowNum){
   if(!p.name||!p.status||!p.group)return err.textContent='Name, status and group are required.';
   if(p.status==='Terminated'&&(!p.term||!p.reason))return err.textContent='A termination needs a term date and a term reason.';
   if(p.fuel&&!/^\d{4}$/.test(p.fuel))return err.textContent='Fuel card: last 4 digits only.';
+  /* phone, email and employee ID belong to one person (Dave 12/22): if someone else already has it, the manager has to confirm */
+  {const was=rowNum?S.people.find(x=>x.row===rowNum):null,dg=v=>String(v||'').replace(/\D/g,'').slice(-10),lc=v=>String(v||'').trim().toLowerCase(),
+    others=S.people.filter(x=>x.row!==rowNum&&x.status!=='Removed'),hits=[];
+    if(dg(p.phone).length>=10&&dg(p.phone)!==dg(was&&was.phone)){const o=others.filter(x=>dg(x.phone)===dg(p.phone));if(o.length)hits.push(`Phone ${p.phone} is already on ${o.map(x=>x.name).join(', ')}.`)}
+    if(lc(p.email).includes('@')&&lc(p.email)!==lc(was&&was.email)){const o=others.filter(x=>lc(x.email)===lc(p.email));if(o.length)hits.push(`Email ${p.email} is already on ${o.map(x=>x.name).join(', ')}.`)}
+    if(String(p.empId).trim()&&String(p.empId).trim()!==String(was&&was.empId||'').trim()){const o=others.filter(x=>String(x.empId).trim()===String(p.empId).trim());if(o.length)hits.push(`Employee ID ${p.empId} is already on ${o.map(x=>x.name).join(', ')}.`)}
+    if(hits.length&&!confirm(hits.join('\n')+'\n\nA personal phone, email or employee ID should belong to one person. If this is the same person, don\'t add them twice: open their existing row instead.\n\nSave anyway?'))return err.textContent='Not saved. '+hits.join(' ');}
   if(!rowNum&&S.people.some(x=>x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='That name is already on People. Open their row instead (a rehire keeps the same row).';
   const ex0=rowNum?S.people.find(x=>x.row===rowNum):null;let renamed='';
   if(ex0&&p.name!==ex0.name){if(S.people.some(x=>x!==ex0&&x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='Someone else on People already has that name.';
