@@ -98,18 +98,20 @@ function dscOwnOnly(){return !isAdmin()&&String((S.cfg&&S.cfg['scorecards own dr
 function dscWhy(o){const w=[];if(o.ep>0)w.push([0,o.ep+' premium earl'+(o.ep>1?'ies':'y')]);if(o.pl>0)w.push([1,o.pl+' premium late'+(o.pl>1?'s':'')]);if(o.ccm>0)w.push([2,o.ccm+' controllable miss'+(o.ccm>1?'es':'')]);
   [['pod','POD',.99],['pc','Pre-call',.95],['otp','Premium on time',.97],['otw','On time',.99],['hh','Handheld',.95],['db','Driver back',.95]].forEach(([k,l,g])=>{if(o[k]!=null&&o[k]<g-1e-9)w.push([3+(g-o[k]),l+' '+Math.round(o[k]*100)+'%'])});
   return w.sort((a,b)=>a[0]<3&&b[0]<3?a[0]-b[0]:a[0]<3?-1:b[0]<3?1:b[0]-a[0]).slice(0,2).map(x=>x[1]).join(' · ')}
+/* under this many routes a week the numbers are too thin to grade fairly (a floater covering one route). ProHub is left out: THD's data shows most ProHub drivers as 1 route a week */
+const DSC_LOW=3;
 function rDscAll(){if(!DM.rows){dmLoad().then(()=>{if(view.tab==='dscall')render()});return '<div class="empty">Loading scorecards…</div>'}
   const W=dscWeeks();if(!W.length)return '<div class="empty">No Driver Level Metrics saved yet.</div>';
   if(!DSCV.wk||!W.includes(DSCV.wk))DSCV.wk=W.find(dmDone)||W[0];const i0=W.indexOf(DSCV.wk),codes=W.slice(i0,i0+DSCV.span),prev=W.slice(i0+DSCV.span,i0+2*DSCV.span),lab=c=>'FW'+String(c).slice(-2);
   const own=dscOwnOnly(),mineOnly=own||DSA.mine;
   let rows=dscAll(codes).map(x=>{const p=(S.people||[]).find(q=>q.name===x.n)||{},o=dscData(x.n,codes),po=prev.length===codes.length?dscData(x.n,prev):null,ps=po?dscScore(po):null;
-    return {n:x.n,grp:p.group||'',st:p.status||'',m:mgrOf(x.n).list,s:x.s,o,d:ps&&ps.all!=null?x.s.all-ps.all:null,why:dscWhy(o)}}).filter(r=>r.st!=='Terminated'||DSA.term);
+    return {n:x.n,grp:p.group||'',st:p.status||'',m:mgrOf(x.n).list,s:x.s,o,low:!!o&&p.group!=='ProHub'&&(o.rt||0)<DSC_LOW*codes.length,d:ps&&ps.all!=null?x.s.all-ps.all:null,why:dscWhy(o)}}).filter(r=>r.st!=='Terminated'||DSA.term);
   const allRows=rows;
   if(mineOnly)rows=rows.filter(r=>mgIsMine(r.n));if(DSA.grp)rows=rows.filter(r=>r.grp===DSA.grp);if(DSA.mgr)rows=rows.filter(r=>r.m.includes(DSA.mgr));
   const key={all:r=>r.s.all,name:r=>r.n,grp:r=>r.grp,d:r=>r.d==null?-999:r.d,pe:r=>-(r.o&&r.o.ep||0)};DSC.forEach(S0=>key[S0.k]=r=>r.s.sec[S0.k]==null?999:r.s.sec[S0.k]);
-  const kf=key[DSA.sort]||key.all;rows.sort((a,b)=>{const x=kf(a),y=kf(b);return (typeof x==='string'?x.localeCompare(y):x-y)*DSA.dir});
-  const cls=x=>({C:'c',D:'d',F:'f'})[x]||'',cnt={A:0,B:0,C:0,D:0,F:0};rows.forEach(r=>cnt[dscGrade(r.s.all)]++);
-  const grps=[...new Set(allRows.map(r=>r.grp).filter(Boolean))].sort(),avg=g=>{const l=allRows.filter(r=>r.grp===g);return l.length?l.reduce((a,r)=>a+r.s.all,0)/l.length:null};
+  const kf=key[DSA.sort]||key.all;rows.sort((a,b)=>{if(a.low!==b.low)return a.low?1:-1;const x=kf(a),y=kf(b);return (typeof x==='string'?x.localeCompare(y):x-y)*DSA.dir});
+  const cls=x=>({C:'c',D:'d',F:'f'})[x]||'',cnt={A:0,B:0,C:0,D:0,F:0};rows.forEach(r=>{if(!r.low)cnt[dscGrade(r.s.all)]++});
+  const grps=[...new Set(allRows.map(r=>r.grp).filter(Boolean))].sort(),avg=g=>{const l=allRows.filter(r=>r.grp===g&&!r.low);return l.length?l.reduce((a,r)=>a+r.s.all,0)/l.length:null};
   const mgrs=[...new Set(allRows.flatMap(r=>r.m))].sort();
   const th=(k,l,c)=>`<th class="${c||''}"><button class="dsasort ${DSA.sort===k?'on':''}" data-dsa="sort" data-k="${k}">${l}${DSA.sort===k?(DSA.dir>0?' ▲':' ▼'):''}</button></th>`;
   const unm=new Set();(DM.rows||[]).filter(r=>codes.includes(r.wk)&&r.d.v!=='VAN'&&!dmWho(r.name,r.key)).forEach(r=>unm.add(r.name));
@@ -119,13 +121,13 @@ function rDscAll(){if(!DM.rows){dmLoad().then(()=>{if(view.tab==='dscall')render
     <select class="in" data-dsaf="grp" style="height:32px"><option value="">All groups</option>${grps.map(g=>`<option ${g===DSA.grp?'selected':''}>${esc(g)}</option>`).join('')}</select>
     ${own?'':`<select class="in" data-dsaf="mgr" style="height:32px"><option value="">All managers</option>${mgrs.map(g=>`<option ${g===DSA.mgr?'selected':''}>${esc(g)}</option>`).join('')}</select>
     <button class="btn ${DSA.mine?'dark':'ghost'} sm" data-dsa="mine">My drivers</button>`}
-    <span style="flex:1"></span><span class="sub" style="margin:0">${rows.length} driver${rows.length===1?'':'s'}${own?' · your drivers only':''}</span></div>
+    <span style="flex:1"></span><span class="sub" style="margin:0">${rows.length} driver${rows.length===1?'':'s'}${(n=>n?` · ${n} low volume (under ${DSC_LOW} routes a week, not graded)`:'')(rows.filter(r=>r.low).length)}${own?' · your drivers only':''}</span></div>
   <div class="dsasum"><div class="card dsagr">${['A','B','C','D','F'].map(g=>`<div><span class="scg ${cls(g)}">${g}</span><b>${cnt[g]}</b></div>`).join('')}</div>
     <div class="card dsagr">${grps.map(g=>{const v=avg(g);return `<div><span class="sub" style="margin:0">${esc(g)} average</span><b>${v==null?'–':v.toFixed(1)}</b> <span class="scg ${cls(dscGrade(v))}" style="width:24px;height:24px;font-size:12px">${dscGrade(v)}</span></div>`}).join('')}</div></div>
   <div class="card" style="padding:0;overflow:auto"><table class="sct dsat"><thead><tr>${th('name','Driver')}${th('grp','Group')}<th>Manager</th>${th('all','Overall','n')}${DSC.map(S0=>th(S0.k,S0.t,'c')).join('')}${th('pe','Premium earlies','n')}${th('d','vs before','n')}<th>Why</th></tr></thead><tbody>
   ${rows.map(r=>{const g=dscGrade(r.s.all);return `<tr class="dsarow" data-dsa="open" data-n="${esc(r.n)}" tabindex="0"><td><b>${esc(r.n)}</b>${r.st&&r.st!=='Active'?` <span class="tag">${esc(r.st)}</span>`:''}</td><td>${esc(r.grp)}</td><td>${esc(r.m.map(x=>x.split(' ')[0]).join(', '))}</td>
-    <td class="n"><span class="scg ${cls(g)}" style="width:26px;height:26px;font-size:13px">${g}</span> ${r.s.all.toFixed(1)}</td>${DSC.map(S0=>{const v=r.s.sec[S0.k],gg=dscGrade(v);return `<td class="c">${gg?`<span class="scg ${cls(gg)}" style="width:24px;height:24px;font-size:12px">${gg}</span>`:'–'}</td>`}).join('')}
-    <td class="n">${r.o&&r.o.ep?`<b class="bad">${r.o.ep}</b>`:'0'}</td><td class="n">${r.d==null||Math.abs(r.d)<0.05?'–':`<span class="${r.d<0?'bad':''}">${r.d>=0?'▲':'▼'}${Math.abs(r.d).toFixed(1)}</span>`}</td><td class="bad" style="font-weight:500">${esc(r.why)}</td></tr>`}).join('')||'<tr><td colspan="13" class="empty">No drivers match.</td></tr>'}
+    <td class="n">${r.low?`<span class="dsalow" title="Fewer than ${DSC_LOW} routes a week: not graded">Low volume</span> <span class="sub" style="margin:0">${r.s.all.toFixed(1)}</span>`:`<span class="scg ${cls(g)}" style="width:26px;height:26px;font-size:13px">${g}</span> ${r.s.all.toFixed(1)}`}</td>${DSC.map(S0=>{const v=r.s.sec[S0.k],gg=dscGrade(v);return `<td class="c">${gg?`<span class="scg ${cls(gg)}" style="width:24px;height:24px;font-size:12px">${gg}</span>`:'–'}</td>`}).join('')}
+    <td class="n">${r.o&&r.o.ep?`<b class="bad">${r.o.ep}</b>`:'0'}</td><td class="n">${r.d==null||Math.abs(r.d)<0.05?'–':`<span class="${r.d<0?'bad':''}">${r.d>=0?'▲':'▼'}${Math.abs(r.d).toFixed(1)}</span>`}</td><td class="${r.low?'':'bad'}" style="font-weight:500">${r.low?`${r.o.rt} route${r.o.rt===1?'':'s'} · ${r.o.st} stops`+(r.why?' · '+esc(r.why):''):esc(r.why)}</td></tr>`}).join('')||'<tr><td colspan="13" class="empty">No drivers match.</td></tr>'}
   </tbody></table></div>
   ${isAdmin()&&unm.size?`<p class="sub">${unm.size} THD name${unm.size>1?'s':''} this week aren't matched to People (${esc([...unm].slice(0,6).join(', '))}${unm.size>6?'…':''}). Link them from the driver's Scorecard tab.</p>`:''}
   <p class="sub">Click a driver to open their scorecard. Grades: A 95+, B 90+, C 80+, D 70+, F under 70.</p>`}
