@@ -150,8 +150,15 @@ function ciLookupCard(name){if(!CI.rows){ciLoad().then(()=>{if(view.tab==='looku
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cirng]');if(!b)return;e.stopPropagation();const v=b.dataset.cirng;CI.rng=v==='all'?'all':+v;render()},true);
 
 /* down on the tracker but still going out: keep it down, or call it fixed */
-async function eqStillDown(u,k){const why=prompt(`${u} stays down. Anything to add? (optional)`,'Told drivers not to pull it');if(why===null)return;
-  const by=String(me||'').split('@')[0],d=todayStr();
+/* Still down: the note goes on the shared Loves tracker (THD and Loves read it), so ask in the hub's own box and sign with the person's name */
+function eqStillDown(u,k){openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop style="max-width:440px" role="dialog" aria-label="Still down"><h2 style="margin-top:0">${esc(u)} stays down</h2>
+  <p class="sub">This line goes on the Loves tracker under Estes Manager Update, signed with your name.</p>
+  <label>Note (optional)<input class="in" id="eqSdNote" value="Told drivers not to pull it" maxlength="200"></label>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn dark" id="eqSdGo">Save</button></div></div></div>`);
+  const i=document.getElementById('eqSdNote');i.focus();i.select();const go=()=>{const why=i.value.trim();closeDim();eqStillDownSave(u,k,why)};
+  document.getElementById('eqSdGo').onclick=go;i.onkeydown=e=>{if(e.key==='Enter')go()}}
+async function eqStillDownSave(u,k,why){
+  const by=meName(),d=todayStr();
   try{const f=await trkFresh(),hit=f.rows.filter(x=>trkKey(x.o)===k),cu=f.h.indexOf('Estes Manager Update')+1;
     if(hit.length===1&&cu){const old=String(hit[0].o['Estes Manager Update']||'').trim(),line=`${d} still down, ${why||'pulled from use'} (${by})`;
       await trkPut([{range:`'Repair Tracker'!${colL(cu)}${hit[0].row}`,values:[[old?old+'\n'+line:line]]}])}

@@ -251,7 +251,7 @@ function rpTrkList(){if(!T.trk)return `<p class="sub" style="margin:10px 0 0">${
     <td style="white-space:nowrap">${em?`<span class="tag warn">Emailed ${esc(em)}</span> `:''}<button class="btn ghost sm" data-rp="tmail" data-k="${esc(k)}">Email</button> <button class="btn ghost sm" data-rp="tsent" data-k="${esc(k)}">Sent</button></td></tr>`}).join('')}</tbody></table></div>`}
 function rpTrkPicked(k){return rpTrk().filter(o=>k?trkKey(o)===k:(RP.tsel||{})[trkKey(o)])}
 function rpTrkBody(L){return rpMail(LOVES,L.map(rpTrkRow),true).text}
-async function rpTrkMark(k){const L=rpTrkPicked(k);if(!L.length)return toast('Check at least one');RP.busy='trk';render();const by=String(me||'').split('@')[0],d=todayStr().replace(/\/\d{4}$/,'');
+async function rpTrkMark(k){const L=rpTrkPicked(k);if(!L.length)return toast('Check at least one');RP.busy='trk';render();const by=meName(),d=todayStr().replace(/\/\d{4}$/,'');
   try{const f=await trkFresh(),cu=f.h.indexOf('Estes Manager Update')+1;if(!cu)throw new Error('no Estes Manager Update column on the tracker');const data=[];
     L.forEach(o=>{const hit=f.rows.filter(x=>trkKey(x.o)===trkKey(o));if(hit.length===1){const old=String(hit[0].o['Estes Manager Update']||'').trim(),line=`${d} emailed Loves (${by})`;data.push({range:`'Repair Tracker'!${colL(cu)}${hit[0].row}`,values:[[old?old+'\n'+line:line]]});o['Estes Manager Update']=old?old+'\n'+line:line}});
     if(!data.length)throw new Error('those units are no longer on the tracker');await trkPut(data);L.forEach(o=>{delete RP.tsel[trkKey(o)]});toast(`Marked ${data.length} emailed on the tracker`)}
