@@ -88,7 +88,10 @@ function shareSync_(){const tok=ScriptApp.getOAuthToken(),H={Authorization:'Bear
   const have=list(inbox).filter(x=>x.type==='user'&&x.role!=='owner');
   have.forEach(x=>{const e=String(x.emailAddress).toLowerCase();if(!want.has(e))UrlFetchApp.fetch(api+inbox+'/permissions/'+x.id,{method:'delete',headers:H,muteHttpExceptions:true});else want.delete(e)});
   want.forEach(e=>UrlFetchApp.fetch(api+inbox+'/permissions?sendNotificationEmail=false',{method:'post',contentType:'application/json',headers:H,payload:JSON.stringify({type:'user',role:'reader',emailAddress:e}),muteHttpExceptions:true}))}
-function cfg_(){const v=SpreadsheetApp.openById(HUB_ID).getSheetByName('Settings').getRange('A2:B30').getValues(),o={};v.forEach(r=>{if(r[0])o[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()});return o}
-function cfgSet_(k,val){const sh=SpreadsheetApp.openById(HUB_ID).getSheetByName('Settings'),v=sh.getRange('A2:A30').getValues();
+function cfg_(){try{const o=dbRpc_('hub_s_cfg_get',{})||{};if(Object.keys(o).length)return o}catch(e){console.warn('settings from database: '+e.message)}
+  const v=SpreadsheetApp.openById(HUB_ID).getSheetByName('Settings').getRange('A2:B30').getValues(),o={};v.forEach(r=>{if(r[0])o[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()});return o}
+/* Settings saves go to the database (the hub reads them there); the sheet gets them from the backup */
+function cfgSet_(k,val){dbRpc_('hub_s_cfg_set',{p_key:String(k),p_val:String(val)})}
+function cfgSetSheet_(k,val){const sh=SpreadsheetApp.openById(HUB_ID).getSheetByName('Settings'),v=sh.getRange('A2:A30').getValues();
   let i=v.findIndex(r=>String(r[0]).trim().toLowerCase()===k.toLowerCase());if(i<0)i=v.findIndex(r=>!String(r[0]).trim());if(i<0)throw new Error('Settings has no free row');
   sh.getRange(i+2,1,1,2).setValues([[k,val]])}

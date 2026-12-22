@@ -58,10 +58,10 @@ function scIngestDlm_(){const seen=new Set(scSeen_('dlmSeen')),msgs=[];
     try{const ss=SpreadsheetApp.openById(tmp.id),sheets={};ss.getSheets().forEach(sh=>{const n=sh.getName();if(/Agg-(FDC|DFS)|Stop Level Summary-(FDC|DFS)/i.test(n))sheets[n]=sh.getDataRange().getValues()});
       const r=dmParseGrids(sheets,'Dallas');
       const mg=dmMerge(dmTag(r.weeks,dmFileDate(f.name))),dsh=hub.getSheetByName('Driver Metrics');
-      if(mg.add.length){const at=dsh.getLastRow()+1;dsh.getRange(at,1,mg.add.length,6).setValues(mg.add.map(w=>w.concat([now])));mg.add.forEach((w,k)=>{let d={};try{d=JSON.parse(w[4])}catch(e){}DM.rows.push({row:at+k,wk:w[0],ch:w[1],key:dmKey(w[2]),name:w[3],d})})}
-      mg.upd.forEach(([row,w])=>{dsh.getRange(row,1,1,6).setValues([w.concat([now])]);const x=DM.rows.find(y=>y.row===row);if(x)try{x.d=JSON.parse(w[4])}catch(e){}});
+      if(mg.add.length){const add=mg.add.map(w=>w.concat([now])),at=dbGridAppend_('Driver Metrics',add);dsh.getRange(at,1,add.length,6).setValues(add);mg.add.forEach((w,k)=>{let d={};try{d=JSON.parse(w[4])}catch(e){}DM.rows.push({row:at+k,wk:w[0],ch:w[1],key:dmKey(w[2]),name:w[3],d})})}
+      mg.upd.forEach(([row,w])=>{dbGridPut_('Driver Metrics',row,w.concat([now]));dsh.getRange(row,1,1,6).setValues([w.concat([now])]);const x=DM.rows.find(y=>y.row===row);if(x)try{x.d=JSON.parse(w[4])}catch(e){}});
       const haveS={};DM.stops.forEach(x=>haveS[isoOf(x.date)+'|'+x.ord+'|'+x.ch]=1);const ns=r.stops.filter(s=>!haveS[s[0]+'|'+s[1]+'|'+s[2]]);
-      if(ns.length){const sh=hub.getSheetByName('Driver Stops');sh.getRange(sh.getLastRow()+1,1,ns.length,12).setValues(ns.map(s=>[fromIso(s[0])].concat(s.slice(1)).concat([now])));ns.forEach(s=>DM.stops.push({date:fromIso(s[0]),ord:s[1],ch:s[2]}))}
+      if(ns.length){const sh=hub.getSheetByName('Driver Stops'),add=ns.map(s=>[fromIso(s[0])].concat(s.slice(1)).concat([now])),at=dbGridAppend_('Driver Stops',add);sh.getRange(at,1,add.length,12).setValues(add);ns.forEach(s=>DM.stops.push({date:fromIso(s[0]),ord:s[1],ch:s[2]}))}
       seen.add(msg.getId())}
     finally{DriveApp.getFileById(tmp.id).setTrashed(true)}});
   scSeenSet_('dlmSeen',[...seen])}
@@ -78,7 +78,7 @@ function scIngestDvir_(){const seen=new Set(scSeen_('dvSeen')),hub=SpreadsheetAp
     if(!rows&&st.html)rows=dvirParseHtml(Utilities.newBlob(Utilities.base64Decode(st.html)).getDataAsString());
     if(!rows)return;
     const vals=rows.length?rows.filter(x=>!have.has(scDvK_(ds,x.driver,x.veh,x.type,x.start))).map(x=>[ds,x.driver,x.veh,x.type,x.start,'email']):(haveD.has(isoOf(ds))?[]:[[ds,'(none missed)','','','','email']]);
-    if(vals.length){sh.getRange(sh.getLastRow()+1,1,vals.length,6).setValues(vals);vals.forEach(v=>{have.add(scDvK_(v[0],v[1],v[2],v[3],v[4]));DM.dvir.push({date:v[0],driver:v[1],veh:v[2],type:v[3],start:v[4]})})}
+    if(vals.length){const at=dbGridAppend_('DVIR',vals);sh.getRange(at,1,vals.length,6).setValues(vals);vals.forEach(v=>{have.add(scDvK_(v[0],v[1],v[2],v[3],v[4]));DM.dvir.push({date:v[0],driver:v[1],veh:v[2],type:v[3],start:v[4]})})}
     haveD.add(isoOf(ds));seen.add(msg.getId())}));
   scSeenSet_('dvSeen',[...seen])}
 function scDaily_(){SC_T0=Date.now();scLoad_();try{scIngestDvir_()}catch(e){console.warn('dvir',e)}try{scIngestDlm_()}catch(e){console.warn('dlm',e)}scLoad_();try{scFinalCheck_()}catch(e){console.warn('final check',e)}}
@@ -92,6 +92,7 @@ function scRecheck_(code){const fw='FW'+String(code).slice(-2),prev={},now={};sc
     const r=now[i.name];if(!r)return;const g=dscGrade(r.s.all),got=`${fw} ${g} ${r.s.all.toFixed(1)}`;if(String(i.what).startsWith(got))return;
     const trip=r.o.rt>=2&&('DF'.includes(g)||(g==='C'&&'CDF'.includes(prev[i.name]||'-')));
     const again=/ · Again /.test(i.what),what=i.what+` · Final numbers: ${got}${trip||again?'':', no review needed'}`;
+    const was=i.what;dbIssue_(i,Object.assign({what_happened:what},!trip&&!again?{status:'Closed',closed_date:dbIso_(today)}:{}),was);
     sh.getRange(i.row,5).setValue(what);i.what=what;
     if(!trip&&!again){sh.getRange(i.row,8,1,2).setValues([['Closed',today]]);i.open='Closed'}n++});
   return n}
@@ -215,11 +216,11 @@ function scIssues_(code,R){if(String(S.cfg['scorecard issues']||'')!=='yes')retu
     const mine=S.issues.filter(i=>i.name===r.n&&i.type===SC_TYPE);if(mine.some(i=>String(i.what).includes(fw+' ')))return;
     const line=`${fw} ${g} ${r.s.all.toFixed(1)}${g==='C'?' (2nd week C)':''} · ${r.why||'see scorecard'}`;
     const open=mine.find(i=>i.open==='Open');
-    if(open){const what=open.what+' · Again '+line;sh.getRange(open.row,5).setValue(what);open.what=what;n++;return}
+    if(open){const what=open.what+' · Again '+line;dbIssue_(open,{what_happened:what},open.what);sh.getRange(open.row,5).setValue(what);open.what=what;n++;return}
     const last=mine.filter(i=>i.open==='Closed'&&SC_STEPS.includes(i.action)&&pd(i.closed||i.date)&&pd(i.closed||i.date)>=win).sort((a,b)=>pd(b.closed||b.date)-pd(a.closed||a.date))[0];
     const sug=last?SC_STEPS[Math.min(3,SC_STEPS.indexOf(last.action)+1)]:'Coaching';
     const what=`${line} · Suggested: ${sug}${last?` (had ${last.action} ${last.closed||last.date}, tripped again within ${weeks} weeks)`:''}`;
-    const row=sh.getLastRow()+1;sh.getRange(row,1,1,9).setValues([[today,r.n,'',SC_TYPE,what,'','','Open','']]);S.issues.push({row,date:today,name:r.n,type:SC_TYPE,what,action:'',open:'Open'});n++});
+    const nw=[today,r.n,'',SC_TYPE,what,'','','Open',''];dbIssueAdd_(nw);const row=sh.getLastRow()+1;sh.getRange(row,1,1,9).setValues([nw]);S.issues.push({row,date:today,name:r.n,type:SC_TYPE,what,action:'',open:'Open'});n++});
   return n}
 /* test: the flow sends the scorecard from Outlook to the hub Gmail, so the attachment can be checked after the round trip */
 function scTestGmail(){scLoad_();const code=scLastWeekCode_(),out=scBuild_(code);scSend_('SEND',scWeekLabel_(code),['admin.signin@example.com'],out.html,out.xlsx,[])}

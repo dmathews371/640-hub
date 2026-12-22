@@ -16,14 +16,17 @@ function hireTick(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000
         const r={t:m.getDate().toISOString(),s:hn(String(m.getSubject()).replace(/^\s*640 HIRING\s*\|\|\s*/i,'')),p:hn(hireText_(m)).slice(0,6000)};
         const h=hMsg(r,cur);if(!h){skip.push({t:r.t,s:String(r.s).slice(0,120)});return}n++;
         let x=inc.find(y=>y.key===h.key||String(y.name).toLowerCase()===h.key);
-        if(!x){const z=hNew(h);x={row:next++,key:z.key,name:z.name,status:z.status,start:z.start,last:z.last,dec:'',when:'',ds:z.ds,r:[z.key,z.name,z.epos,z.group,z.pos,z.via,z.loc,z.status,z.start,z.last,'','','',z.ds,'','']};inc.push(x);add++}
+        if(!x){const z=hNew(h);x={isNew:true,row:next++,key:z.key,name:z.name,status:z.status,start:z.start,last:z.last,dec:'',when:'',ds:z.ds,r:[z.key,z.name,z.epos,z.group,z.pos,z.via,z.loc,z.status,z.start,z.last,'','','',z.ds,'','']};inc.push(x);add++}
         else{const was=x.status;hFold(x,h);if(hSetKeep(x.dec,x.when,h.t))x.status=was}
         /* marked not coming or removed, then a newer email: back in process */
         const wi=String(x.when).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/),wiso=wi?wi[3]+'-'+wi[1].padStart(2,'0')+'-'+wi[2].padStart(2,'0'):'';
         if((String(x.dec).indexOf('Not coming')===0||(x.dec==='Removed - checked'&&x.status!=='Removed'))&&wiso&&String(h.t).slice(0,10)>wiso){x.dec='Back in process (was '+x.dec+' '+x.when+')';x.when='';x.r[11]=''}
         touch[x.row]=x});
+      const save=[];
       Object.keys(touch).forEach(k=>{const x=touch[k],r=x.r.slice();r[7]=x.status;r[8]=x.start;r[9]=x.last;r[10]=x.dec;r[12]=x.when;r[13]=x.ds;
+        const old=x.isNew?null:V[x.row-2],set=dbIncSet_(r.slice(0,14),old);if(!old||Object.keys(set).length)save.push({match:{inc_key:r[0]},set:set,add:!old});
         sh.getRange(x.row,1,1,14).setValues([r.slice(0,14)])});
+      if(save.length)dbRpc_('hub_s_save',{p_table:'incoming',p_rows:save});   /* the hub reads Incoming from the database */
       P.setProperty('hireAt',String(top));P.setProperty('hireCur',JSON.stringify(cur).slice(0,8000))}
   }catch(e){err=String(e&&e.message||e)}
   /* hiring emails the reader couldn't understand: kept so the hub can list them for Dave and Erik */

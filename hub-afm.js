@@ -9,7 +9,7 @@
 const AF={rows:null,info:null,busy:false,err:''};
 const AF_STUCK=3,AF_AUTO=false; /* the nightly email route is off (encrypted, Dave 12/21); no "not read" warning until a route is set */
 async function afLoad(){if(AF.busy)return;if(PREVIEW){AF.rows=AF.rows||[];return}AF.busy=true;
-  try{const [v]=await batchGet(["'Applicants'!A1:O"]);const all=v||[];try{AF.info=JSON.parse((all[0]||[])[14]||'null')}catch(e){AF.info=null}
+  try{const [v]=await batchGet(["'Applicants'!A1:O"]);const all=v||[];try{AF.info=JSON.parse((S.cfg&&S.cfg['afm read'])||(all[0]||[])[14]||'null')}catch(e){AF.info=null}   /* database: Settings 'AFM read'; old sheet: Applicants!O1 */
     AF.rows=all.slice(1).map(r=>({name:String(r[0]||'').trim(),pos:r[1]||'',group:r[2]||'',rec:r[3]||'',mvr:r[4]||'',bg:r[5]||'',dt:r[6]||'',ch:r[7]||'',wait:r[8]||'',since:String(r[9]||''),first:String(r[10]||''),rep:String(r[11]||''),hold:r[12]||''})).filter(x=>x.name);AF.err=''}
   catch(e){AF.err=String(e.message||e);AF.rows=AF.rows||[]}AF.busy=false}
 const afDone=v=>/^(passed|eligible|n\/a|na|clear|cleared)$/i.test(String(v||'').trim());

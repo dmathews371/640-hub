@@ -206,10 +206,10 @@ function scIngestDlm_(){const seen=new Set(scSeen_('dlmSeen')),msgs=[];
     try{const ss=SpreadsheetApp.openById(tmp.id),sheets={};ss.getSheets().forEach(sh=>{const n=sh.getName();if(/Agg-(FDC|DFS)|Stop Level Summary-(FDC|DFS)/i.test(n))sheets[n]=sh.getDataRange().getValues()});
       const r=dmParseGrids(sheets,'Dallas');
       const mg=dmMerge(dmTag(r.weeks,dmFileDate(f.name))),dsh=hub.getSheetByName('Driver Metrics');
-      if(mg.add.length){const at=dsh.getLastRow()+1;dsh.getRange(at,1,mg.add.length,6).setValues(mg.add.map(w=>w.concat([now])));mg.add.forEach((w,k)=>{let d={};try{d=JSON.parse(w[4])}catch(e){}DM.rows.push({row:at+k,wk:w[0],ch:w[1],key:dmKey(w[2]),name:w[3],d})})}
-      mg.upd.forEach(([row,w])=>{dsh.getRange(row,1,1,6).setValues([w.concat([now])]);const x=DM.rows.find(y=>y.row===row);if(x)try{x.d=JSON.parse(w[4])}catch(e){}});
+      if(mg.add.length){const add=mg.add.map(w=>w.concat([now])),at=dbGridAppend_('Driver Metrics',add);dsh.getRange(at,1,add.length,6).setValues(add);mg.add.forEach((w,k)=>{let d={};try{d=JSON.parse(w[4])}catch(e){}DM.rows.push({row:at+k,wk:w[0],ch:w[1],key:dmKey(w[2]),name:w[3],d})})}
+      mg.upd.forEach(([row,w])=>{dbGridPut_('Driver Metrics',row,w.concat([now]));dsh.getRange(row,1,1,6).setValues([w.concat([now])]);const x=DM.rows.find(y=>y.row===row);if(x)try{x.d=JSON.parse(w[4])}catch(e){}});
       const haveS={};DM.stops.forEach(x=>haveS[isoOf(x.date)+'|'+x.ord+'|'+x.ch]=1);const ns=r.stops.filter(s=>!haveS[s[0]+'|'+s[1]+'|'+s[2]]);
-      if(ns.length){const sh=hub.getSheetByName('Driver Stops');sh.getRange(sh.getLastRow()+1,1,ns.length,12).setValues(ns.map(s=>[fromIso(s[0])].concat(s.slice(1)).concat([now])));ns.forEach(s=>DM.stops.push({date:fromIso(s[0]),ord:s[1],ch:s[2]}))}
+      if(ns.length){const sh=hub.getSheetByName('Driver Stops'),add=ns.map(s=>[fromIso(s[0])].concat(s.slice(1)).concat([now])),at=dbGridAppend_('Driver Stops',add);sh.getRange(at,1,add.length,12).setValues(add);ns.forEach(s=>DM.stops.push({date:fromIso(s[0]),ord:s[1],ch:s[2]}))}
       seen.add(msg.getId())}
     finally{DriveApp.getFileById(tmp.id).setTrashed(true)}});
   scSeenSet_('dlmSeen',[...seen])}
@@ -226,7 +226,7 @@ function scIngestDvir_(){const seen=new Set(scSeen_('dvSeen')),hub=SpreadsheetAp
     if(!rows&&st.html)rows=dvirParseHtml(Utilities.newBlob(Utilities.base64Decode(st.html)).getDataAsString());
     if(!rows)return;
     const vals=rows.length?rows.filter(x=>!have.has(scDvK_(ds,x.driver,x.veh,x.type,x.start))).map(x=>[ds,x.driver,x.veh,x.type,x.start,'email']):(haveD.has(isoOf(ds))?[]:[[ds,'(none missed)','','','','email']]);
-    if(vals.length){sh.getRange(sh.getLastRow()+1,1,vals.length,6).setValues(vals);vals.forEach(v=>{have.add(scDvK_(v[0],v[1],v[2],v[3],v[4]));DM.dvir.push({date:v[0],driver:v[1],veh:v[2],type:v[3],start:v[4]})})}
+    if(vals.length){const at=dbGridAppend_('DVIR',vals);sh.getRange(at,1,vals.length,6).setValues(vals);vals.forEach(v=>{have.add(scDvK_(v[0],v[1],v[2],v[3],v[4]));DM.dvir.push({date:v[0],driver:v[1],veh:v[2],type:v[3],start:v[4]})})}
     haveD.add(isoOf(ds));seen.add(msg.getId())}));
   scSeenSet_('dvSeen',[...seen])}
 function scDaily_(){SC_T0=Date.now();scLoad_();try{scIngestDvir_()}catch(e){console.warn('dvir',e)}try{scIngestDlm_()}catch(e){console.warn('dlm',e)}scLoad_();try{scFinalCheck_()}catch(e){console.warn('final check',e)}}
@@ -240,6 +240,7 @@ function scRecheck_(code){const fw='FW'+String(code).slice(-2),prev={},now={};sc
     const r=now[i.name];if(!r)return;const g=dscGrade(r.s.all),got=`${fw} ${g} ${r.s.all.toFixed(1)}`;if(String(i.what).startsWith(got))return;
     const trip=r.o.rt>=2&&('DF'.includes(g)||(g==='C'&&'CDF'.includes(prev[i.name]||'-')));
     const again=/ · Again /.test(i.what),what=i.what+` · Final numbers: ${got}${trip||again?'':', no review needed'}`;
+    const was=i.what;dbIssue_(i,Object.assign({what_happened:what},!trip&&!again?{status:'Closed',closed_date:dbIso_(today)}:{}),was);
     sh.getRange(i.row,5).setValue(what);i.what=what;
     if(!trip&&!again){sh.getRange(i.row,8,1,2).setValues([['Closed',today]]);i.open='Closed'}n++});
   return n}
@@ -363,11 +364,11 @@ function scIssues_(code,R){if(String(S.cfg['scorecard issues']||'')!=='yes')retu
     const mine=S.issues.filter(i=>i.name===r.n&&i.type===SC_TYPE);if(mine.some(i=>String(i.what).includes(fw+' ')))return;
     const line=`${fw} ${g} ${r.s.all.toFixed(1)}${g==='C'?' (2nd week C)':''} · ${r.why||'see scorecard'}`;
     const open=mine.find(i=>i.open==='Open');
-    if(open){const what=open.what+' · Again '+line;sh.getRange(open.row,5).setValue(what);open.what=what;n++;return}
+    if(open){const what=open.what+' · Again '+line;dbIssue_(open,{what_happened:what},open.what);sh.getRange(open.row,5).setValue(what);open.what=what;n++;return}
     const last=mine.filter(i=>i.open==='Closed'&&SC_STEPS.includes(i.action)&&pd(i.closed||i.date)&&pd(i.closed||i.date)>=win).sort((a,b)=>pd(b.closed||b.date)-pd(a.closed||a.date))[0];
     const sug=last?SC_STEPS[Math.min(3,SC_STEPS.indexOf(last.action)+1)]:'Coaching';
     const what=`${line} · Suggested: ${sug}${last?` (had ${last.action} ${last.closed||last.date}, tripped again within ${weeks} weeks)`:''}`;
-    const row=sh.getLastRow()+1;sh.getRange(row,1,1,9).setValues([[today,r.n,'',SC_TYPE,what,'','','Open','']]);S.issues.push({row,date:today,name:r.n,type:SC_TYPE,what,action:'',open:'Open'});n++});
+    const nw=[today,r.n,'',SC_TYPE,what,'','','Open',''];dbIssueAdd_(nw);const row=sh.getLastRow()+1;sh.getRange(row,1,1,9).setValues([nw]);S.issues.push({row,date:today,name:r.n,type:SC_TYPE,what,action:'',open:'Open'});n++});
   return n}
 /* test: the flow sends the scorecard from Outlook to the hub Gmail, so the attachment can be checked after the round trip */
 function scTestGmail(){scLoad_();const code=scLastWeekCode_(),out=scBuild_(code);scSend_('SEND',scWeekLabel_(code),['admin.signin@example.com'],out.html,out.xlsx,[])}
@@ -392,14 +393,17 @@ function hireTick(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000
         const r={t:m.getDate().toISOString(),s:hn(String(m.getSubject()).replace(/^\s*640 HIRING\s*\|\|\s*/i,'')),p:hn(hireText_(m)).slice(0,6000)};
         const h=hMsg(r,cur);if(!h){skip.push({t:r.t,s:String(r.s).slice(0,120)});return}n++;
         let x=inc.find(y=>y.key===h.key||String(y.name).toLowerCase()===h.key);
-        if(!x){const z=hNew(h);x={row:next++,key:z.key,name:z.name,status:z.status,start:z.start,last:z.last,dec:'',when:'',ds:z.ds,r:[z.key,z.name,z.epos,z.group,z.pos,z.via,z.loc,z.status,z.start,z.last,'','','',z.ds,'','']};inc.push(x);add++}
+        if(!x){const z=hNew(h);x={isNew:true,row:next++,key:z.key,name:z.name,status:z.status,start:z.start,last:z.last,dec:'',when:'',ds:z.ds,r:[z.key,z.name,z.epos,z.group,z.pos,z.via,z.loc,z.status,z.start,z.last,'','','',z.ds,'','']};inc.push(x);add++}
         else{const was=x.status;hFold(x,h);if(hSetKeep(x.dec,x.when,h.t))x.status=was}
         /* marked not coming or removed, then a newer email: back in process */
         const wi=String(x.when).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/),wiso=wi?wi[3]+'-'+wi[1].padStart(2,'0')+'-'+wi[2].padStart(2,'0'):'';
         if((String(x.dec).indexOf('Not coming')===0||(x.dec==='Removed - checked'&&x.status!=='Removed'))&&wiso&&String(h.t).slice(0,10)>wiso){x.dec='Back in process (was '+x.dec+' '+x.when+')';x.when='';x.r[11]=''}
         touch[x.row]=x});
+      const save=[];
       Object.keys(touch).forEach(k=>{const x=touch[k],r=x.r.slice();r[7]=x.status;r[8]=x.start;r[9]=x.last;r[10]=x.dec;r[12]=x.when;r[13]=x.ds;
+        const old=x.isNew?null:V[x.row-2],set=dbIncSet_(r.slice(0,14),old);if(!old||Object.keys(set).length)save.push({match:{inc_key:r[0]},set:set,add:!old});
         sh.getRange(x.row,1,1,14).setValues([r.slice(0,14)])});
+      if(save.length)dbRpc_('hub_s_save',{p_table:'incoming',p_rows:save});   /* the hub reads Incoming from the database */
       P.setProperty('hireAt',String(top));P.setProperty('hireCur',JSON.stringify(cur).slice(0,8000))}
   }catch(e){err=String(e&&e.message||e)}
   /* hiring emails the reader couldn't understand: kept so the hub can list them for Dave and Erik */
@@ -470,7 +474,38 @@ function afmRead_(){const P=PropertiesService.getScriptProperties(),since=+P.get
     const last=sh.getLastRow(),old=last>1?sh.getRange(2,1,last-1,13).getDisplayValues():[],byName={};old.forEach(r=>byName[String(r[0]).toLowerCase()]=r);
     const rep=Utilities.formatDate(m.getDate(),'America/Chicago','M/d/yyyy h:mm a');
     const rows=L.map(x=>{const o=byName[x.name.toLowerCase()];return [x.name,x.pos,x.group,x.rec,x.st.MVR,x.st.Background,x.st['Drug test'],x.st.Clearinghouse,x.wait,o&&o[8]===x.wait&&o[9]?o[9]:today,o&&o[10]?o[10]:today,rep,x.hold]});
-    if(last>1)sh.getRange(2,1,last-1,13).clearContent();if(rows.length)sh.getRange(2,1,rows.length,13).setNumberFormat('@').setValues(rows);info.n=rows.length}
+    if(last>1)sh.getRange(2,1,last-1,13).clearContent();if(rows.length)sh.getRange(2,1,rows.length,13).setNumberFormat('@').setValues(rows);info.n=rows.length;
+    /* the hub reads Applicants from the database. An empty report never wipes the list there. */
+    if(rows.length){const F=['applicant','position','grp','recruiter','mvr','background','drug_test','clearinghouse','waiting_on','since','first_seen','report','holding_up'];
+      dbRpc_('hub_s_applicants',{p_rows:rows.map(r=>{const o={};F.forEach((f,i)=>o[f]=dbTxt_(r[i]));return o}),p_info:null})}}
   catch(e){info.err=String(e.message||e)}
-  sh.getRange('O1').setValue(JSON.stringify(info));P.setProperty('afmAt',String(m.getDate().getTime()))}
+  sh.getRange('O1').setValue(JSON.stringify(info));try{cfgSet_('AFM read',JSON.stringify(info))}catch(e){}P.setProperty('afmAt',String(m.getDate().getTime()))}
+
+/* ===== Database bridge (Dave, 12/22/2026) =====
+   The hub reads its own database now, not the sheet. So everything these scripts save goes to the database too:
+   Settings (Inbox status, Hiring read, AFM read), Incoming, Applicants, Driver Issues, Driver Metrics, Driver Stops, DVIR.
+   The sheet still gets the same write; the 5-minute backup keeps it matched to the database.
+   The database password ("dbToken") lives only in this project's Script Properties, never in the hub code on GitHub. */
+const DB_URL='https://iedwutgkhwvueqwcadsm.supabase.co';
+const DB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImllZHd1dGdraHd2dWVxd2NhZHNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5MjMzMDksImV4cCI6MjExMzQ5OTMwOX0.YypUqz50SrhAdclR3Rhjk1L63T4eMRTrhG4ugskhprQ';
+function dbRpc_(fn,body){const tok=PropertiesService.getScriptProperties().getProperty('dbToken');if(!tok)throw new Error('database token is not set in Script Properties (dbToken)');
+  const r=UrlFetchApp.fetch(DB_URL+'/rest/v1/rpc/'+fn,{method:'post',contentType:'application/json',muteHttpExceptions:true,headers:{apikey:DB_KEY,Authorization:'Bearer '+DB_KEY},payload:JSON.stringify(Object.assign({p_token:tok},body||{}))});
+  if(r.getResponseCode()>=300)throw new Error('database '+fn+' '+r.getResponseCode()+': '+r.getContentText().slice(0,200));const t=r.getContentText();return t?JSON.parse(t):null}
+function dbIso_(v){if(v instanceof Date)return Utilities.formatDate(v,'America/Chicago','yyyy-MM-dd');const s=String(v==null?'':v).trim();
+  const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(m){const y=m[3].length===2?2000+(+m[3]):+m[3];return y+'-'+('0'+m[1]).slice(-2)+'-'+('0'+m[2]).slice(-2)}
+  const i=s.match(/^\d{4}-\d{2}-\d{2}/);return i?i[0]:null}
+function dbTxt_(v){const s=String(v==null?'':v).trim();return s===''?null:s}
+function dbColL_(n){let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s}
+/* grid tabs keep what the sheet shows: dates as M/D/YYYY text, numbers as numbers */
+function dbCells_(vals,c0,keepBlank){const c={};(vals||[]).forEach((v,j)=>{if((v===''||v==null)&&!keepBlank)return;c[dbColL_(c0+j)]=v instanceof Date?Utilities.formatDate(v,'America/Chicago','M/d/yyyy'):(v==null?'':v)});return c}
+function dbGridAppend_(tab,rows){return dbRpc_('hub_s_grid_append',{p_tab:tab,p_rows:rows.map(r=>dbCells_(r,1,false))})}
+function dbGridPut_(tab,row,vals,c0){return dbRpc_('hub_s_grid',{p_tab:tab,p_rows:[{r:row,c:dbCells_(vals,c0||1,true)}]})}
+/* Incoming: sheet columns A..N, in order */
+const DB_INC=['inc_key','name','email_position','grp','hub_position','hired_through','location','status','start_date:d','last_email','decision','decided_by','decided_at','docusign_sent'];
+function dbIncSet_(row,old){const set={};row.forEach((v,i)=>{if(i>=DB_INC.length)return;if(old&&String(old[i]==null?'':old[i])===String(v==null?'':v))return;const [f,k]=DB_INC[i].split(':');set[f]=k==='d'?dbIso_(v):dbTxt_(v)});return set}
+/* Driver Issues: match one record by what the scripts know about it */
+function dbIssue_(i,set,oldWhat){return dbRpc_('hub_s_save',{p_table:'driver_issues',p_rows:[{match:{issue_date:dbIso_(i.date),name:i.name,issue_type:i.type,what_happened:oldWhat==null?i.what:oldWhat},set:set,add:false}]})}
+function dbIssueAdd_(r){return dbRpc_('hub_s_save',{p_table:'driver_issues',p_rows:[{match:{issue_date:dbIso_(r[0]),name:r[1],issue_type:r[3],what_happened:r[4]},set:{grp:dbTxt_(r[2]),action_taken:dbTxt_(r[5]),manager:dbTxt_(r[6]),status:dbTxt_(r[7])||'Open',closed_date:dbIso_(r[8])},add:true}]})}
+/* quick check: run by hand to see the database answers */
+function dbTest(){const c=dbRpc_('hub_s_cfg_get',{});Logger.log('database OK. Inbox status: '+c['inbox status']+' | Hiring read: '+String(c['hiring read']).slice(0,80))}
 

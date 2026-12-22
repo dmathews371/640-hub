@@ -37,6 +37,9 @@ function afmRead_(){const P=PropertiesService.getScriptProperties(),since=+P.get
     const last=sh.getLastRow(),old=last>1?sh.getRange(2,1,last-1,13).getDisplayValues():[],byName={};old.forEach(r=>byName[String(r[0]).toLowerCase()]=r);
     const rep=Utilities.formatDate(m.getDate(),'America/Chicago','M/d/yyyy h:mm a');
     const rows=L.map(x=>{const o=byName[x.name.toLowerCase()];return [x.name,x.pos,x.group,x.rec,x.st.MVR,x.st.Background,x.st['Drug test'],x.st.Clearinghouse,x.wait,o&&o[8]===x.wait&&o[9]?o[9]:today,o&&o[10]?o[10]:today,rep,x.hold]});
-    if(last>1)sh.getRange(2,1,last-1,13).clearContent();if(rows.length)sh.getRange(2,1,rows.length,13).setNumberFormat('@').setValues(rows);info.n=rows.length}
+    if(last>1)sh.getRange(2,1,last-1,13).clearContent();if(rows.length)sh.getRange(2,1,rows.length,13).setNumberFormat('@').setValues(rows);info.n=rows.length;
+    /* the hub reads Applicants from the database. An empty report never wipes the list there. */
+    if(rows.length){const F=['applicant','position','grp','recruiter','mvr','background','drug_test','clearinghouse','waiting_on','since','first_seen','report','holding_up'];
+      dbRpc_('hub_s_applicants',{p_rows:rows.map(r=>{const o={};F.forEach((f,i)=>o[f]=dbTxt_(r[i]));return o}),p_info:null})}}
   catch(e){info.err=String(e.message||e)}
-  sh.getRange('O1').setValue(JSON.stringify(info));P.setProperty('afmAt',String(m.getDate().getTime()))}
+  sh.getRange('O1').setValue(JSON.stringify(info));try{cfgSet_('AFM read',JSON.stringify(info))}catch(e){}P.setProperty('afmAt',String(m.getDate().getTime()))}
