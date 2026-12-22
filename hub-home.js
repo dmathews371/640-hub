@@ -1,3 +1,8 @@
+/* Home is always about TODAY. The evening route email is tomorrow's file and the hub switches to it,
+   so Home borrows today's file from the history while it counts (fix 12/21/2026: numbers went wrong after ~6 PM). */
+function hmOnToday(fn){const t=todayStr();if(typeof R==='undefined'||R.date===t||!R.hist||!R.hist[t])return fn();
+  const keep={routes:R.routes,date:R.date,files:R.files,at:R.at,by:R.by},h=R.hist[t];
+  try{R.routes=h.routes||[];R.date=h.date||t;R.files=h.files||[];R.at=h.at||0;R.by=h.by||'';return fn()}finally{Object.assign(R,keep)}}
 /* ===== Home (Dave, 12/21/2026): the page the hub opens on.
    Dave / Erik: how today is going for FDC, DFS and ProHub, who's out or late, this week vs last week,
    what needs them, equipment, new hires and the feeds.
@@ -48,7 +53,7 @@ function hmToday(){const t=todayStr(),act=S.people.filter(p=>(p.status==='Active
     if(g.g==='ProHub'&&p){const k=hmRole(p,t);g.pos[k]=(g.pos[k]||0)+1}
     g.routed++});
   /* FDC routes: today's route file, when it's loaded */
-  try{if(typeof R!=='undefined'&&R.date===t&&R.routes&&R.routes.length)G.FDC.routes=R.routes.filter(r=>/FDC|RELAY/i.test(r.truck)).length}catch(e){}
+  try{hmOnToday(()=>{if(typeof R!=='undefined'&&R.date===t&&R.routes&&R.routes.length)G.FDC.routes=R.routes.filter(r=>/FDC|RELAY/i.test(r.truck)).length})}catch(e){}
   return {t,A,G,out:A.filter(a=>HM_OUT.test(a.code||'')).sort((x,y)=>(y.code==='No Call / No Show')-(x.code==='No Call / No Show'))}}
 function hmWeek(){const mon=plMonday(new Date()),prev=new Date(mon);prev.setDate(prev.getDate()-7);const now=new Date();now.setHours(23,59,59);
   const cnt=(f,t)=>{const o={};S.att.forEach(a=>{if(!a.code||!hmMine(a.name))return;const d=pd(a.date);if(d&&d>=f&&d<t)o[a.code]=(o[a.code]||0)+1});return o};
@@ -84,8 +89,7 @@ function hmSlots(){try{const j=JSON.parse((S.cfg&&S.cfg['route slots'])||'null')
 const HM_SLOTLBL={'ProHub Helper':'helpers','ProHub Flat':'flat','ProHub Box':'box truck','BOPIS':'BOPIS','PRR':'PRR'};
 function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,m,go:go||['who',b]});
   const codeOf=n=>{const a=T.A.find(x=>x.name===n);return a?a.code||'':null};
-  const haveFile=typeof R!=='undefined'&&R.date===t&&R.routes&&R.routes.length&&typeof routeCheck==='function';
-  let rc=null;try{if(haveFile)rc=routeCheck()}catch(e){rc=null}
+  let rc=null,haveFile=false;try{rc=hmOnToday(()=>{haveFile=typeof R!=='undefined'&&R.date===t&&R.routes&&R.routes.length&&typeof routeCheck==='function';return haveFile?routeCheck():null})}catch(e){rc=null}
   const onFile=new Set(),fileG=new Set(),covd=new Set();
   if(rc){rc.drivers.forEach(x=>{const p=x.p;if(!p){const st=(x.flags||[]).some(f=>/Manager covering/.test(f[1]))||(typeof nlStaff==='function'&&nlStaff(x.name));if(!st&&isAdmin())add('FDC',x.name,`On the route file (${x.routes.map(r=>shortRoute(r.truck)).join(', ')}) but not on People`,['tab','routes']);return}
     onFile.add(p.name);fileG.add(p.group);if(!hmMine(p.name))return;const c=codeOf(p.name);if(HM_RAN.test(c||''))return;
@@ -145,7 +149,7 @@ const HM={plTry:0,at:Date.now()};
 setInterval(()=>{if(view.tab!=='home'||document.hidden||typeof token==='undefined'||!token||PREVIEW)return;
   if(document.querySelector('.dim')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))return;
   if(Date.now()-HM.at<9*60000)return;
-  loadAll().then(()=>{try{if(typeof R!=='undefined'&&typeof loadRes==='function'&&R.date===todayStr())loadRes().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}catch(e){}}).catch(()=>{})},60000);
+  loadAll().then(()=>{try{if(typeof R!=='undefined'&&typeof loadRes==='function'&&(R.date===todayStr()||(R.hist&&R.hist[todayStr()])))loadRes().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}catch(e){}}).catch(()=>{})},60000);
 /* the "as of" line ticks over even when nothing reloads */
 setInterval(()=>{const el=document.getElementById('hmAsOf');if(!el)return;const m=Math.round((Date.now()-HM.at)/60000);el.className=m>30?'hm-bad':'';el.querySelector('b').textContent=m<1?'just now':m+' min ago'},30000);
 function hmAdmin(T,L,groups,routed,blank,day,time,ci){const plan=hmPlan(),W=hmWeek(),c=W.cur,l=W.last;

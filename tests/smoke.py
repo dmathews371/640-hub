@@ -327,6 +327,10 @@ with sync_playwright() as p:
     ok(r['ruOpen'] and r['ruNeedsEta'] and r['ruSaved'],'repairs: Update needs a date for waiting on parts, saves stage/problem/history, goes quiet')
     ok(r['cmIssue'],'missed check-in: driver\'s fault goes on Driver Issues as Check-in')
     ok(r['cmAppr'] and r['cmApproved'],'missed check-in: our fault from a manager waits for approval, approval closes it')
+    r=pg.evaluate("""()=>{const t=todayStr();const keep={routes:R.routes,date:R.date,hist:R.hist};if(!R.routes||!R.routes.length)R.routes=[{id:'101',truck:'DALFDC1',name:S.people[0].name,key:'',start:'4:30'}];
+      R.hist=Object.assign({},R.hist||{});R.hist[t]={routes:R.routes,date:t,files:R.files};R.date=t;const a=hmRc(hmToday()).haveFile;
+      const d=new Date();d.setDate(d.getDate()+1);R.date=fd(d);R.routes=[];const b=hmRc(hmToday()).haveFile,back=R.date;Object.assign(R,keep);return {a,b,restored:back===fd(d)}}""")
+    ok(r.get('skip') or (r['a'] and r['b'] and r['restored']),'Home still uses the route file for today after the next one arrives '+json.dumps(r))
     ok(not errs,'no page errors '+json.dumps(errs[:5]))
     b.close()
 print('FAILED: %d'%len(fails) if fails else 'ALL PASSED');sys.exit(1 if fails else 0)
