@@ -113,7 +113,7 @@ function dscScore(o){if(!o)return null;const sec={};let tw=0,ts=0;
 function dscWhy(o){const w=[];if(o.ep>0)w.push([0,o.ep+' premium earl'+(o.ep>1?'ies':'y')]);if(o.pl>0)w.push([1,o.pl+' premium late'+(o.pl>1?'s':'')]);if(o.ccm>0)w.push([2,o.ccm+' controllable miss'+(o.ccm>1?'es':'')]);
   [['pod','POD',.99],['pc','Pre-call',.95],['otp','Premium on time',.97],['otw','On time',.99],['hh','Handheld',.95],['db','Driver back',.95]].forEach(([k,l,g])=>{if(o[k]!=null&&o[k]<g-1e-9)w.push([3+(g-o[k]),l+' '+Math.round(o[k]*100)+'%'])});
   return w.sort((a,b)=>a[0]<3&&b[0]<3?a[0]-b[0]:a[0]<3?-1:b[0]<3?1:b[0]-a[0]).slice(0,2).map(x=>x[1]).join(' · ')}
-var HSTAGES=[['Removed',/\bREMOVED\b|Terminated in THD|removed from the account|found employment elsewhere/i],['Started',/started today/i],['Start date set',/Start date (entered|added|updated)|Start date \S+ entered|confirmed the start date|Start Date:/i],['Paperwork sent',/Docusign/i],['Safety approved',/Safety is approved/i],['Background',/Background (Eligible|in progress|request|has returned)/i]];
+var HSTAGES=[['Removed',/\bREMOVED\b|Terminated in THD|removed from the account|found employment elsewhere|does not meet our criteria to be badged/i],['Started',/started today/i],['Start date set',/Start date (entered|added|updated)|Start date \S+ entered|confirmed the start date|Start Date:/i],['Paperwork sent',/Docusign/i],['Safety approved',/Safety is approved/i],['Background',/Background (Eligible|in progress|request|has returned)/i]];
 function hn(s){return String(s==null?'':s).replace(/_x000D_/g,' ').replace(/\s+/g,' ').trim()}
 function hTitle(s){return s===s.toUpperCase()?s.toLowerCase().replace(/\b\w/g,function(c){return c.toUpperCase()}):s}
 function hRank(st){for(var i=0;i<HSTAGES.length;i++)if(HSTAGES[i][0]===st)return i;return HSTAGES.length}
@@ -127,11 +127,14 @@ function hStartIn(p,t){var re=/(?:Start date(?: entered in Salesforce| change to
 function hMsg(r,cur){var s=r.s;if(s.indexOf('640')<0)return null;
   var m2=s.match(/Contractor People Source\)\s*-\s*([^-]+?)\s*(-|$)/),m=s.match(/640[^()]*?\bUL\s+(.*?)\s*\(([^)]+)\)\s*(.*)$/),name,pos,tail,via;
   var m3=null,sp=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').split(/\s+-\s+/);
+  /* "640 - Estes Application -First Last - Pro Hub - Office Clerk/Dispatcher" (office and dispatch hires) */
+  var m4=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').match(/^640\s*-\s*Estes Application\s*-\s*([A-Za-z'.]+(?:\s+[A-Za-z'.]+){1,3})\s+-\s+(.+?)\.?$/i);
   if(sp.length>=3&&sp[0].trim()==='640'&&/^[A-Za-z'.]+(\s+[A-Za-z'.]+){1,3}$/.test(sp[2].trim()))m3=[0,sp[1],sp[2].trim(),sp.slice(3).join(' - ')];
   if(m2){name=m2[1];pos='CDL FDC Flatbed';tail='FDC';via='People Source'}
   else if(m&&/^pro\s*-?\s*hub$/i.test(m[2].trim())){var nm=m[3].match(/^\s*-\s*([A-Za-z'.]+(?:\s+[A-Za-z'.]+){1,3})/);if(!nm)return null;name=nm[1];pos='Pro Hub '+m[1];tail='FDC';via='Estes'}
   else if(m&&!/Contractor/.test(m[2])){name=m[2];pos=m[1];tail=m[3];via='Estes'}
   else if(m3&&/pro[\s-]*hub|flatbed|driver|helper|adl|relay|shuttle/i.test(m3[1])){name=m3[2];pos=m3[1].replace(/pro[\s-]*hub/i,'Pro Hub');tail=m3[3].replace(/\s*-\s*THD\b.*$/i,'').replace(/\(re-?hire\)/i,'');via='Estes'}
+  else if(m4){name=m4[1];pos=m4[2].replace(/pro[\s-]*hub/i,'Pro Hub');tail='';via='Estes'}
   else return null;
   name=hTitle(hn(name));var subj=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').toLowerCase();
   var c=r.p.match(/Candidate:\s*([A-Za-z'.-]+(?:\s+[A-Za-z'.-]+){1,3}?)\s+(Phone|Email|Manager)\b/i);
@@ -141,7 +144,7 @@ function hMsg(r,cur){var s=r.s;if(s.indexOf('640')<0)return null;
   var sd=hStartIn(r.p,r.t);
   return {key:name.toLowerCase(),name:name,pos:hn(pos),tail:hn(tail),via:via,stage:st,sd:sd,ds:/docusign/i.test(r.p)?hDay(r.t):'',t:r.t}}
 function hNew(m){var P=m.pos.toUpperCase(),grp=P.indexOf('PRO HUB')>=0?'ProHub':/\bDFS\b/i.test(m.tail)?'DFS':'FDC';
-  var hp=P.indexOf('PRO HUB HELPER')>=0?'ProHub Helper':P.indexOf('ADL DRIVER')>=0?'ADL - Driver':P.indexOf('ADL HELPER')>=0?'ADL - Helper':(P.indexOf('RELAY')>=0&&grp==='FDC')?'Relay Driver':'Driver';
+  var hp=P.indexOf('PRO HUB HELPER')>=0?'ProHub Helper':P.indexOf('ADL DRIVER')>=0?'ADL - Driver':P.indexOf('ADL HELPER')>=0?'ADL - Helper':(P.indexOf('RELAY')>=0&&grp==='FDC')?'Relay Driver':/CLERK|DISPATCH/.test(P)?'FDC Clerk':'Driver';
   return {key:m.key,name:m.name,epos:m.pos,group:grp,pos:hp,via:m.via,loc:m.tail.replace(/^(FDC|DFS)\s*/i,'').replace(/^[ ()]+|[ ()]+$/g,''),status:m.stage,start:m.sd,last:String(m.t).slice(0,10),ds:m.ds}}
 function hFold(h,m){if(hRank(m.stage)<hRank(h.status))h.status=m.stage;if(m.sd)h.start=m.sd;if(m.ds&&!h.ds)h.ds=m.ds;var l=String(m.t).slice(0,10);if(l>h.last)h.last=l;return h}
 function hSetKeep(dec,when,day){if(String(dec||'').indexOf('Set to ')!==0)return false;var w=String(when||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(!w)return false;
