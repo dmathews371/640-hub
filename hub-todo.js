@@ -135,17 +135,17 @@ function tdRedraw(force){const b=document.getElementById('tdBox');if(b&&(force||
 function tdCan(){return isAdmin()||tdMgr()||(typeof taMine==='function'&&taMine().length>0)||(typeof taCanAssign==='function'&&taCanAssign())}
 function tdOpen(){if(!tdCan())return;closeDim();openDim(`<div class="dim" data-tdbg="1"><div class="tdbox" id="tdBox">${tdBody()}</div></div>`);tdFetch();if(typeof taMarkSeen==='function')taMarkSeen()}
 /* the slower sources load in the background and the popup redraws as each arrives */
-function tdFetch(){if(PREVIEW)return;
-  if(!CI.rows&&!TD.busy.ci){TD.busy.ci=1;ciLoad().finally(()=>{TD.busy.ci=0;tdRedraw()})}
-  if(!EQ.fleet&&!EQ.busy&&!TD.busy.eqf&&mailOn()){TD.busy.eqf=1;eqLoad().finally(()=>{TD.busy.eqf=0;tdRedraw()})}
-  if(!TR.rows&&!TD.busy.tr){TD.busy.tr=1;trLoad().finally(()=>{TD.busy.tr=0;tdRedraw()})}
-  if(!PREVIEW&&!R.resNext&&!TD.resNextTried&&!TD.busy.resn&&R.resState!=='needDrive'){TD.busy.resn=1;TD.resNextTried=1;loadResNext().catch(()=>{}).finally(()=>{TD.busy.resn=0;tdRedraw()})}
-  if(!R.res&&!TD.busy.res&&R.resState!=='needDrive'&&R.resState!=='loading'){TD.busy.res=1;loadRes().catch(()=>{}).finally(()=>{TD.busy.res=0;tdRedraw()})}
-  if(!T.trk&&!T.trkErr&&!TD.busy.eq){TD.busy.eq=1;thdTracker().catch(()=>{}).finally(()=>{TD.busy.eq=0;tdRedraw()})}
-  if(!ST.loaded&&!ST.busy&&!ST.err){stLoad().finally(()=>tdRedraw())}
-  if(!TD.busy.plan&&!TD.planDone){TD.busy.plan=1;TD.planDone=1;(async()=>{try{await planLoad(true);let last=0;try{last=+localStorage.getItem('planChecked')||0}catch(e){}
-    if(mailOn()&&Date.now()-last>3*3600e3){await planPull(false);await planLoad(true)}}catch(e){}TD.busy.plan=0;tdRedraw()})()}
-  tdRedraw()}
+function tdFetch(){if(PREVIEW)return Promise.resolve();const W=[];const w=p=>{W.push(Promise.resolve(p).catch(()=>{}));return p};
+  if(!CI.rows&&!TD.busy.ci){TD.busy.ci=1;w(ciLoad().finally(()=>{TD.busy.ci=0;tdRedraw()}))}
+  if(!EQ.fleet&&!EQ.busy&&!TD.busy.eqf&&mailOn()){TD.busy.eqf=1;w(eqLoad().finally(()=>{TD.busy.eqf=0;tdRedraw()}))}
+  if(!TR.rows&&!TD.busy.tr){TD.busy.tr=1;w(trLoad().finally(()=>{TD.busy.tr=0;tdRedraw()}))}
+  if(!PREVIEW&&!R.resNext&&!TD.resNextTried&&!TD.busy.resn&&R.resState!=='needDrive'){TD.busy.resn=1;TD.resNextTried=1;w(loadResNext().catch(()=>{}).finally(()=>{TD.busy.resn=0;tdRedraw()}))}
+  if(!R.res&&!TD.busy.res&&R.resState!=='needDrive'&&R.resState!=='loading'){TD.busy.res=1;w(loadRes().catch(()=>{}).finally(()=>{TD.busy.res=0;tdRedraw()}))}
+  if(!T.trk&&!T.trkErr&&!TD.busy.eq){TD.busy.eq=1;w(thdTracker().catch(()=>{}).finally(()=>{TD.busy.eq=0;tdRedraw()}))}
+  if(!ST.loaded&&!ST.busy&&!ST.err){w(stLoad().finally(()=>tdRedraw()))}
+  if(!TD.busy.plan&&!TD.planDone){TD.busy.plan=1;TD.planDone=1;w((async()=>{try{await planLoad(true);let last=0;try{last=+localStorage.getItem('planChecked')||0}catch(e){}
+    if(mailOn()&&Date.now()-last>3*3600e3){await planPull(false);await planLoad(true)}}catch(e){}TD.busy.plan=0;tdRedraw()})())}
+  tdRedraw();return Promise.all(W)}
 function tdAuto(){if(!tdCan()||!tdOn())return;let d='';try{d=sessionStorage.getItem('tdShown')||''}catch(e){}if(d===todayStr())return;try{sessionStorage.setItem('tdShown',todayStr())}catch(e){}setTimeout(tdOpen,400)}
 function tdGo(g){const [k,v]=g;if(k==='afm'){closeDim();view.tab='people';view.pstat='incoming';render();return}if(k==='rpupd'&&typeof ruForm==='function'){closeDim();ruForm(v);return}if(k==='cimiss'&&typeof cmForm==='function'){const [d,...n]=String(v).split('|');closeDim();cmForm(d,n.join('|'));return}if(k==='task'){TD.tab=v;if(document.getElementById('tdBox'))tdRedraw(true);else tdOpen();return}closeDim();
   if(k==='tab'){view.tab=v;render()}else if(k==='att'){view.tab='att';view.date=v;render()}else if(k==='pts'){view.tab='points';view.pts=v;render()}

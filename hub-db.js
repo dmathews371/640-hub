@@ -35,7 +35,7 @@ const DBT={
 };
 /* tabs kept cell by cell (laid out by position, or raw imports) */
 const GRID=new Set(['Settings','Lists','Routes','Weekly Plan','Scorecard','Driver Metrics','Driver Stops','DVIR']);
-const DB={rows:{},meta:{},warned:{}};   /* rows[tab] = [{h,id,version,rec}] in sheet order for this visit */
+const DB={rows:{},meta:{},warned:{},at:{},grid:{},gat:{}};   /* rows[tab] = [{h,id,version,rec}] in sheet order for this visit */
 const dbCol=n=>{let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
 /* "People!A2:AG" -> rows 2..end, columns A..AG; "People!B113:B113" -> one cell; "People!F113" -> one cell; "'Driver Issues'!A2:M" */
 function dbRange(range){const m=String(range).match(/^(.*?)!([A-Z]+)?(\d+)?(?::([A-Z]+)?(\d+)?)?$/);if(!m)return null;
@@ -68,7 +68,7 @@ async function dbAll(q){const out=[];for(let from=0;;from+=1000){const {data,err
 async function dbLoadTab(tab){const T=DBT[tab];
   let rows=await dbAll(()=>DBC.from(T.t).select('*').is('removed_at',null).order('sheet_row',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true}).order('id'));
   if(T.t==='attendance')rows=rows.filter(r=>!!(r.extra&&r.extra.archived)===T.arch);
-  DB.rows[tab]=rows.map((rec,i)=>({h:T.start+i,id:rec.id,version:rec.version,rec}));DB.ix[tab]=null;return DB.rows[tab]}
+  DB.rows[tab]=rows.map((rec,i)=>({h:T.start+i,id:rec.id,version:rec.version,rec}));DB.ix[tab]=null;DB.at[tab]=Date.now();return DB.rows[tab]}
 /* row lookups go through an index so big tabs (Trailers 7,000+ rows) don't freeze the page */
 DB.ix=DB.ix||{};
 function dbHit(tab,h){const L=DB.rows[tab]||[];let m=DB.ix[tab];if(!m||m.n!==L.length){m=new Map(L.map(x=>[x.h,x]));m.n=L.length;DB.ix[tab]=m}return m.get(h)}
@@ -81,9 +81,10 @@ async function dbFresh(tab,hits){if(!hits.length)return;
 async function dbRead(range){const R=dbRange(range);
   if(R.sheet==='Change Log')return dbReadLog(R);
   const T=DBT[R.sheet];
-  if(R.r2===null||!DB.rows[R.sheet])await dbLoadTab(R.sheet);
+  const hot=dbHot(R.sheet);
+  if(!hot&&(R.r2===null||!DB.rows[R.sheet]))await dbLoadTab(R.sheet);
   let list=DB.rows[R.sheet];
-  if(R.r2!==null){list=list.filter(x=>x.h>=R.r1&&x.h<=R.r2);await dbFresh(R.sheet,list)}else list=list.filter(x=>x.h>=R.r1);
+  if(R.r2!==null){list=list.filter(x=>x.h>=R.r1&&x.h<=R.r2);if(!hot)await dbFresh(R.sheet,list)}else list=list.filter(x=>x.h>=R.r1);
   const out=[];list.forEach(x=>{const row=[];for(let c=R.c1;c<=Math.min(R.c2,T.cols.length);c++)row.push(cellOut(T.cols[c-1],x.rec));while(row.length&&(row[row.length-1]===''||row[row.length-1]===null))row.pop();out[x.h-R.r1]=row});
   for(let i=0;i<out.length;i++)if(!out[i])out[i]=[];return out}
 async function dbReadLog(R){let {data,error}=await DBC.from('change_log').select('*').order('at',{ascending:false}).limit(5000);if(error)throw new Error(error.message);data=(data||[]).reverse();
@@ -134,7 +135,7 @@ const onGrid=range=>{const R=dbRange(range);return R&&GRID.has(R.sheet)?R:null};
 /* what Google does with typed-in values (USER_ENTERED): plain numbers become numbers, TRUE/FALSE become yes/no, a leading ' keeps text */
 function gridIn(v){if(v===null||v===undefined)return '';if(typeof v!=='string')return v;if(v.startsWith("'"))return v.slice(1);
   if(/^-?(0|[1-9]\d*)(\.\d+)?$/.test(v))return +v;if(/^(true|false)$/i.test(v))return /^true$/i.test(v);return v}
-async function gridRows(R){const out=[];for(let from=0;;from+=1000){let q=DBC.from('sheet_grid').select('r,cells').eq('tab',R.sheet).gte('r',R.r1);if(R.r2!==null)q=q.lte('r',R.r2);
+async function gridRows(R){if(DB.grid[R.sheet]&&Date.now()-(DB.gat[R.sheet]||0)<DB_TTL)return DB.grid[R.sheet].filter(x=>x.r>=R.r1&&(R.r2===null||x.r<=R.r2));const out=[];for(let from=0;;from+=1000){let q=DBC.from('sheet_grid').select('r,cells').eq('tab',R.sheet).gte('r',R.r1);if(R.r2!==null)q=q.lte('r',R.r2);
     const {data,error}=await q.order('r').range(from,from+999);if(error)throw new Error(error.message);out.push(...data);if(data.length<1000)break}return out}
 async function gridRead(range){const R=dbRange(range),rows=await gridRows(R),out=[];
   rows.forEach(x=>{const row=[];for(let c=R.c1;c<=Math.min(R.c2,200);c++){const v=x.cells[dbCol(c-1)];row.push(v===undefined||v===null?'':v)}
@@ -142,11 +143,11 @@ async function gridRead(range){const R=dbRange(range),rows=await gridRows(R),out
   for(let i=0;i<out.length;i++)if(!out[i])out[i]=[];return out}
 async function gridWrite(list){const byTab={};
   list.forEach(({range,values})=>{const R=dbRange(range);(values||[]).forEach((vals,i)=>{const c={};(vals||[]).forEach((v,j)=>{c[dbCol(R.c1-1+j)]=gridIn(v)});(byTab[R.sheet]=byTab[R.sheet]||[]).push({r:R.r1+i,c})})});
-  for(const [tab,rows] of Object.entries(byTab)){const {error}=await DBC.rpc('hub_grid_put',{p_tab:tab,p_rows:rows});if(error)throw new Error(tab+': '+error.message)}}
-async function gridAppend(range,rows){const R=dbRange(range);
+  for(const [tab,rows] of Object.entries(byTab)){delete DB.grid[tab];const {error}=await DBC.rpc('hub_grid_put',{p_tab:tab,p_rows:rows});if(error)throw new Error(tab+': '+error.message)}}
+async function gridAppend(range,rows){const R=dbRange(range);delete DB.grid[R.sheet];
   const {data,error}=await DBC.rpc('hub_grid_append',{p_tab:R.sheet,p_rows:rows.map(vals=>{const c={};(vals||[]).forEach((v,j)=>{c[dbCol(R.c1-1+j)]=gridIn(v)});return c})});
   if(error)throw new Error(R.sheet+': '+error.message);return data}
-async function gridClear(range){const R=dbRange(range),rows=await gridRows(R);if(!rows.length)return;
+async function gridClear(range){const R=dbRange(range);delete DB.grid[R.sheet];const rows=await gridRows(R);if(!rows.length)return;
   const blank=rows.map(x=>{const c={};for(let k=R.c1;k<=Math.min(R.c2,200);k++){const L=dbCol(k-1);if(L in x.cells)c[L]=''}return {r:x.r,c}}).filter(x=>Object.keys(x.c).length);
   if(blank.length){const {error}=await DBC.rpc('hub_grid_put',{p_tab:R.sheet,p_rows:blank});if(error)throw new Error(R.sheet+': '+error.message)}}
 /* sheet structure changes (delete rows, tab locks) never touch a tab the database owns */
@@ -250,3 +251,26 @@ function dbBar(){const t=document.createElement('div');t.id='dbBar';t.style.cssT
   document.body.appendChild(t);t.querySelector('#dbOut').onclick=async()=>{await DBC.auth.signOut();location.reload()}}
 DBC.auth.onAuthStateChange((ev,s)=>{DB_SESSION=s;const w=document.getElementById('dbWho');if(w)w.textContent=s?'Database: '+s.user.email:''});
 document.addEventListener('DOMContentLoaded',()=>{if(!DB_LIVE)dbBar();DBC.auth.getSession().then(({data})=>{DB_SESSION=data.session;if(!DB_SESSION)dbGate();else{const w=document.getElementById('dbWho');if(w)w.textContent='Database: '+DB_SESSION.user.email}})});
+
+/* ---- load everything at once, draw once ----
+   Opening or refreshing the hub pulls every tab from the database together. The page's own loaders then read that copy
+   (good for 20 seconds) instead of each going back to the database, and the first screen stays on "Loading" until
+   every loader is finished, so counts (to-do, badges) show their final number instead of climbing. */
+const DB_TTL=20000;
+const dbHot=tab=>!!DB.rows[tab]&&Date.now()-(DB.at[tab]||0)<DB_TTL;
+async function gridAll(tab){const out=[];for(let from=0;;from+=1000){const {data,error}=await DBC.from('sheet_grid').select('r,cells').eq('tab',tab).order('r').range(from,from+999);if(error)throw new Error(error.message);out.push(...data);if(data.length<1000)break}
+  DB.grid[tab]=out;DB.gat[tab]=Date.now();return out}
+async function dbPrefetch(){await Promise.all([...Object.keys(DBT).map(t=>dbLoadTab(t).catch(()=>{})),...[...GRID].map(g=>gridAll(g).catch(()=>{}))])}
+let DB_PEND=0,DB_SETTLED=false;
+for(const f of ['batchGet','api','write','appendRows','gfetch']){const o=window[f];if(typeof o!=='function')continue;window[f]=async function(...a){DB_PEND++;try{return await o.apply(this,a)}finally{DB_PEND--}}}
+async function dbSettle(cap=12000){const t0=Date.now();let calm=0;while(Date.now()-t0<cap){await new Promise(r=>setTimeout(r,100));calm=DB_PEND===0?calm+100:0;if(calm>=600)return}}
+function dbCover(on){let c=document.getElementById('dbCover');if(!on){if(c)c.remove();return}
+  if(c)return;c=document.createElement('div');c.id='dbCover';c.style.cssText='position:fixed;inset:0;background:#f4f4f2;z-index:9990;display:flex;align-items:center;justify-content:center;font:600 16px system-ui;color:#2B2B2B';
+  c.innerHTML='<div style="text-align:center"><div style="font-size:20px;margin-bottom:6px">640 Operations</div><div style="font-weight:400;color:#6b7177">Loading…</div></div>';document.body.appendChild(c)}
+{const _la=loadAll;loadAll=async function(...a){const first=!DB_SETTLED;if(first)dbCover(true);
+  try{await dbReady();await dbPrefetch()}catch(e){}
+  try{return await _la.apply(this,a)}
+  finally{if(first){try{const W=[];if(typeof tdFetch==='function'&&tdCan())W.push(tdFetch());if(typeof fdRefresh==='function'&&isAdmin())W.push(fdRefresh().catch(()=>{}));   /* feeds check normally waits 8 s */
+      await Promise.race([Promise.all(W),new Promise(r=>setTimeout(r,15000))])}catch(e){}   /* the to-do's own sources too, so its count is final before the page shows */
+    await dbSettle(15000);
+    try{if(typeof fdRefresh==='function'&&isAdmin())await Promise.race([fdRefresh(),new Promise(r=>setTimeout(r,5000))])}catch(e){}   /* once more, after the inbox jobs, so the feeds count is final */DB_SETTLED=true;for(const f of [()=>render(),()=>renderWho(),()=>{if(typeof tdRedraw==='function')tdRedraw(true)}])try{f()}catch(e){console.warn('redraw',e)}dbCover(false)}}}}

@@ -283,6 +283,8 @@ function logTable(list,showRec){return `<div class="scroll"><table class="t"><th
   ${list.map(x=>`<tr><td style="white-space:nowrap">${esc(x.when)}</td><td>${esc(String(x.who).split('@')[0])}</td>${showRec?`<td>${esc(x.rec)}</td>`:''}<td>${esc(x.sheet==='People'?x.field:x.sheet+': '+x.field)}</td><td class="nt" style="color:var(--mute)">${esc(x.was)||'<i>blank</i>'}</td><td class="nt"><b>${esc(x.now)||'<i>blank</i>'}</b></td></tr>`).join('')||`<tr><td colspan="${showRec?6:5}" class="empty">No changes recorded yet. Changes are recorded from Dec 14, 2026 on.</td></tr>`}</tbody></table></div>`}
 
 /* ===== Load ===== */
+/* waits between start-up jobs kept Google Sheets under its request limit; the database doesn't need them */
+const ldGap=ms=>typeof DBC!=='undefined'?30:ms;
 async function loadAll(){
   banner('Loading…');
   try{
@@ -294,13 +296,13 @@ async function loadAll(){
     S.rates={};(pr||[]).forEach(r=>{if(r[0])S.rates[String(r[0]).trim().toLowerCase()]={label:String(r[0]).trim(),base:num(r[1]),comp:num(r[2])}});
     S.overrides={};(ov||[]).forEach(r=>{if(r[0])S.overrides[String(r[0]).trim().toLowerCase()]={name:String(r[0]).trim(),base:num(r[1]),comp:num(r[2]),note:r[3]||''}});
     S.people=p.map((r,ix)=>[r,ix+2]).filter(x=>x[0][1]).map(([r,row])=>Object.assign(rowToPerson(r,row),{_raw:r})); /* keep the real sheet row: blank rows in the middle must not shift anyone */
-    S._loadedAt=Date.now();S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},1500);
+    S._loadedAt=Date.now();S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},ldGap(1500));
     S.issues=i.map((r,ix)=>({_raw:r,row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||''),note:String(r[10]||''),reason:String(r[11]||''),signed:String(r[12]||'')})).filter(x=>x.name);
     S.lists=parseLists(l);S.lists.raw=l;
     if(view.tab==='settings'&&!isAdmin())view.tab='att';
     banner('');
     if(ROSTER_PG.some(canTab))await ensureToday();
-    render();renderWho();tdAuto();if(typeof taLoad==='function')taLoad();if(typeof afLoad==='function')afLoad();if(typeof cmLoad==='function')cmLoad().then(()=>{if(document.getElementById('tdBox'))tdRedraw()});if(typeof dsDaily==='function')dsDaily();setTimeout(()=>{try{schedApply()}catch(e){}},1500);setTimeout(()=>{try{peScan()}catch(e){}},4000);setTimeout(()=>{try{dmIngest()}catch(e){}},9000);
+    render();renderWho();tdAuto();if(typeof taLoad==='function')taLoad();if(typeof afLoad==='function')afLoad();if(typeof cmLoad==='function')cmLoad().then(()=>{if(document.getElementById('tdBox'))tdRedraw()});if(typeof dsDaily==='function')dsDaily();setTimeout(()=>{try{schedApply()}catch(e){}},ldGap(1500));setTimeout(()=>{try{peScan()}catch(e){}},ldGap(4000));setTimeout(()=>{try{dmIngest()}catch(e){}},ldGap(9000));
   }catch(e){banner('Could not load the sheet: '+e.message,true)}
 }
 function rowToPerson(r,row){
