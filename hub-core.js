@@ -333,7 +333,9 @@ async function ensureToday(){
   if(fix.length){fix.forEach(a=>{a.code='Scheduled Off';a.by='Schedule'});
     if(!PREVIEW)await write(fix.map(a=>({range:`Attendance!E${a.row}:J${a.row}`,values:[['Scheduled Off','',a.exc,a.doc,a.note,'Schedule']]})),{log:false});}
   const act=S.people.filter(p=>p.status==='Active'||p.status==='On leave');
-  const missing=have=>{const add=[];days.forEach(d=>{const ds=fd(d);act.forEach(p=>{if(!have.has(ds+'|'+p.name))add.push([d,p])})});return add};
+  /* no rows for days before someone's hire date (Dave 12/22: new hires were getting rows for the days before they started) */
+  const before=(p,d)=>{const h=pd(p.hire);return !!h&&d<h};
+  const missing=have=>{const add=[];days.forEach(d=>{const ds=fd(d);act.forEach(p=>{if(!before(p,d)&&!have.has(ds+'|'+p.name))add.push([d,p])})});return add};
   if(PREVIEW){let r=Math.max(2,...S.att.map(a=>a.row));missing(new Set(S.att.map(a=>a.date+'|'+a.name))).forEach(([d,p])=>{const x=rowFor(p,d);S.att.push({row:++r,date:fd(d),name:p.name,code:x.code,min:'',exc:false,doc:false,note:x.note,by:x.by})});return}
   if(!missing(new Set(S.att.map(a=>a.date+'|'+a.name))).length)return;
   const [fresh]=await batchGet(['Attendance!A3:B']); // re-read right before adding, in case someone else just did it

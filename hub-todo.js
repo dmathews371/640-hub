@@ -119,7 +119,7 @@ const TD_TIER={eqinuse:'c',nodrv:'c',afmdrive:'c',afmmiss:'r',inbox:'c',feeds:'c
 function tdTier(x){if(x.k==='tamine'&&typeof taMine==='function'&&taMine().some(t=>t.urg))return 'c';return TD_TIER[x.k]||'m'}
 function tdCrit(){try{return tdSections().filter(x=>tdTier(x)==='c').reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
 function tdCount(){try{return tdSections().reduce((s,x)=>s+(+x.n||0),0)}catch(e){return 0}}
-function tdBody(){const L=tdSections(),name=String(me||'').split('@')[0].replace(/[._\d]+/g,' ').trim().split(' ')[0]||'';
+function tdBody(){const L=tdSections(),name=(()=>{const loc=String(me||'').split('@')[0],w=typeof whoName==='function'?String(whoName(me)||''):'';return (w&&w!==loc&&!w.includes('@')?w:loc.replace(/[._\d]+/g,' ').trim()).split(' ')[0]||''})();
   const h=new Date().getHours(),hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
   const sec=x=>x.k==='tamine'&&typeof taMineHtml==='function'?taMineHtml():`<section class="tds"><h3>${esc(x.t)} <span class="tdn ${x.bad?'':'g'}">${esc(x.n)}</span>${x.toggle||''}${x.items&&x.items.length&&!FU_SKIP.includes(x.k)&&!/data-askupd/.test(x.toggle||'')?`<button class="btn ghost sm" data-askupd="sec:${esc(x.k)}">Ask for update</button>`:''}${x.go?`<button class="btn ghost sm" data-td="go" data-g="${esc(JSON.stringify(x.go))}">${esc(x.go[2])}</button>`:''}</h3>
     ${x.wait?`<p class="sub" style="margin:0">${esc(x.wait)}</p>`:''}<ul>${x.items.slice(0,x.k==='eq'&&TD.allEq?99:8).map(i=>`<li data-td="go" data-g="${esc(JSON.stringify(i.go))}"><b>${esc(i.b)}</b><span>${esc(i.m)}</span></li>`).join('')}</ul>

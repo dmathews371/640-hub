@@ -33,10 +33,10 @@ with sync_playwright() as p:
     ok(pg.evaluate("__t.setAdmin(false);const r=canTab('staff');__t.setAdmin(true);r")==False,'staff page hidden from non-admins')
     ok(pg.evaluate("PAGES.every(x=>x[0]!=='staff')"),'staff page cannot be granted in page access')
     pg.on('dialog',lambda d:d.accept())
-    n=pg.evaluate("stActive().filter(p=>!(stRow(p.name,ST.date)||{}).code&&!stOffDay(p,ST.date)).length")
+    n=pg.evaluate("stActive().filter(p=>!(stRow(p.name,ST.date)||{}).code&&!stOffDay(p,ST.date)&&!stNotStarted(p,ST.date)).length")
     if pg.locator('[data-st="rest"]').count():
         pg.click('[data-st="rest"]');pg.wait_for_timeout(600)
-    ok(pg.evaluate("stActive().filter(p=>!(stRow(p.name,ST.date)||{}).code&&!stOffDay(p,ST.date)).length")==0,f'mark rest Worked fills {n} staff')
+    ok(pg.evaluate("stActive().filter(p=>!(stRow(p.name,ST.date)||{}).code&&!stOffDay(p,ST.date)&&!stNotStarted(p,ST.date)).length")==0,f'mark rest Worked fills {n} staff (shifts not started yet are left)')
     ok(pg.evaluate("stActive().filter(p=>stOffDay(p,ST.date)).every(p=>!(stRow(p.name,ST.date)||{}).code||stRow(p.name,ST.date).by==='sample')"),'mark rest skips days off')
     ok(pg.evaluate("stPts('Sample Clerk Two')")==2.0,'staff points use driver rules (call out + no show = 2)')
     ok(pg.evaluate("(()=>{const a=stRow('Sample Clerk Two',ST.att.find(x=>x.name==='Sample Clerk Two'&&x.code==='Call Out').date);a.exc=true;const v=stPts('Sample Clerk Two');a.exc=false;return v})()")==1.0,'excused staff day adds no points')

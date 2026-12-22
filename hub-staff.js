@@ -75,8 +75,10 @@ function rStaff(){
   const f={day:stDay,week:stWeek,points:stPoints,issues:stIssues,list:stList}[ST.v]||stDay;
   return head+nav+f()}
 
+/* a shift that hasn't started yet isn't coded or counted (Dave 12/22) */
+function stNotStarted(p,d){const x=pd(d),m=mins(p.start);if(!x||!(m<9999))return false;x.setMinutes(m);return Date.now()<x.getTime()-3600e3}
 function stDay(){const d=ST.date,ppl=stActive().sort((a,b)=>a.role.localeCompare(b.role)||a.name.localeCompare(b.name));
-  const todo=ppl.filter(p=>!(stRow(p.name,d)||{}).code&&!stOffDay(p,d)).length;
+  const todo=ppl.filter(p=>!(stRow(p.name,d)||{}).code&&!stOffDay(p,d)&&!stNotStarted(p,d)).length;
   const opt=v=>['',...ST_CODES].map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('');
   return `<div class="bar"><button class="btn ghost sm" data-st="day" data-k="-1" aria-label="Day before">◀</button><input class="in" type="date" id="stDate" value="${isoOf(d)}" style="width:170px"><button class="btn ghost sm" data-st="day" data-k="1" aria-label="Next day">▶</button>
     ${d!==todayStr()?'<button class="btn ghost sm" data-st="day" data-k="0">Today</button>':''}<b style="margin-left:6px">${ST_DAYS[pd(d).getDay()]} ${esc(d)}</b><span style="flex:1"></span>
@@ -201,7 +203,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-st]'
   else if(a==='pnew')stPersonForm();else if(a==='pedit')stPersonForm(ST.staff.find(p=>p.name===k));else if(a==='psave')await stSavePerson(k);
   else if(a==='inew')stIssueForm(k?{name:k}:null);else if(a==='iedit')stIssueForm(ST.iss.find(i=>i.row===+k));else if(a==='isave')await stSaveIssue(+k||0);
   else if(a==='iclose'){const i=ST.iss.find(x=>x.row===+k);if(!i)return;await sWrite([{range:`Issues!G${i.row}:H${i.row}`,values:[['Closed',todayStr()]]}],[{range:`Issues!A${i.row}:B${i.row}`,want:[i.date,i.name]}]);i.open='Closed';i.closed=todayStr();sLog('Issues',`${i.name} (${i.date})`,'closed');toast('Closed');render()}
-  else if(a==='rest'){const d=ST.date,todo=stActive().filter(p=>!(stRow(p.name,d)||{}).code&&!stOffDay(p,d));if(!todo.length)return;
+  else if(a==='rest'){const d=ST.date,todo=stActive().filter(p=>!(stRow(p.name,d)||{}).code&&!stOffDay(p,d)&&!stNotStarted(p,d));if(!todo.length)return;
     if(!confirm(`Mark ${todo.length} as Worked on ${d}?\n\n${todo.map(p=>p.name).join('\n')}`))return;
     t.disabled=true;let n=0;for(const p of todo){try{await stSaveAtt(p.name,d,{code:'Worked'},true);n++}catch(er){toast('Stopped: '+er.message);break}}toast(n+' marked Worked');render()}
   else if(a==='mail'){const m=stMailHtml(ST.date);await copyHtml(m.html,m.text);toast('Copied. Paste into your email.')}

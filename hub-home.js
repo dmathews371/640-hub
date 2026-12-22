@@ -41,7 +41,7 @@ function hmPlan(){try{if(typeof planList!=='function'||!PL||!PL.rows||!PL.rows.l
   return {FDC:w.FDC?(sat?plNum(w.FDC.satTrucks):rt):null,ProHub:!sat&&rt!=null&&tk>rt?tk-rt:null,shut:w.FDC?plNum(w.FDC.shut):null,DFS:w.DFS?(sat?plNum(w.DFS.satTrucks):plNum(w.DFS.trucks)):null,fw:w.fw}}catch(e){return null}}
 function hmToday(){const t=todayStr(),act=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&hmMine(p.name)),A=S.att.filter(a=>{if(a.arch||!hmMine(a.name))return false;const p=person(a.name);if(!p||(typeof preStart==='function'&&preStart(a,p)))return false;
     /* same rule as the Attendance page: shuttle drivers' row for today's page is last night's shift (tonight's from 9 PM on) */
-    return a.date===(typeof attDateFor==='function'?attDateFor(a.name,t):t)});
+    return a.date===(isNight(p)?nightDay(t):t)});   /* attDateFor never existed, so tonight's shuttles were counted as blank */
   const G={};HM_GRP.forEach(g=>G[g]={g,active:0,codes:{},blank:0,routed:0,n:0,shut:0,prr:0,adl:0,cross:[],routes:null,pos:{}});
   act.forEach(p=>{if(G[p.group])G[p.group].active++});
   A.forEach(a=>{const g=G[hmGroupOf(a.name)];if(!g)return;g.n++;if(!a.code){g.blank++;return}g.codes[a.code]=(g.codes[a.code]||0)+1;
@@ -117,10 +117,14 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
       else add(g,`${lbl}: ${r.length} ran, ${want} routes`,`Ran: ${r.map(p=>p.name).join(', ')}. One may belong on another route type, or the route count changed.`,['grp',g,0])})});
   return {list:out,haveFile:!!rc}}
 let HM_RC=null;
+/* managers see checks only for the groups their own people are in (Dave 12/22) */
+function hmRcMine(){const L=HM_RC&&HM_RC.list||[];if(isAdmin())return L;const my=new Set(S.people.filter(p=>p.status==='Active'&&hmMine(p.name)).map(p=>p.group));return L.filter(x=>my.has(x.g))}
 function hmReady(){return PREVIEW||typeof R==='undefined'||!!R.res||R.resState==='err'||!!HM.resDone}
-function hmRcLine(g){if(!hmReady())return '<p class="hm-line sub">Checking against the resource sheet…</p>';const L=(HM_RC&&HM_RC.list||[]).filter(x=>x.g===g);if(!L.length)return HM_RC?'<p class="hm-line hm-ok">Routed lines up with the routes</p>':'';
+/* the resource sheet didn't load: say so, instead of showing "lines up" when nothing was checked */
+function hmResMissing(){return !PREVIEW&&typeof R!=='undefined'&&!R.res&&(R.resState==='err'||!!HM.resDone)}
+function hmRcLine(g){if(!hmReady())return '<p class="hm-line sub">Checking against the resource sheet…</p>';if(hmResMissing())return '<p class="hm-line hm-bad">Resource sheet didn\'t load, so this wasn\'t checked</p>';const L=hmRcMine().filter(x=>x.g===g);if(!L.length)return HM_RC?'<p class="hm-line hm-ok">Routed lines up with the routes</p>':'';
   return `<p class="hm-line"><button type="button" class="lnk hm-bad" data-hm='["rc"]'><b>${L.length} to check</b></button></p>`}
-function hmRcSec(){if(!hmReady())return '<section class="hm-card"><p class="sub" style="margin:0">Loading the resource sheet and routes to check names against Attendance… (a few seconds)</p></section>';const L=HM_RC&&HM_RC.list||[];if(!L.length)return '';
+function hmRcSec(){if(!hmReady())return '<section class="hm-card"><p class="sub" style="margin:0">Loading the resource sheet and routes to check names against Attendance… (a few seconds)</p></section>';if(hmResMissing())return '<section class="hm-card"><p style="margin:0"><b class="hm-bad">The resource sheet didn\'t load.</b> Attendance wasn\'t checked against it. Check the resource folder in Settings, or refresh.</p></section>';const L=hmRcMine();if(!L.length)return '';
   return `<section class="hm-card hm-you" id="hmRc"><div class="hm-h"><h2>Attendance doesn't line up with Routing</h2><span class="sub">fix it in Attendance or on the Routing page</span></div>
   <div class="scroll"><table class="t hm-t"><thead><tr><th>Group</th><th>Who</th><th>What's off</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${hmEsc(x.g)}</td><td><b>${hmEsc(x.b)}</b></td><td>${hmEsc(x.m)}</td><td><button type="button" class="btn ghost sm" data-hm='${hmEsc(JSON.stringify(x.go[0]==='who'?['fix',x.b]:x.go))}'>Fix</button></td></tr>`).join('')}</tbody></table></div>
   ${HM_RC.haveFile?'':'<p class="sub" style="margin:8px 0 0">Today\'s route file isn\'t loaded, so only counts are checked. Open Routing to load it.</p>'}</section>`}
@@ -186,9 +190,9 @@ function hmMgr(T,L,groups,routed,blank,day,ci){const mine=groups.map(g=>g.g).joi
   ${hire&&hire.items&&hire.items.length?`<section class="hm-card"><h2>Starting soon</h2><ul class="hm-hire">${hire.items.map(i=>`<li><b>${hmEsc(i.b)}</b> · ${hmEsc(i.m)}</li>`).join('')}</ul></section>`:''}</div>`}
 /* clicks: ["tab",k] page · ["grp",g] Attendance for that group · ["who",name] Driver Lookup · ["td",k] that to-do section · anything else goes to tdGo */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hm]');if(!b)return;e.preventDefault();let g;try{g=JSON.parse(b.dataset.hm)}catch(x){return}
-  if(g[0]==='grp'){view.tab='att';view.date=todayStr();if(typeof loadF==='function'&&view.fg===undefined)loadF();view.fg=g[1];view.left=!!g[2];if(typeof saveF==='function')saveF();render();return}
+  if(g[0]==='grp'){view.tab='att';view.date=todayStr();if(typeof loadF==='function'&&view.fg===undefined)loadF();view._fgOnce=view._fgOnce||{fg:view.fg};view.fg=g[1];view.left=!!g[2];render();return}   /* one-time filter (Dave 12/22): not saved, put back when they leave Attendance */
   if(g[0]==='rc'){const el=document.getElementById('hmRc');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
-  if(g[0]==='fix'){view.tab='att';view.date=todayStr();view.left=false;if(typeof loadF==='function'&&view.fg===undefined)loadF();const p=person(g[1]);view.fg='';if(typeof saveF==='function')saveF();view.q=g[1];render();return}
+  if(g[0]==='fix'){view.tab='att';view.date=todayStr();view.left=false;if(typeof loadF==='function'&&view.fg===undefined)loadF();const p=person(g[1]);view._fgOnce=view._fgOnce||{fg:view.fg};view.fg='';view.q=g[1];render();return}
   if(g[0]==='left'){view.tab='att';view.date=todayStr();view.left=true;render();return}
   if(g[0]==='td'){const s=hmTd().find(x=>x.k===g[1]);if(s&&s.go){tdGo(s.go);return}tdOpen();return}
   tdGo(g)});

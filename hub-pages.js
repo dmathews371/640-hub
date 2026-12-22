@@ -96,7 +96,8 @@ function attRows(){
   const d=view.date, pv=nightDay(d), day=S.att.filter(a=>{const p=person(a.name);return p&&!preStart(a,p)&&(isNight(p)?a.date===pv:a.date===d)}).map(a=>({...a,p:person(a.name)||{}}));
   const inGroup=day.filter(a=>(view.show==='All'||a.p.group===view.show)&&fvOk(a.p));
   let rows=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p));
-  const leftCount=rows.filter(a=>!a.code).length;
+  /* shifts that haven't started yet aren't "left": they can't be coded until they start (Dave 12/22) */
+  const leftCount=rows.filter(a=>!a.code&&!notStarted(a)).length;
   if(view.left)rows=rows.filter(a=>!a.code);
   if(view.attF==='out')rows=rows.filter(a=>ATT_OUT.includes(a.code));else if(view.attF==='late')rows=rows.filter(a=>a.code==='Late');
   {const cnt={};day.forEach(a=>cnt[a.name]=(cnt[a.name]||0)+1);if(view.dupOnly){if(!Object.values(cnt).some(n=>n>1))view.dupOnly=false;else rows=rows.filter(a=>cnt[a.name]>1)}}
@@ -119,7 +120,7 @@ function rAtt(){
   const out=inGroup.filter(a=>ATT_OUT.includes(a.code)).length, late=inGroup.filter(a=>a.code==='Late').length;
   if(!view.col)view.col=new Set();
   const vis=rows.filter(a=>!(view.sort==='start'&&view.col.has(String(a.p.start||''))));
-  const leftHere=vis.filter(a=>!a.code).length;
+  const leftHere=vis.filter(a=>!a.code&&!notStarted(a)&&!isOffDay(a.name,a.date)&&!(isDrug(a.p)&&isCont(a.p))).length,notYet=vis.filter(a=>!a.code&&notStarted(a)).length;
   const opts=['',...CODES].map(c=>`<option value="${c}">${c||'Pick a code'}</option>`).join('');
   const w=dt.getDay(), pvn=pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+(nightDay(d)===d?`Shuttle rows are tonight's shift (${pvn} night). It switched over at 9 PM.`:`Shuttle rows are last night's shift (${pvn} night), coded the morning after.`)+(w===0?' Saturday night shuttles are off.':'');
   const OUTC=['Late','Call Out','No Call / No Show','Sick','Appointment','Vacation','FMLA'];
@@ -154,7 +155,7 @@ function rAtt(){
   </div>
   <div class="attn ${blank&&pastDue||dups?'bad':''}">${blank?`<b>${blank} still need a code</b>`:'<span class="ok">Everyone coded</span>'}<button class="chip ${view.attF==='out'?'on':''}" data-attf="out" aria-pressed="${view.attF==='out'}" title="Show only who's out (Call Out, Sick, NC/NS)">${out} out</button><button class="chip ${view.attF==='late'?'on':''}" data-attf="late" aria-pressed="${view.attF==='late'}" title="Show only who's late">${late} late</button>${dups?`<button class="chip dupchip ${view.dupOnly?'on':''}" data-act="dupOnly" aria-pressed="${!!view.dupOnly}" title="Show only the people entered twice">${dups} entered twice</button>`:''}<span>· ${esc(note)}</span>
     <span class="sp"></span><button class="chip ${view.left?'on':''}" data-act="toggleLeft" aria-pressed="${view.left}" title="Hide everyone who already has a code">Only ones left ${leftCount}</button><button class="chip ${view.sort==='start'?'on':''}" data-sort="start">By start time</button><button class="chip ${view.sort==='name'?'on':''}" data-sort="name">A–Z</button></div>
-  ${leftHere?`<div class="bulk"><span>${leftHere} showing still need a code.</span><button class="btn ghost" data-act="bulkRouted">Mark these ${leftHere} Routed</button></div>`:''}
+  ${leftHere?`<div class="bulk"><span>${leftHere} showing still need a code.${notYet?` ${notYet} more start later and are left blank for now.`:''}</span><button class="btn ghost" data-act="bulkRouted">Mark these ${leftHere} Routed</button></div>`:notYet?`<div class="bulk"><span>${notYet} showing start later. Code them once their shift starts.</span></div>`:''}
   ${rows.length?'<div class="ahead"><span>Start</span><span>Position</span><span>Name</span><span>Code</span><span>Min late</span><span>Excused / Dr note</span><span>Note</span><span></span></div>':''}
   <div class="list">${list}</div>`;
 }
