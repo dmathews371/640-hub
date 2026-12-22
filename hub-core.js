@@ -76,15 +76,21 @@ function verDraw(old){const el=document.getElementById('verTag');if(!el)return;c
   el.textContent=old?'Old version · click to update':'Version '+(m?m[4]:VERSION);el.title=old?'A newer version is out. Click to load it.':'Hub version '+VERSION.replace(/^v/,'');
   el.classList.toggle('old',!!old);el.onclick=old?()=>location.replace(location.pathname+'?v='+Date.now()):null}
 document.addEventListener('DOMContentLoaded',()=>verDraw(false));setTimeout(()=>verDraw(!!document.getElementById('upd')),0);
+/* back on the same page after an automatic update */
+try{const r=JSON.parse(sessionStorage.getItem('hubResume')||'null');sessionStorage.removeItem('hubResume');if(r&&Date.now()-r.at<120000){['tab','date','show','who'].forEach(k=>{if(r[k]!=null&&r[k]!=='')view[k]=r[k]})}}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
 function checkVersion(){
   if(PREVIEW||location.protocol==='file:'||Date.now()-lastVc<3*60*1000)return;lastVc=Date.now();
   fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(t=>{
     if(!t.includes("'"+VERSION+"'")&&!document.getElementById('upd')){
-      document.body.insertAdjacentHTML('afterbegin','<div id="upd" class="upd">A newer version of the hub is ready. <button class="btn" onclick="location.replace(location.pathname+\'?v=\'+Date.now())">Reload now</button></div>')}
-    verDraw(!t.includes("'"+VERSION+"'"))}).catch(()=>{});
+      document.body.insertAdjacentHTML('afterbegin','<div id="upd" class="upd">A newer version of the hub is ready. It loads by itself as soon as nothing is being typed or saved. <button class="btn" onclick="verReload()">Reload now</button></div>')}
+    verDraw(!t.includes("'"+VERSION+"'"));verAuto()}).catch(()=>{});
 }
-setInterval(()=>{if(!document.hidden)checkVersion()},10*60*1000);
+/* new version out (Dave 12/22): reload by itself once nobody is typing, no pop-up is open and nothing is saving. Same page comes back. */
+function verReload(){try{sessionStorage.setItem('hubResume',JSON.stringify({tab:view.tab,date:view.date,show:view.show,who:view.who,at:Date.now()}))}catch(e){}location.replace(location.pathname+'?v='+Date.now())}
+function verIdle(){const f=document.activeElement;return !document.querySelector('.dim')&&!(f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)&&f.value)&&!(typeof BUSY!=='undefined'&&BUSY.w>0)&&!(typeof SP_BUSY!=='undefined'&&SP_BUSY)}
+let VER_T=null;function verAuto(){if(VER_T||!document.getElementById('upd'))return;VER_T=setInterval(()=>{if(verIdle())verReload()},15000)}
+setInterval(()=>{if(!document.hidden)checkVersion()},5*60*1000);
 setInterval(()=>{if(token&&!document.hidden)try{peScan();dmIngest()}catch(e){}},31*60*1000);
 /* Pages left open: roll to the new day after midnight, and switch shuttles to tonight at 9 PM */
 let _dayKey=todayStr()+'|'+(new Date().getHours()>=21);
