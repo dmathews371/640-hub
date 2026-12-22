@@ -133,7 +133,8 @@ async function igPeopleGo(){
 function igAfter(name){
   const p = person(name); if (!p) return;
   const T = DBT['People'], h = dbHit('People', p.row), heads = IG.heads || [];
-  const gaps = T.cols.map((spec, c) => { const f = (spec || '').split(':')[0]; return f && !IG_SKIP.test(f) && !spec.startsWith('=') && !spec.startsWith('x:') && h && (h.rec[f] == null || h.rec[f] === '') ? heads[c] || f : null; }).filter(Boolean);
+  const notNow = p.status === 'Terminated' ? /^(needs_review)$/ : /^(term_date|term_reason|rehire_ok|needs_review)$/;   /* a term date is only missing for someone who left */
+  const gaps = T.cols.map((spec, c) => { const f = (spec || '').split(':')[0]; return f && !IG_SKIP.test(f) && !notNow.test(f) && !spec.startsWith('=') && !spec.startsWith('x:') && h && (h.rec[f] == null || h.rec[f] === '') ? heads[c] || f : null; }).filter(Boolean);
   openDim(igShell(p.name + ' (' + (p.id || '') + ')', `<p style="margin:0 0 8px">Merged. This is the one record now.</p>
    ${gaps.length ? `<p class="sub" style="margin:0 0 4px">Still blank:</p><p style="margin:0 0 10px">${gaps.map(g => `<span style="display:inline-block;background:#e6f0ff;border-radius:6px;padding:2px 8px;margin:2px">${esc(g)}</span>`).join('')}</p>` : '<p class="ok">Nothing blank.</p>'}
    <div class="actions"><button class="btn ghost" data-act="closeDim">Done</button><button class="btn red" data-act="ig" data-ig="fill" data-n="${esc(p.name)}">Fill in missing info</button></div>`));
