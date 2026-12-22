@@ -68,10 +68,14 @@ async function dbAll(q){const out=[];for(let from=0;;from+=1000){const {data,err
 async function dbLoadTab(tab){const T=DBT[tab];
   let rows=await dbAll(()=>DBC.from(T.t).select('*').is('removed_at',null).order('sheet_row',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true}).order('id'));
   if(T.t==='attendance')rows=rows.filter(r=>!!(r.extra&&r.extra.archived)===T.arch);
-  DB.rows[tab]=rows.map((rec,i)=>({h:T.start+i,id:rec.id,version:rec.version,rec}));return DB.rows[tab]}
-const dbHit=(tab,h)=>(DB.rows[tab]||[]).find(x=>x.h===h);
-async function dbFresh(tab,hits){if(!hits.length)return;const {data,error}=await DBC.from(DBT[tab].t).select('*').in('id',hits.map(x=>x.id));if(error)throw new Error(error.message);
-  hits.forEach(x=>{const r=(data||[]).find(d=>d.id===x.id);if(r){x.rec=r;x.version=r.version}})}
+  DB.rows[tab]=rows.map((rec,i)=>({h:T.start+i,id:rec.id,version:rec.version,rec}));DB.ix[tab]=null;return DB.rows[tab]}
+/* row lookups go through an index so big tabs (Trailers 7,000+ rows) don't freeze the page */
+DB.ix=DB.ix||{};
+function dbHit(tab,h){const L=DB.rows[tab]||[];let m=DB.ix[tab];if(!m||m.n!==L.length){m=new Map(L.map(x=>[x.h,x]));m.n=L.length;DB.ix[tab]=m}return m.get(h)}
+async function dbFresh(tab,hits){if(!hits.length)return;
+  if(hits.length>150){const all=await dbAll(()=>DBC.from(DBT[tab].t).select('*').is('removed_at',null).order('id'));const m=new Map(all.map(d=>[d.id,d]));hits.forEach(x=>{const r=m.get(x.id);if(r){x.rec=r;x.version=r.version}});return}
+  const {data,error}=await DBC.from(DBT[tab].t).select('*').in('id',hits.map(x=>x.id));if(error)throw new Error(error.message);
+  const m=new Map((data||[]).map(d=>[d.id,d]));hits.forEach(x=>{const r=m.get(x.id);if(r){x.rec=r;x.version=r.version}})}
 
 /* read: same shape the Sheets API gives back */
 async function dbRead(range){const R=dbRange(range);
