@@ -7,7 +7,7 @@
    - Stuck 3+ days on one step = Medium on Dave / Erik's to-do, with an email (Dave and Erik copied, add who you want).
    - The report not coming in = Routine on Dave / Erik's to-do. */
 const AF={rows:null,info:null,busy:false,err:''};
-const AF_STUCK=3;
+const AF_STUCK=3,AF_AUTO=false; /* the nightly email route is off (encrypted, Dave 12/21); no "not read" warning until a route is set */
 async function afLoad(){if(AF.busy)return;if(PREVIEW){AF.rows=AF.rows||[];return}AF.busy=true;
   try{const [v]=await batchGet(["'Applicants'!A1:O"]);const all=v||[];try{AF.info=JSON.parse((all[0]||[])[14]||'null')}catch(e){AF.info=null}
     AF.rows=all.slice(1).map(r=>({name:String(r[0]||'').trim(),pos:r[1]||'',group:r[2]||'',rec:r[3]||'',mvr:r[4]||'',bg:r[5]||'',dt:r[6]||'',ch:r[7]||'',wait:r[8]||'',since:String(r[9]||''),first:String(r[10]||''),rep:String(r[11]||''),hold:r[12]||''})).filter(x=>x.name);AF.err=''}
@@ -38,7 +38,7 @@ function afSections(){const L=[];if(!AF.rows){if(!AF.busy&&!PREVIEW)afLoad().the
     if(st.length)L.push({k:'afmstuck',t:'Applicants stuck '+AF_STUCK+'+ days',n:st.length,bad:true,go:['afm','','Open Applicants'],toggle:'<button class="btn ghost sm" data-afm="mail">Email about these</button>',
       items:st.map(x=>({b:x.name,m:`${x.hold} · ${afDays(x)} days · ${x.rec||'recruiter'}`,go:['afm','']}))});
     const inf=AF.info,now=new Date(),dow=now.getDay(),age=inf&&inf.report?(Date.now()-inf.report)/36e5:1e9;
-    if((dow>=2&&dow<=6&&now.getHours()>=8&&age>36)||(inf&&inf.err))L.push({k:'afmmiss',t:'AFM applicant report not read',n:1,bad:false,go:['afm','','Open Applicants'],items:[{b:inf&&inf.err?'Could not read it':'Not in since '+(inf&&inf.report?new Date(inf.report).toLocaleDateString('en-US'):'it started'),m:inf&&inf.err?inf.err:'Allie sends it weeknights. Check the 640 Hiring to Gmail flow.',go:['afm','']}]})}
+    if(AF_AUTO&&((dow>=2&&dow<=6&&now.getHours()>=8&&age>36)||(inf&&inf.err)))L.push({k:'afmmiss',t:'AFM applicant report not read',n:1,bad:false,go:['afm','','Open Applicants'],items:[{b:inf&&inf.err?'Could not read it':'Not in since '+(inf&&inf.report?new Date(inf.report).toLocaleDateString('en-US'):'it started'),m:inf&&inf.err?inf.err:'Allie sends it weeknights. Check the 640 Hiring to Gmail flow.',go:['afm','']}]})}
   return L}
 function afMail(){const st=(AF.rows||[]).filter(x=>x.wait&&afDays(x)>=AF_STUCK);if(!st.length)return toast('Nothing stuck right now');
   const td='padding:6px 10px;border:1px solid #D9D5CE;font:14px Calibri,Arial,sans-serif;';
