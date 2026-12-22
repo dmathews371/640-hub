@@ -198,6 +198,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ven]');if(
   if(a==='add')V.push({name:'New vendor',to:'',cc:'',subject:'Estes 640 Dallas | Repair',kinds:[],probs:[],minor:true,phone:'',esc:''});
   else if(a==='del'){V.splice(i,1);view.venI=Math.max(0,i-1)}else if(a==='up'){[V[i-1],V[i]]=[V[i],V[i-1]];view.venI=i-1}
   else if(a==='save'){const bad=V.find(v=>!String(v.name).trim()||(!(v.kinds||[]).length&&!venUnits(v).length&&!venOwners(v).length)||String(v.name).trim()===LOVES);if(bad){view.venMsg='Each vendor needs a name (not "Loves tracker") and a kind of unit, unit numbers or an owner.';render();return}
+    {const nv=JSON.stringify([...V.map(v=>({...v,name:String(v.name).trim()})),{...view.venLoves,name:LOVES,loves:true}]);if(nv===String(S.cfg['repair vendors']||'')&&(!view.venTire||JSON.stringify(view.venTire)===String(S.cfg['tire sizes']||''))){view.venMsg='Nothing changed.';render();return}}
     setCfg('Repair vendors',JSON.stringify([...V.map(v=>({...v,name:String(v.name).trim()})),{...view.venLoves,name:LOVES,loves:true}])).then(()=>view.venTire?setCfg('Tire sizes',JSON.stringify(view.venTire)):0).then(()=>{view.venMsg='Saved';view.venEdit=null;view.venLoves=null;view.venTire=null;render()},er=>{view.venMsg='Not saved: '+er.message;render()});view.venMsg='Saving…'}
   render()},true);
 

@@ -257,7 +257,8 @@ async function archiveNow(){if(!isAdmin()||PREVIEW)return;const cut=archCut();
 const HEADROW={Attendance:2,'Attendance Archive':2};
 function colNum(c){return c.split('').reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0)}
 function parseRange(r){const m=String(r).match(/^(.*)!([A-Z]+)(\d+)(?::([A-Z]+)(\d+))?$/);return {sheet:m[1].replace(/^'|'$/g,''),c:colNum(m[2]),r:+m[3]}}
-function normV(v){let x=v===true?'TRUE':v===false?'FALSE':String(v??'');x=x.replace(/^'/,'').trim();if(/^(true|false)$/i.test(x))x=x.toUpperCase();return x}
+function normV(v){let x=v===true?'TRUE':v===false?'FALSE':String(v??'');x=x.replace(/^'/,'').trim();if(/^(true|false)$/i.test(x))x=x.toUpperCase();
+  /* "$150.00" and "150" are the same number: don't log a change */if(/^-?\$?[\d,]+(\.\d+)?$/.test(x)&&/\d/.test(x))x=String(+x.replace(/[$,]/g,''));return x}
 function recordOf(sheet,row,cells){
   if(sheet==='People'){const p=S.people.find(x=>x.row===row);return p?p.name:(cells[2]||'')}
   if(sheet==='Attendance'||sheet==='Attendance Archive'){const ar=sheet!=='Attendance',a=S.att.find(x=>x.row===row&&!!x.arch===ar);return a?`${a.name} (${a.date})`:[cells[2],cells[1]?'('+cells[1]+')':''].join(' ').trim()}

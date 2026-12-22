@@ -141,7 +141,7 @@ function rsCard(){const sl=typeof hmSlots==='function'?hmSlots():{};
   ${Object.entries(sl).map(([g,o])=>`<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:8px"><b style="min-width:70px">${esc(g)}</b>${Object.entries(o).map(([k,v])=>`<label class="sub" style="display:flex;flex-direction:column;margin:0">${esc((typeof HM_SLOTLBL!=='undefined'&&HM_SLOTLBL[k])||k)}<input class="in rsIn" data-g="${esc(g)}" data-k="${esc(k)}" inputmode="numeric" value="${esc(v)}" style="width:70px"></label>`).join('')}</div>`).join('')}
   <button class="btn red" data-rs="save">Save</button></div>`}
 document.addEventListener('click',async e=>{if(!e.target.closest('[data-rs]'))return;const o={};document.querySelectorAll('.rsIn').forEach(i=>{(o[i.dataset.g]=o[i.dataset.g]||{})[i.dataset.k]=Math.max(0,parseInt(i.value,10)||0)});
-  try{const old=(S.cfg&&S.cfg['route slots'])||JSON.stringify(typeof HM_SLOTS!=='undefined'?HM_SLOTS:{}),v=JSON.stringify(o);await setCfg('Route slots',v);S.cfg['route slots']=v;logAdd([['Settings','Route slots','Routes each day',old,v]]);toast('Saved.');render()}catch(x){toast(x.message)}});
+  try{const old=(S.cfg&&S.cfg['route slots'])||JSON.stringify(typeof HM_SLOTS!=='undefined'?HM_SLOTS:{}),v=JSON.stringify(o);if(v===old){toast('Nothing changed.');return}await setCfg('Route slots',v);S.cfg['route slots']=v;logAdd([['Settings','Route slots','Routes each day',old,v]]);toast('Saved.');render()}catch(x){toast(x.message)}});
 
 const SE_LD={on:0};
 function gdTodo(){if(!isAdmin())return [];const L=[];

@@ -7,7 +7,7 @@ function logWhen(x){const d=new Date(String(x.when||'').replace(',',''));return 
 const LG_PAGES=[['Attendance',/^Attendance/],['Check-in',/^Check-ins$/],['Routing',/^Route(s| changes)$/],['Weekly Plan',/^Weekly Plan$/],['People',/^(People|Incoming)$/],['Driver Issues',/^Driver Issues$/],
   ['Equipment',/^(Loves tracker|Equipment notes)$/],['Repairs',/^Repairs$/],['Forms',/^Forms$/],['THD FDC Call',/^THD Notes$/],['Staff Attendance',/^(Staff|Issues)$/],['Approvals',/^Approvals$/],['Settings',/^(Settings|Hub access|Lists)$/]];
 function logPage(s){s=String(s||'');const m=LG_PAGES.find(([,re])=>re.test(s));return m?m[0]:s}
-function logWho(w){return String(w||'').split('@')[0]}
+function logWho(w){const s=String(w||'');if(/^Claude/.test(s))return s;return whoName(s)||s.split('@')[0]}
 /* managers see the day-to-day; Dave and Erik see everything */
 function logMgrOk(x){if(isAdmin())return true;
   if(['Settings','Staff Attendance','Approvals'].includes(logPage(x.sheet))||/pay/i.test(x.sheet))return false;

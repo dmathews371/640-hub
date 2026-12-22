@@ -92,4 +92,5 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-eg]');if(!
 async function egSave(){const G=EG.ed.map(g=>({name:String(g.name||'').trim(),people:g.people.map(p=>({n:String(p.n||'').trim(),e:String(p.e||'').trim(),r:String(p.r||'').trim()})).filter(p=>p.e)})).filter(g=>g.name);
   const bad=[];G.forEach(g=>g.people.forEach(p=>{if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.e))bad.push(p.e)}));
   if(bad.length){EG.msg='Fix these emails first: '+bad.join(', ');return render()}
+  if(JSON.stringify(G)===String(S.cfg['email groups']||'')){EG.msg='Nothing changed.';render();return}
   EG.busy=true;render();try{const v=JSON.stringify(G);await setCfg('Email groups',v);S.cfg['email groups']=v;EG.ed=JSON.parse(v);EG.msg='Saved. Everyone sees the new groups the next time they open an email.';logAdd([['Settings','Email groups','Groups','',G.length+' groups']])}catch(e){EG.msg='Not saved: '+e.message}EG.busy=false;render()}

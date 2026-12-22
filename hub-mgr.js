@@ -36,7 +36,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-mg]');if(!
   else if(a==='addx'){const d=document.getElementById('mgXd').value,m=document.getElementById('mgXm').value;if(!d||!m){toast('Pick a driver and a manager');return}X[d]=(X[d]||[]).concat(X[d]&&X[d].includes(m)?[]:[m])}
   else if(a==='save'){mgSave();return}
   MG.msg='Not saved yet.';render()},true);
-async function mgSave(){MG.busy=true;render();try{const g=JSON.stringify(MG.ed.g),x=JSON.stringify(MG.ed.x);await setCfg('Managers by group',g);await setCfg('Driver manager exceptions',x);
+async function mgSave(){{const g=JSON.stringify(MG.ed.g),x=JSON.stringify(MG.ed.x);if(g===String(S.cfg['managers by group']||'')&&x===String(S.cfg['driver manager exceptions']||'{}')){MG.msg='Nothing changed.';render();return}}
+  MG.busy=true;render();try{const g=JSON.stringify(MG.ed.g),x=JSON.stringify(MG.ed.x);await setCfg('Managers by group',g);await setCfg('Driver manager exceptions',x);
   S.cfg['managers by group']=g;S.cfg['driver manager exceptions']=x;MG.msg='Saved.';logAdd([['Settings','Managers by group','Managers','',Object.entries(MG.ed.g).map(([k,v])=>k+': '+v.join(' / ')).join('; ')]])}catch(er){MG.msg='Not saved: '+er.message}MG.busy=false;render()}
 /* driver file: manager line with change (admins) */
 function mgLine(name){const m=mgrOf(name),adm=isAdmin();

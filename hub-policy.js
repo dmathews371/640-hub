@@ -37,10 +37,20 @@ function rPolicy(){if(!isAdmin())return '<div class="empty">Only Dave and Erik c
     ${list.map(r=>`<tr class="click" data-polgo="${esc(r.man+'|'+r.pol)}"><td><b>${esc(r.pol)}</b></td><td>${esc(r.title)}</td><td>${esc(r.man)}</td><td>${esc(r.pg)}</td></tr>`).join('')}</tbody></table></div>`}
   let hits,words=[];
   if(POL.pol){const [m,p]=POL.pol.split('|'),pages=POL.rows.filter(r=>r.man===m&&r.pol===p).sort((a,b)=>a.pdf-b.pdf),f=pages[0]||{};
-    setTimeout(()=>{const t=document.querySelector(POL.jump?`[data-polpg="${POL.jump}"] mark,[data-polpg="${POL.jump}"]`:'.polfull mark');if(t)t.scrollIntoView({block:'center'})},60);
+    setTimeout(()=>{const t=document.querySelector(POL.jump?`[data-polpg="${POL.jump}"]`:'.polfull mark');polMk=-1;if(t)t.scrollIntoView({block:'center'})},60);
+    /* reading view: the pages joined into one document, with headings, lists and short paragraphs (hub-polfmt.js); book page marks in the margin */
+    const joined=pages.map(r=>` \u0002P${r.pdf}|${String(r.pg||'').replace(/\D/g,'')}\u0002 `+polNoPg(r.text,r.pg)).join(' ');
+    let body=polFormat(joined,f.title,POL.hl);let hn=0;const toc=[];
+    body=body.replace(/\s?\u0002P(\d+)\|(\d*)\u0002\s?/g,(x,pdf,pg)=>`<span class="polpgm" data-polpg="${pdf}">${pg?'Book page '+pg:''}</span>`)
+      .replace(/<h3 class="polh3">([^<]*(?:<mark>[^<]*<\/mark>[^<]*)*)<\/h3>/g,(x,t)=>{const id='polh'+(++hn);toc.push([id,t.replace(/<[^>]+>/g,'')]);return `<h3 class="polh3" id="${id}">${t}</h3>`});
+    const nm=(body.match(/<mark>/g)||[]).length,pgs=pages.map(x=>x.pg).filter(Boolean);
     return head+bar+`<p style="margin:0 0 10px"><button class="btn ghost sm" data-polgo="">← ${POL.q?'Back to results':'All policies'}</button></p>
-    <section class="card blk polfull"><h2 style="margin:0 0 2px">${esc(f.pol||'Front of manual')} ${esc(f.title||'')}</h2><p class="sub" style="margin:0 0 12px">${esc(m)} manual · book pages ${esc(pages.map(x=>x.pg).filter(Boolean).join(', ')||'—')}</p>
-    ${pages.map(r=>`<div class="polpg" data-polpg="${r.pdf}"><div class="polpgn">Book page ${esc(r.pg||'—')}</div><div class="poltx">${polMark(r.text,POL.hl)}</div></div>`).join('')}</section>`}
+    <section class="card polfull"><div class="polhd"><span class="polno">${esc(f.pol||'Front')}</span><div><h2>${esc(polTitle(f.title||'Front of manual',pages[0]&&pages[0].text))}</h2>
+      <p class="sub" style="margin:2px 0 0">${esc(m)} manual · book page${pgs.length>1?'s':''} ${esc(pgs.length>1?pgs[0]+'–'+pgs[pgs.length-1]:pgs[0]||'—')}</p></div>
+      <a class="btn ghost sm polpdf" href="https://drive.google.com/file/d/${POL.pdf[m]}/view" target="_blank" rel="noopener">Open the PDF</a></div>
+      <div class="polwrap">${toc.length>1||nm?`<nav class="poltoc" aria-label="On this page">${toc.length>1?`<b>On this page</b>${toc.map(([id,t])=>`<a href="#${id}" data-poltoc="${id}">${esc(t)}</a>`).join('')}`:''}
+        ${nm?`<div class="polfind">${nm} match${nm>1?'es':''} for <b>${esc(POL.hl.join(' '))}</b><br><button class="btn ghost sm" data-polnext="1">Next match ↓</button></div>`:''}</nav>`:''}
+      <div class="poldoc">${body}</div></div></section>`}
   else{const pm=q.match(/^([a-z]{1,4})\s*([\d.]+)$/i),ws=q.split(/\s+/).filter(Boolean);words=pm?[]:ws;
     hits=pool.map(r=>{const low=r.text.toLowerCase();
       if(pm){const ok=r.pol.toLowerCase().replace(/\s/g,'')===(pm[1]+pm[2]).toLowerCase()||r.pol.toLowerCase().replace(/\s/g,'')===(pm[1]+pm[2]+(pm[2].includes('.')?'':'.00')).toLowerCase();return ok?{r,sn:[r.text.slice(0,400)+'…'],n:1}:null}
@@ -58,4 +68,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-polman],[d
   const go=b.dataset.polgo||'';if(!go){POL.pol='';POL.hl=[];POL.jump=0;render();scrollTo(0,0);return}
   const q=POL.q.trim().toLowerCase();POL.hl=b.dataset.poljump&&q&&!/^[a-z]{1,4}\s*[\d.]+$/i.test(q)?(POL.rows.some(r=>r.text.toLowerCase().includes(q))?[q]:q.split(/\s+/)):[];
   POL.jump=+b.dataset.poljump||0;POL.pol=go;render();if(!POL.jump)scrollTo(0,0)});
-(()=>{const st=document.createElement('style');st.textContent=`.polhit .polh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.polsn{margin:6px 0;font-size:13.5px;line-height:1.5;white-space:pre-wrap}.polsn mark,.poltx mark{background:#FFB81C66;padding:0 1px}.polhit.click{cursor:pointer}.polhit.click:hover{border-color:#FFB81C}.polpg{margin:0 0 14px}.polpgn{font-size:11.5px;color:#6b6b6b;border-top:1px solid var(--line);padding-top:6px;margin-bottom:6px}.poltx{white-space:pre-wrap;font-size:14px;line-height:1.55;max-width:860px}`;document.head.appendChild(st)})();
+(()=>{const st=document.createElement('style');st.textContent=`.polhit .polh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.polsn{margin:6px 0;font-size:13.5px;line-height:1.5;white-space:pre-wrap}.polsn mark,.poltx mark{background:#FFB81C66;padding:0 1px}.polhit.click{cursor:pointer}.polhit.click:hover{border-color:#FFB81C}.polpg{margin:0 0 14px}.polpgn{font-size:11.5px;color:#6b6b6b;border-top:1px solid var(--line);padding-top:6px;margin-bottom:6px}.poltx{white-space:pre-wrap;font-size:14px;line-height:1.55;max-width:860px}
+.polfull{padding:0;overflow:hidden}.polhd{display:flex;gap:14px;align-items:flex-start;padding:18px 22px 14px;border-bottom:1px solid var(--line)}
+.polhd h2{margin:0;font-size:24px;line-height:1.2}.polno{background:#2B2B2B;color:#fff;font-weight:700;border-radius:6px;padding:5px 9px;white-space:nowrap;font-size:14px}.polpdf{margin-left:auto;flex:none}
+.polwrap{display:flex;align-items:flex-start}.poltoc{flex:0 0 200px;position:sticky;top:8px;padding:18px 14px;font-size:14px;border-right:1px solid var(--line);align-self:stretch}
+.poltoc b{display:block;font-size:12px;color:var(--mute);margin-bottom:6px}.poltoc a{display:block;color:inherit;text-decoration:none;padding:5px 8px;border-radius:6px}.poltoc a:hover{background:#F3F2EF}
+.polfind{margin-top:14px;background:#FFF3D6;border-radius:8px;padding:10px;font-size:13px}.polfind .btn{margin-top:6px}
+.poldoc{flex:1;min-width:0;padding:18px 28px 28px;max-width:780px;font-size:15.5px;line-height:1.6}.poldoc p{margin:0 0 12px}
+.poldoc .polh3{font-size:18px;margin:22px 0 8px;padding-top:12px;border-top:1px solid var(--line);scroll-margin-top:12px}.poldoc ul,.poldoc ol{margin:0 0 14px;padding-left:24px}.poldoc li{margin:0 0 7px;padding-left:3px}.poldoc li p{margin:0 0 6px}
+.poldoc li::marker{color:#C8102E;font-weight:700}.poldoc mark{background:#FFE08A;border-radius:3px;padding:0 2px}.poldoc mark.on{outline:2px solid #C8102E}
+.polpgm{display:block;font-size:11.5px;color:#8E8A84;margin:6px 0;text-align:right}.polpgm:empty{display:none}
+@media(max-width:760px){.polwrap{display:block}.poltoc{border-right:0;border-bottom:1px solid var(--line);position:static}.poltoc b,.poltoc a{display:none}.poldoc{padding:14px 16px 22px}.polhd{flex-wrap:wrap;padding:14px 16px}.polhd h2{font-size:20px}.polpdf{margin-left:0}}`;document.head.appendChild(st)})();
+
+/* Next match: walk the highlighted words in the reading view */
+let polMk=-1;document.addEventListener('click',e=>{const b=e.target.closest('[data-polnext],[data-poltoc]');if(!b)return;e.preventDefault();
+  if(b.dataset.poltoc){const h=document.getElementById(b.dataset.poltoc);if(h)h.scrollIntoView({behavior:'smooth',block:'start'});return}
+  const L=[...document.querySelectorAll('.poldoc mark')];if(!L.length)return;L.forEach(x=>x.classList.remove('on'));polMk=(polMk+1)%L.length;L[polMk].classList.add('on');L[polMk].scrollIntoView({behavior:'smooth',block:'center'})});

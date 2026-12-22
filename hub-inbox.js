@@ -37,7 +37,7 @@ async function setCfg(key,val){if(PREVIEW){S.cfg[key.toLowerCase()]=val;return}c
   await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}],{log:false});S.cfg[key.toLowerCase()]=val}
 function inboxCard(){const st=inboxStatus(),ago=t=>{if(!t)return 'never';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
   const stale=st&&Date.now()-(st.ok||0)>2*3600e3;
-  return `<section class="card blk"><h3>Email fetch</h3><p class="sub" style="margin:0 0 8px">A script running as Dave checks his Gmail every 15 minutes for dispatch, THD and plan emails, and saves the data parts so anyone's hub can read them. Files are kept 30 days.</p>
+  return `<section class="card blk"><h3>Email fetch</h3><p class="sub" style="margin:0 0 8px">A script running as Dave checks his Gmail every 5 minutes for dispatch, THD and plan emails, and saves the data parts so anyone's hub can read them. Files are kept 30 days.</p>
   ${!inboxOn()?'<p class="sub">Not set up yet.</p>':`<div class="kv"><div><span>Last run</span><b>${esc(ago(st&&st.at))}</b></div><div><span>New emails that run</span><b>${st?esc(st.n):'—'}</b></div><div><span>Last good run</span><b class="${stale?'bad':''}">${esc(ago(st&&st.ok))}</b></div></div>
   ${st&&st.err?`<div class="mwarn bad">Last error: ${esc(st.err)}</div>`:''}
   <div class="lkadm" style="margin:10px 0 0"><span class="sub" style="margin:0">Runs on its own. Use this if something just came in and you don't want to wait.</span><span class="spacer"></span><button class="btn red sm" data-ib="run">Run now</button></div>`}</section>`}
