@@ -190,7 +190,7 @@ function thdEdit(kind,ord,day){const D=thdData(),key=kind+'|'+ord,n=(T.notes&&T.
     <label style="display:block;font-size:13px;font-weight:600">${kind==='miss'?'Carrier notes':'Carrier comments'}</label><textarea class="in" id="thdNote" rows="4" style="width:100%" placeholder="${esc(auto?'Auto: '+auto:kind==='csat'?'What the manager found when checking this survey':'')}">${esc(n.note||'')}</textarea>
     ${kind==='late'?inp('din','Driver in',lt.arr)+inp('dout','Driver out',lt.done):''}
     ${kind==='miss'?MISSF.map(([k,l])=>yn(k,l,k==='dpre'&&st?(st.pre==='1'?'Y':st.pre==='0'?'N':''):'')).join('')+inp('res','Customer resolution','')+inp('plan','If opportunity: action plan',''):''}
-    ${n.by?`<p class="sub" style="margin:10px 0 0">Last saved by ${esc(n.by)} · ${esc(n.upd)}</p>`:''}
+    ${n.by?`<p class="sub" style="margin:10px 0 0">Last saved by ${esc(whoName(n.by)||n.by)} · ${esc(n.upd)}</p>`:''}
     <div class="actions" style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-thd="saveNote" data-k="${esc(kind)}" data-o="${esc(ord)}" data-d="${esc(day)}">Save</button></div></div></div>`)}
 function thdCsatAdd(ord){const n=ord&&T.notes&&T.notes['csat|'+ord],f=(n&&n.f)||{},days=wkDates(T.wk).slice(1).map(mdL),day=(n&&n.day)||T.day||days.find(d=>d===mdL(new Date(Date.now()-864e5)))||days[0];
   const ppl=(S.people||[]).filter(p=>p.status==='Active').map(p=>p.name).sort();
@@ -381,6 +381,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-thd],[data
   else if(t.dataset.thdwk!=null){const n=+t.dataset.thdwk;T.wk=n?wkShift(T.wk,n):satOf(new Date());T.day='';render();thdPull(false)}
   else if(t.dataset.thd==='edit')thdEdit(t.dataset.k,t.dataset.o,t.dataset.d);
   else if(t.dataset.thd==='saveNote'){const f={};document.querySelectorAll('[data-nf]').forEach(x=>{if(x.value.trim())f[x.dataset.nf]=x.value.trim()});const note=(document.getElementById('thdNote')||{}).value||'';
+    {const ex=T.notes&&T.notes[t.dataset.k+'|'+t.dataset.o],same=ex&&String(ex.note||'')===note.trim()&&JSON.stringify(ex.f||{})===JSON.stringify(f);
+     if(!ex&&!note.trim()&&!Object.keys(f).length){closeDim();toast('Nothing to save');return}if(same){closeDim();toast('Nothing changed');return}}
     t.disabled=true;thdNoteSave(t.dataset.k+'|'+t.dataset.o,t.dataset.k,t.dataset.o,t.dataset.d,note.trim(),f).then(()=>{closeDim();toast('Saved');render()}).catch(er=>{t.disabled=false;toast('Not saved: '+er.message)})}
   else if(t.dataset.thd==='csatAdd')thdCsatAdd(t.dataset.o||'');
   else if(t.dataset.thd==='csatSave'||t.dataset.thd==='csatDel'){const v=id=>((document.getElementById(id)||{}).value||'').trim(),ord=t.dataset.o||v('ca_o').replace(/\s+/g,''),day=v('ca_d'),err=document.getElementById('ca_err');
