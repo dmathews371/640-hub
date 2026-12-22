@@ -23,5 +23,7 @@ function dbIncSet_(row,old){const set={};row.forEach((v,i)=>{if(i>=DB_INC.length
 /* Driver Issues: match one record by what the scripts know about it */
 function dbIssue_(i,set,oldWhat){return dbRpc_('hub_s_save',{p_table:'driver_issues',p_rows:[{match:{issue_date:dbIso_(i.date),name:i.name,issue_type:i.type,what_happened:oldWhat==null?i.what:oldWhat},set:set,add:false}]})}
 function dbIssueAdd_(r){return dbRpc_('hub_s_save',{p_table:'driver_issues',p_rows:[{match:{issue_date:dbIso_(r[0]),name:r[1],issue_type:r[3],what_happened:r[4]},set:{grp:dbTxt_(r[2]),action_taken:dbTxt_(r[5]),manager:dbTxt_(r[6]),status:dbTxt_(r[7])||'Open',closed_date:dbIso_(r[8])},add:true}]})}
+/* reads come from the database too: same columns the sheet had, as text */
+function dbRead_(what){return dbRpc_('hub_s_read',{p_what:what})||[]}
 /* quick check: run by hand to see the database answers */
 function dbTest(){const c=dbRpc_('hub_s_cfg_get',{});Logger.log('database OK. Inbox status: '+c['inbox status']+' | Hiring read: '+String(c['hiring read']).slice(0,80))}

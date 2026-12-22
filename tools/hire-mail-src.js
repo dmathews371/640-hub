@@ -9,8 +9,7 @@ function hireTick(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000
   try{const since=+P.getProperty('hireAt')||0;let cur={};try{cur=JSON.parse(P.getProperty('hireCur')||'{}')}catch(e){}
     const msgs=[];GmailApp.search(HIRE_Q,0,100).forEach(t=>t.getMessages().forEach(m=>{const at=m.getDate().getTime();if(at>since&&/^\s*640 HIRING\s*\|\|/i.test(m.getSubject()||'')&&!/AFM REPORT/i.test(m.getSubject()||''))msgs.push(m)}));
     msgs.sort((a,b)=>a.getDate()-b.getDate());
-    if(msgs.length){const sh=SpreadsheetApp.openById(HUB_ID).getSheetByName('Incoming'),last=Math.max(sh.getLastRow(),1);
-      const V=last>1?sh.getRange(2,1,last-1,16).getDisplayValues():[];const inc=V.map((r,i)=>({row:i+2,key:r[0],name:r[1],status:r[7],start:r[8],last:r[9],dec:r[10],when:r[12],ds:r[13],r}));
+    if(msgs.length){const V=dbRead_('incoming'),last=V.length+1;   /* Incoming from the database (the hub's source) */const inc=V.map((r,i)=>({row:i+2,key:r[0],name:r[1],status:r[7],start:r[8],last:r[9],dec:r[10],when:r[12],ds:r[13],r}));
       const touch={};let next=last+1,top=since;
       msgs.forEach(m=>{top=Math.max(top,m.getDate().getTime());
         const r={t:m.getDate().toISOString(),s:hn(String(m.getSubject()).replace(/^\s*640 HIRING\s*\|\|\s*/i,'')),p:hn(hireText_(m)).slice(0,6000)};
@@ -24,8 +23,7 @@ function hireTick(){const lock=LockService.getScriptLock();if(!lock.tryLock(5000
         touch[x.row]=x});
       const save=[];
       Object.keys(touch).forEach(k=>{const x=touch[k],r=x.r.slice();r[7]=x.status;r[8]=x.start;r[9]=x.last;r[10]=x.dec;r[12]=x.when;r[13]=x.ds;
-        const old=x.isNew?null:V[x.row-2],set=dbIncSet_(r.slice(0,14),old);if(!old||Object.keys(set).length)save.push({match:{inc_key:r[0]},set:set,add:!old});
-        sh.getRange(x.row,1,1,14).setValues([r.slice(0,14)])});
+        const old=x.isNew?null:V[x.row-2],set=dbIncSet_(r.slice(0,14),old);if(!old||Object.keys(set).length)save.push({match:{inc_key:r[0]},set:set,add:!old})});
       if(save.length)dbRpc_('hub_s_save',{p_table:'incoming',p_rows:save});   /* the hub reads Incoming from the database */
       P.setProperty('hireAt',String(top));P.setProperty('hireCur',JSON.stringify(cur).slice(0,8000))}
   }catch(e){err=String(e&&e.message||e)}

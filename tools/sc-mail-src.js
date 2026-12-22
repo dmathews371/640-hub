@@ -35,13 +35,14 @@ function scRecipients_(){let G=[];try{G=JSON.parse(S.cfg['email groups']||'[]')}
   const cc=SC_CC.map(e=>e.toLowerCase()),l=(g?g.people.map(p=>p.e):[]).concat(names.map(byName)).filter(e=>/@/.test(e||'')&&!cc.includes(e.toLowerCase()));
   const seen={};return l.filter(e=>{const k=e.toLowerCase();if(seen[k])return false;seen[k]=1;return true})}
 /* --- data from the hub sheet --- */
-function scLoad_(){const ss=SpreadsheetApp.openById(HUB_ID),get=(n,r)=>{const sh=ss.getSheetByName(n);return sh&&sh.getLastRow()>1?sh.getRange(r+(sh.getLastRow())).getDisplayValues():[]};
-  const cfg={};get('Settings','A2:B').forEach(r=>{if(r[0])cfg[String(r[0]).trim().toLowerCase()]=r[1]});
-  S.cfg=cfg;S.people=get('People','A2:E').filter(r=>r[1]).map(r=>({name:r[1],status:r[2],group:r[3],position:r[4]}));
-  S.issues=get('Driver Issues','A2:I').map((r,ix)=>({row:ix+2,date:r[0],name:r[1],type:r[3],what:r[4],action:r[5],mgr:r[6],open:r[7],closed:r[8]})).filter(r=>r.name);
-  DM.rows=get('Driver Metrics','A2:F').map((r,ix)=>{let d={};try{d=JSON.parse(r[4]||'{}')}catch(e){}return {row:ix+2,wk:String(r[0]||'').trim(),ch:r[1],key:dmKey(r[2]),name:r[3],d}}).filter(r=>r.wk);
-  DM.stops=get('Driver Stops','A2:L').filter(r=>r[0]).map(r=>({date:r[0],ord:r[1],ch:r[2],key:dmKey(r[3]),name:r[4],win:r[5],st:r[6],flags:r[7],note:r[8],csat:r[9],db:r[10]}));
-  DM.dvir=get('DVIR','A2:F').filter(r=>r[0]).map(r=>({date:r[0],driver:r[1],veh:r[2],type:r[3],start:r[4]}));dmDedupe();Object.keys(DMC).forEach(k=>delete DMC[k])}
+/* everything comes from the database (the hub's source); grid rows carry their row number first */
+function scLoad_(){const get=w=>dbRead_(w),grid=w=>dbRead_(w).map(r=>({row:r[0],v:r.slice(1)}));
+  const cfg={};get('settings').forEach(r=>{if(r[0])cfg[String(r[0]).trim().toLowerCase()]=r[1]});
+  S.cfg=cfg;S.people=get('people').filter(r=>r[1]).map(r=>({name:r[1],status:r[2],group:r[3],position:r[4]}));
+  S.issues=get('driver_issues').map((r,ix)=>({row:ix+2,date:r[0],name:r[1],type:r[3],what:r[4],action:r[5],mgr:r[6],open:r[7],closed:r[8]})).filter(r=>r.name);
+  DM.rows=grid('Driver Metrics').map(({row,v:r})=>{let d={};try{d=JSON.parse(r[4]||'{}')}catch(e){}return {row,wk:String(r[0]||'').trim(),ch:r[1],key:dmKey(r[2]),name:r[3],d}}).filter(r=>r.wk);
+  DM.stops=grid('Driver Stops').map(x=>x.v).filter(r=>r[0]).map(r=>({date:r[0],ord:r[1],ch:r[2],key:dmKey(r[3]),name:r[4],win:r[5],st:r[6],flags:r[7],note:r[8],csat:r[9],db:r[10]}));
+  DM.dvir=grid('DVIR').map(x=>x.v).filter(r=>r[0]).map(r=>({date:r[0],driver:r[1],veh:r[2],type:r[3],start:r[4]}));dmDedupe();Object.keys(DMC).forEach(k=>delete DMC[k])}
 /* --- read the newest Driver Level Metrics email from Gmail and add its last-week rows --- */
 /* Daily: save every new THD Driver Level Metrics file and Samsara DVIR report to the hub sheet, so Monday's email (and the hub)
    have every day even if nobody opened the hub. Each email is read once (ids kept in script properties). */
@@ -51,22 +52,22 @@ function scSeenSet_(k,a){PropertiesService.getScriptProperties().setProperty(k,J
 function scIngestDlm_(){const seen=new Set(scSeen_('dlmSeen')),msgs=[];
   GmailApp.search('subject:"Driver Level Metrics" newer_than:9d',0,30).forEach(t=>t.getMessages().forEach(m=>{if(!seen.has(m.getId())&&/Driver Level Metrics/i.test(m.getSubject()))msgs.push(m)}));
   msgs.sort((a,b)=>a.getDate()-b.getDate());
-  const hub=SpreadsheetApp.openById(HUB_ID),now=Utilities.formatDate(new Date(),SC_TZ,'M/d/yyyy');
+  const now=Utilities.formatDate(new Date(),SC_TZ,'M/d/yyyy');
   msgs.forEach(msg=>{if(scLate_())return;const keep=[],st={html:'',hd:-1,inner:[]};walk_(msg.getRawContent(),keep,st,0);const f=keep.find(x=>/Driver_Level|Driver Level/i.test(x.name)&&/\.xlsx$/i.test(x.name));
     if(!f){seen.add(msg.getId());return}
     const tmp=Drive.Files.create({name:'tmp 640 DLM',mimeType:MimeType.GOOGLE_SHEETS},Utilities.newBlob(Utilities.base64Decode(f.b64),MimeType.MICROSOFT_EXCEL,'dlm.xlsx'));
     try{const ss=SpreadsheetApp.openById(tmp.id),sheets={};ss.getSheets().forEach(sh=>{const n=sh.getName();if(/Agg-(FDC|DFS)|Stop Level Summary-(FDC|DFS)/i.test(n))sheets[n]=sh.getDataRange().getValues()});
       const r=dmParseGrids(sheets,'Dallas');
-      const mg=dmMerge(dmTag(r.weeks,dmFileDate(f.name))),dsh=hub.getSheetByName('Driver Metrics');
-      if(mg.add.length){const add=mg.add.map(w=>w.concat([now])),at=dbGridAppend_('Driver Metrics',add);dsh.getRange(at,1,add.length,6).setValues(add);mg.add.forEach((w,k)=>{let d={};try{d=JSON.parse(w[4])}catch(e){}DM.rows.push({row:at+k,wk:w[0],ch:w[1],key:dmKey(w[2]),name:w[3],d})})}
-      mg.upd.forEach(([row,w])=>{dbGridPut_('Driver Metrics',row,w.concat([now]));dsh.getRange(row,1,1,6).setValues([w.concat([now])]);const x=DM.rows.find(y=>y.row===row);if(x)try{x.d=JSON.parse(w[4])}catch(e){}});
+      const mg=dmMerge(dmTag(r.weeks,dmFileDate(f.name)));
+      if(mg.add.length){const add=mg.add.map(w=>w.concat([now])),at=dbGridAppend_('Driver Metrics',add);mg.add.forEach((w,k)=>{let d={};try{d=JSON.parse(w[4])}catch(e){}DM.rows.push({row:at+k,wk:w[0],ch:w[1],key:dmKey(w[2]),name:w[3],d})})}
+      mg.upd.forEach(([row,w])=>{dbGridPut_('Driver Metrics',row,w.concat([now]));const x=DM.rows.find(y=>y.row===row);if(x)try{x.d=JSON.parse(w[4])}catch(e){}});
       const haveS={};DM.stops.forEach(x=>haveS[isoOf(x.date)+'|'+x.ord+'|'+x.ch]=1);const ns=r.stops.filter(s=>!haveS[s[0]+'|'+s[1]+'|'+s[2]]);
-      if(ns.length){const sh=hub.getSheetByName('Driver Stops'),add=ns.map(s=>[fromIso(s[0])].concat(s.slice(1)).concat([now])),at=dbGridAppend_('Driver Stops',add);sh.getRange(at,1,add.length,12).setValues(add);ns.forEach(s=>DM.stops.push({date:fromIso(s[0]),ord:s[1],ch:s[2]}))}
+      if(ns.length){const add=ns.map(s=>[fromIso(s[0])].concat(s.slice(1)).concat([now]));dbGridAppend_('Driver Stops',add);ns.forEach(s=>DM.stops.push({date:fromIso(s[0]),ord:s[1],ch:s[2]}))}
       seen.add(msg.getId())}
     finally{DriveApp.getFileById(tmp.id).setTrashed(true)}});
   scSeenSet_('dlmSeen',[...seen])}
 function scDvK_(date,drv,veh,ty,st){const m=String(st||'').match(/(\d+)\/(\d+)\/(\d+)\s+(\d+):(\d+)/);return [isoOf(date),String(drv||'').trim().toLowerCase(),String(veh||'').trim(),String(ty||'').toUpperCase(),m?[+m[1],+m[2],m[3],+m[4],+m[5]].join('/'):String(st||'')].join('|')}
-function scIngestDvir_(){const seen=new Set(scSeen_('dvSeen')),hub=SpreadsheetApp.openById(HUB_ID),sh=hub.getSheetByName('DVIR');
+function scIngestDvir_(){const seen=new Set(scSeen_('dvSeen'));
   const have=new Set(DM.dvir.map(d=>scDvK_(d.date,d.driver,d.veh,d.type,d.start))),haveD=new Set(DM.dvir.map(d=>isoOf(d.date)));
   GmailApp.search('subject:"640 DVIR Compliance Report" newer_than:9d',0,50).forEach(t=>t.getMessages().forEach(msg=>{if(seen.has(msg.getId())||scLate_())return;
     const subj=msg.getSubject(),dm=subj.match(/\|\s*(\w{3}) (\d{1,2}) (\d{4})/);if(!/640 DVIR/i.test(subj)||!dm){seen.add(msg.getId());return}
@@ -78,7 +79,7 @@ function scIngestDvir_(){const seen=new Set(scSeen_('dvSeen')),hub=SpreadsheetAp
     if(!rows&&st.html)rows=dvirParseHtml(Utilities.newBlob(Utilities.base64Decode(st.html)).getDataAsString());
     if(!rows)return;
     const vals=rows.length?rows.filter(x=>!have.has(scDvK_(ds,x.driver,x.veh,x.type,x.start))).map(x=>[ds,x.driver,x.veh,x.type,x.start,'email']):(haveD.has(isoOf(ds))?[]:[[ds,'(none missed)','','','','email']]);
-    if(vals.length){const at=dbGridAppend_('DVIR',vals);sh.getRange(at,1,vals.length,6).setValues(vals);vals.forEach(v=>{have.add(scDvK_(v[0],v[1],v[2],v[3],v[4]));DM.dvir.push({date:v[0],driver:v[1],veh:v[2],type:v[3],start:v[4]})})}
+    if(vals.length){dbGridAppend_('DVIR',vals);vals.forEach(v=>{have.add(scDvK_(v[0],v[1],v[2],v[3],v[4]));DM.dvir.push({date:v[0],driver:v[1],veh:v[2],type:v[3],start:v[4]})})}
     haveD.add(isoOf(ds));seen.add(msg.getId())}));
   scSeenSet_('dvSeen',[...seen])}
 function scDaily_(){SC_T0=Date.now();scLoad_();try{scIngestDvir_()}catch(e){console.warn('dvir',e)}try{scIngestDlm_()}catch(e){console.warn('dlm',e)}scLoad_();try{scFinalCheck_()}catch(e){console.warn('final check',e)}}
@@ -87,14 +88,14 @@ function scFinalCheck_(){if(String(S.cfg['scorecard issues']||'')!=='yes')return
   if(pend&&dmFinal(pend)){scIssues_(pend,scRows_(pend));p.deleteProperty('scIssPend')}
   const code=scLastWeekCode_();if(dmFinal(code))scRecheck_(code)}
 function scRecheck_(code){const fw='FW'+String(code).slice(-2),prev={},now={};scRows_(scPrevCode_(code)).forEach(r=>prev[r.n]=dscGrade(r.s.all));scRows_(code).forEach(r=>now[r.n]=r);
-  const sh=SpreadsheetApp.openById(HUB_ID).getSheetByName('Driver Issues'),today=Utilities.formatDate(new Date(),SC_TZ,'M/d/yyyy');let n=0;
+  const today=Utilities.formatDate(new Date(),SC_TZ,'M/d/yyyy');let n=0;
   S.issues.filter(i=>i.type===SC_TYPE&&i.open==='Open'&&String(i.what).startsWith(fw+' ')&&!/Final numbers:/.test(i.what)).forEach(i=>{
     const r=now[i.name];if(!r)return;const g=dscGrade(r.s.all),got=`${fw} ${g} ${r.s.all.toFixed(1)}`;if(String(i.what).startsWith(got))return;
     const trip=r.o.rt>=2&&('DF'.includes(g)||(g==='C'&&'CDF'.includes(prev[i.name]||'-')));
     const again=/ · Again /.test(i.what),what=i.what+` · Final numbers: ${got}${trip||again?'':', no review needed'}`;
     const was=i.what;dbIssue_(i,Object.assign({what_happened:what},!trip&&!again?{status:'Closed',closed_date:dbIso_(today)}:{}),was);
-    sh.getRange(i.row,5).setValue(what);i.what=what;
-    if(!trip&&!again){sh.getRange(i.row,8,1,2).setValues([['Closed',today]]);i.open='Closed'}n++});
+    i.what=what;
+    if(!trip&&!again)i.open='Closed';n++});
   return n}
 /* --- the scored rows for a week --- */
 function scRows_(code){const codes=[String(code)],prev=[String((d=>{d.setDate(d.getDate()-1);return fiscalOf(d).code})(fiscalWeek(code).start))],names={};
@@ -209,18 +210,18 @@ function scPrevCode_(code){const d=fiscalWeek(code).start;d.setDate(d.getDate()-
 function scIssues_(code,R){if(String(S.cfg['scorecard issues']||'')!=='yes')return 0;
   const weeks=Math.max(1,+S.cfg['scorecard watch weeks']||4),fw='FW'+String(code).slice(-2),prev={};
   scRows_(scPrevCode_(code)).forEach(r=>prev[r.n]=dscGrade(r.s.all));
-  const sh=SpreadsheetApp.openById(HUB_ID).getSheetByName('Driver Issues'),today=Utilities.formatDate(new Date(),SC_TZ,'M/d/yyyy'),win=new Date();win.setDate(win.getDate()-weeks*7);
+  const today=Utilities.formatDate(new Date(),SC_TZ,'M/d/yyyy'),win=new Date();win.setDate(win.getDate()-weeks*7);
   let n=0;
   R.forEach(r=>{const g=dscGrade(r.s.all);if(!(r.o.rt>=2))return;
     const trip='DF'.includes(g)||(g==='C'&&'CDF'.includes(prev[r.n]||'-'));if(!trip)return;
     const mine=S.issues.filter(i=>i.name===r.n&&i.type===SC_TYPE);if(mine.some(i=>String(i.what).includes(fw+' ')))return;
     const line=`${fw} ${g} ${r.s.all.toFixed(1)}${g==='C'?' (2nd week C)':''} · ${r.why||'see scorecard'}`;
     const open=mine.find(i=>i.open==='Open');
-    if(open){const what=open.what+' · Again '+line;dbIssue_(open,{what_happened:what},open.what);sh.getRange(open.row,5).setValue(what);open.what=what;n++;return}
+    if(open){const what=open.what+' · Again '+line;dbIssue_(open,{what_happened:what},open.what);open.what=what;n++;return}
     const last=mine.filter(i=>i.open==='Closed'&&SC_STEPS.includes(i.action)&&pd(i.closed||i.date)&&pd(i.closed||i.date)>=win).sort((a,b)=>pd(b.closed||b.date)-pd(a.closed||a.date))[0];
     const sug=last?SC_STEPS[Math.min(3,SC_STEPS.indexOf(last.action)+1)]:'Coaching';
     const what=`${line} · Suggested: ${sug}${last?` (had ${last.action} ${last.closed||last.date}, tripped again within ${weeks} weeks)`:''}`;
-    const nw=[today,r.n,'',SC_TYPE,what,'','','Open',''];dbIssueAdd_(nw);const row=sh.getLastRow()+1;sh.getRange(row,1,1,9).setValues([nw]);S.issues.push({row,date:today,name:r.n,type:SC_TYPE,what,action:'',open:'Open'});n++});
+    const nw=[today,r.n,'',SC_TYPE,what,'','','Open',''];dbIssueAdd_(nw);S.issues.push({row:0,date:today,name:r.n,type:SC_TYPE,what,action:'',open:'Open'});n++});
   return n}
 /* test: the flow sends the scorecard from Outlook to the hub Gmail, so the attachment can be checked after the round trip */
 function scTestGmail(){scLoad_();const code=scLastWeekCode_(),out=scBuild_(code);scSend_('SEND',scWeekLabel_(code),['admin.signin@example.com'],out.html,out.xlsx,[])}
