@@ -27,21 +27,30 @@ function fetchNow(){
     /* rows saved empty by the old version (no body, no file): remove them so they are fetched again */
     if(sh.getLastRow()>1){const v=sh.getRange(2,1,sh.getLastRow()-1,6).getValues();for(let i=v.length-1;i>=0;i--)if(+v[i][4]===1&&String(v[i][5]).length<400)sh.deleteRow(i+2)}
     const have=new Set(sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,1).getValues().map(r=>String(r[0])):[]);
+    /* the database is where the hub reads these now (Dave 12/22). Same Gmail id is never saved twice; a newer copy of the same report on the same day replaces the older one. */
+    inboxDbSeed_(sh);const inDb=new Set(dbRpc_('hub_s_inbox_ids',{p_since:Date.now()-5*864e5})||[]);
     const label=GmailApp.getUserLabelByName(LABEL)||GmailApp.createLabel(LABEL);
     GmailApp.search(QUERY,0,100).forEach(t=>{let any=false;
       t.getMessages().forEach(m=>{const subj=m.getSubject()||'';if(!/640 (ROUTES|THD)/i.test(subj))return;any=true;
-        const id=m.getId();if(have.has(id))return;
+        const id=m.getId();if(have.has(id)&&inDb.has(id))return;
         const b64=Utilities.base64Encode(slimEml_(m));const chunks=[];for(let i=0;i<b64.length;i+=CHUNK)chunks.push(b64.slice(i,i+CHUNK));
-        const need=5+chunks.length;if(sh.getMaxColumns()<need)sh.insertColumnsAfter(sh.getMaxColumns(),need-sh.getMaxColumns());
-        sh.appendRow([id,subj,m.getDate().getTime(),kind_(subj),chunks.length].concat(chunks));have.add(id);n++});
+        if(!inDb.has(id)){dbRpc_('hub_s_inbox_put',{p_rows:[{id:id,subj:subj,ts:m.getDate().getTime(),kind:kind_(subj),n:chunks.length,data:b64}]});inDb.add(id)}
+        if(!have.has(id)){const need=5+chunks.length;if(sh.getMaxColumns()<need)sh.insertColumnsAfter(sh.getMaxColumns(),need-sh.getMaxColumns());
+          sh.appendRow([id,subj,m.getDate().getTime(),kind_(subj),chunks.length].concat(chunks));have.add(id)}n++});
       if(any)t.addLabel(label)});
-    cleanup_(sh);
+    cleanup_(sh);try{dbRpc_('hub_s_inbox_clean',{p_days:KEEP_DAYS})}catch(e){}
     if(Date.now()-(+p.getProperty('shared')||0)>6*3600e3){shareSync_();p.setProperty('shared',String(Date.now()))}
     p.setProperty('last',String(Date.now()));
   }catch(e){err=String(e&&e.message||e)}
   try{cfgSet_('Inbox status',JSON.stringify({at:Date.now(),n:n,err:err,ok:err?(+p.getProperty('okAt')||0):Date.now()}));if(!err)p.setProperty('okAt',String(Date.now()))}catch(e){}
   lock.releaseLock();
 }
+/* first run: copy what the inbox sheet already holds into the database (oldest first, so the newest copy of each report wins) */
+function inboxDbSeed_(sh){const p=PropertiesService.getScriptProperties();if(p.getProperty('dbSeeded'))return;const n=sh.getLastRow()-1;
+  const t0=Date.now();if(n>0){const cols=sh.getLastColumn(),v=sh.getRange(2,1,n,cols).getValues().filter(r=>r[0]).sort((a,b)=>(+a[2])-(+b[2]));
+    const got=new Set(dbRpc_('hub_s_inbox_ids',{p_since:0})||[]);
+    v.forEach(r=>{if(got.has(String(r[0]))||Date.now()-t0>240000)return;const k=+r[4]||0;dbRpc_('hub_s_inbox_put',{p_rows:[{id:String(r[0]),subj:String(r[1]),ts:+r[2],kind:String(r[3]||''),n:k,data:r.slice(5,5+k).join('')}]})})}
+  if(Date.now()-t0<=240000)p.setProperty('dbSeeded',String(Date.now()))}
 function kind_(s){return /640 ROUTES/i.test(s)?'routes':/FLAT Operational Plan/i.test(s)?'plan':/640 THD/i.test(s)?'thd':''}
 
 /* --- keep only the data parts: one small email per message, same shape the hub already reads --- */
