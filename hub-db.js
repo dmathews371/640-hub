@@ -47,12 +47,13 @@ function cellOut(spec,rec){if(!spec)return '';
   if(k==='d')return usd(v);if(k==='b')return v===true;return v}
 function cellIn(spec,v,rec,set,extra){if(!spec||spec.startsWith('='))return;
   const s=v===null||v===undefined?'':String(v).replace(/^'/,'');
-  if(spec.startsWith('x:')){extra[spec.slice(2)]=s;return}
+  if(spec.startsWith('x:')){const k=spec.slice(2);if(s===''&&!(k in extra))return;extra[k]=s;return}
   const [f,k]=spec.split(':');
   if(k==='d'){const d=isoOf(s);if(d===undefined){set[f]=null;extra['raw '+f]=s}else{set[f]=d;delete extra['raw '+f]}return}
   if(k==='b'){set[f]=s===''?null:(v===true||/^(true|yes|y|x)$/i.test(s));return}
   if(k==='i'){const n=parseInt(s,10);set[f]=isNaN(n)?null:n;return}
   if(k==='n'){const n=parseFloat(s);set[f]=isNaN(n)?null:n;return}
+  if(v===true||v===false){set[f]=v?'TRUE':'FALSE';return}   /* checkbox columns kept as TRUE / FALSE, like the sheet */
   set[f]=s===''?null:s}
 function dbLabel(tab,rec){const n=rec.name||rec.driver||rec.applicant||rec.unit||rec.code||rec.record||rec.inc_key||rec.note_key||'';
   const d=rec.work_date||rec.issue_date||rec.checkin_date||rec.route_date||rec.change_date||rec.note_date||rec.defect_date||'';return d&&tab!=='People'?`${n} (${usd(d)})`:n}

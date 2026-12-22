@@ -15,7 +15,7 @@ _v=_re.search(r"const VERSION = 'v([^']+)'",_ix)
 _tags=_re.findall(r'<script src="(hub-[a-z]+\.js)\?v=([^"]+)"',_ix)
 ok(bool(_v),'index.html has a VERSION')
 ok(_v and all(t[1]==_v.group(1) for t in _tags),'every script tag uses VERSION '+(_v.group(1) if _v else '?'))
-ok(sorted(t[0] for t in _tags)==sorted(f for f in os.listdir(_root) if _re.fullmatch(r'hub-[a-z]+\.js',f)),'every hub-*.js file is loaded')
+ok(sorted(t[0] for t in _tags)==sorted(f for f in os.listdir(_root) if _re.fullmatch(r'hub-[a-z]+\.js',f) and f!='hub-db.js'),'every hub-*.js file is loaded (hub-db.js is for test.html only)')
 with sync_playwright() as p:
     b=p.chromium.launch();pg=b.new_page(viewport={'width':1500,'height':1000});errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))

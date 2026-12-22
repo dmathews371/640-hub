@@ -290,7 +290,8 @@ function rPeople(){
 }
 
 function personForm(p){
-  const L=S.lists, sel=(f,list,v)=>`<select class="in" data-pf="${f}">${['',...list].map(o=>`<option ${String(o)===String(v)?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  /* a value that isn't on the list (e.g. a 12:00 AM start from the resource sheet) stays selected, so saving never blanks it */
+  const L=S.lists, sel=(f,list,v)=>`<select class="in" data-pf="${f}">${['',...list,...(v!==''&&v!=null&&!list.map(String).includes(String(v))?[v]:[])].map(o=>`<option ${String(o)===String(v)?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
   const txt=(f,v,t='text')=>`<input class="in" data-pf="${f}" type="${t}" value="${esc(t==='date'?isoOf(v):v)}">`;
   const cb=(f,v,l)=>`<label class="cb"><input type="checkbox" data-pf="${f}" ${v?'checked':''}>${l}</label>`;
   return `<div class="dim" data-act="closeDim"><div class="drawer" data-stop>
@@ -320,7 +321,7 @@ function personForm(p){
       <label>Term date${txt('term',p.term||'','date')}</label>
       <label>Term reason${sel('reason',L.reason,p.reason)}</label>
       ${cb('rehire',p.rehire,'OK to rehire')}
-      <label class="full">Notes<input class="in" data-pf="notes" value="${esc(p.notes||'')}"></label>
+      <label class="full">Notes<textarea class="in" data-pf="notes" rows="3">${esc(p.notes||'')}</textarea></label>
       <label class="full">Needs review <span style="font-weight:400;color:var(--mute)">(clear it when it's handled)</span><span style="display:flex;gap:8px"><input class="in" data-pf="review" value="${esc(p.review||'')}" style="flex:1"><button type="button" class="btn ghost" onclick="this.previousElementSibling.value=''">Clear</button></span></label>
     </div>
     <div class="err" id="pErr"></div>
@@ -404,7 +405,7 @@ function rIssues(){
 function issueForm(it){
   it=it||{};
   const L=S.lists, names=S.people.filter(p=>p.status!=='Terminated'||p.name===it.name).map(p=>p.name).sort();
-  const sel=(f,list,v)=>`<select class="in" data-if="${f}">${['',...list].map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  const sel=(f,list,v)=>`<select class="in" data-if="${f}">${['',...list,...(v&&!list.includes(v)?[v]:[])].map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
   return `<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>${it.row?'Edit issue':'Log an issue'}</h2>
   <div class="form"><label>Date<input class="in" type="date" data-if="date" value="${isoOf(it.date||todayStr())}"></label>
   <label>Name${sel('name',names,it.name||'')}</label><label>Type${sel('type',L.itype,it.type||'Driver issue')}</label>
