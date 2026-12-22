@@ -77,6 +77,7 @@ async function dbRead(range){const R=dbRange(range);
   const out=[];list.forEach(x=>{const row=[];for(let c=R.c1;c<=Math.min(R.c2,T.cols.length);c++)row.push(cellOut(T.cols[c-1],x.rec));while(row.length&&(row[row.length-1]===''||row[row.length-1]===null))row.pop();out[x.h-R.r1]=row});
   for(let i=0;i<out.length;i++)if(!out[i])out[i]=[];return out}
 async function dbReadLog(R){const {data,error}=await DBC.from('change_log').select('*').order('at',{ascending:true}).limit(5000);if(error)throw new Error(error.message);
+  const fmt=x=>x==null?'':/^\d{4}-\d{2}-\d{2}$/.test(String(x))?usd(String(x)):String(x);   /* dates read like the sheet: 12/21/2026 */
   const tabOf=t=>Object.keys(DBT).find(k=>DBT[k].t===t&&!DBT[k].arch)||t,out=[];
   /* column names from the live sheet's header row, and names for records this page hasn't loaded */
   DB.heads=DB.heads||{};const tabs=[...new Set((data||[]).map(e=>tabOf(e.tbl)).filter(t=>DBT[t]&&!DB.heads[t]))];
@@ -89,7 +90,7 @@ async function dbReadLog(R){const {data,error}=await DBC.from('change_log').sele
     const head=f=>{if(!T)return f;const i=T.cols.findIndex(s=>s.split(':')[0]===f);return i>=0?(DB.heads[tab]&&DB.heads[tab][i])||f:f};
     if(e.tbl==='app_users')return;   /* access-list changes are a different shape; they stay in the database */
     if(e.action==='added'){out.push([when,e.who,tab,rec,'Added','',rec]);return}
-    Object.entries(e.changes||{}).forEach(([f,v])=>{if(f==='extra'||f==='person_id'||!v||typeof v!=='object')return;out.push([when,e.who,tab,rec,e.action==='changed'?head(f):e.action+': '+head(f),v.was==null?'':String(v.was),v.now==null?'':String(v.now)])})});
+    Object.entries(e.changes||{}).forEach(([f,v])=>{if(f==='extra'||f==='person_id'||!v||typeof v!=='object')return;out.push([when,e.who,tab,rec,e.action==='changed'?head(f):e.action+': '+head(f),fmt(v.was),fmt(v.now)])})});
   return out.slice(R.r1-2>0?R.r1-2:0)}
 
 /* a leading ' is the sheet's "keep this as text" mark (IDs, fuel card digits); the database stores the text itself */
