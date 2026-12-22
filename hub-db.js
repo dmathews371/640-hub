@@ -85,7 +85,7 @@ async function dbReadLog(R){const {data,error}=await DBC.from('change_log').sele
   const known=new Map(Object.values(DB.rows).flat().map(x=>[x.id,x.rec])),need={};
   (data||[]).forEach(e=>{if(e.record_id&&!known.has(e.record_id)&&DBT[tabOf(e.tbl)])(need[e.tbl]=need[e.tbl]||new Set()).add(e.record_id)});
   for(const [t,ids] of Object.entries(need)){const {data:r}=await DBC.from(t).select('*').in('id',[...ids]);(r||[]).forEach(x=>known.set(x.id,x))}
-  (data||[]).forEach(e=>{const tab=tabOf(e.tbl),T=DBT[tab],r0=known.get(e.record_id),rec=r0?dbLabel(tab,r0):'';
+  (data||[]).forEach(e=>{const tab=tabOf(e.tbl),T=DBT[tab],r0=known.get(e.record_id),rec=r0?dbLabel(tab,r0):(e.label||'');
     const when=new Date(e.at).toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
     const head=f=>{if(!T)return f;const i=T.cols.findIndex(s=>s.split(':')[0]===f);return i>=0?(DB.heads[tab]&&DB.heads[tab][i])||f:f};
     if(e.tbl==='app_users')return;   /* access-list changes are a different shape; they stay in the database */
@@ -120,7 +120,13 @@ function dbErr(e,tab){const m=String(e.message||e);if(/attendance_one_per_day/.t
 function dbBlocked(what){const k=what;if(!DB.warned[k]){DB.warned[k]=1;toast(`Test hub: ${what} still lives in the Google Sheet, so it isn't saved from here.`)}console.warn('[test hub] blocked save:',what)}
 
 /* swap the hub's sheet calls */
-const _batchGet=batchGet,_api=api,_gfetch=gfetch;
+const _batchGet=batchGet,_api=api,_gfetch=gfetch,_write=write,_appendRows=appendRows;
+/* LIVE (index.html): record tabs save to the database; every other tab and file still saves to Google as before.
+   TEST (test.html): record tabs save to the database; everything else is read-only so the test can't touch the live sheet. */
+const DB_LIVE=!/test\.html$/.test(location.pathname);
+/* Change Log lines for tabs that stay on the sheet go to the database log (record tabs are logged by the database itself) */
+async function dbLogRows(rows){const keep=(rows||[]).filter(r=>r&&r[2]&&!DBT[r[2]]&&r[2]!=='Change Log');if(!keep.length||!DB_LIVE)return;
+  try{await DBC.rpc('hub_log',{p_rows:keep.map(r=>({tab:r[2],rec:String(r[3]??''),field:String(r[4]??''),was:String(r[5]??''),now:String(r[6]??'')}))})}catch(e){console.warn('log',e)}}
 /* header rows (row 1, or row 2 on Attendance) still come from the live sheet; they're labels only */
 const onDb=range=>{const R=dbRange(range);if(!R)return null;if(R.sheet==='Change Log')return R;const T=DBT[R.sheet];if(!T)return null;if(R.r2!==null&&R.r2<T.start)return null;return R};
 batchGet=async function(ranges){await dbReady();const out=[];
@@ -129,36 +135,36 @@ batchGet=async function(ranges){await dbReady();const out=[];
   for(let i=0;i<ranges.length;i++)if(out[i]===undefined)out[i]=await dbRead(ranges[i]);return out};
 write=async function(data,opt={}){if(PREVIEW)return;await dbReady();
   const db=data.filter(d=>onDb(d.range)),other=data.filter(d=>!onDb(d.range));
-  other.forEach(d=>dbBlocked(dbRange(d.range).sheet));if(db.length)await dbWrite(db)};
+  if(other.length){if(DB_LIVE)await _write(other,opt);else other.forEach(d=>dbBlocked(dbRange(d.range).sheet))}if(db.length)await dbWrite(db)};
 appendRows=async function(range,rows,opt={}){if(PREVIEW)return 0;await dbReady();
-  if(!onDb(range)){dbBlocked(dbRange(range).sheet);return 0}if(dbRange(range).sheet==='Change Log')return 0;
+  if(!onDb(range)){if(DB_LIVE)return _appendRows(range,rows,opt);dbBlocked(dbRange(range).sheet);return 0}if(dbRange(range).sheet==='Change Log'){await dbLogRows(rows);return 0}
   if(/^'?Attendance'?!/.test(range)&&S.att){const dup=rows.find(r=>r[0]&&r[1]&&S.att.some(a=>normK(a.date)===normK(r[0])&&normK(a.name)===normK(r[1])));if(dup)throw new Error(`${dup[1]} already has an attendance row for ${dup[0]}.`)}
   return dbAppend(range,rows)};
 api=async function(path,opt={}){const m=String(path).match(/^\/values\/([^?:]+)(:append|:clear)?/);
   if(m){const range=decodeURIComponent(m[1]);
     if(onDb(range)){await dbReady();const body=opt.body?JSON.parse(opt.body):{};
-      if(m[2]===':append')return {updates:{updatedRange:`x!A${await appendRows(range,body.values||[])}`}};
+      if(m[2]===':append'){if(dbRange(range).sheet==='Change Log'){await dbLogRows(body.values);return {updates:{updatedRange:'x!A0'}}}return {updates:{updatedRange:`x!A${await appendRows(range,body.values||[])}`}}}
       if(m[2]===':clear'){dbBlocked('clearing rows');return {}}
       if(opt.method==='PUT'){await dbWrite([{range,values:body.values||[]}]);return {}}
       return {values:await dbRead(range)}}}
-  if(opt.method&&opt.method!=='GET'){dbBlocked(String(path).slice(0,40));return {}}
+  if(opt.method&&opt.method!=='GET'&&!DB_LIVE){dbBlocked(String(path).slice(0,40));return {}}
   return _api(path,opt)};
 /* other Google files (inbox sheet, THD data, staff sheet, Drive, Gmail): read is fine, nothing is changed from the test hub */
-gfetch=async function(url,opt={}){if(opt.method&&opt.method!=='GET'&&/googleapis\.com\/(v4\/spreadsheets|drive|upload|gmail)/.test(url)&&!/\/messages\/[^/]+\?|\/attachments\//.test(url)){dbBlocked('that file');return new Response('{}',{status:200,headers:{'Content-Type':'application/json'}})}return _gfetch(url,opt)};
+gfetch=async function(url,opt={}){if(!DB_LIVE&&opt.method&&opt.method!=='GET'&&/googleapis\.com\/(v4\/spreadsheets|drive|upload|gmail)/.test(url)&&!/\/messages\/[^/]+\?|\/attachments\//.test(url)){dbBlocked('that file');return new Response('{}',{status:200,headers:{'Content-Type':'application/json'}})}return _gfetch(url,opt)};
 /* moving old attendance to the archive is a sheet chore; the database keeps one table */
-if(typeof archiveNow==='function')archiveNow=async()=>{toast('Test hub: the database keeps old attendance in one table, so there is nothing to archive.')};
+if(typeof archiveNow==='function')archiveNow=async()=>{toast('The database keeps old attendance in one table, so there is nothing to archive.')};
 
 /* database login (Google), separate from the hub's own Google login */
 let DB_SESSION=null;
-async function dbReady(){if(DB_SESSION)return;const {data}=await DBC.auth.getSession();DB_SESSION=data.session;if(!DB_SESSION){dbGate();throw new Error('Sign in to the test database first (button at the top).')}}
+async function dbReady(){if(DB_SESSION)return;const {data}=await DBC.auth.getSession();DB_SESSION=data.session;if(!DB_SESSION){dbGate();throw new Error('Sign in to the database first.')}}
 function dbGate(){if(document.getElementById('dbGate'))return;const d=document.createElement('div');d.id='dbGate';
   d.style.cssText='position:fixed;inset:0;background:rgba(43,43,43,.86);z-index:9999;display:flex;align-items:center;justify-content:center';
   d.innerHTML=`<div style="background:#fff;border-radius:10px;padding:24px 26px;max-width:380px;text-align:center;font:15px system-ui">
-    <h2 style="margin:0 0 8px;font-size:20px">640 hub, test copy</h2><p style="margin:0 0 16px;color:#555">This copy runs on the new database. Sign in with the Google account you use for the hub.</p>
+    <h2 style="margin:0 0 8px;font-size:20px">${DB_LIVE?'640 Operations':'640 hub, test copy'}</h2><p style="margin:0 0 16px;color:#555">${DB_LIVE?'The hub now saves to its own database. Sign in once with the Google account you use for the hub.':'This copy runs on the new database. Sign in with the Google account you use for the hub.'}</p>
     <button id="dbIn" style="background:#C8102E;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:15px;cursor:pointer">Sign in to the database</button></div>`;
   document.body.appendChild(d);d.querySelector('#dbIn').onclick=()=>DBC.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}})}
 function dbBar(){const t=document.createElement('div');t.id='dbBar';t.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#FFB81C;color:#2B2B2B;font:600 13px system-ui;padding:5px 12px;display:flex;gap:12px;align-items:center';
   t.innerHTML=`<span>TEST COPY: record tabs save to the new database. Live hub is unchanged.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
   document.body.appendChild(t);t.querySelector('#dbOut').onclick=async()=>{await DBC.auth.signOut();location.reload()}}
 DBC.auth.onAuthStateChange((ev,s)=>{DB_SESSION=s;const w=document.getElementById('dbWho');if(w)w.textContent=s?'Database: '+s.user.email:''});
-document.addEventListener('DOMContentLoaded',()=>{dbBar();DBC.auth.getSession().then(({data})=>{DB_SESSION=data.session;if(!DB_SESSION)dbGate();else{const w=document.getElementById('dbWho');if(w)w.textContent='Database: '+DB_SESSION.user.email}})});
+document.addEventListener('DOMContentLoaded',()=>{if(!DB_LIVE)dbBar();DBC.auth.getSession().then(({data})=>{DB_SESSION=data.session;if(!DB_SESSION)dbGate();else{const w=document.getElementById('dbWho');if(w)w.textContent='Database: '+DB_SESSION.user.email}})});

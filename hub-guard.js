@@ -36,8 +36,17 @@ async function dvBump(why){if(PREVIEW)return;try{const v={n:(+dvNow().n||0)+1,at
   const s=JSON.stringify(v);await setCfg('Data version',s);S.cfg['data version']=s;DV_SEEN=v.n}catch(e){}}
 async function dvCheck(){if(PREVIEW||!token||document.hidden||!S.cfg)return;if(DV_SEEN===null){DV_SEEN=+dvNow().n||0;return}
   try{const [rows]=await batchGet(['Settings!A2:B']);const r=(rows||[]).find(x=>String(x[0]||'').trim().toLowerCase()==='data version');if(!r)return;
+    hmCheck(rows);
     let v={};try{v=JSON.parse(r[1]||'{}')}catch(e){}if(!(+v.n>DV_SEEN))return;
     const busy=document.querySelector('.dim')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
     if(busy){if(!DV_WAIT){DV_WAIT=true;toast(`Rows were moved on the sheet${v.by?' by '+v.by:''}${v.why?' ('+v.why+')':''}. Finish what you're doing, then the page refreshes.`,9000)}return}
     DV_SEEN=+v.n;DV_WAIT=false;await loadAll();toast(`Refreshed: rows were moved on the sheet${v.why?' ('+v.why+')':''}.`,6000)}catch(e){}}
 setInterval(dvCheck,60*1000);
+/* move to the database (Dave 12/22): Settings "Hub moved" = "updating" pauses saving on sheet pages for a few minutes;
+   "done" tells any page still saving to the sheet to reload onto the new hub. Pages already on the database ignore it. */
+function hmCheck(rows){if(typeof DBC!=='undefined')return;const r=(rows||[]).find(x=>String(x[0]||'').trim().toLowerCase()==='hub moved');const v=String(r&&r[1]||'').trim().toLowerCase();
+  let o=document.getElementById('hmOver');if(!v){if(o)o.remove();return}
+  if(!o){o=document.createElement('div');o.id='hmOver';o.style.cssText='position:fixed;inset:0;background:rgba(43,43,43,.88);z-index:10000;display:flex;align-items:center;justify-content:center';document.body.appendChild(o)}
+  o.innerHTML=`<div style="background:#fff;border-radius:10px;padding:24px 26px;max-width:400px;text-align:center;font:15px system-ui"><h2 style="margin:0 0 8px;font-size:20px">${v==='done'?'The hub has moved':'Hub is updating'}</h2>
+   <p style="margin:0 0 16px;color:#555">${v==='done'?'Reload to keep working. You\'ll sign in once with Google.':'Hold saves for a few minutes. Nothing you already saved is lost. This page updates by itself.'}</p>
+   ${v==='done'?'<button onclick="location.reload()" style="background:#C8102E;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:15px;cursor:pointer">Reload</button>':''}</div>`}

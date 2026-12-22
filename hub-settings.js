@@ -167,11 +167,15 @@ async function addAccess(){const em=String(document.getElementById('accEmail').v
   if(PREVIEW){ACC.list.push({id:String(Date.now()),emailAddress:em,role});render();return}
   toast('Adding '+em+'…');
   try{await accFetch('?sendNotificationEmail=true&emailMessage='+encodeURIComponent('You now have access to the 640 Operations hub: https://dmathews371.github.io/640-hub/ . Sign in with this email.'),{method:'POST',body:JSON.stringify({type:'user',role,emailAddress:em})});
-    logAccess(em,'',role==='writer'?'Can use the hub':'View only');toast(em+' added. Google emailed them an invite.');await loadAccess()}
+    await dbAccess(em,true);logAccess(em,'',role==='writer'?'Can use the hub':'View only');toast(em+' added. Google emailed them an invite.');await loadAccess()}
   catch(e){toast(e.message==='need'?'Allow access management first (button above).':'Could not add: '+e.message);render()}}
+/* the database has its own list of who may sign in: keep it in step with sheet access */
+async function dbAccess(em,on){if(typeof DBC==='undefined')return;em=String(em||'').trim().toLowerCase();if(!em)return;
+  const {error}=on?await DBC.from('app_users').upsert({email:em,is_manager:true,active:true},{onConflict:'email'}):await DBC.from('app_users').update({active:false}).eq('email',em);
+  if(error)toast('Sheet access changed, but the database list was not: '+error.message)}
 async function removeAccess(id){const x=(ACC.list||[]).find(p=>p.id===id);if(!x)return;
   if(PREVIEW){ACC.list=ACC.list.filter(p=>p.id!==id);ACC.del='';render();return}
-  try{await accFetch('/'+id+'?supportsAllDrives=true',{method:'DELETE'});logAccess(x.emailAddress,x.role==='writer'?'Can use the hub':'View only','Removed');ACC.del='';toast(x.emailAddress+' removed.');await loadAccess()}
+  try{await accFetch('/'+id+'?supportsAllDrives=true',{method:'DELETE'});await dbAccess(x.emailAddress,false);logAccess(x.emailAddress,x.role==='writer'?'Can use the hub':'View only','Removed');ACC.del='';toast(x.emailAddress+' removed.');await loadAccess()}
   catch(e){toast('Could not remove: '+e.message)}}
 function logAccess(em,was,now){try{const r=[[new Date().toLocaleString('en-US'),me||'',"Hub access",em,'Access',was,now]];
   fetch('https://sheets.googleapis.com/v4/spreadsheets/'+SHEET_ID+'/values/'+encodeURIComponent("'Change Log'!A:G")+':append?valueInputOption=RAW',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({values:r})})}catch(e){}}
