@@ -21,7 +21,9 @@ function scWeekly(force){if(force!==true&&typeof force!=='string')force=false;co
     if(force||hr>=11){if(p.getProperty('scHold')!==String(code)||force){scSend_('HOLD',scWeekLabel_(code),['director@example.com'],scHoldHtml_(code),null,['sr.manager@example.com']);p.setProperty('scHold',String(code))}}
     return}
   const out=scBuild_(code);scSend_('SEND',scWeekLabel_(code),force==='test'?['director@example.com']:scRecipients_(),out.html,out.xlsx,force==='test'?[]:SC_CC);
-  if(force!=='test'){p.setProperty('scSent',String(code));try{scIssues_(code,out.R)}catch(e){console.warn('scorecard issues',e)}}}
+  if(force!=='test'){p.setProperty('scSent',String(code));
+    /* reviews only from THD's final numbers: a week-to-date file can swing a grade a lot (Gilstrap D 76 -> B 91.1 in FW46) */
+    if(dmFinal(code)){try{scIssues_(code,out.R)}catch(e){console.warn('scorecard issues',e)}}else p.setProperty('scIssPend',String(code))}}
 function scTest(){scWeekly('test')}
 function scLastWeekCode_(){const d=new Date();d.setDate(d.getDate()-7);return fiscalOf(d).code}
 function scWeekLabel_(code){const f=fiscalWeek(code),m=d=>Utilities.formatDate(d,SC_TZ,'MMM d');return 'FW'+String(code).slice(-2)+' · '+m(f.start)+' – '+m(f.end)}
@@ -79,7 +81,20 @@ function scIngestDvir_(){const seen=new Set(scSeen_('dvSeen')),hub=SpreadsheetAp
     if(vals.length){sh.getRange(sh.getLastRow()+1,1,vals.length,6).setValues(vals);vals.forEach(v=>{have.add(scDvK_(v[0],v[1],v[2],v[3],v[4]));DM.dvir.push({date:v[0],driver:v[1],veh:v[2],type:v[3],start:v[4]})})}
     haveD.add(isoOf(ds));seen.add(msg.getId())}));
   scSeenSet_('dvSeen',[...seen])}
-function scDaily_(){SC_T0=Date.now();scLoad_();try{scIngestDvir_()}catch(e){console.warn('dvir',e)}try{scIngestDlm_()}catch(e){console.warn('dlm',e)}scLoad_()}
+function scDaily_(){SC_T0=Date.now();scLoad_();try{scIngestDvir_()}catch(e){console.warn('dvir',e)}try{scIngestDlm_()}catch(e){console.warn('dlm',e)}scLoad_();try{scFinalCheck_()}catch(e){console.warn('final check',e)}}
+/* once a week's final numbers are in: make the reviews that were waiting, and re-check open reviews against the final grade */
+function scFinalCheck_(){if(String(S.cfg['scorecard issues']||'')!=='yes')return;const p=PropertiesService.getScriptProperties(),pend=p.getProperty('scIssPend');
+  if(pend&&dmFinal(pend)){scIssues_(pend,scRows_(pend));p.deleteProperty('scIssPend')}
+  const code=scLastWeekCode_();if(dmFinal(code))scRecheck_(code)}
+function scRecheck_(code){const fw='FW'+String(code).slice(-2),prev={},now={};scRows_(scPrevCode_(code)).forEach(r=>prev[r.n]=dscGrade(r.s.all));scRows_(code).forEach(r=>now[r.n]=r);
+  const sh=SpreadsheetApp.openById(HUB_ID).getSheetByName('Driver Issues'),today=Utilities.formatDate(new Date(),SC_TZ,'M/d/yyyy');let n=0;
+  S.issues.filter(i=>i.type===SC_TYPE&&i.open==='Open'&&String(i.what).startsWith(fw+' ')&&!/Final numbers:/.test(i.what)).forEach(i=>{
+    const r=now[i.name];if(!r)return;const g=dscGrade(r.s.all),got=`${fw} ${g} ${r.s.all.toFixed(1)}`;if(String(i.what).startsWith(got))return;
+    const trip=r.o.rt>=2&&('DF'.includes(g)||(g==='C'&&'CDF'.includes(prev[i.name]||'-')));
+    const again=/ · Again /.test(i.what),what=i.what+` · Final numbers: ${got}${trip||again?'':', no review needed'}`;
+    sh.getRange(i.row,5).setValue(what);i.what=what;
+    if(!trip&&!again){sh.getRange(i.row,8,1,2).setValues([['Closed',today]]);i.open='Closed'}n++});
+  return n}
 /* --- the scored rows for a week --- */
 function scRows_(code){const codes=[String(code)],prev=[String((d=>{d.setDate(d.getDate()-1);return fiscalOf(d).code})(fiscalWeek(code).start))],names={};
   DM.rows.filter(r=>r.wk===codes[0]).forEach(r=>{const n=dmWho(r.name,r.key);if(n)names[n]=1});
