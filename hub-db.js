@@ -77,10 +77,16 @@ async function dbRead(range){const R=dbRange(range);
   const out=[];list.forEach(x=>{const row=[];for(let c=R.c1;c<=Math.min(R.c2,T.cols.length);c++)row.push(cellOut(T.cols[c-1],x.rec));while(row.length&&(row[row.length-1]===''||row[row.length-1]===null))row.pop();out[x.h-R.r1]=row});
   for(let i=0;i<out.length;i++)if(!out[i])out[i]=[];return out}
 async function dbReadLog(R){const {data,error}=await DBC.from('change_log').select('*').order('at',{ascending:true}).limit(5000);if(error)throw new Error(error.message);
-  const tabOf=t=>Object.keys(DBT).find(k=>DBT[k].t===t)||t,out=[];
-  (data||[]).forEach(e=>{const tab=tabOf(e.tbl),T=DBT[tab],hit=Object.values(DB.rows).flat().find(x=>x.id===e.record_id),rec=hit?dbLabel(tab,hit.rec):'';
+  const tabOf=t=>Object.keys(DBT).find(k=>DBT[k].t===t&&!DBT[k].arch)||t,out=[];
+  /* column names from the live sheet's header row, and names for records this page hasn't loaded */
+  DB.heads=DB.heads||{};const tabs=[...new Set((data||[]).map(e=>tabOf(e.tbl)).filter(t=>DBT[t]&&!DB.heads[t]))];
+  if(tabs.length){try{const got=await _batchGet(tabs.map(t=>`'${t}'!${DBT[t].start-1}:${DBT[t].start-1}`));tabs.forEach((t,i)=>DB.heads[t]=((got[i]||[])[0]||[]).map(String))}catch(e){}}
+  const known=new Map(Object.values(DB.rows).flat().map(x=>[x.id,x.rec])),need={};
+  (data||[]).forEach(e=>{if(e.record_id&&!known.has(e.record_id)&&DBT[tabOf(e.tbl)])(need[e.tbl]=need[e.tbl]||new Set()).add(e.record_id)});
+  for(const [t,ids] of Object.entries(need)){const {data:r}=await DBC.from(t).select('*').in('id',[...ids]);(r||[]).forEach(x=>known.set(x.id,x))}
+  (data||[]).forEach(e=>{const tab=tabOf(e.tbl),T=DBT[tab],r0=known.get(e.record_id),rec=r0?dbLabel(tab,r0):'';
     const when=new Date(e.at).toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
-    const head=f=>{if(!T)return f;const i=T.cols.findIndex(s=>s.split(':')[0]===f);return i>=0&&S.lists?(DB.heads&&DB.heads[tab]&&DB.heads[tab][i])||f:f};
+    const head=f=>{if(!T)return f;const i=T.cols.findIndex(s=>s.split(':')[0]===f);return i>=0?(DB.heads[tab]&&DB.heads[tab][i])||f:f};
     if(e.tbl==='app_users')return;   /* access-list changes are a different shape; they stay in the database */
     if(e.action==='added'){out.push([when,e.who,tab,rec,'Added','',rec]);return}
     Object.entries(e.changes||{}).forEach(([f,v])=>{if(f==='extra'||f==='person_id'||!v||typeof v!=='object')return;out.push([when,e.who,tab,rec,e.action==='changed'?head(f):e.action+': '+head(f),v.was==null?'':String(v.was),v.now==null?'':String(v.now)])})});
