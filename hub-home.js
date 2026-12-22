@@ -106,9 +106,9 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
   const day=typeof R!=='undefined'&&R.res&&R.res.map&&R.res.map[t];
   if(day)['ProHub','DFS'].forEach(g=>{if(g==='DFS'&&rc&&fileG.has('DFS'))return;
     const onRes=day.filter(x=>tabGroup(x.tab)===g&&normTime(x.val)),seen=new Set();
-    onRes.forEach(x=>{const p=byName(x.name);if(!p||!hmMine(p.name))return;seen.add(p.name);const c=codeOf(p.name);if(HM_RAN.test(c||''))return;
-      add(g,p.name,`On the ${g} resource sheet at ${normTime(x.val)} but coded ${c||'nothing yet'}`)});
-    T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g&&!seen.has(a.name)).forEach(a=>{const p=person(a.name);if(p&&isShut(p))return;
+    onRes.forEach(x=>{const p=byName(x.name);if(!p||!hmMine(p.name))return;seen.add(p.name);const c=codeOf(p.name);if(HM_RAN.test(c||''))return;{const a=T.A.find(y=>y.name===p.name);if(c&&a&&String(a.note||'').trim())return;} /* coded with a note: explained */
+      add(g,p.name,`On the ${g} resource sheet at ${normTime(x.val)} but coded ${c||'nothing yet'}. Add a note saying why they didn't run.`)});
+    T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g&&!seen.has(a.name)).forEach(a=>{const p=person(a.name);if(p&&isShut(p))return;if(p&&/helper/i.test(p.position||''))return; /* helpers aren't on the resource sheet */if(String(a.note||'').trim()&&a.code!=='Late')return;
       add(g,a.name,`Coded ${a.code} but has no start time on the ${g} resource sheet`)})});
   const SL=hmSlots();Object.entries(SL).forEach(([g,slots])=>{if(!T.G[g]||!T.G[g].n)return;const ppl=S.people.filter(p=>p.status==='Active'&&p.group===g&&hmMine(p.name));
     Object.entries(slots).filter(([pos])=>!/helper/i.test(pos)).forEach(([pos,want])=>{const mine=ppl.filter(p=>hmRole(p,t)===pos),r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')),lbl=HM_SLOTLBL[pos]||pos;
