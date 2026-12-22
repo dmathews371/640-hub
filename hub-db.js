@@ -27,8 +27,14 @@ const DBT={
   Tasks:{t:'tasks',start:2,cols:['code','created','assigned_by','assigned_to','to_label','task','details','driver','due','urgent','status','seen','done_by','done_at','replies','cant_do_reason']},
   Approvals:{t:'approvals',start:2,cols:['code','appr_type','which_record','was','change_to','asked_by','asked_at','status','decided_by','decided_at','note']},
   'THD Notes':{t:'thd_notes',start:2,cols:['note_key','kind','ord','day','note','fields','note_by','updated']},
-  'Nightly Check':{t:'nightly_check',start:2,cols:['check_date:d','name','grp','what_to_fix','fixed']}
+  'Nightly Check':{t:'nightly_check',start:2,cols:['check_date:d','name','grp','what_to_fix','fixed']},
+  /* the private staff sheet (Dave and Erik only) */
+  'S|Staff':{t:'staff',start:2,cols:['name','role','title','location','start_time','days_off','status','start_date:d','notes']},
+  'S|Attendance':{t:'staff_attendance',start:2,cols:['work_date:d','name','code','min_late:i','excused:b','doc_on_file:b','note','entered_by']},
+  'S|Issues':{t:'staff_issues',start:2,cols:['issue_date:d','name','issue_type','what_happened','action_taken','logged_by','status','closed_date:d','step_note']}
 };
+/* tabs kept cell by cell (laid out by position, or raw imports) */
+const GRID=new Set(['Settings','Lists','Routes','Weekly Plan','Scorecard','Driver Metrics','Driver Stops','DVIR']);
 const DB={rows:{},meta:{},warned:{}};   /* rows[tab] = [{h,id,version,rec}] in sheet order for this visit */
 const dbCol=n=>{let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
 /* "People!A2:AG" -> rows 2..end, columns A..AG; "People!B113:B113" -> one cell; "People!F113" -> one cell; "'Driver Issues'!A2:M" */
@@ -76,9 +82,9 @@ async function dbRead(range){const R=dbRange(range);
   if(R.r2!==null){list=list.filter(x=>x.h>=R.r1&&x.h<=R.r2);await dbFresh(R.sheet,list)}else list=list.filter(x=>x.h>=R.r1);
   const out=[];list.forEach(x=>{const row=[];for(let c=R.c1;c<=Math.min(R.c2,T.cols.length);c++)row.push(cellOut(T.cols[c-1],x.rec));while(row.length&&(row[row.length-1]===''||row[row.length-1]===null))row.pop();out[x.h-R.r1]=row});
   for(let i=0;i<out.length;i++)if(!out[i])out[i]=[];return out}
-async function dbReadLog(R){const {data,error}=await DBC.from('change_log').select('*').order('at',{ascending:true}).limit(5000);if(error)throw new Error(error.message);
+async function dbReadLog(R){let {data,error}=await DBC.from('change_log').select('*').order('at',{ascending:false}).limit(5000);if(error)throw new Error(error.message);data=(data||[]).reverse();
   const fmt=x=>x==null?'':/^\d{4}-\d{2}-\d{2}$/.test(String(x))?usd(String(x)):String(x);   /* dates read like the sheet: 12/21/2026 */
-  const tabOf=t=>Object.keys(DBT).find(k=>DBT[k].t===t&&!DBT[k].arch)||t,out=[];
+  const tabOf=t=>(Object.keys(DBT).find(k=>DBT[k].t===t&&!DBT[k].arch)||t).replace(/^S\|/,'Staff '),out=[];
   /* column names from the live sheet's header row, and names for records this page hasn't loaded */
   DB.heads=DB.heads||{};const tabs=[...new Set((data||[]).map(e=>tabOf(e.tbl)).filter(t=>DBT[t]&&!DB.heads[t]))];
   if(tabs.length){try{const got=await _batchGet(tabs.map(t=>`'${t}'!${DBT[t].start-1}:${DBT[t].start-1}`));tabs.forEach((t,i)=>DB.heads[t]=((got[i]||[])[0]||[]).map(String))}catch(e){}}
@@ -119,39 +125,104 @@ function dbErr(e,tab){const m=String(e.message||e);if(/attendance_one_per_day/.t
   if(/row-level security|permission denied/i.test(m))return 'Your login isn\'t allowed to save this in the database. Ask Dave or Erik.';return tab+': '+m}
 function dbBlocked(what){const k=what;if(!DB.warned[k]){DB.warned[k]=1;toast(`Test hub: ${what} still lives in the Google Sheet, so it isn't saved from here.`)}console.warn('[test hub] blocked save:',what)}
 
+/* ---- grid tabs: Settings, Lists, Routes, imports. Stored cell by cell so reads come back exactly like the sheet ---- */
+const onGrid=range=>{const R=dbRange(range);return R&&GRID.has(R.sheet)?R:null};
+/* what Google does with typed-in values (USER_ENTERED): plain numbers become numbers, TRUE/FALSE become yes/no, a leading ' keeps text */
+function gridIn(v){if(v===null||v===undefined)return '';if(typeof v!=='string')return v;if(v.startsWith("'"))return v.slice(1);
+  if(/^-?(0|[1-9]\d*)(\.\d+)?$/.test(v))return +v;if(/^(true|false)$/i.test(v))return /^true$/i.test(v);return v}
+async function gridRows(R){const out=[];for(let from=0;;from+=1000){let q=DBC.from('sheet_grid').select('r,cells').eq('tab',R.sheet).gte('r',R.r1);if(R.r2!==null)q=q.lte('r',R.r2);
+    const {data,error}=await q.order('r').range(from,from+999);if(error)throw new Error(error.message);out.push(...data);if(data.length<1000)break}return out}
+async function gridRead(range){const R=dbRange(range),rows=await gridRows(R),out=[];
+  rows.forEach(x=>{const row=[];for(let c=R.c1;c<=Math.min(R.c2,200);c++){const v=x.cells[dbCol(c-1)];row.push(v===undefined||v===null?'':v)}
+    while(row.length&&row[row.length-1]==='')row.pop();if(row.length)out[x.r-R.r1]=row});
+  for(let i=0;i<out.length;i++)if(!out[i])out[i]=[];return out}
+async function gridWrite(list){const byTab={};
+  list.forEach(({range,values})=>{const R=dbRange(range);(values||[]).forEach((vals,i)=>{const c={};(vals||[]).forEach((v,j)=>{c[dbCol(R.c1-1+j)]=gridIn(v)});(byTab[R.sheet]=byTab[R.sheet]||[]).push({r:R.r1+i,c})})});
+  for(const [tab,rows] of Object.entries(byTab)){const {error}=await DBC.rpc('hub_grid_put',{p_tab:tab,p_rows:rows});if(error)throw new Error(tab+': '+error.message)}}
+async function gridAppend(range,rows){const R=dbRange(range);
+  const {data,error}=await DBC.rpc('hub_grid_append',{p_tab:R.sheet,p_rows:rows.map(vals=>{const c={};(vals||[]).forEach((v,j)=>{c[dbCol(R.c1-1+j)]=gridIn(v)});return c})});
+  if(error)throw new Error(R.sheet+': '+error.message);return data}
+async function gridClear(range){const R=dbRange(range),rows=await gridRows(R);if(!rows.length)return;
+  const blank=rows.map(x=>{const c={};for(let k=R.c1;k<=Math.min(R.c2,200);k++){const L=dbCol(k-1);if(L in x.cells)c[L]=''}return {r:x.r,c}}).filter(x=>Object.keys(x.c).length);
+  if(blank.length){const {error}=await DBC.rpc('hub_grid_put',{p_tab:R.sheet,p_rows:blank});if(error)throw new Error(R.sheet+': '+error.message)}}
+/* sheet structure changes (delete rows, tab locks) never touch a tab the database owns */
+let DB_SIDS=null;async function dbSheetIds(){if(!DB_SIDS){const j=await _api('?fields=sheets(properties(sheetId,title))');DB_SIDS={};(j.sheets||[]).forEach(x=>DB_SIDS[x.properties.sheetId]=x.properties.title)}return DB_SIDS}
+const dbOwned=t=>!!DBT[t]||GRID.has(t)||t==='Change Log';
+
 /* swap the hub's sheet calls */
 const _batchGet=batchGet,_api=api,_gfetch=gfetch,_write=write,_appendRows=appendRows;
-/* LIVE (index.html): record tabs save to the database; every other tab and file still saves to Google as before.
-   TEST (test.html): record tabs save to the database; everything else is read-only so the test can't touch the live sheet. */
+/* Everything the hub saves goes to the database: record tabs (one row per record, permanent IDs), the grid tabs
+   (Settings, Lists, Routes, imports), the staff sheet and the Change Log. The Google Sheet is the backup, copied from here.
+   LIVE (index.html): files that aren't the hub's own data (Loves tracker, THD data, hub inbox, Drive, Gmail) still change as before.
+   TEST (test.html): those outside files are read-only, so the test can't touch them. */
 const DB_LIVE=!/test\.html$/.test(location.pathname);
-/* Change Log lines for tabs that stay on the sheet go to the database log (record tabs are logged by the database itself) */
-async function dbLogRows(rows){const keep=(rows||[]).filter(r=>r&&r[2]&&!DBT[r[2]]&&r[2]!=='Change Log');if(!keep.length||!DB_LIVE)return;
+/* Change Log lines for grid tabs and outside files go to the database log (record tabs are logged by the database itself) */
+async function dbLogRows(rows){const keep=(rows||[]).filter(r=>r&&r[2]&&!DBT[r[2]]&&r[2]!=='Change Log');if(!keep.length)return;
   try{await DBC.rpc('hub_log',{p_rows:keep.map(r=>({tab:r[2],rec:String(r[3]??''),field:String(r[4]??''),was:String(r[5]??''),now:String(r[6]??'')}))})}catch(e){console.warn('log',e)}}
-/* header rows (row 1, or row 2 on Attendance) still come from the live sheet; they're labels only */
+/* header rows of record tabs (row 1, or row 2 on Attendance) still come from the sheet; they're labels only */
 const onDb=range=>{const R=dbRange(range);if(!R)return null;if(R.sheet==='Change Log')return R;const T=DBT[R.sheet];if(!T)return null;if(R.r2!==null&&R.r2<T.start)return null;return R};
+const where=range=>onDb(range)?'db':onGrid(range)?'grid':'sheet';
+const outside=what=>{if(DB_LIVE)return false;dbBlocked(what);return true};
 batchGet=async function(ranges){await dbReady();const out=[];
-  const live=ranges.map((r,i)=>[r,i]).filter(([r])=>!onDb(r));const got=live.length?await _batchGet(live.map(x=>x[0])):[];
+  const live=ranges.map((r,i)=>[r,i]).filter(([r])=>where(r)==='sheet');const got=live.length?await _batchGet(live.map(x=>x[0])):[];
   live.forEach(([,i],j)=>out[i]=got[j]);
-  for(let i=0;i<ranges.length;i++)if(out[i]===undefined)out[i]=await dbRead(ranges[i]);return out};
+  for(let i=0;i<ranges.length;i++)if(out[i]===undefined)out[i]=where(ranges[i])==='grid'?await gridRead(ranges[i]):await dbRead(ranges[i]);return out};
 write=async function(data,opt={}){if(PREVIEW)return;await dbReady();
-  const db=data.filter(d=>onDb(d.range)),other=data.filter(d=>!onDb(d.range));
-  if(other.length){if(DB_LIVE)await _write(other,opt);else other.forEach(d=>dbBlocked(dbRange(d.range).sheet))}if(db.length)await dbWrite(db)};
+  const db=data.filter(d=>where(d.range)==='db'),grid=data.filter(d=>where(d.range)==='grid'),other=data.filter(d=>where(d.range)==='sheet');
+  if(other.length){if(DB_LIVE)throw new Error('Not saved: '+other.map(d=>dbRange(d.range).sheet).join(', ')+' is not a hub tab the database knows. Tell Dave.');other.forEach(d=>dbBlocked(dbRange(d.range).sheet))}
+  /* grid tabs: log what changed, the same way the sheet hub did (record tabs are logged by the database) */
+  const rs=opt.log===false||typeof logChanges!=='function'?[]:grid.filter(d=>!(typeof LOGSKIP!=='undefined'&&LOGSKIP.test(d.range)));let before=null;
+  if(rs.length){try{const sh=[...new Set(rs.map(d=>dbRange(d.range).sheet))],hr=x=>(typeof HEADROW!=='undefined'&&HEADROW[x])||1;
+    const got=await batchGet([...rs.map(d=>d.range),...sh.map(x=>`'${x}'!${hr(x)}:${hr(x)}`)]);before={vals:got.slice(0,rs.length),heads:Object.fromEntries(sh.map((x,i)=>[x,(got[rs.length+i]||[])[0]||[]]))}}catch(e){before=null}}
+  if(grid.length)await gridWrite(grid);if(db.length)await dbWrite(db);
+  if(before)logChanges(rs,before).catch(()=>{})};
 appendRows=async function(range,rows,opt={}){if(PREVIEW)return 0;await dbReady();
-  if(!onDb(range)){if(DB_LIVE)return _appendRows(range,rows,opt);dbBlocked(dbRange(range).sheet);return 0}if(dbRange(range).sheet==='Change Log'){await dbLogRows(rows);return 0}
+  const w=where(range);
+  if(w==='grid')return gridAppend(range,rows);
+  if(w==='sheet'){if(DB_LIVE)throw new Error('Not saved: '+dbRange(range).sheet+' is not a hub tab the database knows. Tell Dave.');dbBlocked(dbRange(range).sheet);return 0}
+  if(dbRange(range).sheet==='Change Log'){await dbLogRows(rows);return 0}
   if(/^'?Attendance'?!/.test(range)&&S.att){const dup=rows.find(r=>r[0]&&r[1]&&S.att.some(a=>normK(a.date)===normK(r[0])&&normK(a.name)===normK(r[1])));if(dup)throw new Error(`${dup[1]} already has an attendance row for ${dup[0]}.`)}
   return dbAppend(range,rows)};
-api=async function(path,opt={}){const m=String(path).match(/^\/values\/([^?:]+)(:append|:clear)?/);
-  if(m){const range=decodeURIComponent(m[1]);
-    if(onDb(range)){await dbReady();const body=opt.body?JSON.parse(opt.body):{};
+api=async function(path,opt={}){path=String(path);const body=opt.body?(()=>{try{return JSON.parse(opt.body)}catch(e){return {}}})():{};
+  /* one range: read, write, add, clear */
+  const m=path.match(/^\/values\/([^?:]+)(:append|:clear)?/);
+  if(m){const range=decodeURIComponent(m[1]),w=where(range);
+    if(w!=='sheet'){await dbReady();
       if(m[2]===':append'){if(dbRange(range).sheet==='Change Log'){await dbLogRows(body.values);return {updates:{updatedRange:'x!A0'}}}return {updates:{updatedRange:`x!A${await appendRows(range,body.values||[])}`}}}
-      if(m[2]===':clear'){dbBlocked('clearing rows');return {}}
-      if(opt.method==='PUT'){await dbWrite([{range,values:body.values||[]}]);return {}}
-      return {values:await dbRead(range)}}}
-  if(opt.method&&opt.method!=='GET'&&!DB_LIVE){dbBlocked(String(path).slice(0,40));return {}}
+      if(m[2]===':clear'){if(w==='grid'){await gridClear(range);return {}}throw new Error('Clearing record rows is not allowed; hide the record instead.')}
+      if(opt.method==='PUT'){if(w==='grid')await gridWrite([{range,values:body.values||[]}]);else await dbWrite([{range,values:body.values||[]}]);return {}}
+      return {values:w==='grid'?await gridRead(range):await dbRead(range)}}}
+  /* many ranges at once */
+  if(/^\/values:batchUpdate/.test(path)){const data=body.data||[];const mine=data.filter(d=>where(d.range)!=='sheet'),rest=data.filter(d=>where(d.range)==='sheet');
+    if(mine.length)await write(mine,{log:false});
+    if(rest.length){if(DB_LIVE)throw new Error('Not saved: '+rest.map(d=>dbRange(d.range).sheet).join(', ')+' is not a hub tab the database knows. Tell Dave.');rest.forEach(d=>dbBlocked(dbRange(d.range).sheet))}return {}}
+  if(/^\/values:batchGet/.test(path)){const q=new URLSearchParams(path.split('?')[1]||'');const rs=q.getAll('ranges');return {valueRanges:(await batchGet(rs)).map((values,i)=>({range:rs[i],values}))}}
+  /* sheet structure (delete rows, add rows, tab locks): never on a tab the database owns */
+  if(/^:batchUpdate/.test(path)){const sid=await dbSheetIds(),reqs=body.requests||[];
+    const ok=reqs.filter(q=>{const r=Object.values(q)[0]||{},id=(r.range||r.protectedRange&&r.protectedRange.range||{}).sheetId??r.sheetId;return id===undefined||!dbOwned(sid[id])});
+    if(ok.length<reqs.length)console.warn('[db] skipped sheet structure change on a database tab',reqs.length-ok.length);
+    if(!ok.length||outside('sheet layout'))return {};return _api(path,{...opt,body:JSON.stringify({...body,requests:ok})})}
+  if(opt.method&&opt.method!=='GET'&&outside(path.slice(0,40)))return {};
   return _api(path,opt)};
-/* other Google files (inbox sheet, THD data, staff sheet, Drive, Gmail): read is fine, nothing is changed from the test hub */
+/* other Google files (Loves tracker, THD data, hub inbox, Drive, Gmail): live hub changes them as before; the test hub only reads */
 gfetch=async function(url,opt={}){if(!DB_LIVE&&opt.method&&opt.method!=='GET'&&/googleapis\.com\/(v4\/spreadsheets|drive|upload|gmail)/.test(url)&&!/\/messages\/[^/]+\?|\/attachments\//.test(url)){dbBlocked('that file');return new Response('{}',{status:200,headers:{'Content-Type':'application/json'}})}return _gfetch(url,opt)};
-/* moving old attendance to the archive is a sheet chore; the database keeps one table */
+/* the private staff sheet: same database, staff tables (Dave and Erik only) */
+const sKey=r=>{const m=String(r).match(/^'?(.*?)'?!(.*)$/);return `'S|${m[1].replace(/''/g,"'")}'!${m[2]}`};
+if(typeof sGet==='function'){
+  sGet=async ranges=>batchGet(ranges.map(sKey));
+  sAppend=async(range,rows)=>{if(PREVIEW)return 0;if(/Change Log/.test(range)){await dbLogRows(rows.map(r=>[r[0],r[1],'Staff '+r[2],r[3],r[4]||'Change','','']));return 0}return appendRows(sKey(range),rows.map(r=>r.map(safeV)))};
+  sWrite=async(data,checks=[])=>{if(PREVIEW)return;
+    if(checks.length){const got=await sGet(checks.map(c=>c.range));checks.forEach((c,i)=>{const have=((got[i]||[])[0]||[]).map(v=>String(v??'').trim().toLowerCase()),want=c.want.map(v=>String(v??'').trim().toLowerCase());
+      if(want.some((w,k)=>have[k]!==w)){ST.loaded=false;throw new Error('That row changed. Refresh the staff page and try again.')}})}
+    await write(data.map(d=>({...d,range:sKey(d.range),values:d.values.map(r=>r.map(safeV))})),{log:false})};
+  sLog=(tab,rec,change)=>{if(PREVIEW)return;dbLogRows([[new Date().toLocaleString('en-US'),me,'Staff '+tab,rec,change,'','']])};
+}
+/* deleting a Driver Issue hides the record (nothing is ever deleted from the database) */
+if(typeof issueDelete==='function')issueDelete=async function(row,o={}){const i=S.issues.find(x=>x.row===row);if(!i||(!isAdmin()&&!o.sys))return;
+  const h=dbHit('Driver Issues',row);if(!h)throw new Error('Refresh and try again.');
+  const {data,error}=await DBC.from('driver_issues').update({removed_at:new Date().toISOString(),extra:{...(h.rec.extra||{}),'hidden because':o.why||'deleted in the hub'}}).eq('id',h.id).eq('version',h.version).select();
+  if(error)throw new Error(dbErr(error,'Driver Issues'));if(!data||!data.length)throw new Error('That issue changed since this page loaded. Click Refresh and try again.');
+  S.issues=S.issues.filter(x=>x!==i);DB.rows['Driver Issues']=(DB.rows['Driver Issues']||[]).filter(x=>x!==h)};
 if(typeof archiveNow==='function')archiveNow=async()=>{toast('The database keeps old attendance in one table, so there is nothing to archive.')};
 
 /* database login (Google), separate from the hub's own Google login */
