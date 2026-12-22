@@ -131,7 +131,7 @@ function stPerson(){const p=ST.staff.find(x=>x.name===ST.who);if(!p){ST.who='';r
   ${p.notes?`<p class="sub">Notes: ${esc(p.notes)}</p>`:''}
   ${stepsCard(p.name,'staff')}
   <section class="card blk"><h3>Attendance</h3><div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Code</th><th>Min late</th><th>Excused</th><th>Note</th><th>Entered by</th></tr></thead><tbody>
-  ${rows.slice(0,ST.all?9999:60).map(a=>`<tr class="click" data-st="goday" data-k="${esc(a.date)}"><td>${esc(a.date)}</td><td><span class="tag ${stCls(a.code)}">${esc(a.code)}</span></td><td>${a.code==='Late'?esc(a.min):''}</td><td>${a.exc?'Yes':''}</td><td class="nt">${esc(a.note)}</td><td class="sub">${esc(String(a.by).split('@')[0])}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No attendance yet</td></tr>'}</tbody></table></div>
+  ${rows.slice(0,ST.all?9999:60).map(a=>`<tr class="click" data-st="goday" data-k="${esc(a.date)}"><td>${esc(a.date)}</td><td><span class="tag ${stCls(a.code)}">${esc(a.code)}</span></td><td>${a.code==='Late'?esc(a.min):''}</td><td>${a.exc?'Yes':''}</td><td class="nt">${esc(a.note)}</td><td class="sub">${esc(whoName(a.by))}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No attendance yet</td></tr>'}</tbody></table></div>
   ${rows.length>60&&!ST.all?`<button class="btn ghost sm" data-st="all">Show all ${rows.length}</button>`:''}</section>
   <section class="card blk"><h3>Issues</h3><div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Type</th><th>What happened</th><th>Action taken</th><th>Status</th><th></th></tr></thead><tbody>
   ${stIssueRows(iss,false)||'<tr><td colspan="6" class="empty">No issues logged</td></tr>'}</tbody></table></div></section>`}
@@ -209,6 +209,17 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-st]'
 document.addEventListener('change',async e=>{const t=e.target;if(view.tab!=='staff')return;
   if(t.id==='stDate'){const v=fromIso(t.value);if(v){ST.date=v;render()}return}
   const f=t.dataset&&t.dataset.stf;if(!f)return;const name=t.dataset.k,d=ST.date,cur=stRow(name,d)||{};
+  /* same note rule as drivers: Late, Call Out, No Call / No Show... need a note (asked again when the code changes) */
+  if(f==='code'&&ncNeed(t.value)&&t.value!==cur.code&&(!String(cur.note||'').trim()||cur.code)){const c=t.value;t.value=cur.code||'';stNotePrompt(name,d,c,cur);return}
   const patch=f==='code'?{code:t.value,...(t.value?{}:{exc:false,note:cur.note||''})}:f==='exc'?{exc:t.checked}:f==='min'?{min:t.value}:{note:t.value.trim()};
   if(f==='code'&&t.value==='Late')patch.min=cur.min||'';
   try{await stSaveAtt(name,d,patch);if(f==='code')render()}catch(er){toast('Not saved: '+er.message);render()}});
+
+function stNotePrompt(name,d,code,cur){closeDim();openDim(`<div class="dim" id="stnBg"><div class="drawer"><h2>${esc(code)} needs a note</h2><p class="sub">${esc(name)} · ${esc(d)}${cur.code&&cur.note?` · this note was written for ${esc(cur.code)}, change it to fit ${esc(code)}`:''}</p>
+  <div class="form">${code==='Late'?`<label>Minutes late<input class="in" id="stnMin" inputmode="numeric" value="${esc(cur.min||'')}"></label><label></label>`:''}
+  <label class="full">Note<textarea class="in" rows="3" id="stnNote" placeholder="${esc(NC_HINT[code]||'')}">${esc(cur.note||'')}</textarea></label></div>
+  <div class="err" id="stnErr"></div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" id="stnGo">Save ${esc(code)}</button></div></div></div>`);
+  const n=document.getElementById('stnNote');n.focus();document.getElementById('stnBg').onclick=e=>{if(e.target.id==='stnBg')closeDim()};
+  document.getElementById('stnGo').onclick=async()=>{const note=n.value.trim(),mi=(document.getElementById('stnMin')||{}).value||'',er=document.getElementById('stnErr');
+    if(!note)return er.textContent='Type the note.';if(code==='Late'&&mi&&!/^\d+$/.test(mi.trim()))return er.textContent='Minutes late is a number.';
+    const patch={code,note};if(code==='Late')patch.min=mi.trim();closeDim();try{await stSaveAtt(name,d,patch);render()}catch(e){toast('Not saved: '+e.message);render()}}}
