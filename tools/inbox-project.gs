@@ -47,11 +47,11 @@ function fetchNow(){
   lock.releaseLock();
 }
 /* first run: copy what the inbox sheet already holds into the database (oldest first, so the newest copy of each report wins) */
-function inboxDbSeed_(sh){const p=PropertiesService.getScriptProperties();if(p.getProperty('dbSeeded'))return;const n=sh.getLastRow()-1;
+function inboxDbSeed_(sh){const p=PropertiesService.getScriptProperties();if(p.getProperty('dbSeeded2'))return;const n=sh.getLastRow()-1;
   const t0=Date.now();if(n>0){const cols=sh.getLastColumn(),v=sh.getRange(2,1,n,cols).getValues().filter(r=>r[0]).sort((a,b)=>(+a[2])-(+b[2]));
     const got=new Set(dbRpc_('hub_s_inbox_ids',{p_since:0})||[]);
     v.forEach(r=>{if(got.has(String(r[0]))||Date.now()-t0>240000)return;const k=+r[4]||0;dbRpc_('hub_s_inbox_put',{p_rows:[{id:String(r[0]),subj:String(r[1]),ts:+r[2],kind:String(r[3]||''),n:k,data:r.slice(5,5+k).join('')}]})})}
-  if(Date.now()-t0<=240000)p.setProperty('dbSeeded',String(Date.now()))}
+  if(Date.now()-t0<=240000)p.setProperty('dbSeeded2',String(Date.now()))}
 function kind_(s){return /640 ROUTES/i.test(s)?'routes':/FLAT Operational Plan/i.test(s)?'plan':/640 THD/i.test(s)?'thd':''}
 
 /* --- keep only the data parts: one small email per message, same shape the hub already reads --- */
