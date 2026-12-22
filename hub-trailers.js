@@ -21,7 +21,7 @@ function trParse(rows,date,mid){const out=[],hi=rows.findIndex(r=>r.some(c=>Stri
   return out}
 /* the workbook keeps a tab per day, and old years can have the same tab name: read every tab for that month/day and keep the newest (highest route IDs) */
 async function trRead(bytes,date,mid){await loadExcelJS();const wb=new ExcelJS.Workbook();await wb.xlsx.load(bytes);const d=pd(date);let best=[],bestId=0;
-  wb.worksheets.forEach(ws=>{const x=ws.name.match(/(\d{1,2})\.(\d{1,2})/);if(!/check\s*in/i.test(ws.name)||!x||+x[1]!==d.getMonth()+1||+x[2]!==d.getDate())return;
+  wb.worksheets.forEach(ws=>{const x=ws.name.match(/(\d{1,2})\s*\.\s*(\d{1,2})/);if(!/check\s*in/i.test(ws.name)||!x||+x[1]!==d.getMonth()+1||+x[2]!==d.getDate())return;
     const rows=[];ws.eachRow({includeEmpty:false},r=>{rows.push(r.values.slice(1).map(cv))});const out=trParse(rows,date,mid),mx=Math.max(0,...out.map(o=>+o[1]));if(mx>bestId){bestId=mx;best=out}});
   return best}
 async function trPull(loud){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;TR.last=Date.now();
@@ -87,7 +87,7 @@ async function trBackfill(){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;T
     const id=(((await r.json()).messages)||[])[0]?.id;if(!id)throw new Error('no check-in email in the last 30 days');
     const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),e=await gmAttach(m),f=e&&e.files.find(x=>/\.xlsx$/i.test(x.name));if(!f)throw new Error('no workbook attached');
     await loadExcelJS();const wb=new ExcelJS.Workbook();await wb.xlsx.load(f.bytes);
-    const tabs=[];wb.worksheets.forEach(ws=>{const x=ws.name.match(/(\d{1,2})\.(\d{1,2})/);if(!/check\s*in/i.test(ws.name)||!x)return;
+    const tabs=[];wb.worksheets.forEach(ws=>{const x=ws.name.match(/(\d{1,2})\s*\.\s*(\d{1,2})/);if(!/check\s*in/i.test(ws.name)||!x)return;
       const rows=[];ws.eachRow({includeEmpty:false},rr=>{rows.push(rr.values.slice(1).map(cv))});const out=trParse(rows,'',id);if(!out.length)return;
       const ids=out.map(o=>+o[1]).sort((a,b)=>a-b);tabs.push({mo:+x[1],d:+x[2],med:ids[ids.length>>1],out})});
     const today=new Date(+m.internalDate||Date.now());today.setHours(0,0,0,0);
