@@ -136,7 +136,7 @@ async function thdPull(loud){if(PREVIEW||T.busy)return;T.busy='Checking Gmail…
     if(useGm)do{const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${q}&maxResults=500${pt?'&pageToken='+pt:''}`);
       if(r.status===403||r.status===401){try{localStorage.removeItem('hubGmail')}catch(e){}T.state='needGmail';return}
       const j=await r.json();ids.push(...(j.messages||[]).map(m=>m.id));pt=j.nextPageToken||''}while(pt&&ids.length<3000);
-    if(useGm&&!gmailOn()&&T.store){const have=new Set(ids);Object.keys(T.store).forEach(id=>{if(have.has(id))return;ids.push(id);const x=T.store[id];if(!H[id])H[id]={s:x.subj||'',ts:x.at||0}})}
+    if(useGm&&(ibDb()||!gmailOn())&&T.store){const have=new Set(ids);Object.keys(T.store).forEach(id=>{if(have.has(id))return;ids.push(id);const x=T.store[id];if(!H[id])H[id]={s:x.subj||'',ts:x.at||0}})}
     if(!useGm){ids=Object.keys(T.store||{});ids.forEach(id=>{const x=T.store[id];if(!H[id])H[id]={s:x.subj||'',ts:x.at||0}})}
     const fresh=ids.filter(id=>!H[id]);let i=0;
     for(const id of fresh){i++;if(i%10===1){T.busy=`Listing reports (${i} of ${fresh.length})…`;render()}
@@ -292,7 +292,7 @@ function rThd(){
   const mode=`<span class="thdmode"><button class="${T.pres?'':'on'}" data-thd="mode0">Your view</button><button class="${T.pres?'on':''}" data-thd="mode1">Presentation mode</button></span>`;
   const head=`<h1>THD FDC Call · Dallas 640${mode}</h1><p class="sub">Week of ${mdL(D.wd[0])} – ${mdL(D.wd[6])}${CK?` · Irma's file ${esc(CK.file.replace(/\.xlsx$/i,''))}`:''}<span class="thdint">${CK?` came in ${esc(tm(D.call))}`:''}. ${thdOwner()?'Reports come from your Gmail and are kept in the "640 THD Data" sheet':'Reports load from the 640 THD Data sheet'}${T.storeErr?' <b style="color:var(--red)">(can\'t open it: '+esc(T.storeErr)+')</b>':''}. Add or Edit on a row saves to the THD Notes tab and goes into Irma's file.</span></p>`;
   const strip=`<div class="card thdint" style="padding:10px 12px;margin-bottom:12px;border-style:dashed"><div class="bar" style="margin-bottom:8px"><span class="sub" style="margin:0;font-weight:700">Reports for today${thdOwner()?' · only you see these buttons':''}</span><span style="flex:1"></span>
-    ${!thdOwner()?`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Refresh'}</button>`:T.state==='needGmail'||(!gmailOn()&&String(me).toLowerCase()===thdDef()[0])?'<button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>':`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Check Gmail now'}</button>`}
+    ${!thdOwner()?`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Refresh'}</button>`:!ibDb()&&(T.state==='needGmail'||(!gmailOn()&&String(me).toLowerCase()===thdDef()[0]))?'<button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>':`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Check Gmail now'}</button>`}
     ${thdOwner()?`<a class="btn ghost sm" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center" href="${RESEND_URL}" target="_blank" rel="noopener" title="Opens the Resend Last Day flow. Click Run there, wait a minute, then Check Gmail now.">Resend from Outlook</a>`:''}</div>
     <div class="summary" style="margin:0;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${feed}</div></div>`;
   const dn=d=>d.toLocaleDateString('en-US',{weekday:'short'});

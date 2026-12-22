@@ -31,7 +31,7 @@ async function fdRefresh(){if(FD.busy||!isAdmin())return;if(PREVIEW){FD.list=FD.
     const hr=fdJson('hiring read');out.push({k:'hir',n:'Hiring email reader (every 5 min)',last:hr&&hr.at,when:'every 5 min',
       late:!hr||Date.now()-hr.at>20*60000||!!hr.err,why:!hr?'Never ran':hr.err?'Error: '+hr.err:Date.now()-hr.at>20*60000?'Has not run in '+fdAgo(hr.at).replace(' ago',''):''});
     /* the emails */
-    let meta=[];if(typeof inboxOn==='function'&&inboxOn()){try{meta=await ibMeta()}catch(e){out.push({k:'ib',n:'Hub inbox sheet',late:true,why:e.message})}}
+    let meta=[];if(typeof inboxOn==='function'&&(ibDb()||inboxOn())){try{meta=await ibMeta()}catch(e){out.push({k:'ib',n:'Hub inbox',late:true,why:e.message})}}
     FD_DEF.forEach(f=>{const hit=meta.filter(m=>f.re.test(m.subj)).sort((a,b)=>b.ts-a.ts),last=hit[0]?hit[0].ts:0;let late=false,why='';
       if(f.due&&(!f.days||f.days.includes(day))&&now.getHours()>=f.due&&last<mid.getTime()){late=true;why=`Not in yet today (due ${f.when})`}
       if(f.maxH&&Date.now()-last>f.maxH*3600000){late=true;why=last?'Last one came '+fdAgo(last):'None in the last 2 weeks'}

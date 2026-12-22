@@ -3,22 +3,27 @@
 const IB={meta:null,at:0,busy:null};
 const inboxId=()=>(S.cfg&&S.cfg['hub inbox'])||'';
 const inboxOn=()=>!!inboxId();
-const mailOn=()=>gmailOn()||inboxOn();
+const ibDb=()=>typeof DB_LIVE!=='undefined'&&DB_LIVE&&typeof DBC!=='undefined'; /* database mode: the script saves the emails into the database (Dave 12/22) */
+const mailOn=()=>ibDb()||gmailOn()||inboxOn();
 function inboxStatus(){try{return JSON.parse((S.cfg&&S.cfg['inbox status'])||'null')}catch(e){return null}}
 async function ibMeta(){if(IB.meta&&Date.now()-IB.at<60000)return IB.meta;if(IB.busy)return IB.busy;
+  if(ibDb()){IB.busy=(async()=>{const {data,error}=await DBC.from('inbox_mail').select('id,subj,ts,kind,n').gte('ts',Date.now()-31*864e5).order('ts',{ascending:false}).limit(2000);
+      if(error)throw new Error('Hub inbox (database): '+error.message);IB.meta=(data||[]).map(x=>({id:x.id,subj:x.subj,ts:+x.ts,kind:x.kind,n:x.n||1}));IB.at=Date.now();return IB.meta})();
+    try{return await IB.busy}finally{IB.busy=null}}
   IB.busy=(async()=>{const r=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${inboxId()}/values/${encodeURIComponent('Inbox!A2:E')}?valueRenderOption=UNFORMATTED_VALUE`);
     if(!r.ok)throw new Error(r.status===403||r.status===404?'This Google account can\'t open the hub inbox sheet yet. It gets shared within a few hours of being added to the hub.':'Hub inbox: '+r.status);
     const v=(await r.json()).values||[];IB.meta=v.map((x,i)=>({row:i+2,id:String(x[0]||''),subj:String(x[1]||''),ts:+x[2]||0,kind:x[3]||'',n:+x[4]||0})).filter(x=>x.id);IB.at=Date.now();return IB.meta})();
   try{return await IB.busy}finally{IB.busy=null}}
 const ibRes=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{'Content-Type':'application/json'}});
 const colA1=n=>{let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
-async function mfetch(url){if(gmailOn()||!inboxOn())return gfetch(url);
+async function mfetch(url){if(!ibDb()&&(gmailOn()||!inboxOn()))return gfetch(url);
   try{const u=new URL(url),path=u.pathname.replace(/^.*\/users\/me\//,''),meta=await ibMeta();
     if(path==='messages'){const q=u.searchParams.get('q')||'',subs=[...q.matchAll(/subject:"([^"]+)"/gi)].map(m=>m[1].toLowerCase()),nd=q.match(/newer_than:(\d+)d/),max=+u.searchParams.get('maxResults')||100;
       const since=nd?Date.now()-(+nd[1])*864e5:0,hit=meta.filter(m=>m.ts>=since&&subs.every(s=>m.subj.toLowerCase().includes(s))).sort((a,b)=>b.ts-a.ts).slice(0,max);
       return ibRes({messages:hit.map(m=>({id:m.id,threadId:m.id}))})}
     let m=path.match(/^messages\/([^/]+)\/attachments\/([^/?]+)$/);
     if(m){const x=meta.find(y=>y.id===m[1]);if(!x||!x.n)return ibRes({error:'not found'},404);
+      if(ibDb()){const {data,error}=await DBC.from('inbox_mail').select('data').eq('id',x.id).maybeSingle();if(error)return ibRes({error:error.message},503);return ibRes({data:(data&&data.data)||''})}
       const r=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${inboxId()}/values/${encodeURIComponent(`Inbox!F${x.row}:${colA1(4+x.n)}${x.row}`)}`);
       const row=((await r.json()).values||[[]])[0]||[];return ibRes({data:row.join('')})}
     m=path.match(/^messages\/([^/?]+)$/);
