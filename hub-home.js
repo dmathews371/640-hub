@@ -117,8 +117,8 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
       if(r.length===+want)return;
       if(r.length<want){const notRan=mine.filter(p=>!HM_RAN.test(codeOf(p.name)||'')),noteOf=n=>{const a=T.A.find(y=>y.name===n);return String(a&&a.note||'')};
         /* ran short on purpose (Dave 12/22): a driver who didn't run, with "ran short" in their note, accounts for one missing route */
-        const short=notRan.filter(p=>HM_SHORT.test(noteOf(p.name))).length;if(r.length+short>=+want)return;
-        add(g,`${lbl}: ${r.length} of ${want} ran`,`${want-r.length-short} ${lbl} route${want-r.length-short===1?'':'s'} not covered in Attendance.${mine.length<want?` Only ${mine.length} ${lbl} driver${mine.length===1?'':'s'} on People.`:''} If you ran short because someone was out, click Fix it here.`,notRan.length?['rcfix',{k:'short',g,lbl,who:notRan.filter(p=>!HM_SHORT.test(noteOf(p.name))).map(p=>p.name)}]:['grp',g,0])}
+        const short=notRan.filter(p=>HM_SHORT.test(noteOf(p.name))||/route run by /i.test(noteOf(p.name))).length,xcov=T.A.filter(a=>HM_RAN.test(a.code||'')&&new RegExp('covered '+g+' '+lbl+'\\b','i').test(String(a.note||''))&&!mine.some(p=>p.name===a.name)).length;const dshort=parseInt(String((S.cfg&&S.cfg[('ran short '+t+' '+g+' '+lbl).toLowerCase()])||'0'))||0;if(r.length+short+xcov+dshort>=+want)return;
+        add(g,`${lbl}: ${r.length+xcov} of ${want} ran`,`${want-r.length-short-xcov-dshort} ${lbl} route${want-r.length-short-xcov-dshort===1?'':'s'} not covered in Attendance.${mine.length<want?` Only ${mine.length} ${lbl} driver${mine.length===1?'':'s'} on People.`:''} If you ran short because someone was out, click Fix it here.`,notRan.length?['rcfix',{k:'short',g,lbl,who:notRan.filter(p=>!HM_SHORT.test(noteOf(p.name))&&!/route run by /i.test(noteOf(p.name))).map(p=>p.name)}]:['grp',g,0])}
       else add(g,`${lbl}: ${r.length} ran, ${want} routes`,`Ran: ${r.map(p=>p.name).join(', ')}. One may belong on another route type, or the route count changed.`,['grp',g,0])})});
   return {list:out,haveFile:!!rc}}
 let HM_RC=null;
@@ -213,7 +213,7 @@ function rcFix(o){if(o&&o.k==='short')return rcShort(o);if(!o||!o.n)return;const
   const codes=CODES.map(c=>`<option ${a.code===c?'selected':''}>${esc(c)}</option>`).join('');
   const body=o.k==='off'?`<p class="sub" style="margin:0 0 10px"><b>${esc(o.n)}</b> is on today's route file (${esc(o.r||'')}) but is coded <b>${esc(a.code||'nothing')}</b>.</p>
     <label class="rclbl">Their code today<select class="in" id="rcCode">${codes}</select></label>
-    <label class="rclbl">Who ran ${esc(o.n.split(' ')[0])}'s route?<select class="in" id="rcWho"><option value="">Pick one…</option>${opt(nf.filter(n=>n!==o.n),'Coded Routed, not on the route file')}<option value="__cut">Nobody: the route was cut or not run</option>${opt(others.filter(n=>!nf.includes(n)),'Everyone else on FDC')}</select></label>`
+    <label class="rclbl">Who ran ${esc(o.n.split(' ')[0])}'s route?<select class="in" id="rcWho"><option value="">Pick one…</option>${rcAvailOpts(o.n)}${opt(nf.filter(n=>n!==o.n),'Coded Routed, not on the route file')}<option value="__cut">Nobody: the route was cut or not run</option>${opt(others.filter(n=>!nf.includes(n)),'Everyone else on FDC')}</select></label>`
    :`<p class="sub" style="margin:0 0 10px"><b>${esc(o.n)}</b> is coded <b>${esc(a.code)}</b> but isn't on today's ${esc(o.g||'FDC')} route file.</p>
     <label class="rclbl">What did they do today?<select class="in" id="rcWhat"><option value="">Pick one…</option>
       ${off.length?`<optgroup label="Ran someone else's route">${off.filter(n=>n!==o.n).map(n=>`<option value="for:${esc(n)}">Ran ${esc(n)}'s route</option>`).join('')}</optgroup>`:''}
@@ -229,7 +229,7 @@ function rcFix(o){if(o&&o.k==='short')return rcShort(o);if(!o||!o.n)return;const
     if(o.k==='off'){const who=document.getElementById('rcWho').value,code=document.getElementById('rcCode').value;if(!who)return err('Pick who ran the route.');
       a.code=code;if(code!=='Late')a.min='';
       addNote(a,(who==='__cut'?`Ran short - ${o.r} not run`:`${o.r} run by ${who}`)+(extra?' - '+extra:''));saveAtt(attKey(a));
-      if(who!=='__cut'){const b=rcToday(who);if(b&&!String(b.note||'').includes(o.n)){addNote(b,`Ran ${o.r} for ${o.n}`);saveAtt(attKey(b))}}}
+      if(who!=='__cut')rcFill(who,`Ran ${o.r} for ${o.n}`)}
     else{const v=document.getElementById('rcWhat').value;if(!v)return err('Pick what they did.');let txt='';
       if(v.startsWith('for:')){const n=v.slice(4)||document.getElementById('rcFor').value;if(!n)return err('Pick whose route they ran.');txt=`Ran ${n}'s route`;
         const b=rcToday(n);if(b&&!String(b.note||'').includes(o.n)){addNote(b,`Route run by ${o.n}`);saveAtt(attKey(b))}}
@@ -238,13 +238,33 @@ function rcFix(o){if(o&&o.k==='short')return rcShort(o);if(!o||!o.n)return;const
     closeDim();toast('Saved to Attendance.');setTimeout(()=>{if(typeof render==='function')render()},300)})}
 
 /* Ran short: pick whose missing route wasn't run; their note gets "Ran short - <lbl> route not run" */
-function rcShort(o){const L=(o.who||[]).map(n=>({n,a:rcToday(n)})).filter(x=>x.a);
-  if(!L.length){toast('Nobody on '+o.g+' '+o.lbl+' is coded out today. Add them on Attendance first.');return}
-  openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop style="max-width:520px"><h2>Ran short: ${esc(o.g)} ${esc(o.lbl)}</h2>
-    <p class="sub" style="margin:0 0 8px">Tick whose ${esc(o.lbl)} route didn't run today. Their attendance note gets "Ran short - ${esc(o.lbl)} route not run". Their code stays the same.</p>
-    ${L.map(x=>`<label class="cb" style="display:block;margin:6px 0"><input type="checkbox" class="rcS" value="${esc(x.n)}"> <b>${esc(x.n)}</b> <span class="sub">(${esc(x.a.code||'no code')})</span></label>`).join('')}
+function rcShort(o){const t=todayStr(),L=(o.who||[]).map(n=>({n,a:rcToday(n)})).filter(x=>x.a);
+  /* extras: anyone coded Available today, any group (Dave 12/22) */
+  const ex=S.att.filter(a=>!a.arch&&a.date===t&&a.code==='Available').map(a=>({n:a.name,p:person(a.name)})).filter(x=>x.p&&!/helper/i.test(x.p.position||'')).sort((x,y)=>(x.p.group===o.g?0:1)-(y.p.group===o.g?0:1)||x.n.localeCompare(y.n));
+  openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop style="max-width:560px"><h2>${esc(o.g)} ${esc(o.lbl)}: a route didn't run</h2>
+    <p class="sub" style="margin:0 0 6px">Pick what happened. It saves on the attendance rows.</p>
+    <label class="cb" style="display:block;margin:8px 0"><input type="radio" name="rcH" value="fill" ${ex.length?'checked':''} ${ex.length?'':'disabled'}> <b>An extra filled it</b>${ex.length?'':' <span class="sub">(nobody is coded Available today)</span>'}</label>
+    <div id="rcFillBox" style="margin-left:24px"><select class="in" id="rcExtra" style="width:100%"><option value="">Pick who ran it…</option>${ex.map(x=>`<option value="${esc(x.n)}">${esc(x.n)} (${esc(x.p.group)}, ${esc(x.p.position||'')})</option>`).join('')}</select>
+      <p class="sub" style="margin:4px 0 0">Their code changes to Routed, with the note "Covered ${esc(o.g)} ${esc(o.lbl)} route${L.length?' for …':''}".</p></div>
+    <label class="cb" style="display:block;margin:12px 0 4px"><input type="radio" name="rcH" value="short" ${ex.length?'':'checked'}> <b>We ran short</b></label>
+    <div id="rcShortBox" style="margin-left:24px"><select class="in" id="rcWhy" style="width:100%"><option value="">Why?</option><option>No extra we could send</option><option>Extras couldn't run this route type</option><option>THD cut the route</option><option>Other (type it below)</option></select></div>
+    ${L.length?`<label class="rclbl">Whose route was it?<select class="in" id="rcOut"><option value="">Not one person / not sure</option>${L.map(x=>`<option value="${esc(x.n)}">${esc(x.n)} (${esc(x.a.code||'no code')})</option>`).join('')}</select></label>`:''}
+    <label class="rclbl">Note (optional)<input class="in" id="rcNote" placeholder="Anything else"></label>
     <p class="sub" id="rcErr" style="color:var(--red);margin:6px 0 0"></p>
     <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" id="rcSave">Save to Attendance</button></div></div></div>`);
-  document.getElementById('rcSave').addEventListener('click',()=>{const pick=[...document.querySelectorAll('.rcS:checked')].map(i=>i.value);if(!pick.length){document.getElementById('rcErr').textContent='Tick at least one.';return}
-    pick.forEach(n=>{const a=rcToday(n);if(!a)return;a.note=[String(a.note||'').trim(),`Ran short - ${o.lbl} route not run`].filter(Boolean).join(' · ');saveAtt(attKey(a))});
-    closeDim();toast('Saved to Attendance.');setTimeout(()=>{if(typeof render==='function')render()},300)})}
+  document.getElementById('rcSave').addEventListener('click',()=>{const err=m=>{document.getElementById('rcErr').textContent=m};const how=(document.querySelector('input[name=rcH]:checked')||{}).value,extra=document.getElementById('rcNote').value.trim();
+    const outN=(document.getElementById('rcOut')||{}).value||'',add=(row,txt)=>{row.note=[String(row.note||'').trim(),txt].filter(Boolean).join(' · ')};
+    if(how==='fill'){const n=document.getElementById('rcExtra').value;if(!n)return err('Pick who ran it.');const a=rcToday(n);if(!a)return err(n+' has no attendance row today.');
+      a.code='Routed';a.min='';add(a,`Covered ${o.g} ${o.lbl} route${outN?' for '+outN:''}${extra?' - '+extra:''}`);saveAtt(attKey(a));
+      if(outN){const b=rcToday(outN);if(b){add(b,`${o.lbl} route run by ${n}`);saveAtt(attKey(b))}}}
+    else if(how==='short'){let why=document.getElementById('rcWhy').value;if(!why)return err('Pick why you ran short.');if(/^Other/.test(why)){if(!extra)return err('Type the reason in the note.');why=''}
+      const txt=['Ran short - '+o.lbl+' route not run',why,extra].filter(Boolean).join(' - ');
+      if(outN){const b=rcToday(outN);add(b,txt);saveAtt(attKey(b))}
+      else{/* nobody to hang it on: keep it on the day in Settings so the line clears */const k='ran short '+t+' '+o.g+' '+o.lbl,cur=+((S.cfg&&S.cfg[k])||0);setCfg(k,String(cur+1)+' | '+txt).catch(e=>toast(e.message))}}
+    else return err('Pick what happened.');
+    closeDim();toast('Saved.');setTimeout(()=>{if(typeof render==='function')render()},300)})}
+
+/* extras: anyone coded Available today, any group (Dave 12/22) */
+function rcAvail(skip){const t=todayStr();return S.att.filter(a=>!a.arch&&a.date===t&&a.code==='Available'&&a.name!==skip).map(a=>{const p=person(a.name)||{};return {n:a.name,g:p.group||'',pos:p.position||''}}).sort((a,b)=>a.g.localeCompare(b.g)||a.n.localeCompare(b.n))}
+function rcAvailOpts(skip){const L=rcAvail(skip);return L.length?`<optgroup label="Available today (extras, any group)">${L.map(x=>`<option value="${esc(x.n)}">${esc(x.n)} (${esc(x.g)}${x.pos?' '+esc(x.pos):''})</option>`).join('')}</optgroup>`:''}
+function rcFill(n,txt){const b=rcToday(n);if(!b)return;if(b.code==='Available'){b.code='Routed';b.min=''}if(!String(b.note||'').includes(txt))b.note=[String(b.note||'').trim(),txt].filter(Boolean).join(' · ');saveAtt(attKey(b))}
