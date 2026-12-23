@@ -184,8 +184,10 @@ async function eqStillDownSave(u,k,why){
       await trkPut([{range:`'Repair Tracker'!${colL(cu)}${hit[0].row}`,values:[[old?old+'\n'+line:line]]}])}
     logAdd([['Loves tracker',u,'Still down','',why||'pulled from use']]);await eqFix(u,'going','Still down',why);setTimeout(()=>thdTracker(),1500)}
   catch(e){toast('Not saved: '+e.message)}}
+/* the tracker only archives a repair Loves has finished (Dave 12/23): say so before saving */
+function trkDoneOrThrow(o){const st=String((o&&o['Repair Status'])||'').trim();if(!/ready for pickup|returned to service/i.test(st))throw new Error(`Loves still shows ${st||'no status'}. It can be checked off once Loves marks it Ready for Pickup or Returned to Service. Add a note in Estes Manager Update instead`)}
 async function eqFixed(u,k){try{const f=await trkFresh(),hit=f.rows.filter(x=>trkKey(x.o)===k);if(hit.length!==1)throw new Error(hit.length?'that unit is on the tracker twice for the same date, fix it in the sheet':'that unit is no longer on the tracker');
-    const cc=f.h.findIndex(x=>/^estes (check-?off|review)/i.test(x))+1;if(!cc)throw new Error('no Estes Check-Off column on the tracker');
+    const cc=f.h.findIndex(x=>/^estes (check-?off|review)/i.test(x))+1;if(!cc)throw new Error('no Estes Check-Off column on the tracker');trkDoneOrThrow(hit[0].o);
     await trkPut([{range:`'Repair Tracker'!${colL(cc)}${hit[0].row}`,values:[['Yes']]}]);logAdd([['Loves tracker',u,'Estes Check-Off','','Yes (It\'s fixed)']]);
     (EQ.fixed=EQ.fixed||{})[k]=1;T.trkArch=T.trkArch||{};T.trkArch[k]=Date.now();await eqFix(u,'going','Fixed');toast(u+' checked off. It moves to the Archive tab within a minute.');if(typeof eqFleetAsk==='function'){const f=(EQ.fleet||[]).find(y=>y.unit===u);setTimeout(()=>eqFleetAsk([[f?eqKind(f.type):'Unit',u]],'Active'),400)}setTimeout(()=>thdTracker(),70000)}
   catch(e){toast('Not saved: '+e.message)}}

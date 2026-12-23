@@ -493,7 +493,7 @@ async function trkEditSave(){const st=T.teq,err=document.getElementById('teErr')
   try{const f=await trkFresh(),hit=f.rows.filter(x=>trkKey(x.o)===st.k);if(hit.length!==1)throw new Error(hit.length?'that unit is on the tracker twice for the same date, fix it in the sheet':'that unit is no longer on the tracker');
     const cu=f.h.indexOf('Estes Manager Update')+1,cc=f.h.findIndex(x=>/^estes (check-?off|review)/i.test(x))+1,row=hit[0].row,data=[];
     if(cu&&upd!==hit[0].o['Estes Manager Update'])data.push({range:`'Repair Tracker'!${colL(cu)}${row}`,values:[[upd]]});
-    if(co&&cc)data.push({range:`'Repair Tracker'!${colL(cc)}${row}`,values:[[co]]});
+    if(co&&cc){if(/^yes/i.test(co))trkDoneOrThrow(hit[0].o);data.push({range:`'Repair Tracker'!${colL(cc)}${row}`,values:[[co]]})}
     if(!data.length)throw new Error('nothing changed');
     await trkPut(data);logAdd([...(co?[['Loves tracker',hit[0].o['Unit #'],'Estes Check-Off','',co]]:[]),...(data.length>(co?1:0)?[['Loves tracker',hit[0].o['Unit #'],'Estes Manager Update',hit[0].o['Estes Manager Update']||'',upd]]:[])]);if(co){T.trkArch=T.trkArch||{};T.trkArch[st.k]=Date.now()}
     const o=T.trk.find(x=>trkKey(x)===st.k);if(o)o['Estes Manager Update']=upd;
