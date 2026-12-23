@@ -178,13 +178,16 @@ function stnLoad(){if(STN.set||STN.busy||PREVIEW||typeof DB_LIVE==='undefined'||
 function onStaff(name){const k=mgK(name);if(!k)return false;if(typeof ST!=='undefined'&&(ST.staff||[]).some(s=>mgK(s.name)===k))return true;stnLoad();return !!(STN.set&&STN.set.has(k))}
 function incOnPeople(x){return byName(x.name)||(onStaff(x.name)?{name:x.name,status:'Active',staff:true}:null)}
 const incBack=x=>String(x.dec||'').startsWith('Back in process');
-function incOpen(){return (S.inc||[]).filter(x=>!x.dec||incBack(x))}
+/* a hand-set stage ("Set to Safety approved") is still in process, not handled (Dave 12/23: Timothy Stephens dropped off every list) */
+const incSetBy=x=>String(x.dec||'').startsWith('Set to ');
+const incClosed=x=>!!x.dec&&!incBack(x)&&!incSetBy(x);
+function incOpen(){return (S.inc||[]).filter(x=>!incClosed(x))}
 function mdyIso(s){const m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`:String(s||'').slice(0,10)}
 function incReady(){return incOpen().filter(x=>INC_READY.includes(x.status)&&!incOnPeople(x))}
 function incChip(){const n=incReady().length;return `<button class="chip ${view.pstat==='incoming'?'on':''}" data-pstat="incoming" style="${n?'border-color:var(--red)':''}">Incoming hires<span class="n">${n}</span></button>`}
 function rIncoming(){
   const f=view.inc||'ready',open=incOpen();
-  const sets={ready:open.filter(x=>INC_READY.includes(x.status)),proc:open.filter(x=>INC_PROC.includes(x.status)),removed:open.filter(x=>x.status==='Removed'),done:(S.inc||[]).filter(x=>x.dec&&!incBack(x))};
+  const sets={ready:open.filter(x=>INC_READY.includes(x.status)),proc:open.filter(x=>INC_PROC.includes(x.status)),removed:open.filter(x=>x.status==='Removed'),done:(S.inc||[]).filter(x=>incClosed(x))};
   const list=sets[f].slice().sort((a,b)=>b.last.localeCompare(a.last)||a.name.localeCompare(b.name));
   const tag=s=>`<span class="tag ${s==='Started'?'ok':s==='Removed'?'bad':s==='Start date set'?'warn':''}">${esc(s)}</span>`;
   const act=x=>(isAdmin()?`<button class="btn ghost sm" data-hst="${x.row}" title="Set this person's hiring status">Status</button> `:'')+actB(x);

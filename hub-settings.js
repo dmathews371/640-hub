@@ -41,7 +41,7 @@ function hireReview(found,names,rows){const cut=new Date(Date.now()-30*864e5).to
   const recent=found.filter(h=>h.last>=cut),rowOf=h=>inc.find(y=>y.key===h.key)||null;
   const G={start:[],proc:[],on:[],done:[],gone:[]};
   recent.forEach(h=>{const x=rowOf(h),p=byName(h.name);
-    if(h.status==='Removed')G.gone.push(h);else if(p)G.on.push(h);else if(x&&x.dec&&!incBack(x))G.done.push(h);
+    if(h.status==='Removed')G.gone.push(h);else if(p)G.on.push(h);else if(x&&incClosed(x))G.done.push(h);
     else if(h.ds||HS_ON.includes(h.status))G.start.push(h);else G.proc.push(h)});
   const canOf=h=>{const x=rowOf(h);return x?hsCan(x):(h.start||(h.ds?hNextBiz(h.ds):''))};
   G.start.sort((a,b)=>(pd(canOf(a))||9e15)-(pd(canOf(b))||9e15));G.proc.sort((a,b)=>b.last.localeCompare(a.last));
