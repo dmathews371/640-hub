@@ -24,6 +24,8 @@ function fdJson(k){try{return JSON.parse((S.cfg&&S.cfg[k])||'null')}catch(e){ret
 async function fdRefresh(){if(FD.busy||!isAdmin())return;if(PREVIEW){FD.list=FD.list||[];return}FD.busy=true;
   /* the scripts write their status into Settings all day; re-read it so the page doesn't judge them by the copy from when it opened */
   try{const [x]=await batchGet(['Settings!A2:B']);(x||[]).forEach(r=>{const k=String(r[0]||'').trim().toLowerCase();if(/^(inbox status|hiring read|afm read)$/.test(k))S.cfg[k]=String(r[1]||'').trim()})}catch(e){}
+  /* database size (free plan: 500 MB). Warn at 400 MB (Dave 12/22) */
+  if(typeof ibDb==='function'&&ibDb())try{const {data,error}=await DBC.rpc('hub_db_size');if(!error&&data)FD.db=+data}catch(e){}
   try{const out=[],now=new Date(),day=now.getDay(),mid=new Date(now);mid.setHours(0,0,0,0);
     /* the scripts */
     const ib=fdJson('inbox status');out.push({k:'ibs',n:'Email fetch script (every 5 min)',last:ib&&ib.at,when:'every 5 min',
@@ -53,7 +55,7 @@ async function fdSkipClear(key){const L=fdSkipDone().filter(k=>Date.now()-Date.p
   await setCfg('Hiring skip done',JSON.stringify(L));toast('Marked handled');render();if(document.getElementById('tdBox'))tdRedraw()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fdskip]');if(!b)return;e.preventDefault();e.stopPropagation();b.disabled=true;fdSkipClear(b.dataset.fdskip).catch(x=>{b.disabled=false;toast(x.message)})},true);
 function fdCard(){const l=FD.list,sk=fdSkip();
-  return `<div class="card spad" id="sFeeds"><h2 class="sh">Automatic feeds</h2><p class="sub" style="margin:0 0 10px">Every email and script the hub reads on its own, and when each last came in. Late ones also go on your to-do.</p>
+  return `<div class="card spad" id="sFeeds"><h2 class="sh">Automatic feeds</h2><p class="sub" style="margin:0 0 10px">Every email and script the hub reads on its own, and when each last came in. Late ones also go on your to-do.${FD.db?` Database: <b style="${FD.db>=DB_WARN?'color:var(--red)':''}">${Math.round(FD.db/1048576)} MB of 500 MB</b> (free plan; your to-do warns at 400 MB).`:''}</p>
   ${!l?'<p class="sub">Checking…</p>':`<table class="tbl"><thead><tr><th>Feed</th><th>Expected</th><th>Last one</th><th></th></tr></thead><tbody>${l.map(f=>`<tr><td><b>${esc(f.n)}</b>${f.subj?`<div class="sub" style="margin:0">${esc(String(f.subj).slice(0,70))}</div>`:''}</td><td>${esc(f.when||'')}</td><td>${f.last?esc(fdWhen(f.last))+' <span class="sub">('+fdAgo(f.last)+')</span>':'<span class="sub">—</span>'}</td><td>${f.late?`<b style="color:var(--red)">${esc(f.why||'Late')}</b>`:'<span class="ok">OK</span>'}</td></tr>`).join('')}</tbody></table>`}
   ${sk.length?`<h3 style="margin:14px 0 6px">Hiring emails the reader couldn't understand (${sk.length})</h3><p class="sub" style="margin:0 0 6px">These came in but didn't update Incoming. Check each by hand (add or update them on Incoming hires), then click Handled.</p><ul style="margin:0;padding-left:18px">${sk.slice().reverse().map(x=>`<li style="margin-bottom:4px">${esc(fdWhen(Date.parse(x.t)))} · ${esc(x.s)} <button class="btn ghost sm" data-fdskip="${esc(fdSkipKey(x))}">Handled</button></li>`).join('')}</ul>`:''}
   ${FD.odd.length?`<h3 style="margin:14px 0 6px">Emails nothing reads (last 3 days)</h3><p class="sub" style="margin:0 0 6px">They reached the hub inbox but no page uses them. Fine if they're not needed.</p><ul style="margin:0;padding-left:18px">${FD.odd.map(m=>`<li>${esc(fdWhen(m.ts))} · ${esc(m.subj)}</li>`).join('')}</ul>`:''}
@@ -154,7 +156,9 @@ document.addEventListener('click',async e=>{if(!e.target.closest('[data-rs]'))re
   try{const old=(S.cfg&&S.cfg['route slots'])||JSON.stringify(typeof HM_SLOTS!=='undefined'?HM_SLOTS:{}),v=JSON.stringify(o);if(v===old){toast('Nothing changed.');return}await setCfg('Route slots',v);S.cfg['route slots']=v;logAdd([['Settings','Route slots','Routes each day',old,v]]);toast('Saved.');render()}catch(x){toast(x.message)}});
 
 const SE_LD={on:0};
+const DB_WARN=400*1048576;
 function gdTodo(){if(!isAdmin())return [];const L=[];
+  if(FD.db&&FD.db>=DB_WARN)L.push({k:'dbsize',t:'Database almost full',n:1,bad:true,go:['chk','sFeeds','Open Checks'],note:'Free plan limit is 500 MB. Clears when it drops back under 400 MB: clear older data, or move to the paid plan.',items:[{b:Math.round(FD.db/1048576)+' MB of 500 MB',m:'Tell Claude: the hub database is over 400 MB',go:['chk','sFeeds']}]});
   const fl=(FD.list||[]).filter(f=>f.late),sk=fdSkip().filter(x=>Date.now()-Date.parse(x.t)<2*864e5);
   if(fl.length||sk.length)L.push({k:'feeds',t:'Automatic feeds late or not read',n:fl.length+sk.length,bad:true,go:['chk','sFeeds','Open Checks'],note:'Late feeds clear by themselves when the email or script comes in. Hiring emails clear when you tap them and mark handled.',
     items:[...fl.map(f=>({b:f.n,m:f.why||'Late',go:['chk','sFeeds']})),...sk.map(x=>({b:'Hiring email not read',m:x.s+' · tap to mark handled',go:['fdskip',fdSkipKey(x)]}))]});
