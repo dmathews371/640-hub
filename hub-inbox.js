@@ -47,3 +47,26 @@ function inboxCard(){const st=inboxStatus(),ago=t=>{if(!t)return 'never';const m
   ${st&&st.err?`<div class="mwarn bad">Last error: ${esc(st.err)}</div>`:''}
   <div class="lkadm" style="margin:10px 0 0"><span class="sub" style="margin:0">Runs on its own. Use this if something just came in and you don't want to wait.</span><span class="spacer"></span><button class="btn red sm" data-ib="run">Run now</button></div>`}</section>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ib]');if(!b||!isAdmin())return;e.stopPropagation();if(b.dataset.ib==='run'){b.disabled=true;inboxRunNow().catch(er=>{toast('Not sent: '+er.message);b.disabled=false})}},true);
+
+/* ===== New-email watcher (Dave 12/23): pages read the database once and kept it, so a report saved later didn't show
+   until "Check Gmail now". Every 2 minutes, look for the newest saved email; when one is new, each page re-reads what it needs. ===== */
+const MW={ts:0,busy:false};
+async function mwCheck(){if(PREVIEW||MW.busy||!ibDb()||document.hidden||!me)return;MW.busy=true;
+  try{const {data,error}=await DBC.from('inbox_mail').select('id,subj,ts').order('ts',{ascending:false}).limit(10);if(error||!data||!data.length)return;
+    const top=Math.max(...data.map(x=>+x.ts));if(!MW.ts){MW.ts=top;return}if(top<=MW.ts)return;
+    const fresh=data.filter(x=>+x.ts>MW.ts).map(x=>String(x.subj||''));MW.ts=top;IB.meta=null;mwApply(fresh)}
+  catch(e){}finally{MW.busy=false}}
+function mwApply(fresh){const has=re=>fresh.some(s=>re.test(s)),run=(f,...a)=>{try{const p=f(...a);if(p&&p.catch)p.catch(()=>{})}catch(e){}};
+  const redraw=()=>{try{render();if(typeof tdRedraw==='function')tdRedraw()}catch(e){}};
+  if(typeof thdPull==='function'&&typeof T!=='undefined'&&T.pulledAt&&has(/640 THD/i))run(()=>thdPull(false));                     /* THD FDC call: Irma, DFS Combined, end of day, Driver Level Metrics */
+  if(typeof eqLoad==='function'&&typeof EQ!=='undefined'&&EQ.fleet&&has(/Vehicle Report/i))run(()=>eqLoad(true).then(redraw));        /* Equipment */
+  if(typeof EQPM!=='undefined'&&has(/Service Reminders/i)){EQPM.tried=0;EQPM.rows=null;if(typeof pmLoad==='function')run(()=>pmLoad().then(redraw))}
+  if(typeof trPull==='function'&&has(/DRIVER CHECK IN/i))run(()=>trPull(false).then(redraw));                                       /* THD check-in sheet */
+  if(typeof scIngest==='function'&&typeof SC!=='undefined'&&SC.rows&&has(/DFS Combined/i))run(()=>scIngest(true));                   /* Monday scorecard */
+  if(typeof dmIngest==='function'&&has(/Driver Level Metrics|DVIR/i))run(()=>dmIngest(true));                                        /* driver scorecard */
+  if(typeof peScan==='function'&&has(/End Of Day/i))run(()=>peScan(true));                                                           /* premium misses */
+  if(typeof isAdmin==='function'&&isAdmin()){if(typeof planPull==='function'&&has(/Operational Plan/i))run(()=>planPull(false));if(typeof h1Pull==='function'&&has(/1H|2H/i)&&has(/Plans/i))run(()=>h1Pull(false))}
+  if(has(/640 ROUTES/i)&&typeof pullGmail==='function'&&typeof canTab==='function'&&canTab('routes')){try{gmLast=0}catch(e){}run(()=>pullGmail(false))}
+  setTimeout(redraw,1500)}
+setInterval(mwCheck,120000);setTimeout(mwCheck,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)mwCheck()});
