@@ -94,7 +94,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-dsc]
 document.addEventListener('change',e=>{const s=e.target.closest('[data-dscwk]');if(!s)return;DSCV.wk=s.value;render()});
 /* ===== Drivers › Scorecards: every driver in one list ===== */
 const DSA={grp:'',mgr:'',mine:false,sort:'all',dir:1};
-function dscOwnOnly(){return !isAdmin()&&String((S.cfg&&S.cfg['scorecards own drivers only'])||'')==='yes'}
+/* per person first (Settings › People & access), then the default on the Managers tab */
+function dscOwnOnly(){if(isAdmin())return false;const r=typeof stfMe==='function'?stfMe():null;if(r&&r.ownOnly!=null)return !!r.ownOnly;return String((S.cfg&&S.cfg['scorecards own drivers only'])||'')==='yes'}
 function dscWhy(o){const w=[];if(o.ep>0)w.push([0,o.ep+' premium earl'+(o.ep>1?'ies':'y')]);if(o.pl>0)w.push([1,o.pl+' premium late'+(o.pl>1?'s':'')]);if(o.ccm>0)w.push([2,o.ccm+' controllable miss'+(o.ccm>1?'es':'')]);
   [['pod','POD',.99],['pc','Pre-call',.95],['otp','Premium on time',.97],['otw','On time',.99],['hh','Handheld',.95],['db','Driver back',.95]].forEach(([k,l,g])=>{if(o[k]!=null&&o[k]<g-1e-9)w.push([3+(g-o[k]),l+' '+Math.round(o[k]*100)+'%'])});
   return w.sort((a,b)=>a[0]<3&&b[0]<3?a[0]-b[0]:a[0]<3?-1:b[0]<3?1:b[0]-a[0]).slice(0,2).map(x=>x[1]).join(' · ')}

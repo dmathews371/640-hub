@@ -1,2 +1,3 @@
 12/23 02:40 PM test 1: test site gets its own copy of the code
 12/23 02:55 PM test 3: Staff record: one place for managers, clerks and admins (Settings > People & access)
+12/23 03:43 PM test 4: Access rights: database checks page rights, view-only pages, stand-in approver, access end dates, hand-off when someone leaves, outside-access checklist, per-person scorecard setting

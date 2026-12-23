@@ -8,12 +8,12 @@ const sciOn=()=>sciCfg('scorecard issues')==='yes';
 const sciWeeks=()=>Math.max(1,+sciCfg('scorecard watch weeks')||4);
 const mtdOn=()=>sciCfg('manager to-do')==='yes';
 function sciOpen(){return (S.issues||[]).filter(i=>i.open==='Open'&&i.type===SCI_TYPE)}
-function sciCan(i){return isAdmin()||mgIsMine(i.name)}
+function sciCan(i){return isAdmin()||mgIsMine(i.name)||(typeof stfApprover==='function'&&stfApprover()&&i.action===SCI_PEND)}
 function sciMine(){return sciOpen().filter(i=>i.action!==SCI_PEND&&sciCan(i))}
 function sciSug(i){const m=[...String(i.what||'').matchAll(/Suggested: (Coaching|Verbal|Written|Final)/g)];return m.length?m[m.length-1][1]:'Coaching'}
 const sciAge=i=>{const d=pd(i.date);return d?Math.floor((new Date()-d)/864e5):0};
 function sciDecide(row){const i=S.issues.find(x=>x.row===row);if(!i)return;if(!sciCan(i)){toast('Only '+(mgrOf(i.name).list.join(' or ')||'Dave or Erik')+', Dave or Erik can close this one');return}
-  if(i.action===SCI_PEND){if(!isAdmin()){toast('Waiting on Dave or Erik to approve the step change');return}return sciApprove(row)}
+  if(i.action===SCI_PEND){if(!(typeof isApprover==='function'?isApprover():isAdmin())){toast('Waiting on Dave or Erik to approve the step change');return}return sciApprove(row)}
   const sug=sciSug(i);
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal sm" data-stop role="dialog"><h2>Scorecard · ${esc(i.name)}</h2><p class="sub" style="margin:0 0 10px">${esc(i.date)} · ${esc(i.what)}</p>
   <p style="margin:0 0 10px">Suggested step: <b>${esc(sug)}</b>. <a href="#" data-sci="card" data-n="${esc(i.name)}">Open the scorecard</a></p>
@@ -21,7 +21,7 @@ function sciDecide(row){const i=S.issues.find(x=>x.row===row);if(!i)return;if(!s
   ${typeof coachSlot==='function'?sgnSlot(sug)+coachSlot({name:i.name,rk:'scorecard',ssel:'#sciStep',step:sug}):''}
   <label style="display:block;font-size:13px;margin:10px 0 4px" for="sciNote">What you went over with the driver</label><input class="in" id="sciNote" style="width:100%" placeholder="e.g. premium windows, POD photos, selling surveys">
   <div id="sciWhyBox" style="display:none;margin-top:10px"><label style="display:block;font-size:13px;margin-bottom:4px" for="sciWhy">Why a lower step than ${esc(sug)}</label><input class="in" id="sciWhy" style="width:100%" placeholder="e.g. truck was down two days, new route">
-   <p class="sub" style="margin:6px 0 0">${isAdmin()?'You can close it at a lower step.':'Dave or Erik approve a lower step. It stays open until they do.'}</p></div>
+   <p class="sub" style="margin:6px 0 0">${(typeof isApprover==='function'?isApprover():isAdmin())?'You can close it at a lower step.':'Dave or Erik approve a lower step. It stays open until they do.'}</p></div>
   <p class="err" id="sciErr" style="margin:8px 0 0"></p>
   <div class="actions" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-sci="save" data-row="${row}" data-sug="${esc(sug)}">Save</button></div></div></div>`)}
 function sciApprove(row){const i=S.issues.find(x=>x.row===row);if(!i)return;const m=String(i.what).match(/· (\w+) asked by ([^:]+) instead of (\w+): (.*)$/);
@@ -40,11 +40,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-sci]
       const sgn=sgnVal(b.closest('.modal')),needSgn=sgnNeeded(step);if(needSgn&&!sgn){err('Pick whether the driver signed the write-up.');return}
       const lower=SCI_STEPS.indexOf(step)<SCI_STEPS.indexOf(sug),why=(document.getElementById('sciWhy')||{}).value||'';
       if(lower&&!why.trim()){err('Type why a lower step than '+sug+'.');return}
-      if(lower&&!isAdmin()){const what=`${i.what} · ${step} asked by ${by} instead of ${sug}: ${why.trim()} (went over: ${note})`;
+      if(lower&&!(typeof isApprover==='function'?isApprover():isAdmin())){const what=`${i.what} · ${step} asked by ${by} instead of ${sug}: ${why.trim()} (went over: ${note})`;
         await write([{range:`'Driver Issues'!E${row}:H${row}`,values:[[what,SCI_PEND,by,'Open']]}]);Object.assign(i,{what,action:SCI_PEND,mgr:by});closeDim();toast('Sent to Dave and Erik to approve');render();return}
       const what=`${i.what} · ${step} by ${by} on ${d}: ${note}${lower?' (lower than '+sug+': '+why.trim()+')':''}`;
       await write([{range:`'Driver Issues'!E${row}:I${row}`,values:[[what,step,by,'Closed',d]]}]);Object.assign(i,{what,action:step,mgr:by,open:'Closed',closed:d});if(needSgn)await sgnAfter(row,i.name,step,sgn);closeDim();toast(step+' saved');render()}
-    else if(a==='appr'||a==='deny'){if(!isAdmin())return;const m=String(i.what).match(/· (\w+) asked by ([^:]+) instead of (\w+): (.*)$/);
+    else if(a==='appr'||a==='deny'){if(!(typeof isApprover==='function'?isApprover():isAdmin()))return;if(!isAdmin()&&new RegExp('asked by '+String(whoName(me)||'~').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' instead').test(i.what)){toast('Someone else has to approve your own request');return}const m=String(i.what).match(/· (\w+) asked by ([^:]+) instead of (\w+): (.*)$/);
       if(a==='appr'&&m){const what=i.what.replace(/ · (\w+) asked by ([^:]+) instead of (\w+): (.*)$/,` · ${m[1]} by ${m[2]} (lower than ${m[3]}, approved by ${by}): ${m[4]}`);
         await write([{range:`'Driver Issues'!E${row}:I${row}`,values:[[what,m[1],i.mgr,'Closed',d]]}]);Object.assign(i,{what,action:m[1],open:'Closed',closed:d});toast('Approved')}
       else{const what=i.what.replace(/ · (\w+) asked by ([^:]+) instead of (\w+): (.*)$/,(x,s,w,g,y)=>` · ${s} instead of ${g} denied by ${by} (asked by ${w}: ${y})`);

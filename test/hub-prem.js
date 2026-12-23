@@ -35,7 +35,7 @@ function pePick(wo){const x=pePend().find(p=>p.wo===wo);if(!x)return;const ppl=(
 /* who may decide a premium early: Dave/Erik (admins) plus the driver's managers (Settings › Managers, or the driver's exception) */
 function peChan(i){const m=String(i.what||'').match(/· (DFS|FDC) ·/);return m?m[1]:''}
 function peWho(i){return mgrOf(i.name,peChan(i)).list}
-function peCan(i){return isAdmin()||mgIsMine(i.name,peChan(i))}
+function peCan(i){return isAdmin()||mgIsMine(i.name,peChan(i))||(typeof stfApprover==='function'&&stfApprover()&&i.action===PE_PEND)}
 const PE_PEND='Excuse pending';
 function peOpen(){return (S.issues||[]).filter(i=>i.open==='Open'&&i.type===PE_TYPE)}
 function peMine(){return peOpen().filter(i=>i.action!==PE_PEND&&peCan(i))}
@@ -48,7 +48,7 @@ function pePaid(dt){const m=pePaidMax();return !!m&&peSat(dt)<=m}
 function peNextOpen(){let s=peSat(new Date());const m=pePaidMax();while(m&&s<=m)s.setDate(s.getDate()+7);return s}
 /* manager decision on an open premium early */
 function peDecide(row){const i=S.issues.find(x=>x.row===row);if(!i)return;if(!peCan(i)){toast('Only '+(peWho(i).join(' or ')||'Dave or Erik')+', Dave or Erik can decide this one');return}
-  if(i.action===PE_PEND){if(!isAdmin()){toast('Waiting on Dave or Erik to approve the excuse');return}return peApprove(row)}
+  if(i.action===PE_PEND){if(!(typeof isApprover==='function'?isApprover():isAdmin())){toast('Waiting on Dave or Erik to approve the excuse');return}return peApprove(row)}
   const ed=pd(i.date),paid=ed&&pePaid(ed),nx=peNextOpen(),ns=new Date(nx);ns.setDate(ns.getDate()-6);
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal sm" data-stop role="dialog"><h2>Premium early · ${esc(i.name)}</h2><p class="sub" style="margin:0 0 10px">${esc(i.date)} · ${esc(i.what)}</p>
   <fieldset style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px"><legend style="font-weight:600;font-size:13px">Take compliance</legend>
@@ -59,7 +59,7 @@ function peDecide(row){const i=S.issues.find(x=>x.row===row);if(!i)return;if(!pe
   <fieldset style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0"><legend style="font-weight:600;font-size:13px">Excuse it</legend>
    <label style="display:block;font-size:13px;margin-bottom:4px" for="peWhy">Reason</label><input class="in" id="peWhy" style="width:100%" placeholder="e.g. customer asked for early delivery">
    <p class="sub" style="margin:6px 0 0">Dave or Erik approve excuses. It stays open until they do.</p>
-   <div style="text-align:right;margin-top:8px"><button class="btn ghost" data-pe="exc" data-row="${row}">${isAdmin()?'Excuse it':'Send for approval'}</button></div></fieldset>
+   <div style="text-align:right;margin-top:8px"><button class="btn ghost" data-pe="exc" data-row="${row}">${(typeof isApprover==='function'?isApprover():isAdmin())?'Excuse it':'Send for approval'}</button></div></fieldset>
   <p class="err" id="peErr" style="margin:8px 0 0"></p><div style="text-align:right;margin-top:8px"><button class="btn ghost" data-act="closeDim">Cancel</button></div></div></div>`)}
 function peApprove(row){const i=S.issues.find(x=>x.row===row);if(!i)return;const m=String(i.what).match(/· Excuse asked by ([^:]+): (.*)$/);
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal sm" data-stop role="dialog"><h2>Approve excuse · ${esc(i.name)}</h2><p class="sub" style="margin:0 0 10px">${esc(i.date)} · ${esc(i.what.replace(/ · Excuse asked by .*$/,''))}</p>
@@ -73,9 +73,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-pe]'
     const row=+b.dataset.row,i=S.issues.find(x=>x.row===row);if(!i)return;if(!peCan(i)){toast('You can\'t decide this one');return}
     const err=t=>{const el=document.getElementById('peErr');if(el)el.textContent=t};
     if(b.dataset.pe==='exc'){const why=document.getElementById('peWhy').value.trim();if(!why){err('Type the reason it is excused.');return}
-      if(isAdmin()){const what=i.what+' · Excused by '+by+': '+why;await write([{range:`'Driver Issues'!E${row}:I${row}`,values:[[what,'Excused',by,'Closed',d]]}]);Object.assign(i,{what,action:'Excused',mgr:by,open:'Closed',closed:d});closeDim();toast('Excused');render();return}
+      if((typeof isApprover==='function'?isApprover():isAdmin())){const what=i.what+' · Excused by '+by+': '+why;await write([{range:`'Driver Issues'!E${row}:I${row}`,values:[[what,'Excused',by,'Closed',d]]}]);Object.assign(i,{what,action:'Excused',mgr:by,open:'Closed',closed:d});closeDim();toast('Excused');render();return}
       const what=i.what+' · Excuse asked by '+by+': '+why;await write([{range:`'Driver Issues'!E${row}:H${row}`,values:[[what,PE_PEND,by,'Open']]}]);Object.assign(i,{what,action:PE_PEND,mgr:by});closeDim();toast('Sent to Dave and Erik to approve');render()}
-    else if(b.dataset.pe==='appr'||b.dataset.pe==='deny'){if(!isAdmin())return;const base=i.what.replace(/ · Excuse asked by ([^:]+): (.*)$/,(x,who,why)=>b.dataset.pe==='appr'?` · Excused (asked by ${who}, approved by ${by}): ${why}`:` · Excuse denied by ${by} (asked by ${who}: ${why})`);
+    else if(b.dataset.pe==='appr'||b.dataset.pe==='deny'){if(!(typeof isApprover==='function'?isApprover():isAdmin()))return;if(!isAdmin()&&new RegExp('Excuse asked by '+String(whoName(me)||'~').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+':').test(i.what)){toast('Someone else has to approve your own request');return}const base=i.what.replace(/ · Excuse asked by ([^:]+): (.*)$/,(x,who,why)=>b.dataset.pe==='appr'?` · Excused (asked by ${who}, approved by ${by}): ${why}`:` · Excuse denied by ${by} (asked by ${who}: ${why})`);
       if(b.dataset.pe==='appr'){await write([{range:`'Driver Issues'!E${row}:I${row}`,values:[[base,'Excused',i.mgr,'Closed',d]]}]);Object.assign(i,{what:base,action:'Excused',open:'Closed',closed:d});toast('Excuse approved')}
       else{await write([{range:`'Driver Issues'!E${row}:H${row}`,values:[[base,'','','Open']]}]);Object.assign(i,{what:base,action:'',mgr:''});toast('Sent back to the manager')}closeDim();render()}
     else if(b.dataset.pe==='take'){const step=document.getElementById('peStep').value;if(!step){err('Pick the step given.');return}

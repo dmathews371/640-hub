@@ -128,7 +128,7 @@ function tvBody(){const asEm=TV.as,asP=asEm&&tvAsList().find(p=>p.em===asEm);
     ${typeof taBar==='function'&&!asEm?taBar():''}
     <div class="tvpad">${mine?`<div class="tvmine">${mine}</div>`:''}
     <div class="tvareas">${areas}</div><div class="tvdue">${due}</div>
-    ${A?tvOkBox()+tvSitting(all):''}
+    ${A?tvOkBox()+tvSitting(all):(typeof stfApprover==='function'&&stfApprover()&&!asEm)?tvOkBox():''}
     <div class="tvbar"><input class="in" id="tvQ" placeholder="Find a driver or unit" value="${esc(TV.q)}" autocomplete="off">${chips}${tvDb()?`<button type="button" class="chip${TV.later?' on':''}" data-tv="later">Later (${later.length})</button>`:''}</div>${TV.later?'<p class="sub" style="margin:4px 0 0">Put off with a reason and a date. Each one comes back on its own on that date.</p>':''}${TVS.err?`<p class="sub tvwait">Days open and Later can't load: ${esc(TVS.err)}</p>`:''}
     ${waits.length?`<p class="sub tvwait">${waits.map(x=>esc(x.t+': '+x.wait)).join(' · ')}</p>`:''}
     <div id="tvList">${list||`<div class="tvempty">${TV.later?'Nothing put off.':TV.area||TV.chip?'Nothing here. Every line in this view is cleared.':'Nothing waiting. Everything is cleared.'}</div>`}</div></div>
@@ -150,7 +150,7 @@ document.addEventListener('input',e=>{if(e.target.id!=='tvQ')return;TV.q=e.targe
 
 /* Needs your OK: Later requests. Erik OKs managers'; Dave OKs everyone's (Erik's go to Dave only). */
 function tvOkGroups(){if(!TVS.rows)return [];const mk=tvMe(),G={};
-  Object.values(TVS.rows).filter(r=>r.later_status==='asked'&&!r.cleared_at).forEach(r=>{const ap=tvApprover(r.later_by);if(mk===TV_SR&&ap!=='Erik')return;if(mk!==TV_TOP&&mk!==TV_SR)return;
+  Object.values(TVS.rows).filter(r=>r.later_status==='asked'&&!r.cleared_at).forEach(r=>{const ap=tvApprover(r.later_by),sr=mk===TV_SR||(mk!==TV_TOP&&typeof stfApprover==='function'&&stfApprover());if(sr&&ap!=='Erik')return;if(mk!==TV_TOP&&!sr)return;if(mk!==TV_TOP&&mk!==TV_SR&&mgK(r.later_by)===mk)return;
     const k=r.later_by+'|'+r.later_at;(G[k]=G[k]||{by:r.later_by,at:r.later_at,why:r.later_why,until:r.later_until,rows:[]}).rows.push(r)});return Object.entries(G).map(([k,g])=>({k,...g}))}
 function tvOkBox(){const G=tvOkGroups();if(!G.length)return '';
   return `<div class="tvgrp"><h3>Needs your OK</h3><span>A manager asked to put these off. They stay on their list until you say yes.</span></div>`+G.map(g=>`<div class="tvline soon"><div class="tvwho"><b>${esc(g.rows[0].item_label.split(':')[0])}</b><div class="tvt">${esc(g.rows.map(r=>r.item_label.split(': ').slice(1).join(': ')).join(', '))}</div></div>
