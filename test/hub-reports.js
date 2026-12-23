@@ -9,7 +9,7 @@ function weekSummary(){
   const payG=g=>pay.filter(r=>r.via==='Estes'&&(g==='All'||r.group===g)).reduce((s,r)=>s+r.total,0);
   const hires=S.people.filter(p=>inWk(p.hire)),terms=S.people.filter(p=>p.status==='Terminated'&&inWk(p.term));
   const cont=S.people.filter(isCont),blank=att.filter(a=>!a.code).length;
-  const repeat=names.map(n=>({n,g:(person(n)||{}).group||'',c:att.filter(a=>a.name===n&&['Call Out','No Call / No Show','Late'].includes(a.code)&&!a.exc)})).filter(x=>x.c.length>=2).sort((a,b)=>b.c.length-a.c.length);
+  const repeat=names.map(n=>({n,g:(person(n)||{}).group||'',c:att.filter(a=>a.name===n&&codesOf('problem').includes(a.code)&&!a.exc)})).filter(x=>x.c.length>=2).sort((a,b)=>b.c.length-a.c.length);
   const th='background:#FFB81C;color:#2B2B2B;text-align:left;padding:5px 8px;font-size:11px;border-bottom:2px solid #2B2B2B';
   const td='padding:5px 8px;font-size:11.5px;border-bottom:1px solid #E3E0DA';
   const tbl=(h,rows)=>rows.length?`<table><tr>${h.map(x=>`<th style="${th}">${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td style="${td}">${c}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="none">None this week.</p>';
@@ -40,8 +40,8 @@ async function copyEmail(){
   const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p)&&!(typeof attSetOff==='function'&&attSetOff(a))&&a.code!=='Scheduled Off');
   const nowD=new Date(), now=nowD.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   const isToday=view.date===todayStr(), nowM=nowD.getHours()*60+nowD.getMinutes();
-  const HERE=['Routed','Late'], IN=['Routed','Available','Training'];
-  const isTr=a=>a.code==='Training'||(/trainee/i.test(a.p.position||'')&&['Routed','Available'].includes(a.code));
+  const HERE=codesOf('onroute'), IN=codesOf('present');   /* 12/23: Late drivers are at work, not "out" */
+  const isTr=a=>a.code==='Training'||(/trainee/i.test(a.p.position||'')&&codeIs(a.code,'ontime'));
   const plan=sc=>{if(!sc.n){const pp=R.res&&R.res.plan&&R.res.plan[view.date],v=pp&&pp[sc.g]&&pp[sc.g][normTime(sc.start)];if(v)return v}
     const d=sc.n?nightDay(view.date):view.date,day=R.res&&R.res.map[d];if(!day)return null;const n=day.filter(x=>tabGroup(x.tab)===sc.g&&(()=>{const t=normTime(x.val);if(!t)return false;return sc.n?isNight({start:t}):mins(t)===mins(sc.start)})()).length;return n||null};let noRes=false;
   const multi=view.show==='All', gOrd=['FDC','DFS','ProHub'];
@@ -109,7 +109,7 @@ async function exportWeek(){
     row.getCell(1).font={bold:true};row.getCell(1).alignment={vertical:'middle',indent:1};
     x.by.forEach((a,k)=>{const cell=row.getCell(5+k),k2=wkCls(a);if(cf[k2])cell.fill=fill(cf[k2]);if(k2==='k-bad')cell.font={bold:true,color:{argb:'FFFFFFFF'}};if(k2==='k-blank'){cell.font={bold:true,color:{argb:C.red}};cell.border={top:{style:'dashed',color:{argb:C.red}},bottom:{style:'dashed',color:{argb:C.red}},left:{style:'dashed',color:{argb:C.red}},right:{style:'dashed',color:{argb:C.red}}}}if(k2==='k-none')cell.font={color:{argb:'FFB9B4AC'}}});
     row.getCell(12).font={bold:true};row.getCell(12).border={bottom:thin,left:{style:'medium',color:{argb:C.ink}}};if(x.blank)row.getCell(18).font={bold:true,color:{argb:C.red}};r++});
-  const perDay=days.map((d,i)=>rows.filter(x=>x.by[i]&&['Routed','Available','Late'].includes(x.by[i].code)).length),sum=k=>rows.reduce((s,x)=>s+(x[k]||0),0);
+  const perDay=days.map((d,i)=>rows.filter(x=>x.by[i]&&codesOf('drives').includes(x.by[i].code)).length),sum=k=>rows.reduce((s,x)=>s+(x[k]||0),0);
   const tr=ws.getRow(r);tr.values=['Worked each day','','','',...perDay,sum('worked'),sum('train'),sum('lost'),sum('late'),sum('co'),sum('nc'),sum('blank')];tr.height=24;
   for(let ci=1;ci<=N;ci++){const c=tr.getCell(ci);c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill=fill(C.ink);c.border={top:{style:'medium',color:{argb:C.gold}}};c.alignment={vertical:'middle',horizontal:ci===1?'left':'center',indent:ci===1?1:0}}
   const buf=await wb.xlsx.writeBuffer();

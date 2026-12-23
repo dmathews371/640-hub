@@ -187,8 +187,8 @@ function resView(g){
     if(!rs)flags.push(['warn','Not on resource sheet']);
     else if(/Term/i.test(val))flags.push(['bad','Terminated on resource sheet, Active on People']);
     else if(rt&&p.start&&mins(rt)!==mins(p.start))flags.push(['warn',`People says ${p.start}`]);
-    if(a&&rs&&!rt&&['Routed','Available','Training'].includes(a.code))flags.push(['warn',`${a.code} in Attendance, ${val||'blank'} on resource sheet`]);
-    if(a&&a.code&&rt&&['Call Out','No Call / No Show','Sick','Vacation','Terminated'].includes(a.code))flags.push(['bad',`Attendance: ${a.code}`]);
+    if(a&&rs&&!rt&&codesOf('present').includes(a.code))flags.push(['warn',`${a.code} in Attendance, ${val||'blank'} on resource sheet`]);
+    if(a&&a.code&&rt&&codesOf('out','away','gone').includes(a.code))flags.push(['bad',`Attendance: ${a.code}`]);
     rows.push({p,name:p.name,res:rs?(normTime(val)||val||'blank'):'Not listed',note:rs?rs.note:'',rt,att:a&&a.code||'',flags})});
   day.filter(x=>!used.has(x)).forEach(x=>{const p=byName(x.name),fl=[];
     if(!p)fl.push(['bad','Not on People']);else if(p.status!=='Active')fl.push([normTime(x.val)?'bad':'warn',`${p.status} on People`]);else fl.push(['warn',`${p.group} on People`]);{const b=resBoth(x.name,date);if(b)fl.push(['warn',b])}

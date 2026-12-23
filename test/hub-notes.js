@@ -9,7 +9,7 @@
       under the step's points = removed and logged. Already given = to Dave / Erik to decide. Text shows the new points.
       A No Call / No Show write-up stands whatever the points (HR 5.00). Escalated steps are left alone. */
 const NC_MGMT='Management failed to account for attendance issue and will not be penalized.';
-const NC_CODES=['Late','Call Out','No Call / No Show'];
+const NC_CODES=codesOf('note');
 const NC_HINT={'Late':'What time they got in and why.','Call Out':'Why they called out (sick, car trouble, family…), when they called, and who covered.','No Call / No Show':'Who tried to reach them, how and when (e.g. Mitchell called 5:45 and 6:15, no answer).'};
 const NC={tab:'blank',mode:'adm',fix:'',busy:false};
 const ncNeed=c=>NC_CODES.includes(c);

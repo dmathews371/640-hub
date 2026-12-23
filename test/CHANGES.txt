@@ -4,3 +4,4 @@
 12/23 04:29 PM test 5: Counts match everywhere: repairs to send (one per unit and problem), hires coming (one list), Equipment Down 3+ days tile, ProHub THD sheet vs our 12 shown side by side
 12/23 04:37 PM test 6: People checks on the To-do: mismatches and setup not done per manager, This is right / not needed with a reason, kept list with Undo; ProHub compares THD flat vs our flat + PRR
 12/23 04:42 PM test 7: Feeds: late email feeds and the resource sheet can be marked Not sent today or Loaded by hand (note, History, undo); clears until next due
+12/23 04:51 PM test 8: Attendance code rules in one table (what each code means); People Source total shows training days; Late counted as at work on the staffing report; route checks flag any time-off code

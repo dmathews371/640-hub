@@ -91,7 +91,7 @@ function prevDay(d){const x=pd(d);if(!x)return d;x.setDate(x.getDate()-1);return
 /* Shuttle night for a page date: from 9 PM on today it is tonight's shift; otherwise the night that just ran */
 function nightDay(d){return d===todayStr()&&new Date().getHours()>=21?d:prevDay(d)}
 const attDateFor=(name,d)=>{const p=person(name);return p&&isNight(p)?nightDay(d):d};
-const ATT_OUT=['Call Out','Sick','No Call / No Show'];
+const ATT_OUT=codesOf('out');
 /* FDC shift buttons on Attendance (Dave 12/22): Shuttle, 4:30, 5:30, Relay, Other. FDC only; all on each time the page opens. */
 const ATT_SETS=[['shuttle','Shuttle'],['430','4:30'],['530','5:30'],['relay','Relay'],['other','Other']];
 function attSet(p){if(/relay/i.test(p.position||''))return 'relay';if(isNight(p))return 'shuttle';const m=mins(p.start);return m===270?'430':m===330?'530':'other'}
@@ -132,11 +132,11 @@ function rAtt(){
   const leftHere=vis.filter(a=>!a.code&&!notStarted(a)&&!isOffDay(a.name,a.date)&&!(isDrug(a.p)&&isCont(a.p))).length,notYet=vis.filter(a=>!a.code&&notStarted(a)).length;
   const opts=['',...CODES].map(c=>`<option value="${c}">${c||'Pick a code'}</option>`).join('');
   const w=dt.getDay(), pvn=pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+(nightDay(d)===d?`Shuttle rows are tonight's shift (${pvn} night). It switched over at 9 PM.`:`Shuttle rows are last night's shift (${pvn} night), coded the morning after.`)+(w===0?' Saturday night shuttles are off.':'');
-  const OUTC=['Late','Call Out','No Call / No Show','Sick','Appointment','Vacation','FMLA'];
+  const OUTC=codesOf('excusable');
   const row=a=>{const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
     return `<div class="arow ${cls} g-${esc(a.p.group||'x')}" data-row="${attKey(a)}">
       ${isNight(a.p)?`<div class="c0s sh">Shuttle<small>${esc(pd(a.date).toLocaleDateString('en-US',{weekday:'short'}))} night ${esc(String(a.date).replace(/\/\d{4}$/,''))}</small></div>`:`<div class="c0s">${esc(a.p.start||'—')}</div>`}<div class="c0p">${esc(POSLABEL[posKey(a.p)]||posKey(a.p)||'—')}</div>
-      <div class="c1"><div class="nm"><span class="lnk" data-look="${esc(a.name)}">${esc(a.name)}</span></div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?` · <b style="color:var(--red)">entered twice</b> <button class="btn ghost sm" data-keep="${attKey(a)}" title="Keep this row and remove the other one">Keep this one</button>`:''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&['Routed','Available','Late'].includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
+      <div class="c1"><div class="nm"><span class="lnk" data-look="${esc(a.name)}">${esc(a.name)}</span></div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?` · <b style="color:var(--red)">entered twice</b> <button class="btn ghost sm" data-keep="${attKey(a)}" title="Keep this row and remove the other one">Keep this one</button>`:''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&codesOf('drives').includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
       <div class="c3 codes">${QUICK.map(c=>`<button class="q ${a.code===c?'on '+CODECLS[c]:''}" data-q="${c}">${c==='No Call / No Show'?'NCNS':c}</button>`).join('')}
         <select class="in more ${a.code&&!QUICK.includes(a.code)?'on '+(CODECLS[a.code]||''):''}" data-f="code" aria-label="Code for ${esc(a.name)}">${(QUICK.includes(a.code)?opts:opts.replace(`value="${a.code}"`,`value="${a.code}" selected`)).replace('>Pick a code<','>More…<')}</select></div>
       <div class="c4">${a.code==='Late'?`<input class="in" data-f="min" inputmode="numeric" placeholder="min late" value="${esc(a.min)}" style="width:84px" aria-label="Minutes late">`:''}</div>
@@ -148,7 +148,7 @@ function rAtt(){
   if(!rows.length)list='<div class="empty">Nobody here for this view.</div>';
   else if(view.sort!=='start')list=rows.map(row).join('');
   else{const grp={};rows.forEach(a=>{const k=String(a.p.start||'');(grp[k]=grp[k]||[]).push(a)});
-    list=Object.keys(grp).sort((x,y)=>mins(x)-mins(y)).map(k=>{const g=grp[k],night=g.some(a=>isNight(a.p)),inN=g.filter(a=>['Routed','Late','Training'].includes(a.code)).length,todo=g.filter(a=>!a.code).length,open=!view.col.has(k);
+    list=Object.keys(grp).sort((x,y)=>mins(x)-mins(y)).map(k=>{const g=grp[k],night=g.some(a=>isNight(a.p)),inN=g.filter(a=>codeIs(a.code,'onroute')||codeIs(a.code,'train')).length,todo=g.filter(a=>!a.code).length,open=!view.col.has(k);
       const lbl=night?`Shuttle · ${pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'short'})} night ${esc(nightDay(d).replace(/\/\d{4}$/,''))}`:(k||'No start time');
       return `<button class="asec" data-sec="${esc(k)}" aria-expanded="${open}"><span class="t">${esc(lbl)}</span><span class="c">${inN} of ${g.length} in</span>${todo?`<span class="stodo">${todo} need a code</span>`:'<span class="done">Done</span>'}<span class="chev">▾</span></button>${open?g.map(row).join(''):''}`}).join('')}
   if(dt<archCut()&&!S.archLoaded)loadArchive();
@@ -222,7 +222,7 @@ function startFlag(p){const h=pd(p.hire),t=pd(todayStr());if(!h||h>t)return '';c
   if(p.status==='Offered')return 'Hire date passed, still Offered';
   if(p.status==='Active'&&h<t&&!S.att.some(a=>a.name===p.name&&a.date===fd(h)))return 'No attendance on start day ('+fd(h)+')';return ''}
 /* ===== Roster checks, setup and offboarding ===== */
-const WORKED=['Routed','Available','Late','Training'],AWAY=['Scheduled Off','Vacation','FMLA','Appointment'];
+const WORKED=codesOf('present'),AWAY=codesOf('away');
 const needsFuel=p=>!/helper|clerk|bopis/i.test(String(p.position||''));
 function setupItems(p){const it=[['empId','Employee ID',!!p.empId],['login','Driver login',!!p.login],['samsara','Samsara',!!p.samsara],['rp','RP login',!!p.rp],['uniform','Uniform size',!!p.uniform]];
   if(needsFuel(p))it.push(['fuel','Fuel card',!!p.fuel]);
@@ -390,7 +390,7 @@ function rLookup(){
   const p=person(view.who)||{}, pts=pointsFor(view.who), lv=levelFor(pts);
   const from=new Date();from.setDate(from.getDate()-S.lists.lookback);
   const mine=S.att.filter(a=>a.name===view.who),adm=isAdmin();
-  const ex=mine.filter(a=>a.code&&!['Routed','Available','Scheduled Off','Training'].includes(a.code)&&pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date));
+  const ex=mine.filter(a=>a.code&&!codeIs(a.code,'normal')&&pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date));
   const iss=S.issues.filter(i=>i.name===view.who).sort((a,b)=>pd(b.date)-pd(a.date));
   const days=pd(p.hire)?Math.round(((pd(p.term)||new Date())-pd(p.hire))/864e5):'';
   const c=k=>ex.filter(a=>a.code===k).length;
@@ -575,7 +575,7 @@ function openWkc(key){const [name,d]=key.split('|'),p=person(name)||{},a=S.att.f
   setTimeout(()=>{const e=document.getElementById('wkCode');e&&e.focus()},30)}
 async function saveWkc(){const w=window.__wkc;if(!w)return;const v=id=>{const e=document.getElementById(id);return e?(e.type==='checkbox'?e.checked:e.value.trim()):''};
   const code=v('wkCode'),min=v('wkMin'),exc=!!v('wkExc'),note=v('wkNote'),why=v('wkWhy'),what=v('wkWhat'),err=document.getElementById('wkErr'),p=person(w.name)||{};
-  if(isDrug(p)&&isCont(p)&&['Routed','Available','Late'].includes(code))return err.textContent='Pending drug test: use Training.';
+  if(isDrug(p)&&isCont(p)&&codesOf('drives').includes(code))return err.textContent='Pending drug test: use Training.';
   if(code==='Late'&&!/^\d+$/.test(min))return err.textContent='Enter how many minutes late.';
   if(why&&!what)return err.textContent='Say what happened before taking compliance.';
   if(typeof ncNeed==='function'&&ncNeed(code)&&!note)return err.textContent=`A ${code} needs a note. ${NC_HINT[code]}`;
@@ -606,7 +606,7 @@ function weekRows(rows){const end=pd(view.week),start=new Date(end);start.setDat
     return {...r,by,late:n('Late'),co:n('Call Out'),nc:n('No Call / No Show')}});
   return {days,rows:out}}
 function rWeek(rows){const {days,rows:wr}=weekRows(rows);const sum=k=>wr.reduce((s,r)=>s+(r[k]||0),0);
-  const perDay=days.map((d,i)=>wr.filter(r=>r.by[i]&&['Routed','Available','Late'].includes(r.by[i].code)).length);
+  const perDay=days.map((d,i)=>wr.filter(r=>r.by[i]&&codesOf('drives').includes(r.by[i].code)).length);
   return `<div class="card scroll tall wk"><table class="t wk sticky"><thead><tr><th>Name</th><th>Group</th><th>Position</th><th>Hired through</th>${days.map(d=>`<th class="d">${pd(d).toLocaleDateString('en-US',{weekday:'short'})}<small>${d.replace(/\/\d{4}$/,'')}</small></th>`).join('')}<th class="tl">Days worked</th><th>Training days</th><th>Compliance lost</th><th>Late</th><th>Call outs</th><th>NCNS</th><th>Blank</th></tr></thead><tbody>
   ${wr.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><span class="pill ${esc(r.group)}">${esc(r.group||'')}</span></td><td>${esc(r.position)}</td><td>${esc(r.via||'')}</td>${r.by.map((a,di)=>{const hc=compOn(r.name,days[di]).length,ow=a&&WORKC.includes(a.code)&&isOffDay(r.name,days[di]);return `<td class="c ${wkCls(a)}${hc?' hc':''}${ow?' ow':''}" tabindex="0" role="button" data-wkc="${esc(r.name)}|${days[di]}" title="${esc([a?a.code||'Blank':'Not on the schedule',a&&a.note,hc?'Compliance taken':'',ow?'Coded as worked on a scheduled day off - check this':''].filter(Boolean).join(' - '))}. Click to change.">${a?esc(WKSHORT[a.code]||a.code||(notStarted(a)?'Not yet':'Blank')):'–'}</td>`}).join('')}<td class="n tl"><b>${r.worked}</b></td><td class="n">${r.train}</td><td class="n">${r.lost}</td><td class="n">${r.late||''}</td><td class="n">${r.co||''}</td><td class="n">${r.nc||''}</td><td class="n" style="color:var(--red);font-weight:700">${r.blank||''}</td></tr>`).join('')}</tbody>
   <tfoot><tr><td>Worked each day</td><td></td><td></td><td></td>${perDay.map(n=>`<td class="n">${n}</td>`).join('')}<td class="n tl">${sum('worked')}</td><td class="n">${sum('train')}</td><td class="n">${sum('lost')}</td><td class="n">${sum('late')}</td><td class="n">${sum('co')}</td><td class="n">${sum('nc')}</td><td class="n">${sum('blank')}</td></tr></tfoot></table></div>

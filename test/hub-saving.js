@@ -143,7 +143,7 @@ async function copyHtml(html,text){
 async function copyDriver(){
   const p=person(view.who);if(!p)return;if(!S.archLoaded){await loadArchive();if(!S.archLoaded)return toast('Older attendance did not load, so points would be wrong. Refresh and try again.')}
   const pts=pointsFor(p.name),lv=levelFor(pts),from=new Date();from.setDate(from.getDate()-S.lists.lookback);
-  const ex=S.att.filter(a=>a.name===p.name&&a.code&&!['Routed','Available','Scheduled Off','Training'].includes(a.code)&&pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date));
+  const ex=S.att.filter(a=>a.name===p.name&&a.code&&!codeIs(a.code,'normal')&&pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date));
   const iss=S.issues.filter(i=>i.name===p.name&&String(i.open).toLowerCase()!=='closed').sort((a,b)=>pd(b.date)-pd(a.date));
   const days=pd(p.hire)?Math.round(((pd(p.term)||new Date())-pd(p.hire))/864e5)+' days':'';
   const td='padding:5px 10px;border:1px solid #D9D5CE;font:14px Calibri,Arial,sans-serif;vertical-align:top;';

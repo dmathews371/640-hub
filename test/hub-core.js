@@ -5,7 +5,34 @@ const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
 
-const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Other - Pay','Other - No Pay','Terminated'];
+/* ===== Attendance codes: what each code MEANS, in one place (audit 12/23: the rules were typed into 8 places).
+   Pay (worked day, compliance, training pay, points) comes from the Lists tab, so Dave can change pay without code.
+   Everything else reads these kinds through codesOf() / codeIs(). Change a code's kinds here and every page follows.
+   ontime   on time, nothing to explain           present  at work that day (incl. Training)
+   drives   can be on a truck (not Training)      onroute  on a route that day (Routed, Late)
+   late     late                                    out      unplanned absence (T-191 counts these)
+   away     planned time off                        off      a normal day off
+   gone     terminated                              train    training day
+   note     needs a note (the notes check)          excusable  Excused / Dr note boxes show
+   problem  attendance problem on reports           normal   not an exception on the driver file          ===== */
+const CODE_KIND={
+  'Routed':['ontime','present','drives','onroute','normal'],
+  'Available':['ontime','present','drives','normal'],
+  'Training':['present','train','normal'],
+  'Late':['present','drives','onroute','late','note','excusable','problem'],
+  'Call Out':['out','note','excusable','problem'],
+  'No Call / No Show':['out','note','excusable','problem'],
+  'Sick':['out','excusable'],
+  'Vacation':['away','excusable'],
+  'Appointment':['away','excusable'],
+  'Scheduled Off':['away','off','normal'],
+  'FMLA':['away','excusable'],
+  'Other - Pay':[],
+  'Other - No Pay':[],
+  'Terminated':['gone']};
+const CODES=Object.keys(CODE_KIND);
+function codesOf(...k){return CODES.filter(c=>k.some(x=>CODE_KIND[c].includes(x)))}
+const codeIs=(c,k)=>!!(CODE_KIND[c]||[]).includes(k);
 const TABS = [['home','Home'],['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['checkin','Check-in'],['equip','Equipment'],['repairs','Repairs'],['forms','Forms'],['thd','THD FDC Call'],['score','Scorecard'],['dscall','Driver Scorecards'],['plan','Weekly Plan'],['staff','Staff Attendance'],['policy','Policies'],['settings','Settings']];
 
 let token = null, me = '', S = {people:[], att:[], issues:[], lists:null}, view = {tab:'home', show:'All', sort:'start', date:todayStr(), q:'', pstat:'current', istat:'Open', who:'', week:thisSat(),off:new Set(),pos:'',rg:'FDC',rpos:'',pg:'',ppos:'',pvia:'',ptab:'pay',left:false};
@@ -335,7 +362,7 @@ function parseLists(l){
 /* Daily rows: every Active person gets a row for each day from the launch date (last 7 days at most).
    Day shift is off on Sunday; shuttles / night shift are off on Saturday (their row is the night that starts on that date). */
 function dayList(){const out=[],t=pd(todayStr()),l=pd(LAUNCH);for(let i=6;i>=0;i--){const d=new Date(t);d.setDate(d.getDate()-i);if(d>=l)out.push(d)}return out}
-const WORKC=['Routed','Available','Late','Training'];
+const WORKC=codesOf('present');
 function isOffDay(name,date){const p=person(name),d=pd(date);return !!(p&&d&&(offByRule(p,d)||offByPerson(p,d)))}
 function shiftStart(name,date){const p=person(name)||{},d=pd(date);if(!d)return null;const m=mins(p.start);if(!(m<9999))return null;const x=new Date(d);if(m<180)x.setDate(x.getDate()+1);x.setMinutes(m);return x}
 function notStarted(a){const s=shiftStart(a.name,a.date);return !!s&&Date.now()<s.getTime()-3600e3}

@@ -38,7 +38,7 @@ function ciToday(){const d=todayStr();return (CI.rows||[]).filter(x=>x.date===d)
 function ciStart(){const h=(CI.rows||[]).filter(x=>x.src==='Hub').map(x=>pd(x.date)).filter(Boolean);return h.length?new Date(Math.min(...h)):null}
 function ciMissing(date){if(!CI.rows)return [];const d=pd(date),now=new Date(),st=ciStart();if(!d||!st||d<st)return [];const today=pd(todayStr());if(d>today||(+d===+today&&now.getHours()<17))return [];
   /* 12/23 review: someone coded off that day (called out, sick, off…) isn't a missed check-in; Routing shows "Called out, no cover entered" for them */
-  const done=new Set(CI.rows.filter(x=>x.date===date).map(x=>x.name)),OFF=['Call Out','No Call / No Show','Sick','Vacation','Scheduled Off','FMLA','Appointment','Terminated'];
+  const done=new Set(CI.rows.filter(x=>x.date===date).map(x=>x.name)),OFF=codesOf('out','away','gone');
   return ciRouted(date).filter(x=>{if(done.has(x.name))return false;const a=S.att.find(y=>y.name===x.name&&y.date===date);return !(a&&OFF.includes(a.code))})}
 function rCheckin(){if(!CI.rows){ciLoad().then(()=>{if(view.tab==='checkin')render()});return '<h1>Check-in</h1><p class="sub">Loading…</p>'}
   if(typeof rpLovesSync==='function')rpLovesSync();
