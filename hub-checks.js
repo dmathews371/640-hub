@@ -96,7 +96,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-nl]');if(!
 
 /* ---------- 3. data check ---------- */
 const DC_DAYS=30;
-function dcList(){if(!S.people||!S.att||!S.lists)return [];const out=[],L=S.lists,today=pd(todayStr()),soon=new Date(today);soon.setDate(soon.getDate()+DC_DAYS);
+/* "This is right": a flag Dave or Erik checked and the record is correct (Dave 12/23: a right hire date had no way off the to-do).
+   Saved by its exact wording, so if the record or the email changes, it comes back. */
+const dcKey=x=>[x.t,x.b,x.m].join('|');
+function dcOk(){try{return new Set(JSON.parse((S.cfg&&S.cfg['data check ok'])||'[]'))}catch(e){return new Set()}}
+async function dcOkAdd(k){const s=[...dcOk(),k].slice(-500);if(!PREVIEW)await setCfg('Data check ok',JSON.stringify(s));else{S.cfg=S.cfg||{};S.cfg['data check ok']=JSON.stringify(s)}}
+function dcList(){const all=dcList0(),ok=dcOk();return all.filter(x=>!ok.has(dcKey(x)))}
+function dcList0(){if(!S.people||!S.att||!S.lists)return [];const out=[],L=S.lists,today=pd(todayStr()),soon=new Date(today);soon.setDate(soon.getDate()+DC_DAYS);
   const add=(t,b,m,go)=>out.push({t,b,m,go:go||['pedit',b]});
   /* People */
   const gN={},gI={};S.people.filter(p=>p.status!=='Removed').forEach(p=>{(gN[normK(p.name)]=gN[normK(p.name)]||[]).push(p);if(String(p.empId).trim())(gI[String(p.empId).trim()]=gI[String(p.empId).trim()]||[]).push(p)});
@@ -139,7 +145,9 @@ function dcList(){if(!S.people||!S.att||!S.lists)return [];const out=[],L=S.list
 function dcGroups(l){const g={};l.forEach(x=>(g[x.t]=g[x.t]||[]).push(x));return g}
 function dcCard(){const l=dcList(),g=dcGroups(l);
   return `<div class="card spad" id="sData"><h2 class="sh">Data check</h2><p class="sub" style="margin:0 0 10px">The sheet checked against itself: duplicates, dates that don't line up, CDL / DOT, write-up points, Incoming vs People. Runs every time the hub loads; anything here is also on your to-do.${S.archLoaded?'':' Older attendance is still loading, so archive checks come next.'}</p>
-  ${l.length?Object.entries(g).map(([t,x])=>`<h3 style="margin:12px 0 4px">${esc(t)} (${x.length})</h3><ul style="margin:0;padding-left:18px">${x.slice(0,25).map(i=>`<li><a href="#" data-dcgo='${esc(JSON.stringify(i.go))}'><b>${esc(i.b)}</b></a> · ${esc(i.m)}</li>`).join('')}${x.length>25?`<li class="sub">…and ${x.length-25} more</li>`:''}</ul>`).join(''):'<p class="ok" style="margin:0">Nothing found.</p>'}</div>`}
+  ${l.length?Object.entries(g).map(([t,x])=>`<h3 style="margin:12px 0 4px">${esc(t)} (${x.length})</h3><ul style="margin:0;padding-left:18px">${x.slice(0,25).map(i=>`<li><a href="#" data-dcgo='${esc(JSON.stringify(i.go))}'><b>${esc(i.b)}</b></a> · ${esc(i.m)} ${isAdmin()?`<button type="button" class="lnk" data-dcok="${esc(dcKey(i))}" title="The record is correct: take this off the list">This is right</button>`:''}</li>`).join('')}${x.length>25?`<li class="sub">…and ${x.length-25} more</li>`:''}</ul>`).join(''):'<p class="ok" style="margin:0">Nothing found.</p>'}</div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-dcok]');if(!b)return;e.preventDefault();e.stopPropagation();b.disabled=true;
+  try{await dcOkAdd(b.dataset.dcok);logAdd([['Checks',b.dataset.dcok.split('|')[1]||'','Marked right','',b.dataset.dcok.split('|')[0]]]);toast('Taken off the list.');render();if(typeof tdRedraw==='function')tdRedraw()}catch(er){toast('Not saved: '+er.message);b.disabled=false}},true);
 document.addEventListener('click',e=>{const a=e.target.closest('[data-dcgo]');if(!a)return;e.preventDefault();try{tdGo(JSON.parse(a.dataset.dcgo))}catch(x){}});
 
 /* ---------- 4. edits made straight in the sheet ---------- */
@@ -169,7 +177,7 @@ function gdTodo(){if(!isAdmin())return [];const L=[];
   if(fl.length||sk.length)L.push({k:'feeds',t:'Automatic feeds late or not read',n:fl.length+sk.length,bad:true,go:['chk','sFeeds','Open Checks'],note:'Late feeds clear by themselves when the email or script comes in. Hiring emails clear when you tap them and mark handled.',
     items:[...fl.map(f=>({b:f.n,m:f.why||'Late',go:['chk','sFeeds']})),...sk.map(x=>({b:'Hiring email not read',m:x.s+' · tap to mark handled',go:['fdskip',fdSkipKey(x)]}))]});
   const nl=nlList();if(nl.length)L.push({k:'names',t:'Names that don\'t match People',n:nl.length,bad:false,go:['chk','sNames','Open Checks'],note:'Clears when you pick who each name is on Checks, or mark it Not ours.',items:nl.slice(0,15).map(x=>({b:x.n,m:'Seen on '+([...x.src].join(', ')||'a report'),go:['chk','sNames']}))});
-  const dc=dcList().filter(x=>!/^(CDL|DOT medical card) /.test(x.t));if(dc.length){const g=dcGroups(dc);L.push({k:'dc',t:'Data check: records that don\'t line up',n:dc.length,bad:true,go:['chk','sData','Open Checks'],note:'Each one clears when the record is fixed. Open Checks and click a name to fix it.',items:Object.entries(g).map(([t,x])=>({b:t,m:x.slice(0,6).map(i=>i.b).join(', ')+(x.length>6?` +${x.length-6} more`:''),go:['chk','sData']}))})}
+  const dc=dcList().filter(x=>!/^(CDL|DOT medical card) /.test(x.t));if(dc.length){const g=dcGroups(dc);L.push({k:'dc',t:'Data check: records that don\'t line up',n:dc.length,bad:true,go:['chk','sData','Open Checks'],note:'Each one clears when the record is fixed, or when you click This is right next to it on Checks (the record is correct).',items:Object.entries(g).map(([t,x])=>({b:t,m:x.slice(0,6).map(i=>i.b).join(', ')+(x.length>6?` +${x.length-6} more`:''),go:['chk','sData']}))})}
   /* "Edits made in the Google Sheet" is gone (Dave 12/22): the sheet is a locked backup now, nobody edits it */
   return L}
 function gdGo(id){view.tab='settings';view.sg='chk';try{localStorage.setItem('hubSg','chk')}catch(e){}render();setTimeout(()=>{const e=document.getElementById(id);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},120)}
