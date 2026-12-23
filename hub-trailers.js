@@ -117,7 +117,7 @@ function rcCovered(date,rid){const L=trAt(date,rid).filter(x=>!x.note);if(L.leng
 /* who is on what tonight, after covers: name -> [{rid,label,turn,cover}] for R.date */
 function rcLoadMap(){const mk=trKey()+'|'+R.date+'|'+(S.att?S.att.length:0);if(RC.lm&&RC.lmk===mk&&RC.lmt===RT_GEN&&RC.lmr===RC.rows)return RC.lm;const M=rcLoadMap0();RC.lm=M;RC.lmk=mk;RC.lmt=RT_GEN;RC.lmr=RC.rows;return M}
 function rcLoadMap0(){const date=R.date,M={};if(!R.routes||!R.routes.length)return M;let ck;try{ck=routeCheck()}catch(e){return M}
-  ck.drivers.forEach(x=>x.routes.forEach(r=>{if(!r.id)return;const rid=String(r.id),L=trAt(date,rid).filter(y=>!y.note),turns=L.length?[...new Set(L.map(y=>y.turn))]:[1];
+  ck.drivers.forEach(x=>x.routes.forEach(r=>{if(!r.id)return;const rid=String(r.id),L=trAt(date,rid).filter(y=>!y.note),tn=+((String(r.truck||'').match(/T(\d)\s*$/i)||[])[1]||1),turns=L.length?[...new Set(L.map(y=>y.turn))]:[tn];
     turns.forEach(t=>{const c=rcFor(date,rid,t),who=c&&c.driver||x.name;(M[who]=M[who]||[]).push({rid,label:shortRoute(r.truck)||rid,turn:t,cover:who!==x.name})})}));
   return M}
 /* double routed: a cover puts someone on two routes in the same turn. Doubles dispatch made itself (relay T1/T2) aren't flagged */
@@ -153,7 +153,7 @@ function rcForm(rid){if(!TR.rows){trLoad().then(()=>rcForm(rid));return}
   RC.f={rid:String(rid),date,orig,label:r.truck||label,two,L};RC.all=false;RC.map=rcLoadMap();
   const thdTxt=L.length?L.map(x=>(two?'T'+x.turn+' ':'')+(x.note?'cancelled':'Trailer '+x.thdTrailer)).join(', '):'no check-in sheet yet';
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" aria-label="Change route" style="max-width:460px;border-top:4px solid var(--gold)">
-  <h2>Change ${esc(label)} for ${esc(date)}</h2><p class="sub" style="margin:0 0 10px">Routed: ${esc(orig)} · THD's sheet: ${esc(thdTxt)}</p>
+  <h2>Change ${esc(label)} for ${esc(date)}</h2><p class="sub" style="margin:0 0 10px">Routed: ${esc(orig)} · THD's sheet: ${esc(thdTxt)}</p>${cur&&(cur.driver!==orig||cur.note)?`<p class="sub" style="margin:-4px 0 10px;color:var(--ink)"><b>Already changed:</b> ${cur.driver!==orig?esc(cur.driver)+' ran it':esc(orig)+' ran it'}${cur.note?' · "'+esc(cur.note)+'"':''}${cur.by?' · '+esc(cur.by)+(cur.at?' '+esc(cur.at):''):''}. ${cur.driver!==orig?`To put ${esc(orig)} back, type ${esc(orig)} and save.`:''}</p>`:''}
   <div class="form" style="grid-template-columns:1fr">
   <label>Driver who ran it<input class="in" id="rcD" autocomplete="off" value="${esc(cur&&cur.driver&&cur.driver!==orig?cur.driver:'')}" placeholder="Leave blank if ${esc(orig)} ran it"><span style="font-weight:400;font-size:12px;color:var(--mute)">Pick from the list or type any name.</span></label>
   <div id="rcList" class="rclist"></div><div id="rcDbl" class="sub" style="margin:0;color:var(--red);font-weight:600"></div>
@@ -170,7 +170,9 @@ async function rcSave(){const f=RC.f,err=document.getElementById('rcErr');if(!f)
   let trailer=trNum(v('rcTr').trim());if(f.two&&turn==='Both')trailer='';
     const p=person(driver)||byName(driver),name=p?p.name:driver,why=v('rcW');
   if(trailer&&thd&&trailer!==thd&&!why)return err.textContent='Pick why the trailer changed.';
-  if(name===f.orig&&(!trailer||trailer===(tsel&&tsel.trailer)))return err.textContent='Nothing changed.';
+  const now0=rcFor(f.date,f.rid,turn==='Both'?1:+turn),curD=now0&&now0.driver||f.orig,note=v('rcN').trim();
+  if(name===curD&&(!trailer||trailer===(tsel&&tsel.trailer))&&(!note||note===(now0&&now0.note||''))&&!(trailer&&why))
+    return err.textContent=name===f.orig?`${f.orig} is already the routed driver. Type the name of who ran it, or add a note.`:`${name} is already on this route. Type a different name, or add a note.`;
   const at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}),by=String(me||'').split('@')[0]||'preview';
   const row=[f.date,f.rid,f.label,turn,f.orig,name,p?'':'Yes',thd,trailer||'',trailer&&trailer!==thd?why:'',v('rcN'),by,at];
   try{if(!PREVIEW)await appendRows("'Route changes'!A:M",[row]);RC.ver++;RC.rows.push({row:0,date:f.date,rid:f.rid,route:f.label,turn,orig:f.orig,driver:name,typed:!p,thd,trailer:row[8],why:row[9],note:row[10],by,at});
