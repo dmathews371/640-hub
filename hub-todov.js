@@ -88,9 +88,12 @@ function tvBody(){const asEm=TV.as,asP=asEm&&tvAsList().find(p=>p.em===asEm);
 function tvFilter(){const q=TV.q.trim().toLowerCase(),box=document.getElementById('tvList');if(!box)return;box.querySelectorAll('.tvline').forEach(e=>{e.hidden=!!q&&!e.dataset.tvq.includes(q)})}
 
 /* the full page replaces the side panel; Assign a task and Assigned by me keep their own panes */
-{const tdBody0=tdBody;tdBody=function(){const bar=typeof taBar==='function'?taBar():'';if(bar&&TD.tab&&TD.tab!=='mine')return tdBody0();try{return tvBody()}catch(e){console.error(e);return tdBody0()}}}
-{const tdRedraw0=tdRedraw;tdRedraw=function(f){tdRedraw0(f);const b=document.getElementById('tdBox');if(b){b.classList.toggle('tvwide',!(TD.tab&&TD.tab!=='mine'));tvFilter()}}}
-{const tdOpen0=tdOpen;tdOpen=function(){tdOpen0();const b=document.getElementById('tdBox');if(b){b.classList.toggle('tvwide',!(TD.tab&&TD.tab!=='mine'));tvFilter()}}}
+/* Assign a task and Assigned by me stay on the same full page, same header (Dave 12/22: the window shouldn't shrink) */
+function tvPaneBody(){const loc=String(me||'').split('@')[0],w=typeof whoName==='function'?String(whoName(me)||''):'',n=(w&&w!==loc&&!w.includes('@')?w:loc).split(' ')[0];
+  return `<div class="tvtop"><div><h2>${TD.tab==='asg'?'Assign a task':'Assigned by me'}</h2><p class="sub">${TD.tab==='asg'?'Send a task to a manager, a group or an admin. It shows at the top of their to-do.':'Everything you\'ve handed out, and where each one stands.'}</p></div><div class="tvhead"><button class="btn ghost sm" data-act="closeDim" aria-label="Close">✕</button></div></div>${taBar()}<div class="tvpad tvpane">${taPane()}</div>`}
+{const tdBody0=tdBody;tdBody=function(){const bar=typeof taBar==='function'?taBar():'';if(bar&&TD.tab&&TD.tab!=='mine'){try{return tvPaneBody()}catch(e){console.error(e);return tdBody0()}}try{return tvBody()}catch(e){console.error(e);return tdBody0()}}}
+{const tdRedraw0=tdRedraw;tdRedraw=function(f){tdRedraw0(f);const b=document.getElementById('tdBox');if(b){b.classList.add('tvwide');tvFilter()}}}
+{const tdOpen0=tdOpen;tdOpen=function(){tdOpen0();const b=document.getElementById('tdBox');if(b){b.classList.add('tvwide');tvFilter()}}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tv]');if(!b||b.tagName==='SELECT')return;e.stopPropagation();const k=b.dataset.k;
   if(b.dataset.tv==='area')TV.area=TV.area===k?'':k;else if(b.dataset.tv==='chip')TV.chip=TV.chip===k?'':k;tdRedraw(true)},true);
 document.addEventListener('change',e=>{const s=e.target.closest('[data-tv="as"]');if(!s)return;TV.as=s.value;TV.area='';TV.chip='';tdRedraw(true)},true);
