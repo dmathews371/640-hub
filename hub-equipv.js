@@ -68,6 +68,7 @@ function eqUnits(mine){const W=eqWork(mine),D=W.D,by=D?D.by:Object.fromEntries((
     else if(!f&&EQ.fleet)x.flags.push(['w','Not in Fleetio']);
     else if(f&&x.stage>=1&&x.stage<3&&!eqDown(f.status))x.flags.push(['w',`Fleetio still says ${f.status}`]);
     else if(f&&x.stage===3&&eqDown(f.status))x.flags.push(['w',`Back, but Fleetio still says ${f.status}`]);
+    {const pm=pmOf(x.u);if(pm&&pm.txt)x.flags.push(['w',pm.txt])}
     if(x.late&&x.stage<3)x.flags.push(['w',x.eta?`${x.eta.replace(/^Back /,'Back date ')} passed`:'No ETA']);
     x.acts=[...new Set(x.acts.filter(Boolean))];x.story.sort((a,b)=>(pd(eq2md(a[0])+'/'+new Date().getFullYear())||0)-(pd(eq2md(b[0])+'/'+new Date().getFullYear())||0))});
   const L=Object.values(M).filter(x=>ok(x.u)).sort((a,b)=>(!!b.hot-!!a.hot)||((a.stage===3)-(b.stage===3))||(b.late-a.late)||((a.stage===0?0:1)-(b.stage===0?0:1))||b.days-a.days);
@@ -76,6 +77,7 @@ function eqUnits(mine){const W=eqWork(mine),D=W.D,by=D?D.by:Object.fromEntries((
 function rEquip2(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI.rl=1;ciLoad(true).finally(()=>{CI.rl=0;if(view.tab==='equip')render()})}
   if(!EQ.fleet&&!EQ.busy&&EQ.err!=='none'&&!EQ.err){eqLoad().then(()=>{if(view.tab==='equip')render()})}
   if(!T.trk&&!T.trkErr&&!T.trkBusy)thdTracker().then(()=>{if(view.tab==='equip')render()}).catch(()=>{});if(!CI.rows)ciLoad().then(()=>{if(view.tab==='equip')render()});if(!TR.rows)trLoad().then(()=>{if(view.tab==='equip')render()});
+  if(!EQPM.rows&&!EQPM.busy&&!EQPM.tried)pmLoad().then(()=>{if(view.tab==='equip'&&(EQPM.rows||EQPM.err&&EQPM.err!=='no mail'))render()});
   const A=isAdmin(),F=EQ.fleet||[],R=eqUnits(false),W=R.W,q=EQ.q.trim().toUpperCase(),V=EQ2.view;
   const act=R.L.filter(x=>x.stage<3);
   const fleetLine=EQ.at?`Fleetio report from ${esc(new Date(EQ.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}))}.`:EQ.err&&EQ.err!=='none'?`<span style="color:var(--red)">Couldn't read the Fleetio report (${esc(EQ.err)}).</span> <button class="btn ghost sm" data-eq="reload">Try again</button>`:EQ.busy?'Reading the Fleetio report…':'';
@@ -83,7 +85,8 @@ function rEquip2(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI
   const downU=new Set(act.filter(x=>x.stage>=1).map(x=>x.u));F.filter(x=>eqDown(x.status)).forEach(x=>downU.add(x.unit));
   const types=EQ2_CATS.map(([c,one])=>{const L=F.filter(x=>eqCat(x.type)===c);if(!L.length)return '';const dn=L.filter(x=>downU.has(x.unit)).length,run=L.length-dn,rep=act.filter(x=>x.cat===c&&x.stage===0).length;
     return `<button type="button" class="eq2ty ${EQ2.ty===c?'on':''}" data-eq2ty="${esc(c)}"><div class="n">${esc(c)}</div><div class="tot">${L.length}</div><div class="br"><i style="width:${run/L.length*100}%"></i><u style="width:${dn/L.length*100}%"></u></div>
-      <div class="m">${run} ready · ${dn?`<b>${dn} down</b>`:'0 down'} · ${Math.round(run/L.length*100)}% ready</div>${rep?`<div class="m">${rep} reported, still running</div>`:''}</button>`}).join('');
+      <div class="m">${run} ready · ${dn?`<b>${dn} down</b>`:'0 down'} · ${Math.round(run/L.length*100)}% ready</div>${rep?`<div class="m">${rep} reported, still running</div>`:''}${(()=>{if(!EQPM.rows)return '';const U=new Set(L.map(x=>x.unit)),od=new Set(EQPM.rows.filter(x=>x.st==='Overdue'&&U.has(x.u)).map(x=>x.u)).size,sn=new Set(EQPM.rows.filter(x=>x.st==='Snoozed'&&U.has(x.u)).map(x=>x.u)).size;
+      return `<div class="m eq2pm">${od?`<b class="pmo">${od} PM past due</b> <span class="lnk" data-eq2pm="${esc(c)}">see units</span>`:'PM: all current'}${sn?` · ${sn} snoozed`:''}</div>`})()}</button>`}).join('');
   const S=[['hot','Went out while down',act.filter(x=>x.hot).length,1],['send','Waiting to be sent',act.filter(x=>x.stage===0).length,1],['down','Down at a vendor',act.filter(x=>x.stage>=1).length,0],['late','Past their ETA',act.filter(x=>x.late).length,1]];
   if(R.pend.length)S.push(['fl','Fleetio not updated',R.pend.length,1]);
   const mgrs=[...new Set(R.L.map(x=>x.mgr).filter(Boolean))].sort();
@@ -135,12 +138,12 @@ function W_U(){try{return eqData().U}catch(e){return {}}}
 function eq2Board(L){return `<p class="sub" style="margin:0 0 8px">Where every open repair is stuck. Click a card for its line in the list.</p><div class="eq2board">${EQ2_ST.map((s,i)=>{const C=L.filter(x=>Math.max(0,x.stage)===i&&(i<3||EQ2.back||true));
   return `<div class="eq2col"><h3>${esc(s)}<span>${C.length}</span></h3>${C.map(x=>`<div class="eq2card ${x.hot?'hot':x.late&&x.stage<3?'late':''}" data-eq2card="${esc(x.u)}"><b>${esc(x.label)}</b> <span class="sub" style="margin:0">· ${x.stage===3?'back '+esc(x.back||''):x.days>=0?x.days+' days':''}</span><div>${esc((x.probs[0]||{}).t||'')}</div><div class="sub" style="margin:0">${esc(x.vendor===LOVES?'Loves':x.vendor||'')}${x.eta&&x.stage<3?' · '+esc(x.eta):''}</div>${x.flags.length?`<div class="eq2flags">${x.flags.map(f=>`<span class="eq2flag ${f[0]}">${esc(f[1])}</span>`).join('')}</div>`:''}</div>`).join('')||'<div class="sub" style="padding:6px">Nothing here</div>'}</div>`}).join('')}</div>`}
 function eq2All(F,R,q){const D=R.D,U=D?D.U:{},M=Object.fromEntries(R.L.map(x=>[x.u,x]));
-  let L=F.filter(x=>eqCat(x.type)!=='Cars'&&!/^(expense|rental)$/i.test(x.type)&&(!EQ2.ty||eqCat(x.type)===EQ2.ty)&&(!EQ2.who||x.mgr===EQ2.who)&&(!q||x.unit.includes(q)||x.op.toUpperCase().includes(q)));
+  let L=F.filter(x=>eqCat(x.type)!=='Cars'&&!/^(expense|rental)$/i.test(x.type)&&(!EQ2.pm||((pmOf(x.unit)||{}).od||[]).length)&&(!EQ2.ty||eqCat(x.type)===EQ2.ty)&&(!EQ2.who||x.mgr===EQ2.who)&&(!q||x.unit.includes(q)||x.op.toUpperCase().includes(q)));
   L=L.sort((a,b)=>a.unit.localeCompare(b.unit,undefined,{numeric:true}));
   if(!F.length)return '<div class="eq2empty">The Fleetio report isn\'t loaded yet.</div>';
-  return `<p class="sub" style="margin:0 0 8px">Every unit Fleetio has for 640, running or not (${L.length} shown). Red ✗ = Fleetio doesn't match the hub.</p><div class="scroll"><table class="t eq2ft"><thead><tr><th>Unit</th><th>Type</th><th>Hub says</th><th>Fleetio says</th><th>Driver</th><th>Manager</th><th>Last used</th></tr></thead><tbody>
+  return `<p class="sub" style="margin:0 0 8px">Every unit Fleetio has for 640, running or not (${L.length} shown). Red ✗ = Fleetio doesn't match the hub.${EQ2.pm?` Showing only units with a PM past due. <span class="lnk" data-eq2pm="">Show all</span>`:''}${EQPM.at?` PM from Fleetio's Service Reminders, ${esc(new Date(EQPM.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}))}.`:EQPM.err&&EQPM.err!=='none'?' PM report: '+esc(EQPM.err):''}</p><div class="scroll"><table class="t eq2ft"><thead><tr><th>Unit</th><th>Type</th><th>Hub says</th><th>Fleetio says</th><th>Driver</th><th>Manager</th><th>Last used</th><th>PM</th></tr></thead><tbody>
   ${L.slice(0,600).map(f=>{const x=M[f.unit],hub=x&&x.stage<3?(x.stage<0?'Reported':EQ2_ST[x.stage])+(x.stage>0&&x.vendor?' · '+(x.vendor===LOVES?'Loves':x.vendor):''):'Running',bad=x?x.flags.some(z=>/Fleetio/.test(z[1])):eqDown(f.status),use=(U[f.unit]||[])[0],idle=!use||eqDays(use.date)>7;
-    return `<tr><td><button type="button" class="lnk eqU" data-equ="${esc(f.unit)}"><b>${esc(f.unit)}</b></button></td><td>${esc(eqKind(f.type))}</td><td>${esc(hub)}</td><td class="${bad?'x':''}">${esc(f.status)}${bad?' ✗':''}</td><td>${esc(f.op||'FDC pool')}</td><td>${esc(f.mgr||'')}</td><td class="${idle?'w':''}">${use?esc(eq2md(use.date))+(eqDays(use.date)>7?` (idle ${eqDays(use.date)} days)`:''):'Not in 2 weeks'}</td></tr>`}).join('')}</tbody></table></div>`}
+    return `<tr><td><button type="button" class="lnk eqU" data-equ="${esc(f.unit)}"><b>${esc(f.unit)}</b></button></td><td>${esc(eqKind(f.type))}</td><td>${esc(hub)}</td><td class="${bad?'x':''}">${esc(f.status)}${bad?' ✗':''}</td><td>${esc(f.op||'FDC pool')}</td><td>${esc(f.mgr||'')}</td><td class="${idle?'w':''}">${use?esc(eq2md(use.date))+(eqDays(use.date)>7?` (idle ${eqDays(use.date)} days)`:''):'Not in 2 weeks'}</td><td class="${(pmOf(f.unit)||{}).txt?'w':''}">${EQPM.rows?esc(((pmOf(f.unit)||{}).txt||'Current').replace(/^PM /,'')):'—'}</td></tr>`}).join('')}</tbody></table></div>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-eq2v],[data-eq2ty],[data-eq2f],[data-eq2who],[data-eq2tog],[data-eq2card]');if(!b)return;
   if(e.target.closest('button,a,select,input')&&b.dataset.eq2tog!==undefined&&e.target.closest('button,a,select,input')!==b)return;
   e.stopPropagation();const d=b.dataset;
@@ -148,3 +151,21 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-eq2v],[dat
   else if(d.eq2tog)EQ2.open[d.eq2tog]=!EQ2.open[d.eq2tog];else if(d.eq2card){EQ2.view='list';EQ2.open[d.eq2card]=true;if(d.eq2card)setTimeout(()=>{const r=document.querySelector(`[data-eq2u="${CSS.escape(d.eq2card)}"]`);if(r)r.scrollIntoView({block:'center'})},60)}
   render()},false);
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.eq2back!==undefined){EQ2.back=e.target.checked;render()}});
+/* ===== PM from Fleetio's daily "Service Reminders" report (Dave 12/22, emailed 7:30 PM, 640 only) =====
+   Turned In, Sold and For Sale units are not part of the fleet and are left out. Snoozed PMs on units still in the fleet are shown as snoozed, not as current. */
+const EQPM={rows:null,at:0,busy:false,err:''};
+async function pmLoad(){if(EQPM.busy||EQPM.tried&&Date.now()-EQPM.tried<10*60000)return;EQPM.tried=Date.now();if(PREVIEW||typeof mailOn!=='function'||!mailOn()){EQPM.err='no mail';return}EQPM.busy=true;
+  try{const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${encodeURIComponent('subject:"Service Reminders" newer_than:10d')}&maxResults=3`);if(!r.ok)throw new Error('mail '+r.status);
+    const id=(((await r.json()).messages)||[])[0]?.id;if(!id){EQPM.err='none';return}
+    const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),e=await gmAttach(m),f=e&&(e.files||[]).find(x=>/\.xlsx$/i.test(x.name));if(!f)throw new Error('no Excel file on the Service Reminders email');
+    await loadXLSX();const wb=XLSX.read(f.bytes,{type:'array'}),g=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''});
+    EQPM.rows=pmParse(g);EQPM.at=+m.internalDate||Date.now();EQPM.err=''}
+  catch(x){EQPM.err=x.message}finally{EQPM.busy=false}}
+function pmParse(g){const h=(g[0]||[]).map(x=>String(x).trim()),all=n=>h.reduce((a,x,i)=>(x===n&&a.push(i),a),[]),c=n=>h.indexOf(n),st=all('Status');
+  const I={rs:st[0],vs:st[1],task:c('Service Task'),due:c('Due Date'),last:c('Last Completed At'),wo:c('Incomplete Work Order #'),sn:c('Snoozed Until'),u:c('Vehicle'),grp:c('Group'),type:c('Type'),meter:c('Meter Variance'),mu:c('Meter Variance Unit')};
+  return g.slice(1).map(r=>({u:String(r[I.u]||'').trim().toUpperCase(),st:String(r[I.rs]||''),vst:String(r[I.vs]||''),task:String(r[I.task]||''),due:String(r[I.due]||''),last:String(r[I.last]||''),wo:String(r[I.wo]||''),snooze:String(r[I.sn]||'').split(' ')[0],grp:String(r[I.grp]||''),type:String(r[I.type]||'')}))
+    .filter(x=>x.u&&/HD Dedicated\|640/.test(x.grp)&&!/turned in|^sold$|for sale/i.test(x.vst))}
+function pmOf(u){if(!EQPM.rows)return null;const L=EQPM.rows.filter(x=>x.u===u);if(!L.length)return null;
+  const od=L.filter(x=>x.st==='Overdue').sort((a,b)=>(pd(a.due)||0)-(pd(b.due)||0)),sn=L.filter(x=>x.st==='Snoozed'),ds=L.filter(x=>x.st==='Due Soon');
+  return {od,sn,ds,txt:od.length?`PM overdue since ${eq2md(od[0].due)}${od[0].wo?' · work order '+od[0].wo+' open':''}`:sn.length?`PM snoozed until ${sn[0].snooze}`:ds.length?`PM due ${eq2md(ds[0].due)}`:''}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-eq2pm]');if(!b)return;e.stopPropagation();const c=b.dataset.eq2pm;EQ2.pm=!!c;EQ2.ty=c||'';EQ2.view='all';render()},true);
