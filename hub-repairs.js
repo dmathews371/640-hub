@@ -125,7 +125,8 @@ async function rpSend(v,m,subj,copyOnly,mode){v={...v,cc:ccBoss(v.cc,v.to)};if(m
 /* Clicking Email marks the units Sent right away (the step people forgot). Undo for a few seconds in case it didn't go out. */
 async function rpAutoSent(L){L=L.filter(x=>x.status==='Open');if(!L.length)return;
   const by=String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
-  try{for(const x of L)await defWrite(x.id,{Q:by,R:at});logAdd(L.map(x=>['Repairs',x.type+' '+x.unit,'Emailed','Open','Sent to '+x.vendor]));L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Sent';y.sentBy=by;y.sentAt=at}});render()}
+  try{for(const x of L)await defWrite(x.id,{Q:by,R:at});logAdd(L.map(x=>['Repairs',x.type+' '+x.unit,'Emailed','Open','Sent to '+x.vendor]));L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Sent';y.sentBy=by;y.sentAt=at}});render();
+    if(typeof eqFleetAsk==='function')setTimeout(()=>eqFleetAsk([...new Set(L.map(x=>x.type+'|'+x.unit))].map(k=>k.split('|')),'Out of Service'),600)}
   catch(e){return toast('Email opened, but not marked sent: '+e.message+'. Use Sent after you send it.',8000)}
   document.querySelectorAll('.toast.rpundo').forEach(t=>t.remove());
   const t=document.createElement('div');t.className='toast rpundo';t.style.cssText='display:flex;gap:10px;align-items:center';
@@ -136,12 +137,13 @@ async function rpAutoSent(L){L=L.filter(x=>x.status==='Open');if(!L.length)retur
     catch(e){toast('Undo failed: '+e.message)}}}
 async function rpMark(vn,id,how){const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');RP.busy=vn;render();
   const by=String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
-  try{for(const x of L)await defWrite(x.id,{Q:by,R:at});logAdd(L.map(x=>['Repairs',x.type+' '+x.unit,how||'Marked sent','Open',(how?how+': ':'Sent to ')+x.vendor]));
-    L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Sent';y.sentBy=by;y.sentAt=at}});toast(`Marked ${L.length} sent`)}
+  try{for(const x of L)await defWrite(x.id,how?{Q:by,R:at,U:'At the shop'}:{Q:by,R:at});logAdd(L.map(x=>['Repairs',x.type+' '+x.unit,how||'Marked sent','Open',(how?how+': ':'Sent to ')+x.vendor]));
+    L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Sent';y.sentBy=by;y.sentAt=at;if(how)y.stage='At the shop'}});toast(`Marked ${L.length} sent`);
+    if(typeof eqFleetAsk==='function')eqFleetAsk([...new Set(L.map(x=>x.type+'|'+x.unit))].map(k=>k.split('|')),'Out of Service')}
   catch(e){toast('Not saved: '+e.message)}RP.busy='';render()}
 async function rpFixed(id,auto){if(!auto&&!rpMgr())return toast('Only managers can mark repairs fixed');const x=(CI.defs||[]).find(y=>y.id===id);if(!x)return;
   const by=auto?'Loves tracker':String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
-  try{await defWrite(id,{K:'Fixed',M:by,N:at});logAdd([['Repairs',x.type+' '+x.unit,'Fixed',x.status,auto?'Fixed (off the Loves tracker)':'Fixed']]);x.status='Fixed';x.closedBy=by;
+  try{await defWrite(id,{K:'Fixed',M:by,N:at});logAdd([['Repairs',x.type+' '+x.unit,'Fixed',x.status,auto?'Fixed (off the Loves tracker)':'Fixed']]);x.status='Fixed';x.closedBy=by;x.closedAt=at;if(!auto&&typeof eqFleetAsk==='function')setTimeout(()=>eqFleetAsk([[x.type,x.unit]],'Active'),400);
     /* Loves: a hub "Fixed" also checks the unit off the tracker (the tracker script then archives it) */
     if(!auto&&x.vendor===LOVES&&!PREVIEW){try{const f=await trkFresh(),cc=f.h.findIndex(h=>/^estes (check-?off|review)/i.test(h))+1,hit=f.rows.filter(r=>String(r.o['Unit #']).toUpperCase()===x.unit&&!r.o['Date Returned to Service']);
       if(cc&&hit.length){await trkPut(hit.map(r=>({range:`'Repair Tracker'!${colL(cc)}${r.row}`,values:[['Yes']]})));setTimeout(()=>thdTracker().catch(()=>{}),70000)}}catch(e){toast('Fixed here, but the Loves tracker didn\'t update: '+e.message,8000)}}

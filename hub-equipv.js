@@ -1,0 +1,150 @@
+/* ===== Equipment, one line per unit (Dave 12/22/2026, from the mockup he approved) =====
+   Every unit with a problem is one row: where it is (Reported → Sent to vendor → At vendor → Back), how long, the next step as a button.
+   Same lists and buttons as before underneath (eqWork in hub-equip.js, Repairs, Loves tracker); only the layout changed.
+   Fleetio is not written to (no API, Dave's call): after Email vendor / Already at vendor / Fixed, a pop-up reminds the manager to change
+   the status in Fleetio and opens it. "Later" leaves a flag and a to-do line, kept as an Equipment note (issue 'fleetupd'). */
+const EQ2={view:'list',filt:'',ty:'',who:'',back:false,open:{}};
+const EQ2_ST=['Reported','Sent to vendor','At vendor','Back / ready'];
+const FLEETIO_URL='https://secure.fleetio.com/login';
+const EQ2_CATS=[['Tractors','Tractor'],['Trailers','Trailer'],['Box trucks','Box truck'],['Straight trucks','Straight truck'],['Moffetts','Moffett']];
+const eq2md=s=>String(s||'').split(',')[0].replace(/\/\d{4}$/,'');
+/* Fleetio status changes still waiting on the manager: the latest 'fleetupd' note per unit says "Change to X" */
+function eqFleetPending(){const last={};(EQ.notes||[]).filter(n=>n.issue==='fleetupd').forEach(n=>{last[n.unit]=n});
+  return Object.values(last).filter(n=>/^Change to /.test(n.action)).map(n=>({u:n.unit,to:n.action.replace(/^Change to /,''),date:n.date,by:n.by}))
+    /* tonight's Fleetio report already shows it: done */
+    .filter(p=>{const f=(EQ.fleet||[]).find(x=>x.unit===p.u);if(!f||!EQ.at||pd(eq2md(new Date(EQ.at).toLocaleDateString('en-US')))<pd(p.date))return true;return p.to==='Active'?eqDown(f.status):!eqDown(f.status)})}
+/* the reminder pop-up. units = [[kind,unit],...] */
+function eqFleetAsk(units,to){if(!units||!units.length)return;const L=units.map(([k,u])=>[k||'Unit',String(u).toUpperCase()]);
+  const save=async(action)=>{for(const [,u] of L){const row=[todayStr(),u,'fleetupd',action,'',String(me||'').split('@')[0]];
+      try{if(!PREVIEW)await appendRows("'Equipment notes'!A:F",[row],{log:false});(EQ.notes=EQ.notes||[]).push({date:row[0],unit:u,issue:'fleetupd',action,note:'',by:row[5]})}catch(e){toast('Not saved: '+e.message);return}}
+    logAdd(L.map(([,u])=>['Equipment notes',u,action,'','Fleetio reminder']))};
+  save('Change to '+to).then(()=>{if(view.tab==='equip')render()});
+  openDim(`<div class="dim ctr"><div class="modal eqfl" data-stop role="dialog" aria-label="Change it in Fleetio" style="max-width:470px">
+    <h2 style="margin:0 0 6px">Now change it in Fleetio</h2>
+    <p style="font-size:15px;margin:6px 0">Set ${L.map(([k,u])=>`<b class="eqflu">${esc(k)} ${esc(u)}</b>`).join(', ')} to <b class="eqflu">${esc(to)}</b> in Fleetio.</p>
+    <ol style="margin:8px 0 10px;padding-left:20px"><li>Click <b>Open Fleetio</b> (opens a new window).</li><li>Find ${L.length>1?'each unit':'unit <b>'+esc(L[0][1])+'</b>'}, change Status to <b>${esc(to)}</b>, save.</li><li>Come back and click <b>Done, I changed it</b>.</li></ol>
+    <p class="sub" style="margin:0">Later keeps a "Fleetio not updated" flag on the unit and a line on your to-do until you do it. Tonight's Fleetio report shows whether it was really changed.</p>
+    <div class="actions"><button class="btn ghost" data-eqfl="later">Later</button><a class="btn dark" href="${FLEETIO_URL}" target="_blank" rel="noopener" style="text-decoration:none">Open Fleetio ↗</a><button class="btn red" data-eqfl="done">Done, I changed it</button></div></div></div>`);
+  EQ2._fl={L,to,save}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-eqfl]');if(!b)return;e.stopPropagation();const k=b.dataset.eqfl;
+  if(k==='again'){const P=eqFleetPending().filter(p=>!b.dataset.u||p.u===b.dataset.u);if(!P.length)return;const by=Object.fromEntries((EQ.fleet||[]).map(x=>[x.unit,x]));
+    const to=P[0].to;closeDim();eqFleetAsk(P.filter(p=>p.to===to).map(p=>[by[p.u]?eqKind(by[p.u].type):'Unit',p.u]),to);return}
+  const f=EQ2._fl;closeDim();if(!f)return;
+  if(k==='done')f.save('Changed in Fleetio: '+f.to).then(()=>{toast('Thanks. Marked changed in Fleetio.');if(view.tab==='equip')render();if(typeof tdRedraw==='function')tdRedraw()});
+  else toast('Flag stays on it, and it\'s on your to-do until it\'s done.')},true);
+
+/* every unit with a problem, one row each */
+function eqUnits(mine){const W=eqWork(mine),D=W.D,by=D?D.by:Object.fromEntries((EQ.fleet||[]).map(x=>[x.unit,x])),M={},ok=u=>!mine||eqMine(String(u||'').toUpperCase());
+  const get=(u,label)=>{u=String(u).toUpperCase();if(!M[u]){const f=by[u];M[u]={u,label:label||(f?eqKind(f.type)+' '+u:'Unit '+u),cat:f?eqCat(f.type):(/trailer/i.test(label||'')?'Trailers':/tractor/i.test(label||'')?'Tractors':'Other'),f,stage:-1,probs:[],flags:[],acts:[],story:[],vendor:'',days:-1,eta:'',late:false,mgr:f&&f.mgr||''}}return M[u]};
+  const up=(x,st,vendor,days,eta,late)=>{if(st>x.stage){x.stage=st;x.vendor=vendor||x.vendor}if(days>x.days)x.days=days;if(eta&&!x.eta)x.eta=eta;if(late)x.late=true};
+  const B=(attrs,t,cls)=>`<button type="button" class="btn ${cls||'ghost'} sm" ${attrs}>${t}</button>`,mgr=typeof rpMgr==='function'&&rpMgr();
+  /* reported, not sent yet */
+  W.send.forEach(s=>{const x=get(s.unit,s.type+' '+s.unit);up(x,0,s.vendor,eqDays(s.reps[s.reps.length-1].date),'',false);
+    x.probs.push({t:[s.prob,s.what].filter(Boolean).join(': '),sub:s.reps.length>1?s.reps.map(r=>eq2md(r.date)+' '+(r.name||r.by||'')).join(' · '):(s.name||s.by||''),sev:s.sev});
+    if(s.reps.length>1)x.flags.push(['',s.reps.length+' reports, one repair']);
+    if(mgr)x.acts.push(B(`data-rp="mail" data-v="${esc(s.vendor)}" data-id="${esc(s.ids)}"`,'Email '+(s.vendor===LOVES?'Loves':s.vendor),'red'),B(`data-rp="atven" data-v="${esc(s.vendor)}" data-id="${esc(s.ids)}"`,'Already at '+(s.vendor===LOVES?'Loves':s.vendor)));
+    s.reps.forEach(r=>x.story.push([r.date,'C',`Reported: ${r.what||r.prob}${r.name?' ('+r.name+')':''}`]))});
+  /* down: Loves tracker, outside vendors, or down in Fleetio with nothing sent */
+  W.down.forEach(r=>{const x=get(r.u,r.label);
+    if(r.kind==='loves'){up(x,2,'Loves',r.days,r.upd&&/ETC \d/.test(r.upd)?r.upd.replace(/ passed$/,''):'',r.late);x.probs.push({t:r.what,sub:'Loves'+(r.whoSub?' · '+r.whoSub:'')});
+      x.acts.push(B(`data-eq="fixed" data-u="${esc(r.u)}" data-k="${esc(r.k)}"`,EQ.arm===r.k?'Tap again: it\'s back':'It\'s back'));
+      const o=(T.trk||[]).find(o=>trkKey(o)===r.k);if(o){x.story.push([o['Date Down'],'L',`On the Loves tracker: ${o['Reason / Complaint']||o['Repair Category']||'down'}`]);if(o['ETC Date'])x.story.push([o['ETC Date'],'L','Loves ETC'+(r.late?' (passed)':'')]);if(o['Repair Status'])x.story.push(['','L','Loves: '+o['Repair Status']])}}
+    else if(r.kind==='def'){const d=r.x,at=/^(Diagnosed|Waiting on parts|At the shop)$/.test(d.stage||'');up(x,at?2:1,d.vendor,r.days,d.eta?'Back '+eq2md(d.eta):'',r.late);
+      x.probs.push({t:r.what,sub:d.vendor+(d.stage?' · '+d.stage:'')});x.acts.push((typeof ruBtn==='function'?ruBtn(d):''),mgr?B(`data-rp="fixed" data-id="${esc(d.id)}"`,RP.arm===d.id?'Tap again: it\'s back':'It\'s back'):'');
+      x.story.push([d.date,'C',`Reported: ${d.what||d.prob}${d.name?' ('+d.name+')':''}`]);if(d.sentAt)x.story.push([d.sentAt,'H',`Sent to ${d.vendor}${d.sentBy?' by '+whoName(d.sentBy):''}`]);
+      String(d.hist||'').split('\n').filter(Boolean).forEach(h=>{const m=h.match(/^(\d{1,2}\/\d{1,2}(?:\/\d{4})?)\s*[·-]?\s*(.*)$/);x.story.push([m?m[1]:'','H',m?m[2]:h])})}
+    else{up(x,0,'',-1,'',false);x.probs.push({t:r.what||'Down in Fleetio',sub:'Down in Fleetio, no repair sent from the hub'});x.acts.push(B(`data-rp="addu" data-u="${esc(r.u)}"`,'Send it for repair','red'))}});
+  /* went out while down */
+  W.out.forEach(r=>{const x=get(r.u,r.label);x.hot=true;x.flags.unshift(['r',`Went out while down: ${r.when}${r.who?' with '+r.who:''}`]);
+    if(r.kind==='loves')x.acts.unshift(B(`data-eq="stilldown" data-u="${esc(r.u)}" data-k="${esc(r.k)}"`,'Pulled it','red'))});
+  /* back this week */
+  const wk=new Date(pd(todayStr()));wk.setDate(wk.getDate()-7);
+  (CI.defs||[]).filter(d=>d.status==='Fixed'&&d.closedAt&&pd(eq2md(d.closedAt)+'/'+new Date().getFullYear())>=wk&&ok(d.unit)&&!M[String(d.unit).toUpperCase()]).forEach(d=>{const x=get(d.unit,d.type+' '+d.unit);
+    x.stage=3;x.back=eq2md(d.closedAt);x.vendor=d.vendor;x.probs.push({t:[d.prob,d.what].filter(Boolean).join(': '),sub:'Back '+x.back+(d.closedBy?' · '+whoName(d.closedBy):'')});x.story.push([d.date,'C','Reported: '+(d.what||d.prob)]);x.story.push([d.closedAt,'H','Back / fixed']);});
+  /* Fleetio: what it says vs where the unit is; reminders not done yet */
+  const pend=Object.fromEntries(eqFleetPending().map(p=>[p.u,p]));
+  Object.values(M).forEach(x=>{const f=x.f;
+    if(pend[x.u])x.flags.push(['w',`Fleetio not updated yet: set it ${pend[x.u].to}`,`<button type="button" class="lnk" data-eqfl="again" data-u="${esc(x.u)}">change it now</button>`]);
+    else if(!f&&EQ.fleet)x.flags.push(['w','Not in Fleetio']);
+    else if(f&&x.stage>=1&&x.stage<3&&!eqDown(f.status))x.flags.push(['w',`Fleetio still says ${f.status}`]);
+    else if(f&&x.stage===3&&eqDown(f.status))x.flags.push(['w',`Back, but Fleetio still says ${f.status}`]);
+    if(x.late&&x.stage<3)x.flags.push(['w',x.eta?`${x.eta.replace(/^Back /,'Back date ')} passed`:'No ETA']);
+    x.acts=[...new Set(x.acts.filter(Boolean))];x.story.sort((a,b)=>(pd(eq2md(a[0])+'/'+new Date().getFullYear())||0)-(pd(eq2md(b[0])+'/'+new Date().getFullYear())||0))});
+  const L=Object.values(M).filter(x=>ok(x.u)).sort((a,b)=>(!!b.hot-!!a.hot)||((a.stage===3)-(b.stage===3))||(b.late-a.late)||((a.stage===0?0:1)-(b.stage===0?0:1))||b.days-a.days);
+  return {W,D,L,pend:Object.values(pend)}}
+
+function rEquip2(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI.rl=1;ciLoad(true).finally(()=>{CI.rl=0;if(view.tab==='equip')render()})}
+  if(!EQ.fleet&&!EQ.busy&&EQ.err!=='none'&&!EQ.err){eqLoad().then(()=>{if(view.tab==='equip')render()})}
+  if(!T.trk&&!T.trkErr&&!T.trkBusy)thdTracker().then(()=>{if(view.tab==='equip')render()}).catch(()=>{});if(!CI.rows)ciLoad().then(()=>{if(view.tab==='equip')render()});if(!TR.rows)trLoad().then(()=>{if(view.tab==='equip')render()});
+  const A=isAdmin(),F=EQ.fleet||[],R=eqUnits(false),W=R.W,q=EQ.q.trim().toUpperCase(),V=EQ2.view;
+  const act=R.L.filter(x=>x.stage<3);
+  const fleetLine=EQ.at?`Fleetio report from ${esc(new Date(EQ.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}))}.`:EQ.err&&EQ.err!=='none'?`<span style="color:var(--red)">Couldn't read the Fleetio report (${esc(EQ.err)}).</span> <button class="btn ghost sm" data-eq="reload">Try again</button>`:EQ.busy?'Reading the Fleetio report…':'';
+  /* type cards */
+  const downU=new Set(act.filter(x=>x.stage>=1).map(x=>x.u));F.filter(x=>eqDown(x.status)).forEach(x=>downU.add(x.unit));
+  const types=EQ2_CATS.map(([c,one])=>{const L=F.filter(x=>eqCat(x.type)===c);if(!L.length)return '';const dn=L.filter(x=>downU.has(x.unit)).length,run=L.length-dn,rep=act.filter(x=>x.cat===c&&x.stage===0).length;
+    return `<button type="button" class="eq2ty ${EQ2.ty===c?'on':''}" data-eq2ty="${esc(c)}"><div class="n">${esc(c)}</div><div class="tot">${L.length}</div><div class="br"><i style="width:${run/L.length*100}%"></i><u style="width:${dn/L.length*100}%"></u></div>
+      <div class="m">${run} ready · ${dn?`<b>${dn} down</b>`:'0 down'} · ${Math.round(run/L.length*100)}% ready</div>${rep?`<div class="m">${rep} reported, still running</div>`:''}</button>`}).join('');
+  const S=[['hot','Went out while down',act.filter(x=>x.hot).length,1],['send','Waiting to be sent',act.filter(x=>x.stage===0).length,1],['down','Down at a vendor',act.filter(x=>x.stage>=1).length,0],['late','Past their ETA',act.filter(x=>x.late).length,1]];
+  if(R.pend.length)S.push(['fl','Fleetio not updated',R.pend.length,1]);
+  const mgrs=[...new Set(R.L.map(x=>x.mgr).filter(Boolean))].sort();
+  let L=R.L.filter(x=>(EQ2.back||x.stage<3||V==='board')&&(!EQ2.ty||x.cat===EQ2.ty)&&(!EQ2.who||x.mgr===EQ2.who)&&(!q||x.u.includes(q)||x.label.toUpperCase().includes(q)||x.probs.some(p=>(p.t+' '+p.sub).toUpperCase().includes(q))));
+  const fl=EQ2.filt;if(fl==='hot')L=L.filter(x=>x.hot);if(fl==='send')L=L.filter(x=>x.stage===0);if(fl==='down')L=L.filter(x=>x.stage>=1&&x.stage<3);if(fl==='late')L=L.filter(x=>x.late);if(fl==='fl')L=L.filter(x=>x.flags.some(f=>/^Fleetio not updated/.test(f[1])));
+  let o=`<div class="eqhead"><div style="flex:1 1 360px;min-width:0"><h1 style="margin:0">Equipment</h1><p class="sub" style="margin:4px 0 0">One line per unit: where it is, how long, what happens next. Click a line for its whole story. ${fleetLine}</p></div>
+    <div class="eq2seg" role="tablist">${[['list','List'],['board','Board'],['all','All units']].map(([k,l])=>`<button type="button" class="${V===k?'on':''}" data-eq2v="${k}">${l}</button>`).join('')}</div>
+    <button class="btn red" data-rp="addu" data-u="">Report a problem</button></div>
+  ${types?`<div class="eq2types">${types}</div>`:''}
+  <div class="eq2stats">${S.map(([k,l,n,b])=>`<button type="button" class="eq2st ${b&&n?'bad':''} ${fl===k?'on':''}" data-eq2f="${k}"><div class="v">${n}</div><div class="k">${l}</div></button>`).join('')}</div>
+  ${act.filter(x=>x.hot).map(x=>`<div class="eq2alert"><b>Pull it:</b> ${esc(x.label)} is down, but it ${esc((x.flags.find(f=>f[0]==='r')||['',''])[1].replace(/^Went out while down: /,''))}.</div>`).join('')}
+  <div class="eq2tools"><label class="sr" for="eqQ">Find a unit or driver</label><input class="in" id="eqQ" placeholder="Find a unit, problem or driver" value="${esc(EQ.q)}" style="width:250px">
+    <button type="button" class="chip ${!EQ2.who?'on':''}" data-eq2who="">Everyone</button>${mgrs.map(m=>`<button type="button" class="chip ${EQ2.who===m?'on':''}" data-eq2who="${esc(m)}">${esc(m.split(' ')[0])}'s units</button>`).join('')}
+    ${V==='list'?`<label class="cb" style="margin-left:auto"><input type="checkbox" data-eq2back ${EQ2.back?'checked':''}> Show units back this week</label>`:''}
+    ${A?`<span style="${V==='list'?'':'margin-left:auto'}">${B2('data-askupd="loves"','Ask Loves for updates')} ${B2('data-askupd="out"','Ask vendors for updates')}</span>`:''}</div>`;
+  if(EQ.busy&&!F.length&&!R.L.length)o+='<div class="card" style="padding:14px">Reading the Fleetio report and the Loves tracker…</div>';
+  if(V==='all')o+=eq2All(F,R,q);
+  else if(V==='board')o+=eq2Board(L);
+  else o+=L.length?L.map(eq2Row).join(''):`<div class="eq2empty">${R.L.length?'Nothing matches. Clear the filter or search.':'Nothing down and nothing waiting. Every unit is running.'}</div>`;
+  /* Fleetio upkeep (Dave and Erik): the old Records to clean up, folded */
+  if(A&&F.length&&W.recG.length){const op=!!EQ.open.rec;const B=(attrs,t)=>`<button type="button" class="btn ghost sm" ${attrs}>${t}</button>`;const U_=(u,label)=>`<button type="button" class="lnk eqU" data-equ="${esc(String(u).toUpperCase())}"><b>${esc(label)}</b></button>`;
+    const tbl=(hd,rows)=>`<div class="scroll"><table class="t eqt"><thead><tr>${hd.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;const sub=t=>t?`<div class="sub" style="margin:0">${esc(t)}</div>`:'';
+    o+=`<details class="card eqbox eqsec" data-eqsec="rec" ${op?'open':''}><summary><b class="eqsum">Fleetio upkeep</b> <span class="tag ${W.rec.length?'warn':'ok'}">${W.rec.length} to fix</span> <span class="sub" style="margin:0">Dave and Erik only</span></summary>
+    <p class="sub" style="margin:8px 0 4px">Records that don't match, on units with no open repair. The trucks are fine; the paperwork isn't. Mark what you did and it drops off until tonight's Fleetio report. If the report still shows it wrong, it comes back with a note.</p>
+    ${W.recG.map(g=>`<div class="recg"><h3>${esc(g.title)} <span class="tag warn">${g.items.length}</span></h3><p class="sub" style="margin:2px 0 0"><b>Why it matters:</b> ${esc(g.why)}</p><p class="sub" style="margin:2px 0 8px"><b>What to check:</b> ${esc(g.check)}</p>
+      ${tbl(['Unit','What the records show','Done'],g.items.map(r=>`<tr><td>${U_(r.u,r.label)}</td><td>${esc(r.t)}${r.todo?sub(r.todo):''}${r.again?`<div class="recagain">${esc(r.again)}</div>`:''}</td><td class="eqact">${r.ctl?`<select class="in" data-eqfix="${esc(r.u)}" data-iss="${r.ctl[0]}" style="max-width:220px"><option value="">Mark what you did…</option>${r.ctl[1].map(x=>`<option>${esc(x)}</option>`).join('')}</select>`:r.add?B(`data-eq="trkadd" data-u="${esc(r.u)}"`,'Add to tracker'):''}</td></tr>`))}</div>`).join('')}</details>`}
+  return o+(EQ.unit&&W.D?eqPanel(EQ.unit,W.D):'')}
+const B2=(attrs,t)=>`<button type="button" class="btn ghost sm" ${attrs}>${t}</button>`;
+const EQ2_SRC={F:'Fleetio',L:'Loves',C:'Check-in',H:'Hub'};
+function eq2Row(x){const f=x.f,cls=x.hot?'hot':x.late&&x.stage<3?'late':'';const open=!!EQ2.open[x.u];
+  const bar=`<div class="eq2bar">${EQ2_ST.map((_,i)=>`<i class="${i<x.stage?'on':i===x.stage?'cur':''}"></i>`).join('')}</div>`;
+  const use=(W_U()[x.u]||[])[0];
+  return `<div class="eq2row ${cls} ${open?'open':''}" data-eq2u="${esc(x.u)}"><div class="eq2rh" data-eq2tog="${esc(x.u)}">
+    <div class="eq2unit"><b>${esc(x.label)}</b><div class="sub" style="margin:0">${esc([x.mgr&&x.mgr.split(' ')[0]+'\'s',x.vendor==='Loves'||x.vendor===LOVES?'Loves':x.vendor].filter(Boolean).join(' · '))}</div></div>
+    <div class="eq2prob">${x.probs.slice(0,2).map(p=>`<div><b>${esc(p.t||'')}</b></div><div class="sub" style="margin:0">${esc(p.sub||'')}</div>`).join('')}${x.probs.length>2?`<div class="sub" style="margin:0">+${x.probs.length-2} more</div>`:''}
+      ${x.flags.length?`<div class="eq2flags">${x.flags.map(f=>`<span class="eq2flag ${f[0]}">${esc(f[1])}${f[2]?' · '+f[2]:''}</span>`).join('')}</div>`:''}</div>
+    <div>${bar}<div style="font-size:12.5px;margin-top:4px"><b>${esc(x.stage<0?'Reported':EQ2_ST[x.stage])}</b>${x.stage===1||x.stage===2?' · '+esc(x.vendor===LOVES?'Loves':x.vendor):''}</div></div>
+    <div class="eq2days">${x.stage===3?`✓<small> back ${esc(x.back||'')}</small>`:x.days<0?'<small class="sub">—</small>':x.days===0?'New<small> today</small>':`${x.days}<small> day${x.days===1?'':'s'}</small>`}<div class="eq2eta ${x.late&&x.stage<3?'late':''}">${x.stage===3?'':esc(x.eta||(x.stage>0?'No ETA':''))}</div></div>
+    <div class="eqact eq2act">${x.acts.join(' ')}</div></div>
+    ${open?`<div class="eq2rb"><div><b class="eq2h">Its story</b><ul class="eq2tl">${x.story.length?x.story.map(s=>`<li><span class="d">${esc(eq2md(s[0]))}</span><span class="eq2src ${s[1]}">${EQ2_SRC[s[1]]}</span><span>${esc(s[2])}</span></li>`).join(''):'<li class="sub">Nothing logged yet.</li>'}
+      ${use?`<li><span class="d">${esc(eq2md(use.date))}</span><span class="eq2src C">Check-in</span><span>Last used${use.name?' by '+esc(use.name):''}</span></li>`:''}</ul></div>
+      <div><b class="eq2h">What each system says right now</b><table class="eq2truth"><tr><td>Hub</td><td><b>${esc(x.stage<0?'Reported':EQ2_ST[x.stage])}</b></td></tr>
+      <tr><td>Fleetio</td><td class="${x.flags.some(z=>/Fleetio/.test(z[1]))?'x':''}">${f?esc(f.status)+(f.op?' · '+esc(f.op):''):'Not in Fleetio'}</td></tr>
+      <tr><td>Loves tracker</td><td>${(T.trk||[]).some(o=>String(o['Unit #']).toUpperCase()===x.u)?'On it':'Not on it'}</td></tr>
+      <tr><td>Last check-in</td><td class="${x.hot?'x':''}">${use?esc(eq2md(use.date))+(use.name?' · '+esc(use.name):''):'None in 2 weeks'}</td></tr></table>
+      <p class="sub" style="margin:6px 0 0">Red = doesn't match the hub. <a href="${FLEETIO_URL}" target="_blank" rel="noopener">Open Fleetio ↗</a></p>
+      <div style="margin-top:8px">${B2(`data-rp="addu" data-u="${esc(x.u)}"`,'Report another problem')} ${B2(`data-equ="${esc(x.u)}"`,'Full history')}</div></div></div>`:''}</div>`}
+function W_U(){try{return eqData().U}catch(e){return {}}}
+function eq2Board(L){return `<p class="sub" style="margin:0 0 8px">Where every open repair is stuck. Click a card for its line in the list.</p><div class="eq2board">${EQ2_ST.map((s,i)=>{const C=L.filter(x=>Math.max(0,x.stage)===i&&(i<3||EQ2.back||true));
+  return `<div class="eq2col"><h3>${esc(s)}<span>${C.length}</span></h3>${C.map(x=>`<div class="eq2card ${x.hot?'hot':x.late&&x.stage<3?'late':''}" data-eq2card="${esc(x.u)}"><b>${esc(x.label)}</b> <span class="sub" style="margin:0">· ${x.stage===3?'back '+esc(x.back||''):x.days>=0?x.days+' days':''}</span><div>${esc((x.probs[0]||{}).t||'')}</div><div class="sub" style="margin:0">${esc(x.vendor===LOVES?'Loves':x.vendor||'')}${x.eta&&x.stage<3?' · '+esc(x.eta):''}</div>${x.flags.length?`<div class="eq2flags">${x.flags.map(f=>`<span class="eq2flag ${f[0]}">${esc(f[1])}</span>`).join('')}</div>`:''}</div>`).join('')||'<div class="sub" style="padding:6px">Nothing here</div>'}</div>`}).join('')}</div>`}
+function eq2All(F,R,q){const D=R.D,U=D?D.U:{},M=Object.fromEntries(R.L.map(x=>[x.u,x]));
+  let L=F.filter(x=>eqCat(x.type)!=='Cars'&&!/^(expense|rental)$/i.test(x.type)&&(!EQ2.ty||eqCat(x.type)===EQ2.ty)&&(!EQ2.who||x.mgr===EQ2.who)&&(!q||x.unit.includes(q)||x.op.toUpperCase().includes(q)));
+  L=L.sort((a,b)=>a.unit.localeCompare(b.unit,undefined,{numeric:true}));
+  if(!F.length)return '<div class="eq2empty">The Fleetio report isn\'t loaded yet.</div>';
+  return `<p class="sub" style="margin:0 0 8px">Every unit Fleetio has for 640, running or not (${L.length} shown). Red ✗ = Fleetio doesn't match the hub.</p><div class="scroll"><table class="t eq2ft"><thead><tr><th>Unit</th><th>Type</th><th>Hub says</th><th>Fleetio says</th><th>Driver</th><th>Manager</th><th>Last used</th></tr></thead><tbody>
+  ${L.slice(0,600).map(f=>{const x=M[f.unit],hub=x&&x.stage<3?(x.stage<0?'Reported':EQ2_ST[x.stage])+(x.stage>0&&x.vendor?' · '+(x.vendor===LOVES?'Loves':x.vendor):''):'Running',bad=x?x.flags.some(z=>/Fleetio/.test(z[1])):eqDown(f.status),use=(U[f.unit]||[])[0],idle=!use||eqDays(use.date)>7;
+    return `<tr><td><button type="button" class="lnk eqU" data-equ="${esc(f.unit)}"><b>${esc(f.unit)}</b></button></td><td>${esc(eqKind(f.type))}</td><td>${esc(hub)}</td><td class="${bad?'x':''}">${esc(f.status)}${bad?' ✗':''}</td><td>${esc(f.op||'FDC pool')}</td><td>${esc(f.mgr||'')}</td><td class="${idle?'w':''}">${use?esc(eq2md(use.date))+(eqDays(use.date)>7?` (idle ${eqDays(use.date)} days)`:''):'Not in 2 weeks'}</td></tr>`}).join('')}</tbody></table></div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-eq2v],[data-eq2ty],[data-eq2f],[data-eq2who],[data-eq2tog],[data-eq2card]');if(!b)return;
+  if(e.target.closest('button,a,select,input')&&b.dataset.eq2tog!==undefined&&e.target.closest('button,a,select,input')!==b)return;
+  e.stopPropagation();const d=b.dataset;
+  if(d.eq2v)EQ2.view=d.eq2v;else if(d.eq2ty!==undefined)EQ2.ty=EQ2.ty===d.eq2ty?'':d.eq2ty;else if(d.eq2f)EQ2.filt=EQ2.filt===d.eq2f?'':d.eq2f;else if(d.eq2who!==undefined)EQ2.who=d.eq2who;
+  else if(d.eq2tog)EQ2.open[d.eq2tog]=!EQ2.open[d.eq2tog];else if(d.eq2card){EQ2.view='list';EQ2.open[d.eq2card]=true;if(d.eq2card)setTimeout(()=>{const r=document.querySelector(`[data-eq2u="${CSS.escape(d.eq2card)}"]`);if(r)r.scrollIntoView({block:'center'})},60)}
+  render()},false);
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.eq2back!==undefined){EQ2.back=e.target.checked;render()}});

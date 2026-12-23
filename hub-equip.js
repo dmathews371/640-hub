@@ -18,7 +18,7 @@ async function eqLoad(force){if(EQ.busy||(EQ.fleet&&!force))return;EQ.busy=true;
     EQ.at=+m.internalDate||Date.now();EQ.err=''}
   catch(e){EQ.err=e.message}finally{EQ.busy=false}}
 function eqParse(text){
-  const rows=csvRows(text),h=rows[0].map(x=>String(x).replace(/^\uFEFF/,'').trim()),c=n=>h.findIndex(x=>x.toLowerCase().startsWith(n.toLowerCase()));
+  const rows=csvRows(text),h=rows[0].map(x=>String(x).replace(/^\uFEFF/,'').trim()),c=n=>{const e=h.findIndex(x=>x.toLowerCase()===n.toLowerCase());return e>=0?e:h.findIndex(x=>x.toLowerCase().startsWith(n.toLowerCase()))};
     const I={oc:h.findIndex(x=>x.toLowerCase()==='ownership custom'),name:c('Name'),loc:c('Domiciled'),grp:c('Group'),year:c('Year'),make:c('Make'),model:c('Model'),type:c('Type'),status:c('Status'),op:c('Operator'),mgr:c('Manager'),own:c('Ownership'),rent:c('Rental Type'),oos:c('OOS'),vin:c('VIN'),plate:c('License')};
     EQ.fleet=rows.slice(1).map(r=>({unit:String(r[I.name]||'').trim().toUpperCase(),loc:String(r[I.loc]||'').trim(),grp:r[I.grp]||'',ymm:[r[I.year],r[I.make],r[I.model]].filter(Boolean).join(' '),type:r[I.type]||'',status:r[I.status]||'',op:String(r[I.op]||'').trim(),mgr:String(r[I.mgr]||'').trim(),own:r[I.own]||'',rent:r[I.rent]||'',oos:String(r[I.oos]||'').trim(),vin:String(r[I.vin]||'').trim().toUpperCase(),plate:String(r[I.plate]||'').trim(),owner:I.oc>=0?String(r[I.oc]||'').trim():''}))
       .filter(x=>x.unit&&/640/.test(x.grp)&&!/turned in/i.test(x.status));
@@ -183,7 +183,7 @@ async function eqStillDownSave(u,k,why){
 async function eqFixed(u,k){try{const f=await trkFresh(),hit=f.rows.filter(x=>trkKey(x.o)===k);if(hit.length!==1)throw new Error(hit.length?'that unit is on the tracker twice for the same date, fix it in the sheet':'that unit is no longer on the tracker');
     const cc=f.h.findIndex(x=>/^estes (check-?off|review)/i.test(x))+1;if(!cc)throw new Error('no Estes Check-Off column on the tracker');
     await trkPut([{range:`'Repair Tracker'!${colL(cc)}${hit[0].row}`,values:[['Yes']]}]);logAdd([['Loves tracker',u,'Estes Check-Off','','Yes (It\'s fixed)']]);
-    (EQ.fixed=EQ.fixed||{})[k]=1;T.trkArch=T.trkArch||{};T.trkArch[k]=Date.now();await eqFix(u,'going','Fixed');toast(u+' checked off. It moves to the Archive tab within a minute.');setTimeout(()=>thdTracker(),70000)}
+    (EQ.fixed=EQ.fixed||{})[k]=1;T.trkArch=T.trkArch||{};T.trkArch[k]=Date.now();await eqFix(u,'going','Fixed');toast(u+' checked off. It moves to the Archive tab within a minute.');if(typeof eqFleetAsk==='function'){const f=(EQ.fleet||[]).find(y=>y.unit===u);setTimeout(()=>eqFleetAsk([[f?eqKind(f.type):'Unit',u]],'Active'),400)}setTimeout(()=>thdTracker(),70000)}
   catch(e){toast('Not saved: '+e.message)}}
 
 /* ===== Equipment, simplified (Dave 12/22/2026) =====

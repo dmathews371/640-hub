@@ -68,7 +68,7 @@ function render(){
   if(signedOut()){renderTabs();renderWho();return}
   RT_GEN++;syncF();renderTabs();
   if(!canTab(view.tab)){const f=PAGES.map(x=>x[0]).find(canTab);if(!f){document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">You don\'t have any pages yet. Ask Dave or Erik to turn some on for you.</p></div>';return}view.tab=f}
-  const f={home:rHome,forms:rForms,repairs:rRepairsPage,checkin:rCheckin,equip:rEquip,staff:rStaff,thd:rThd,score:rScore,dscall:()=>rDscAll(),plan:rPlan,settings:rSettings,policy:rPolicy,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
+  const f={home:rHome,forms:rForms,repairs:rRepairsPage,checkin:rCheckin,equip:()=>typeof rEquip2==='function'?rEquip2():rEquip(),staff:rStaff,thd:rThd,score:rScore,dscall:()=>rDscAll(),plan:rPlan,settings:rSettings,policy:rPolicy,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
   document.body.classList.toggle('thdpres',view.tab==='thd'&&!!T.pres);
   document.getElementById('app').innerHTML=f().replace(/^\s*<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>/,'<div class="phead"><h1>$1</h1><p class="sub">$2</p></div>');
   fMount();
