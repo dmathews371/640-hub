@@ -31,15 +31,17 @@ async function hireScan(pickNew){if(hBusy)return;hBusy=true;const st=document.ge
       if(!files.length)throw new Error(`No ${hMonths()[1]} in that folder. Click "Change folder" and pick EmailLog.`)}
     else{say('Pick this month\'s EmailLog file…');files=await hPickFiles();if(!files.length){say('');return}}
     say('Reading '+files.map(f=>f.name).join(' and ')+'…');let rows=[];for(const f of files)rows=rows.concat(await hRows(f));
-    const found=hiresFromRows(rows);const inc=S.inc||(S.inc=[]);let next=inc.reduce((m,x)=>Math.max(m,x.row),1)+1,added=0,changed=0,back=0;const data=[];
+    let adds=null;const found=hiresFromRows(rows);const inc=S.inc||(S.inc=[]);let next=inc.reduce((m,x)=>Math.max(m,x.row),1)+1,added=0,changed=0,back=0;const data=[];
     for(const h of found){const x=inc.find(y=>y.key===h.key||y.name.toLowerCase()===h.key);if(x&&hSetKeep(x.dec,x.when,h.last))h.status=x.status;const vals=[h.key,h.name,h.epos,h.group,h.pos,h.via,h.loc,h.status,h.start,h.last];
       h.chg=!x?'New':(x.status!==h.status?'Was '+x.status:'');
       if(x){if(x.status!==h.status||x.start!==h.start||x.last!==h.last){Object.assign(x,{status:h.status,start:h.start,last:h.last});data.push({range:`Incoming!A${x.row}:J${x.row}`,values:[vals]});changed++}
         if(h.ds&&x.ds!==h.ds){x.ds=h.ds;data.push({range:`Incoming!N${x.row}`,values:[[h.ds]]})}
         const wi=mdyIso(x.when);
         if((String(x.dec).startsWith('Not coming')||(x.dec==='Removed - checked'&&h.status!=='Removed'))&&wi&&h.last>wi){const d=`Back in process (was ${x.dec} ${x.when})`;Object.assign(x,{dec:d,by:'',when:''});data.push({range:`Incoming!K${x.row}:M${x.row}`,values:[[d,'','']]});back++}}
-      else{inc.push({row:next,...h,dec:'',by:'',when:'',conf:'',hs:'',_new:1});data.push({range:`Incoming!A${next}:J${next}`,values:[vals]});if(h.ds)data.push({range:`Incoming!N${next}`,values:[[h.ds]]});next++;added++}}
+      /* new people are appended, not written to a row number: the database has no row 68 until it's added (Dave 12/23) */
+      else{const x={row:next,...h,dec:'',by:'',when:'',conf:'',hs:'',_new:1};inc.push(x);(adds=adds||[]).push([x,[...vals,'','','',h.ds||'']]);next++;added++}}
     if(data.length)await write(data);
+    if(adds&&adds.length){await appendRows("'Incoming'!A:N",adds.map(a=>a[1]));await loadAll()}
     const t=new Date().toLocaleString();await hSet('hireLast',t);try{await setCfg('Hiring scan',String(Date.now()))}catch(e){}
     say(`Done ${t}: ${added} new, ${changed} updated${back?`, ${back} back in process`:''}, ${incReady().length} ready to add.`);toast(`Hiring emails checked: ${added} new, ${changed} updated${back?`, ${back} back`:''}`);hireReview(found,files.map(f=>f.name),rows)}
   catch(e){say(e.name==='AbortError'?'Cancelled.':'Not done: '+e.message)}finally{hBusy=false}}
