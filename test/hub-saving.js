@@ -70,7 +70,7 @@ async function addAttRow(name){
   S.att.push({row:r,date:d,name,code:'',min:'',exc:false,doc:false,note:'',by:me});
   toast(name+' added'); render();
 }
-/* one save at a time: a double click used to add the same person twice (Person Name 12/21) */
+/* one save at a time: a double click used to add the same person twice (12/21) */
 let SP_BUSY=false;
 async function savePerson(rowNum){if(SP_BUSY)return;SP_BUSY=true;try{return await savePerson0(rowNum)}finally{SP_BUSY=false}}
 async function savePerson0(rowNum){

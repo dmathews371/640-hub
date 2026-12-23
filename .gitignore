@@ -1,0 +1,4 @@
+
+# copies of the live Apps Scripts hold recipient emails: kept off the public repo (12/23)
+tools/*.gs
+tools/sc-mail-src.js

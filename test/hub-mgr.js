@@ -1,5 +1,5 @@
 /* ===== Managers by group (Settings › Managers) + manager on each driver (exceptions) ===== */
-const MG_DEF={FDC:['Person Name',"Person Name"],DFS:["Person Name"],ProHub:['Person Name']};
+const MG_DEF={FDC:[],DFS:[],ProHub:[]};   /* managers come from Settings › People & access (Staff record); nothing typed here */
 const MG={ed:null,busy:false,msg:'',add:''};
 function mgGroups(){try{const j=JSON.parse((S.cfg&&S.cfg['managers by group'])||'');if(j&&typeof j==='object')return j}catch(e){}return JSON.parse(JSON.stringify(MG_DEF))}
 function mgExc(){try{return JSON.parse((S.cfg&&S.cfg['driver manager exceptions'])||'{}')||{}}catch(e){return {}}}
