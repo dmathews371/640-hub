@@ -3,8 +3,11 @@
    each record keeps a row number only for this page visit, tied to its permanent ID, so sorting can never point a save
    at the wrong record. Every save checks the record's version: if someone else saved it first, nothing is overwritten.
    Tabs not moved yet are read from the live sheet and can't be saved from the test hub. */
-const DB_URL='https://iedwutgkhwvueqwcadsm.supabase.co';
-const DB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImllZHd1dGdraHd2dWVxd2NhZHNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5MjMzMDksImV4cCI6MjExMzQ5OTMwOX0.YypUqz50SrhAdclR3Rhjk1L63T4eMRTrhG4ugskhprQ';
+/* 12/23: test.html uses its own database (640-hub-test, a copy of live made on request), so nothing done there touches live records.
+   These are the public sign-in keys Supabase gives every web page; the data is protected by sign-in and the database's own rules. */
+const DB_TEST=/test\.html$/.test(location.pathname);
+const DB_URL=DB_TEST?'https://vifyednnhgouxmggtzyp.supabase.co':'https://iedwutgkhwvueqwcadsm.supabase.co';
+const DB_KEY=DB_TEST?'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZpZnllZG5uaGdvdXhtZ2d0enlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNDc2NDAsImV4cCI6MjExMzYyMzY0MH0.Sv2LYOn3lPV9K7R_wK4UgQUkbeRZ4ob1XiNoZ8S0THw':'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImllZHd1dGdraHd2dWVxd2NhZHNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5MjMzMDksImV4cCI6MjExMzQ5OTMwOX0.YypUqz50SrhAdclR3Rhjk1L63T4eMRTrhG4ugskhprQ';
 const DBC=window.supabase.createClient(DB_URL,DB_KEY,{auth:{persistSession:true,detectSessionInUrl:true,flowType:'pkce'}});
 window.HUB_DB=true;
 
@@ -247,7 +250,7 @@ function dbGate(){if(document.getElementById('dbGate'))return;const d=document.c
     <button id="dbIn" style="background:#C8102E;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:15px;cursor:pointer">Sign in to the database</button></div>`;
   document.body.appendChild(d);d.querySelector('#dbIn').onclick=()=>DBC.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}})}
 function dbBar(){const t=document.createElement('div');t.id='dbBar';t.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#FFB81C;color:#2B2B2B;font:600 13px system-ui;padding:5px 12px;display:flex;gap:12px;align-items:center';
-  t.innerHTML=`<span>TEST COPY: record tabs save to the new database. Live hub is unchanged.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
+  t.innerHTML=`<span>TEST SITE: saves go to the test database only (a copy of live). Nothing here changes the real hub, the Loves tracker, Gmail or Drive.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
   document.body.appendChild(t);t.querySelector('#dbOut').onclick=async()=>{await DBC.auth.signOut();location.reload()}}
 DBC.auth.onAuthStateChange((ev,s)=>{DB_SESSION=s;const w=document.getElementById('dbWho');if(w)w.textContent=s?'Database: '+s.user.email:''});
 document.addEventListener('DOMContentLoaded',()=>{if(!DB_LIVE)dbBar();DBC.auth.getSession().then(({data})=>{DB_SESSION=data.session;if(!DB_SESSION)dbGate();else{const w=document.getElementById('dbWho');if(w)w.textContent='Database: '+DB_SESSION.user.email}})});
