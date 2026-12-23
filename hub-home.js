@@ -14,6 +14,15 @@ const HM_GRP=['FDC','DFS','ProHub'];
    Attendance and the Routing page are checked against each other; that's where fixes are made. */
 const HM_RAN=/^(Routed|Late|Other - Pay)$/;
 const HM_SHORT=/ran short|route (was )?not run|not run|route cut/i;
+/* 12/23 (Dave): Home reads the clock. Nobody is "not coded" until 30 minutes after their start time (off the yard, at a store…).
+   Start time: their route on today's route file, else the resource sheet, else People. Night shuttles started last night. */
+const HM_GRACE=30;
+function hmStartM(name,t){t=t||todayStr();const p=person(name);let m=9999;
+  try{const h=R&&R.hist&&R.hist[t];if(h&&h.routes)h.routes.forEach(r=>{const rp=byKey(r.key)||byName(r.name)||(typeof ciFlip==='function'?byName(ciFlip(r.name)):null);if(rp&&rp.name===name&&r.start)m=Math.min(m,mins(r.start))})}catch(e){}
+  if(m===9999)try{const day=R&&R.res&&R.res.map&&R.res.map[t];const x=day&&day.find(y=>nameMatch(y.name,name)&&normTime(y.val));if(x)m=mins(normTime(x.val))}catch(e){}
+  if(m===9999&&p&&p.start)m=mins(p.start);return m}
+function hmDue(name,t){const p=person(name);if(p&&isNight(p))return true;const m=hmStartM(name,t),now=new Date(),nm=now.getHours()*60+now.getMinutes();
+  return m===9999?nm>=10*60:nm>=m+HM_GRACE}
 function hmMine(n){return isAdmin()||(typeof mgIsMine==='function'&&mgIsMine(n))}
 function hmGroupOf(n){return (person(n)||{}).group||''}
 /* where a Routed driver actually ran today (Dave 12/21):
@@ -43,9 +52,9 @@ function hmPlan(){try{if(typeof planList!=='function'||!PL||!PL.rows||!PL.rows.l
 function hmToday(){const t=todayStr(),act=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&hmMine(p.name)),A=S.att.filter(a=>{if(a.arch||!hmMine(a.name))return false;const p=person(a.name);if(!p||(typeof preStart==='function'&&preStart(a,p)))return false;
     /* same rule as the Attendance page: shuttle drivers' row for today's page is last night's shift (tonight's from 9 PM on) */
     return a.date===(isNight(p)?nightDay(t):t)});   /* attDateFor never existed, so tonight's shuttles were counted as blank */
-  const G={};HM_GRP.forEach(g=>G[g]={g,active:0,codes:{},blank:0,routed:0,n:0,shut:0,prr:0,adl:0,cross:[],routes:null,pos:{}});
+  const G={};HM_GRP.forEach(g=>G[g]={g,active:0,codes:{},blank:0,wait:0,routed:0,n:0,shut:0,prr:0,adl:0,cross:[],routes:null,pos:{}});
   act.forEach(p=>{if(G[p.group])G[p.group].active++});
-  A.forEach(a=>{const g=G[hmGroupOf(a.name)];if(!g)return;g.n++;if(!a.code){g.blank++;return}g.codes[a.code]=(g.codes[a.code]||0)+1;
+  A.forEach(a=>{const g=G[hmGroupOf(a.name)];if(!g)return;g.n++;if(!a.code){if(hmDue(a.name,t))g.blank++;else g.wait=(g.wait||0)+1;return}g.codes[a.code]=(g.codes[a.code]||0)+1;
     if(!HM_RAN.test(a.code))return;const p=person(a.name),rg=hmRunGroup(a.name,t);
     if(rg==='ADL'){g.adl=(g.adl||0)+1;return} /* ADL: not THD routing */
     if(rg&&rg!==g.g&&G[rg]){G[rg].routed++;G[rg].cross=(G[rg].cross||[]).concat(a.name);return}
@@ -63,10 +72,10 @@ function hmWeek(){const mon=plMonday(new Date()),prev=new Date(mon);prev.setDate
 function hmTd(){try{return tdSections()}catch(e){return []}}
 const hmEsc=s=>esc(String(s??''));
 function hmBar(g){const tot=Math.max(1,g.n),seg=(n,c)=>n?`<i class="hm-${c}" style="width:${(100*n/tot).toFixed(1)}%"></i>`:'';
-  const by={r:0,a:0,o:0,b:g.blank};Object.entries(g.codes).forEach(([c,n])=>{by[hmCls(c)]+=n});
-  return `<div class="hm-bar" aria-hidden="true">${seg(by.r,'r')}${seg(by.a,'a')}${seg(by.o,'o')}${seg(by.b,'b')}</div>`}
+  const by={r:0,a:0,o:0,b:g.blank,w:g.wait||0};Object.entries(g.codes).forEach(([c,n])=>{by[hmCls(c)]+=n});
+  return `<div class="hm-bar" aria-hidden="true">${seg(by.r,'r')}${seg(by.a,'a')}${seg(by.o,'o')}${seg(by.b,'b')}${seg(by.w,'w')}</div>`}
 /* the line under the bar: every code with a dot in its bar colour, in the bar's order (Dave 12/21: wording should match the bar) */
-function hmCodes(g){const ord={r:0,a:1,o:2,b:3},L=Object.entries(g.codes).map(([c,n])=>({c,n,k:hmCls(c)}));if(g.blank)L.push({c:'No code yet',n:g.blank,k:'b'});
+function hmCodes(g){const ord={r:0,a:1,o:2,b:3,w:4},L=Object.entries(g.codes).map(([c,n])=>({c,n,k:hmCls(c)}));if(g.blank)L.push({c:'No code yet',n:g.blank,k:'b'});if(g.wait)L.push({c:'not started yet',n:g.wait,k:'w'});
   L.sort((x,y)=>ord[x.k]-ord[y.k]||y.n-x.n);
   return L.map(x=>`<span class="hm-cd"><i class="hm-${x.k}"></i>${x.n} ${hmEsc(x.c==='No Call / No Show'?'NC/NS':x.c)}</span>`).join(' ')||'—'}
 function hmGroupCard(g,plan){
@@ -80,7 +89,7 @@ function hmGroupCard(g,plan){
     <div class="hm-big"><b>${h}</b><span>helpers${hw!=null?` · plan ${hw}`:''}${hw!=null&&h<hw?` <em class="hm-bad">${hw-h} short</em>`:hw!=null&&h>hw?` <em class="hm-bad">${h-hw} over</em>`:''}</span></div></div>`})():''}
   ${g.g==='ProHub'?'':`<div class="hm-big"><b>${big}</b><span>${unit}${p!=null?` · plan ${p}`:''}${p!=null&&big<p?` <em class="hm-bad">${p-big} short</em>`:p!=null&&big>p?` <em class="hm-bad">${big-p} over</em>`:''}</span></div>`}${extra}
   ${g.cross&&g.cross.length?`<p class="hm-line sub">Includes ${hmEsc(g.cross.join(', '))} from another group (on the ${g.g} resource sheet)</p>`:''}${hmBar(g)}<p class="hm-line hm-cds">${hmCodes(g)}</p>
-  ${!g.n?'<p class="hm-line sub">Nobody on today\'s attendance yet</p>':g.blank?`<p class="hm-line hm-bad"><b>${g.blank} still need${g.blank===1?'s':''} a code</b></p>`:'<p class="hm-line hm-ok"><b>Every driver coded</b></p>'}${hmRcLine(g.g)}</div>`}
+  ${!g.n?'<p class="hm-line sub">Nobody on today\'s attendance yet</p>':g.blank?`<p class="hm-line hm-bad"><b>${g.blank} still need${g.blank===1?'s':''} a code</b>${g.wait?` <span class="sub">· ${g.wait} not started yet</span>`:''}</p>`:g.wait?`<p class="hm-line sub">${g.wait} not started yet. Everyone past their start time is coded.</p>`:'<p class="hm-line hm-ok"><b>Every driver coded</b></p>'}${hmRcLine(g.g)}</div>`}
 /* ---- routed vs routes: who doesn't line up (Dave 12/21) ----
    FDC / DFS: today's route file against everyone coded Routed (shuttles aren't on the route file, so they're left out).
    No route file for a group today: routed count against THD's plan.
@@ -93,8 +102,13 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
   const codeOf=n=>{const a=T.A.find(x=>x.name===n);return a?a.code||'':null};
   let rc=null,haveFile=false;try{rc=hmOnToday(()=>{haveFile=typeof R!=='undefined'&&R.date===t&&R.routes&&R.routes.length&&typeof routeCheck==='function';return haveFile?routeCheck():null})}catch(e){rc=null}
   const onFile=new Set(),fileG=new Set(),covd=new Set();
-  if(rc){rc.drivers.forEach(x=>{const p=x.p;if(!p){const st=(x.flags||[]).some(f=>/Manager covering/.test(f[1]))||(typeof nlStaff==='function'&&nlStaff(x.name));if(!st&&isAdmin())add('FDC',x.name,`On the route file (${x.routes.map(r=>shortRoute(r.truck)).join(', ')}) but not on People`,['tab','routes']);return}
-    onFile.add(p.name);fileG.add(p.group);if(!hmMine(p.name))return;const c=codeOf(p.name);if(HM_RAN.test(c||''))return;
+  /* covers entered on Routing (or Fix on Home) are read straight from Route changes, both turns (12/23) */
+  const rcCov=x=>{const ids=x.routes.map(r=>r.id&&String(r.id)).filter(Boolean);if(!ids.length||typeof rcFor!=='function')return null;const by=[];
+    ids.forEach(id=>[1,2].forEach(tn=>{const c=rcFor(t,id,tn);if(c&&c.driver&&c.driver!==c.orig)by.push(c.driver)}));
+    return ids.every(id=>{const c=rcFor(t,id,1);return c&&c.driver&&c.driver!==c.orig})?by:(by.forEach(n=>covd.add(n)),null)};
+  if(rc){rc.drivers.forEach(x=>{const p=x.p;if(!p){const st=(x.flags||[]).some(f=>/Manager covering/.test(f[1]))||(typeof nlStaff==='function'&&nlStaff(x.name))||(typeof ciStaff==='function'&&ciStaff(x.name));if(!st&&isAdmin())add('FDC',x.name,`On the route file (${x.routes.map(r=>shortRoute(r.truck)).join(', ')}) but not on People`,['tab','routes']);return}
+    onFile.add(p.name);fileG.add(p.group);{const cb=rcCov(x);if(cb){cb.forEach(n=>covd.add(n));return}}if(!hmMine(p.name))return;const c=codeOf(p.name);if(HM_RAN.test(c||''))return;
+    if(!c&&!hmDue(p.name,t))return; /* not started yet: give them until 30 minutes after their start */
     const cov=(x.flags||[]).find(f=>/covered by/.test(f[1]));if(cov){const m=cov[1].match(/covered by (.+)$/);if(m)covd.add(m[1].trim());return} /* out, and a note says who covered it: fine */
     {const a=T.A.find(y=>y.name===p.name);if(c&&a&&String(a.note||'').trim())return;} /* coded, with a note saying who ran it: handled (Dave 12/22) */
     {const rt=x.routes.map(r=>shortRoute(r.truck)).join(', ');add(p.group,p.name,`On the route file (${rt}) but coded ${c?c:'nothing yet'}. Who ran the route?`,['rcfix',{n:p.name,k:'off',r:rt}])}})}
@@ -109,12 +123,13 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
   if(day)['ProHub','DFS'].forEach(g=>{if(g==='DFS'&&rc&&fileG.has('DFS'))return;
     const onRes=day.filter(x=>tabGroup(x.tab)===g&&normTime(x.val)),seen=new Set();
     onRes.forEach(x=>{const p=byName(x.name);if(!p||!hmMine(p.name))return;seen.add(p.name);const c=codeOf(p.name);if(HM_RAN.test(c||''))return;{const a=T.A.find(y=>y.name===p.name);if(c&&a&&String(a.note||'').trim())return;} /* coded with a note: explained */
+      if(!c){const nm=new Date().getHours()*60+new Date().getMinutes();if(nm<mins(normTime(x.val))+HM_GRACE)return}
       add(g,p.name,`On the ${g} resource sheet at ${normTime(x.val)} but coded ${c||'nothing yet'}. Add a note saying why they didn't run.`)});
     T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g&&!seen.has(a.name)).forEach(a=>{const p=person(a.name);if(p&&isShut(p))return;if(p&&/helper/i.test(p.position||''))return; /* helpers aren't on the resource sheet */if(String(a.note||'').trim()&&a.code!=='Late')return;
       add(g,a.name,`Coded ${a.code} but has no start time on the ${g} resource sheet`)})});
   const SL=hmSlots();Object.entries(SL).forEach(([g,slots])=>{if(!T.G[g]||!T.G[g].n)return;const ppl=S.people.filter(p=>p.status==='Active'&&p.group===g&&hmMine(p.name));
     Object.entries(slots).filter(([pos])=>!/helper/i.test(pos)).forEach(([pos,want])=>{const mine=ppl.filter(p=>hmRole(p,t)===pos),r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')),lbl=HM_SLOTLBL[pos]||pos;
-      if(r.length===+want)return;
+      if(r.length===+want)return;if(r.length<want&&mine.some(p=>!codeOf(p.name)&&!hmDue(p.name,t)))return; /* someone still to start: count after they're due */
       if(r.length<want){const notRan=mine.filter(p=>!HM_RAN.test(codeOf(p.name)||'')),noteOf=n=>{const a=T.A.find(y=>y.name===n);return String(a&&a.note||'')};
         /* ran short on purpose (Dave 12/22): a driver who didn't run, with "ran short" in their note, accounts for one missing route */
         const short=notRan.filter(p=>HM_SHORT.test(noteOf(p.name))||/route run by /i.test(noteOf(p.name))).length,xcov=T.A.filter(a=>HM_RAN.test(a.code||'')&&new RegExp('covered '+g+' '+lbl+'\\b','i').test(String(a.note||''))&&!mine.some(p=>p.name===a.name)).length;const dshort=parseInt(String((S.cfg&&S.cfg[('ran short '+t+' '+g+' '+lbl).toLowerCase()])||'0'))||0;if(r.length+short+xcov+dshort>=+want)return;
@@ -154,7 +169,11 @@ function rHome(){
 const HM={plTry:0,at:Date.now()};
 /* live (Dave 12/21): Home reloads the sheet every 10 minutes while it's open, unless someone is typing or has a
    form open. "As of" shows when the numbers were last loaded, and turns red past 30 minutes. */
-{const _la=loadAll;loadAll=async function(...a){const r=await _la.apply(this,a);HM.at=Date.now();return r}}
+{const _la=loadAll;loadAll=async function(...a){const r=await _la.apply(this,a);HM.at=Date.now();
+  /* 12/23: the 5-minute reload also brings in what other pages changed: check-ins, route changes (covers), missed check-in decisions */
+  if(!PREVIEW){const W=[];try{if(typeof CI!=='undefined'&&CI.rows&&typeof ciLoad==='function')W.push(ciLoad(true));if(typeof TR!=='undefined'&&TR.rows&&typeof trLoad==='function')W.push(trLoad(true).then(()=>{if(typeof RC!=='undefined')RC.ver++}));
+    if(typeof CM!=='undefined'&&CM.rows&&typeof cmLoad==='function')W.push(cmLoad())}catch(e){}if(W.length)Promise.allSettled(W).then(()=>{if(typeof RT_GEN!=='undefined')RT_GEN++;if(typeof hmIdle==='function'&&hmIdle())render()})}
+  return r}}
 /* every page, not just Home (Dave 12/22): lists and the to-do judge from data at most 5 minutes old */
 const hmIdle=()=>!document.querySelector('.dim')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
 let HM_RL=null;
