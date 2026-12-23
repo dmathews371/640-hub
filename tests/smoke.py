@@ -316,7 +316,7 @@ with sync_playwright() as p:
       CI.defs.push({id:'D-x',rec:'R-old',date:'12/1/2026',type:'Trailer',unit:'T9',sev:'Needs repair',what:'flat',status:'Sent',vendor:'Tires',sentAt:'12/2/2026',stage:'At the shop',eta:'',hist:'',prob:'Tires'});
       CI.rows.push({id:'R-now',date:td,time:'5:00',name:'Sample Driver A',trailer:'T9',tractor:'',trailer2:'',moffett:'',box:''});
       const L=tdSections();out.inuse=L.some(x=>x.k==='equip'&&x.crit);out.crit=tdCrit()>0;
-      TD.tab='mine';tdOpen();const box=document.getElementById('tdBox');const tiers=[...box.querySelectorAll('.td-tier')].map(e=>e.className.split(' ')[1]);out.tierOrder=tiers.join('');out.critFirst=tiers[0]==='c';
+      TD.tab='mine';tdOpen();const box=document.getElementById('tdBox');const g0=(box.querySelector('.tvgrp h3')||{}).textContent;out.tierOrder=g0;out.critFirst=g0==='Due now'&&[...box.querySelectorAll('.tvline.now')].some(e=>/went out while down/.test(e.innerText));
       /* repairs update: waiting on parts needs a date, then saves and goes quiet */
       closeDim();ruForm('D-x');out.ruOpen=!!document.querySelector('[data-ru="save"]');RU.f.stage='Waiting on parts';RU.f.eta='';await ruSave();out.ruNeedsEta=/expected back/i.test(document.getElementById('ruErr').textContent);
       const d=new Date();d.setDate(d.getDate()+3);RU.f.eta=d.toISOString().slice(0,10);RU.f.prob='Rim, bent';await ruSave();const x=CI.defs.find(y=>y.id==='D-x');
