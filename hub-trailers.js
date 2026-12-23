@@ -104,11 +104,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tr="bf"]')
 /* trailer(s) and changes for one route on one day, shown on the Routing list */
 function trOn(date,rid){if(!TR.rows||!rid)return '';const L=trAt(date,rid).slice().sort((a,b)=>a.turn-b.turn);
   const lone=!L.length?rcFor(date,rid,1):null;
-  if(!L.length)return lone&&lone.driver&&lone.driver!==lone.orig?` <span class="tag warn">Covered by ${esc(lone.driver)}</span><div class="sub" style="margin:0">${esc(lone.by)} ${esc(lone.at)}</div>`:'';
+  const tip=c=>c?` rtip" tabindex="0" data-tip="${esc([c.why,c.by+' '+c.at,c.note?'"'+c.note+'"':''].filter(Boolean).join('\n'))}`:'';
+  if(!L.length)return lone&&(lone.driver!==lone.orig||lone.note)?` <span class="tag warn${tip(lone)}">${lone.driver!==lone.orig?'Covered by '+esc(lone.driver):'Note'}</span>`:'';
   const two=L.length>1,last=L.map(x=>x.chg).filter(Boolean).pop();
   return L.map(x=>x.note?' <span class="tag warn">Cancelled</span>':x.swap?` <span class="tag warn" title="THD's sheet had ${esc(x.thdTrailer)}">${two?'T'+x.turn+' ':''}Swapped ${esc(x.thdTrailer)} → ${esc(x.trailer)}</span>`:` <span class="tag" title="From THD's check-in sheet">${two?'T'+x.turn+' ':''}Trailer ${esc(x.trailer)}</span>`).join('')
-    +[...new Set(L.filter(x=>x.cover).map(x=>(two&&x.chg.turn!=='Both'?'T'+x.turn+' ':'')+'Covered by '+x.name))].map(t=>` <span class="tag warn">${esc(t)}</span>`).join('')
-    +(last?`<div class="sub" style="margin:0">${last.why?esc(last.why)+' · ':''}${esc(last.by)} ${esc(last.at)}${last.note?' · '+esc(last.note):''}</div>`:'')}
+    +[...new Set(L.filter(x=>x.cover).map(x=>(two&&x.chg.turn!=='Both'?'T'+x.turn+' ':'')+'Covered by '+x.name))].map(t=>` <span class="tag warn${tip(last)}">${esc(t)}</span>`).join('')
+    +(last&&!L.some(x=>x.cover)?` <span class="tag${tip(last)}">Changed</span>`:'')}
 /* ---- Change box (any manager): who ran the route, and the trailer actually used ---- */
 const RC_OUT=['Call Out','No Call / No Show','Sick'];
 const RC_WHY=['Flat tire','Lights','Brakes','Air leak','PM due','Damage','Other'];

@@ -81,6 +81,7 @@ async function savePerson0(rowNum){
     if(hits.length&&!confirm(hits.join('\n')+'\n\nA personal phone, email or employee ID should belong to one person. If this is the same person, don\'t add them twice: open their existing row instead.\n\nSave anyway?'))return err.textContent='Not saved. '+hits.join(' ');}
   if(!rowNum&&S.people.some(x=>x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='That name is already on People. Open their row instead (a rehire keeps the same row).';
   const ex0=rowNum?S.people.find(x=>x.row===rowNum):null;let renamed='';
+  if(typeof pchGate==='function'&&!pchGate(ex0,p))return;   /* big changes say what they affect and need a reason (12/23) */
   if(ex0&&p.name!==ex0.name){if(S.people.some(x=>x!==ex0&&x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='Someone else on People already has that name.';
     if(isAdmin()){try{const n=await renameEverywhere(ex0.name,p.name);renamed=` Name changed everywhere (${n} places).`}catch(e){return err.textContent='Name not changed: '+e.message}}
     else{try{await askAppr('rename',ex0.name,{name:ex0.name},{name:p.name});renamed=' Name change sent to Dave or Erik for approval.'}catch(e){return err.textContent='Name change not sent: '+e.message}p.name=ex0.name}}
@@ -89,9 +90,12 @@ async function savePerson0(rowNum){
   let id=existing?existing.id:'P-'+String(Math.max(0,...S.people.map(x=>+String(x.id).replace(/\D/g,'')||0))+1).padStart(4,'0');
   const left=[id,p.name,p.status,p.group,p.position,p.start,p.via,p.empId?"'"+p.empId:'',p.login,p.hire,p.term,p.reason,p.rehire,p.cdl,p.dot,p.daysOff,p.phone];
   const mk=row=>[{range:`People!A${row}:X${row}`,values:[[...left,p.email,p.ec,p.ecPhone,p.uniform,p.fuel?"'"+p.fuel:'',p.samsara,p.rp]]},{range:`People!Z${row}:AA${row}`,values:[[p.notes,p.review]]},{range:`People!AC${row}`,values:[[p.work]]},{range:`People!AE${row}`,values:[[p.cont]]}];
+  const why=typeof pchReasonText==='function'?pchReasonText():'';
   try{let data;if(!row){const first=mk(0)[0].values[0];if(PREVIEW)row=Math.max(1,...S.people.map(x=>x.row))+1;else row=await appendRows('People!A:X',[first]);
       data=mk(row).slice(1);data.push({range:`People!AB${row}`,values:[[crypto.randomUUID()]]})}else data=mk(row);
+    if(why)data.push({range:`People!AH${row}`,values:[[`${why} · ${new Date().toLocaleDateString('en-US')}`]]});
     await write(data)}catch(e){return err.textContent='Not saved: '+e.message}
+  if(typeof PCH!=='undefined')PCH.at=0;
   const wasT=!!existing&&existing.status==='Terminated';
   const np={...(existing||{}),...p,row,id}; if(existing)Object.assign(existing,np);else S.people.push(np);
   if(!existing&&incAdding){const ir=incAdding;incAdding=0;await incDecide(ir,'Added to People as '+p.status)}

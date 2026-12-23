@@ -12,7 +12,7 @@ window.HUB_DB=true;
    x:<name> kept in the record's extra fields, = a column the sheet calculates (read-only), '' an unused column */
 const ATT_COLS=['work_date:d','name','grp','start_time','code','min_late:i','excused:b','doctor_note:b','note','entered_by','points:n','worked_day','compliance_day'];
 const DBT={
-  People:{t:'people',start:2,cols:['code','name','status','grp','position','start_time','hired_through','employee_no','driver_login','hire_date:d','term_date:d','term_reason','rehire_ok','cdl_expires:d','dot_expires:d','days_off','phone','email','emergency_contact','emergency_phone','uniform_size','fuel_card_last4','samsara_setup','rp_login_setup','=setup','notes','needs_review','legacy_key','x:Work phone','x:Resource sync kept','x:Hired on contingency','x:Offboarding done','x:Start check']},
+  People:{t:'people',start:2,cols:['code','name','status','grp','position','start_time','hired_through','employee_no','driver_login','hire_date:d','term_date:d','term_reason','rehire_ok','cdl_expires:d','dot_expires:d','days_off','phone','email','emergency_contact','emergency_phone','uniform_size','fuel_card_last4','samsara_setup','rp_login_setup','=setup','notes','needs_review','legacy_key','x:Work phone','x:Resource sync kept','x:Hired on contingency','x:Offboarding done','x:Start check','x:Change reason']},
   Attendance:{t:'attendance',start:3,cols:ATT_COLS,arch:false},
   'Attendance Archive':{t:'attendance',start:3,cols:ATT_COLS,arch:true},
   'Driver Issues':{t:'driver_issues',start:2,cols:['issue_date:d','name','grp','issue_type','what_happened','action_taken','manager','status','closed_date:d','comp_pay','step_note','source','signed']},

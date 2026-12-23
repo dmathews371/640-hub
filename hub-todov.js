@@ -87,7 +87,7 @@ function tvSearch(l){return [l.kind==='p'?l.p.name:l.kind==='b'?l.ps.map(p=>p.na
 function tvLine(l){const go=g=>esc(JSON.stringify(g)),cls=l.due==='now'?'now':l.due==='today'?'soon':'';
   const btn=(e,red)=>`<button type="button" class="btn ${red?'red':'ghost'} sm" data-td="go" data-g="${go(e.i.go)}">${esc(TV_BTN[e.x.k]||'Open')}</button>`;
   let who,body,side='';
-  if(l.kind==='p'){const p=l.p;who=`<b>${esc(p.name)}</b><div class="tvt">${esc([p.group,p.position].filter(Boolean).join(' · '))}</div>${l.es.length>1?`<div class="tvtags"><span class="tvtag">${l.es.length} things</span></div>`:''}`;
+  if(l.kind==='p'){const p=l.p;who=`<b><span class="lnk" data-look="${esc(p.name)}">${esc(p.name)}</span></b><div class="tvt">${esc([p.group,p.position].filter(Boolean).join(' · '))}</div>${l.es.length>1?`<div class="tvtags"><span class="tvtag">${l.es.length} things</span></div>`:''}`;
     body=l.es.map(e=>`<div class="tvit"><div class="tvw"><b>${esc(e.x.t)}</b><span>${esc(tvTidy(e.i.m))}</span></div>${btn(e,e.due==='now')}</div>`).join('')}
   else if(l.kind==='b'){const x=l.x;who=`<b>${l.ps.length} ${esc((TV_BATCH[x.k]||x.t).toLowerCase())}</b><div class="tvt">Drivers with only this on the list</div>`;
     body=`<div class="tvit"><div class="tvw"><span>Tap a name to clear it.</span><div class="tvnames">${l.es.map(e=>`<button type="button" class="tvname" data-td="go" data-g="${go(e.i.go)}">${esc(e.i.b)}</button>`).join('')}</div>${x.note?`<span>${esc(x.note)}</span>`:''}</div></div>`;
