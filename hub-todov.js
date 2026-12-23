@@ -179,3 +179,12 @@ function tvHand(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l||typeof taFor
 function openDimTd(){setTimeout(()=>{if(typeof tdOpen==='function')tdOpen()},60)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tvl]');if(!b)return;e.stopPropagation();const a=b.dataset.tvl,k=b.dataset.k;
   if(a==='later')tvLaterForm(k);else if(a==='save')tvLaterSave(k);else if(a==='ok')tvOkSave(k,true);else if(a==='no')tvOkSave(k,false);else if(a==='back')tvBack(k);else if(a==='hand')tvHand(k)},true);
+
+/* ===== Stage 3 (Dave 12/22): admins get a to-do too. What's on it follows the pages they can open
+   (Settings › Who sees which pages): turn on a page for them and that page's items show up. Plus any task assigned to them. ===== */
+const TV_PAGE={checkin:['ci'],att:['att','start'],people:['ppl','hire'],equip:['equip'],issues:['iss','pe','peov','sci'],points:['steps'],routes:['nodrv'],forms:['t191','rtw']};
+function tvStaffKs(){if(isAdmin()||(typeof tdMgr==='function'&&tdMgr()))return null;const pg=pagesFor(me)||[],ks=pg.flatMap(k=>TV_PAGE[k]||[]);return ks.length?ks:null}
+{const tdSections0=tdSections;tdSections=function(){const ks=tvStaffKs();if(!ks)return tdSections0();
+  const own=tdSections0().filter(x=>/^ta/.test(x.k)),top=admins().find(e=>mgK(whoName(e))===TV_TOP)||admins()[0];
+  const all=tvAs(top,()=>tdSections0()).filter(x=>ks.includes(x.k));return [...own,...all]}}
+{const tdCan0=tdCan;tdCan=function(){return tdCan0()||!!tvStaffKs()}}
