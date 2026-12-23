@@ -126,7 +126,13 @@ function dcList(){if(!S.people||!S.att||!S.lists)return [];const out=[],L=S.list
   /* Incoming vs People */
   (S.inc||[]).forEach(x=>{const p=typeof incOnPeople==='function'?incOnPeople(x):null,st=String(x.status||'');
     if(st==='Started'&&!p&&!/^(Not coming|Removed)/.test(x.dec||''))add('Started but not on People',x.name,'Incoming says started'+(x.start?' '+x.start:'')+'. Add them to People.',['tab','people']);
-    if(p&&p.status==='Terminated'&&/Offered|Cleared|Start date|Pending/i.test(st)&&!/Not coming|Removed/.test(x.dec||''))add('Terminated on People, still in process on Incoming',x.name,'Incoming: '+st,['tab','people'])});
+    if(p&&p.status==='Terminated'&&/Offered|Cleared|Start date|Pending/i.test(st)&&!/Not coming|Removed/.test(x.dec||''))add('Terminated on People, still in process on Incoming',x.name,'Incoming: '+st,['tab','people']);
+    /* spelled differently on People (Dave 12/23) */
+    {const q=p&&!p.staff?(p.real||p):null;if(q&&mgK(q.name)!==mgK(x.name)&&!/^(Not coming|Removed)/.test(x.dec||'')&&x.status!=='Removed')add('Name spelled differently on People',x.name,`Hiring emails say "${x.name}", People says "${q.name}". Fix the one that's wrong`,['who',q.name])}
+    /* hire date on People far from the hiring email's start */
+    {const q=p&&!p.staff?(p.real||p):null,exp=pd(x.conf)||pd(mdyFromIso(x.start))||(x.ds?pd(hNextBiz(x.ds)):null),h=q&&pd(q.hire);
+     if(q&&exp&&h&&Math.abs(h-exp)>3*864e5&&x.last>=new Date(Date.now()-90*864e5).toISOString().slice(0,10)&&!/^(Not coming|Removed)/.test(x.dec||''))
+       add('Hire date doesn\'t match the hiring email',q.name,`People says hired ${q.hire}, the hiring email points to ${exp.getMonth()+1}/${exp.getDate()}/${exp.getFullYear()}`,['who',q.name])}});
   /* on both resource sheets today */
   if(typeof R!=='undefined'&&R.res&&R.res.map&&typeof resBoth==='function'){const d=todayStr();if(R.res.map[d])S.people.filter(p=>p.status==='Active').forEach(p=>{const b=resBoth(p.name,d);if(b)add('On both resource sheets today',p.name,b.replace('On both resource sheets: ',''),['tab','routes'])})}
   return out}

@@ -13,7 +13,14 @@ async function hSet(k,v){try{const d=await hIdb();d.transaction('kv','readwrite'
 function hMonths(){const d=new Date(),f=x=>`EmailLog_${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}.xlsx`;return [f(new Date(d.getFullYear(),d.getMonth()-1,1)),f(d)]}
 function hPickFiles(){return new Promise(ok=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx';i.multiple=true;i.onchange=()=>ok([...i.files]);i.click()})}
 let hBusy=false;
-async function hireScan(pickNew){if(hBusy)return;hBusy=true;const st=document.getElementById('hireMsg');const say=m=>{if(st)st.textContent=m};
+/* database mode: one email reader only, the inbox script (every 5 minutes). The button just shows what it saved (Dave 12/23). */
+async function hireScanDb(){if(hBusy)return;hBusy=true;const st=document.getElementById('hireMsg');const say=m=>{if(st)st.textContent=m};
+  try{say('Reading the hiring emails the inbox saved…');await loadAll();const inc=S.inc||[];let hr=null;try{hr=JSON.parse((S.cfg&&S.cfg['hiring read'])||'null')}catch(e){}
+    const found=inc.map(x=>({key:x.key||String(x.name).toLowerCase(),name:x.name,epos:x.epos,group:x.group,pos:x.pos,via:x.via,loc:x.loc,status:x.status,start:x.start,last:String(x.last||'').slice(0,10),ds:x.ds,chg:''}));
+    const when=hr&&hr.at?new Date(hr.at).toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
+    say(when?`Inbox last read hiring emails ${when}${hr.err?' (error: '+hr.err+')':''}.`:'');hireReview(found,[],[],hr)}
+  catch(e){say('Not done: '+e.message)}finally{hBusy=false}}
+async function hireScan(pickNew){if(typeof DB_LIVE!=='undefined'&&DB_LIVE)return hireScanDb();if(hBusy)return;hBusy=true;const st=document.getElementById('hireMsg');const say=m=>{if(st)st.textContent=m};
   try{let files=[];
     if(window.showDirectoryPicker){let dir=pickNew?null:await hGet('emaillogDir');
       if(dir&&(await dir.queryPermission({mode:'read'}))!=='granted'&&(await dir.requestPermission({mode:'read'}))!=='granted')dir=null;
@@ -36,27 +43,27 @@ async function hireScan(pickNew){if(hBusy)return;hBusy=true;const st=document.ge
   catch(e){say(e.name==='AbortError'?'Cancelled.':'Not done: '+e.message)}finally{hBusy=false}}
 /* After each check: who was found, grouped by what needs doing, one card per person with the next step on it.
    Nothing is saved by opening this; the buttons do the same as on Incoming hires. */
-function hireReview(found,names,rows){const cut=new Date(Date.now()-30*864e5).toISOString().slice(0,10),inc=S.inc||[];
+function hireReview(found,names,rows,hr){const cut=new Date(Date.now()-30*864e5).toISOString().slice(0,10),inc=S.inc||[];
   const late=rows.reduce((m,r)=>r.t>m?r.t:m,''),lt=late?new Date(late).toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
   const recent=found.filter(h=>h.last>=cut),rowOf=h=>inc.find(y=>y.key===h.key)||null;
   const G={start:[],proc:[],on:[],done:[],gone:[]};
-  recent.forEach(h=>{const x=rowOf(h),p=byName(h.name);
+  recent.forEach(h=>{const x=rowOf(h),p=incOnPeople(h);
     if(h.status==='Removed')G.gone.push(h);else if(p)G.on.push(h);else if(x&&incClosed(x))G.done.push(h);
     else if(h.ds||HS_ON.includes(h.status))G.start.push(h);else G.proc.push(h)});
   const canOf=h=>{const x=rowOf(h);return x?hsCan(x):(h.start||(h.ds?hNextBiz(h.ds):''))};
   G.start.sort((a,b)=>(pd(canOf(a))||9e15)-(pd(canOf(b))||9e15));G.proc.sort((a,b)=>b.last.localeCompare(a.last));
-  const card=(h,kind)=>{const x=rowOf(h),p=byName(h.name),can=canOf(h),cd=pd(can),due=cd&&cd<=pd(todayStr());
+  const card=(h,kind)=>{const x=rowOf(h),p=incOnPeople(h),can=canOf(h),cd=pd(can),due=cd&&cd<=pd(todayStr());
     const when=kind==='start'?(cd?`<div class="hrWhen ${due?'due':''}">${due?(can===todayStr()?'Can start today':'Could have started '+esc(hsDay(can))):'Can start '+esc(hsDay(can))}</div><div class="hrWhy">${esc(x?hsWhy(x):h.ds?'DocuSign sent '+hsDay(h.ds):'start date from the hiring email')}</div>`:'<div class="hrWhen">No start date yet</div>'):'';
     const btn=kind==='start'&&x?`<button class="btn red sm" data-hrgo="add" data-k="${x.row}">Add to People</button><button class="btn ghost sm" data-hrgo="hs" data-k="${x.row}">Set start date</button>`
-      :kind==='on'&&p?`<button class="btn ghost sm" data-hrgo="person" data-k="${p.row}">Open on People</button>`:'';
+      :kind==='on'&&p&&p.row?`<button class="btn ghost sm" data-hrgo="person" data-k="${p.row}">Open on People</button>`:'';
     const stb=x&&isAdmin()?`<button class="btn ghost sm" data-hst="${x.row}">Status</button>`:'';
     return `<div class="hrCard${h.chg?' hrNew':''}" data-hrk="${esc(h.key)}"><div class="hrTop"><b>${esc(h.name)}</b>${h.chg?`<span class="hrTag">${esc(h.chg)}</span>`:''}</div>
       <div class="hrJob">${esc(h.group)} · ${esc(POSLABEL[h.pos]||h.pos)}${h.loc?' · '+esc(h.loc):''}</div>
-      <div class="hrMeta"><span class="tag ${h.status==='Removed'?'bad':h.status==='Start date set'||h.status==='Started'?'warn':''}">${esc(h.status)}</span> <span>${esc(h.via)}</span> <span>Last email ${esc(hsDay(mdyFromIso(h.last)))}</span>${kind==='on'&&p?` <span>On People · ${esc(p.status)}</span>`:''}${kind==='done'&&x?` <span>${esc(x.dec)}</span>`:''}</div>
+      <div class="hrMeta"><span class="tag ${h.status==='Removed'?'bad':h.status==='Start date set'||h.status==='Started'?'warn':''}">${esc(h.status)}</span> <span>${esc(h.via)}</span> <span>Last email ${esc(hsDay(mdyFromIso(h.last)))}</span>${kind==='on'&&p?` <span>${p.staff?'On Staff':p.near?'On People as '+esc(p.real.name):'On People · '+esc(p.status)}</span>`:''}${kind==='done'&&x?` <span>${esc(x.dec)}</span>`:''}</div>
       ${when}${btn||stb?`<div class="hrBtns">${btn}${stb}</div>`:''}</div>`};
   const sec=(k,t,sub,open)=>G[k].length?`<details class="hrSec" ${open?'open':''}><summary><b>${t}</b> <span class="n">${G[k].length}</span><span class="sub">${sub}</span></summary><div class="hrGrid">${G[k].map(h=>card(h,k)).join('')}</div></details>`:'';
   openDim(`<div class="dim" data-act="closeDim"><div class="drawer hrRev" data-stop><h2>Hiring emails</h2>
-    <p class="sub">Read ${rows.length.toLocaleString()} emails (${esc(names.join(', '))}), newest ${esc(lt)}. Found ${found.length} people in 640 hiring emails, ${recent.length} with an email in the last 30 days.</p>
+    ${!rows.length?`<p class="sub">From the hiring emails the inbox reads every 5 minutes${hr&&hr.at?', last at '+esc(new Date(hr.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'})):''}. ${found.length} people on Incoming.${hr&&hr.skip&&hr.skip.length?` ${hr.skip.length} email${hr.skip.length===1?'':'s'} it couldn't read in the last 2 weeks.`:''}</p>`:''}<p class="sub" ${rows.length?'':'hidden'}>Read ${rows.length.toLocaleString()} emails (${esc(names.join(', '))}), newest ${esc(lt)}. Found ${found.length} people in 640 hiring emails, ${recent.length} with an email in the last 30 days.</p>
     ${sec('start','Starting, not on People yet','Paperwork is out. Add them the day they show up, or set the real start date.',true)}
     ${sec('proc','Still in process','Background, safety or drug test not done yet.',true)}
     ${sec('on','Already on People','',false)}
@@ -67,10 +74,10 @@ function hireReview(found,names,rows){const cut=new Date(Date.now()-30*864e5).to
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hrgo]');if(!b)return;e.stopPropagation();const k=+b.dataset.k,a=b.dataset.hrgo;
   if(a==='hs'){hsForm(k);return}closeDim();
   if(a==='add'){const x=(S.inc||[]).find(y=>y.row===k);if(!x)return;incAdding=x.row;const c=pd(hsCan(x)),started=x.status==='Started'||(c&&c<=new Date());
-    openDim(personForm({name:x.name,status:started?'Active':'Offered',group:x.group,position:x.pos,via:x.via,hire:started?todayStr():hsCan(x),review:'Added from hiring email - finish their info'}))}
+    openDim(personForm({name:x.name,status:started?'Active':'Offered',group:x.group,position:x.pos,via:x.via,hire:started?incHireDay(x):hsCan(x),review:'Added from hiring email - finish their info'}))}
   else if(a==='person'){const p=S.people.find(z=>z.row===k);if(p){view.who=p.name;view.tab='lookup';render()}}},true);
-function hireCard(){return `<div class="card spad"><h2 class="sh">Hiring emails</h2><p class="sub" style="margin:0 0 10px">Reads this month's and last month's EmailLog from your OneDrive and updates People → Incoming hires. Pick the EmailLog folder the first time on each computer; after that it's one click.</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn red" data-act="hireScan">Check hiring emails</button>${window.showDirectoryPicker?'<button class="btn ghost" data-act="hireFolder">Change folder</button>':''}<span id="hireMsg" class="sub" style="margin:0"></span></div></div>`}
+function hireCard(){return `<div class="card spad"><h2 class="sh">Hiring emails</h2><p class="sub" style="margin:0 0 10px">${typeof DB_LIVE!=='undefined'&&DB_LIVE?'The inbox reads the 640 HIRING emails every 5 minutes and updates People → Incoming hires. This shows who it found and what each one needs.':'Reads this month\'s and last month\'s EmailLog from your OneDrive and updates People → Incoming hires. Pick the EmailLog folder the first time on each computer; after that it\'s one click.'}</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn red" data-act="hireScan">Check hiring emails</button>${window.showDirectoryPicker&&!(typeof DB_LIVE!=='undefined'&&DB_LIVE)?'<button class="btn ghost" data-act="hireFolder">Change folder</button>':''}<span id="hireMsg" class="sub" style="margin:0"></span></div></div>`}
 /* 6 tabs instead of 9: related cards share a tab. Old saved tab keys map to their new home. */
 const SG_TABS=[['access','People & access','Who can open the hub and which pages they see.'],['mgr','Managers','Which managers own which group, exceptions, scorecard issues and the manager to-do.'],
   ['mail','Email & vendors','Email groups, the email fetch and hiring emails, and repair vendors.'],['appr','Approvals & records','Changes waiting on you or Erik, and the attendance archive.'],

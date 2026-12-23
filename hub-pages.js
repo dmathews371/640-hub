@@ -171,16 +171,23 @@ function rAtt(){
 }
 
 const INC_READY=['Start date set','Started'],INC_PROC=['Applied','Background','Safety approved','Paperwork sent'];
-/* already with us: on People, or on Staff (Dave 12/23: Nancy and Itzel were on Staff Attendance but still listed as new hires) */
+/* already with us: on People, or on Staff (Dave 12/23) */
 const STN={set:null,busy:false};
 function stnLoad(){if(STN.set||STN.busy||PREVIEW||typeof DB_LIVE==='undefined'||!DB_LIVE||typeof DBC==='undefined')return;STN.busy=true;
   DBC.rpc('hub_staff_names').then(({data,error})=>{if(!error){STN.set=new Set((data||[]).map(n=>mgK(typeof n==='string'?n:n&&n.hub_staff_names)));try{render();if(typeof tdRedraw==='function')tdRedraw()}catch(e){}}}).finally(()=>{STN.busy=false})}
 function onStaff(name){const k=mgK(name);if(!k)return false;if(typeof ST!=='undefined'&&(ST.staff||[]).some(s=>mgK(s.name)===k))return true;stnLoad();return !!(STN.set&&STN.set.has(k))}
-function incOnPeople(x){return byName(x.name)||(onStaff(x.name)?{name:x.name,status:'Active',staff:true}:null)}
+/* spelled a little differently on People : same first letters, 1-2 letters off (Dave 12/23) */
+function lev(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;let p=[...Array(n+1).keys()];for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function nearPerson(name){const k=mgK(name);if(k.length<6)return null;const ws=String(name||'').toLowerCase().split(/\s+/).filter(Boolean);
+  const hits=(S.people||[]).filter(p=>{const pk=mgK(p.name);if(pk===k)return false;const pw=String(p.name).toLowerCase().split(/\s+/).filter(Boolean);
+    return pw[0]&&ws[0]&&pw[0][0]===ws[0][0]&&pw[pw.length-1][0]===ws[ws.length-1][0]&&lev(pk,k)<=2});return hits.length===1?hits[0]:null}
+function incOnPeople(x){const p=byName(x.name);if(p)return p;if(onStaff(x.name))return {name:x.name,status:'Active',staff:true};const n=nearPerson(x.name);return n?Object.assign(Object.create(n),{near:true,real:n}):null}
+/* a "Removed" email after the person already started is the recruiter closing their file, not a removal */
+const incStartedRemoved=x=>{if(x.status!=='Removed')return false;const p=byName(x.name)||nearPerson(x.name);return !!(p&&p.status==='Active')}
 const incBack=x=>String(x.dec||'').startsWith('Back in process');
-/* a hand-set stage ("Set to Safety approved") is still in process, not handled (Dave 12/23: Timothy Stephens dropped off every list) */
+/* a hand-set stage ("Set to Safety approved") is still in process, not handled (Dave 12/23) */
 const incSetBy=x=>String(x.dec||'').startsWith('Set to ');
-const incClosed=x=>!!x.dec&&!incBack(x)&&!incSetBy(x);
+const incClosed=x=>(!!x.dec&&!incBack(x)&&!incSetBy(x))||incStartedRemoved(x);
 function incOpen(){return (S.inc||[]).filter(x=>!incClosed(x))}
 function mdyIso(s){const m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`:String(s||'').slice(0,10)}
 function incReady(){return incOpen().filter(x=>INC_READY.includes(x.status)&&!incOnPeople(x))}

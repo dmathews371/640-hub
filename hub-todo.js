@@ -32,6 +32,11 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* termination paperwork (PCF / Big E Add/Delete / People Source emails) */
   const tm=A?termDue():[];
   if(tm.length)L.push({k:'term',t:'Termination paperwork not done',n:tm.length,bad:true,go:['tab','forms','Open Forms'],items:tm.map(p=>({b:p.name,m:`${TERM_LBL[termKind(p)]} · terminated ${p.term}`,go:['who',p.name]}))});
+  /* hiring candidates stuck: Safety approved 3+ days with no DocuSign, Applied 5+ days with nothing back (Dave and Erik only, 12/23) */
+  if(A&&typeof incOpen==='function'){const now=Date.now(),age=x=>{const d=Date.parse(String(x.last||'').slice(0,10)+'T12:00:00');return d?Math.floor((now-d)/864e5):0};
+   const st=incOpen().filter(x=>!incOnPeople(x)&&!x.ds&&!x.conf&&((x.status==='Safety approved'&&age(x)>=3)||((x.status==='Applied'||x.status==='Background')&&age(x)>=5)));
+   if(st.length)L.push({k:'hstuck',t:'Stuck in hiring',n:st.length,bad:st.some(x=>age(x)>=7),go:['tab','people','Open Incoming hires'],note:'Push recruiting on these, or mark them Not coming.',
+     items:st.sort((a,b)=>age(b)-age(a)).map(x=>({b:x.name,m:`${x.status} · no news in ${age(x)} days · ${x.group} ${POSLABEL[x.pos]||x.pos}`,go:['tab','people']}))})}
   /* offboarding steps not done: on the to-do of the person's manager, not just on People (Dave 12/23) */
   {const ob=(S.people||[]).filter(p=>typeof offbOpen==='function'&&offbOpen(p)&&(A||(typeof mgIsMine==='function'&&mgIsMine(p.name))));
    if(ob.length)L.push({k:'offb',t:'Offboarding not finished',n:ob.length,bad:ob.some(p=>{const t=pd(p.term);return t&&(pd(todayStr())-t)/864e5>=2}),go:['tab','people','Open People'],

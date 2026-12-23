@@ -54,6 +54,8 @@ function hsForm(row){const x=(S.inc||[]).find(y=>y.row===+row);if(!x)return;cons
     <p class="sub">Moves them to Handled on Incoming hires. If a new hiring email comes in for them, they come back.</p>
     <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-hs="gone" data-k="${x.row}">Not coming</button></div></div>
   <div class="err" id="hsErr"></div></div></div>`)}
+/* hire date when adding from a hiring email: the confirmed start, the email's start, the day after the DocuSign, else today; never a future day */
+function incHireDay(x){const t=pd(todayStr());for(const v of [x.conf,mdyFromIso(x.start),x.ds?hNextBiz(x.ds):'']){const d=pd(v);if(d&&d<=t)return `${d.getMonth()+1}/${d.getDate()}/${d.getFullYear()}`}return todayStr()}
 function mdyFromIso(s){const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${+m[2]}/${+m[3]}/${m[1]}`:String(s||'')}
 async function hsSave(x,s,extra){x.hs=JSON.stringify(s);if(!PREVIEW)await write([{range:`Incoming!O${x.row}:P${x.row}`,values:[[x.conf||'',x.hs]]},...(extra||[])])}
 const hsWho=()=>String(me||'').split('@')[0]||'preview';
@@ -62,7 +64,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-hs]'
   if(a==='tab'){document.querySelectorAll('.drawer [data-hs="tab"]').forEach(c=>c.classList.toggle('on',c===b));document.querySelectorAll('[data-hspane]').forEach(p=>p.hidden=p.dataset.hspane!==k);return}
   const x=(S.inc||[]).find(y=>y.row===+k),err=document.getElementById('hsErr');if(!x)return;const s=hsOf(x);s.hist=s.hist||[];const who=hsWho(),today=todayStr(),val=f=>((document.querySelector(`.drawer [data-hsf="${f}"]`)||{}).value||'').trim();
   b.disabled=true;try{
-    if(a==='started'){closeDim();incAdding=x.row;openDim(personForm({name:x.name,status:'Active',group:x.group,position:x.pos,via:x.via,hire:today,review:'Added from hiring email - finish their info'}));return}
+    if(a==='started'){closeDim();incAdding=x.row;openDim(personForm({name:x.name,status:'Active',group:x.group,position:x.pos,via:x.via,hire:incHireDay(x),review:'Added from hiring email - finish their info'}));return}
     if(a==='notyet'){const nx=hNextBiz(today),n=(+s.n||0)+1,note=val('note1');Object.assign(s,{roll:nx,n});s.hist.push(`${today}: not here, ask again ${nx} (${who})${note?' · '+note:''}`);
       logAdd([['Incoming',x.name,'Not here yet','',`ask again ${nx}`]]);await hsSave(x,s);closeDim();toast(`${x.name}: asking again ${hsDay(nx)}`)}
     else if(a==='setdate'){const v=val('date'),d=v?fromIso(v):'',note=val('note2');if(!d){err.textContent='Pick the start date.';b.disabled=false;return}

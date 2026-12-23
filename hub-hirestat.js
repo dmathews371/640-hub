@@ -14,9 +14,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-hst]
   if(b.dataset.hst){hstOpen(b.dataset.hst);return}
   if(b.dataset.hstbg||b.dataset.hstclose){const t=hstTop();if(t)t.remove();return}
   if(b.dataset.hstadd){const t=hstTop();if(t)t.remove();closeDim();const x=(S.inc||[]).find(y=>y.row===+b.dataset.hstadd);if(!x)return;incAdding=x.row;
-    openDim(personForm({name:x.name,status:'Active',group:x.group,position:x.pos,via:x.via,hire:todayStr(),review:'Added from hiring email - finish their info'}));return}
+    openDim(personForm({name:x.name,status:'Active',group:x.group,position:x.pos,via:x.via,hire:incHireDay(x),review:'Added from hiring email - finish their info'}));return}
   const x=(S.inc||[]).find(y=>y.row===+b.dataset.row),st=b.dataset.hstset,err=document.getElementById('hstErr');if(!x)return;
-  /* a start date needs the date (Dave 12/23: Renaudo got "Start date set" with no date) */
+  /* a start date needs the date (Dave 12/23) */
   let sd='';if(st==='Start date set'){if(!b.dataset.d){const box=document.getElementById('hstDate');if(box){box.hidden=false;box.querySelector('input').focus();return}}
     const v=(document.getElementById('hstD')||{}).value||'';if(!v){if(err)err.textContent='Pick the start date first.';return}const [Y,M,D]=v.split('-');sd=`${+M}/${+D}/${Y}`}
   b.disabled=true;

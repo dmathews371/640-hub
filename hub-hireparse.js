@@ -18,7 +18,8 @@ function hMsg(r,cur){var s=r.s;if(s.indexOf('640')<0)return null;
   /* "640 - Estes Application -First Last - Pro Hub - Office Clerk/Dispatcher" (office and dispatch hires) */
   var m4=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').match(/^640\s*-\s*Estes Application\s*-\s*([A-Za-z'.]+(?:\s+[A-Za-z'.]+){1,3})\s+-\s+(.+?)\.?$/i);
   /* a name is 2-4 capitalized words and no everyday words ("640 - Prohub - Ran short today" isn't a hire, Dave 12/23) */
-  var hNameOk=function(n){n=String(n||'').trim();return /^[A-Z][A-Za-z'.]*(\s+[A-Z][A-Za-z'.]*){1,3}$/.test(n)&&!/\b(today|tomorrow|tonight|short|ran|need|needs|needed|update|schedule|route|routes|call|meeting|help|request|hiring|hire|drivers|staff|out|off|issue|please|fyi|coverage|week|day|shift|load|loads|truck|trucks)\b/i.test(n)};
+  var hJunk=/\b(excel|spreadsheet|report|list|attached|attachment|form|forms|application|applicant|candidate|today|tomorrow|tonight|update|schedule|hiring|request|document|file|roster|unassigned|position|positions|opening|openings)\b/i;
+  var hNameOk=function(n){n=String(n||'').trim();return /^[A-Z][A-Za-z'.-]*(\s+[A-Z][A-Za-z'.-]*){1,3}$/.test(n)&&!hJunk.test(n)&&!/\b(short|ran|need|needs|needed|route|routes|call|meeting|help|hire|drivers|staff|out|off|issue|please|fyi|coverage|week|day|shift|load|loads|truck|trucks)\b/i.test(n)};
   if(sp.length>=3&&sp[0].trim()==='640'&&hNameOk(sp[2]))m3=[0,sp[1],sp[2].trim(),sp.slice(3).join(' - ')];
   if(m2){name=m2[1];pos='CDL FDC Flatbed';tail='FDC';via='People Source'}
   else if(m&&/^pro\s*-?\s*hub$/i.test(m[2].trim())){var nm=m[3].match(/^\s*-\s*([A-Za-z'.]+(?:\s+[A-Za-z'.]+){1,3})/);if(!nm)return null;name=nm[1];pos='Pro Hub '+m[1];tail='FDC';via='Estes'}
@@ -26,9 +27,9 @@ function hMsg(r,cur){var s=r.s;if(s.indexOf('640')<0)return null;
   else if(m3&&/pro[\s-]*hub|flatbed|driver|helper|adl|relay|shuttle/i.test(m3[1])){name=m3[2];pos=m3[1].replace(/pro[\s-]*hub/i,'Pro Hub');tail=m3[3].replace(/\s*-\s*THD\b.*$/i,'').replace(/\(re-?hire\)/i,'');via='Estes'}
   else if(m4){name=m4[1];pos=m4[2].replace(/pro[\s-]*hub/i,'Pro Hub');tail='';via='Estes'}
   else return null;
-  name=hTitle(hn(name));var subj=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').toLowerCase();
+  name=hTitle(hn(name));if(hJunk.test(name))return null;var subj=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').toLowerCase();
   var c=r.p.match(/Candidate:\s*([A-Za-z'.-]+(?:\s+[A-Za-z'.-]+){1,3}?)\s+(Phone|Email|Manager)\b/i);
-  if(c&&hTitle(hn(c[1])).toLowerCase()!==name.toLowerCase())cur[subj]=hTitle(hn(c[1]));
+  if(c&&!hJunk.test(c[1])&&hTitle(hn(c[1])).toLowerCase()!==name.toLowerCase())cur[subj]=hTitle(hn(c[1]));
   if(cur[subj])name=cur[subj];
   var st='Applied';for(var i=0;i<HSTAGES.length;i++)if(HSTAGES[i][1].test(r.p)){st=HSTAGES[i][0];break}
   var sd=hStartIn(r.p,r.t);
