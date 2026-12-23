@@ -161,7 +161,9 @@ async function pmLoad(){if(EQPM.busy||EQPM.tried&&Date.now()-EQPM.tried<10*60000
     await loadXLSX();const wb=XLSX.read(f.bytes,{type:'array'}),g=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''});
     EQPM.rows=pmParse(g);EQPM.at=+m.internalDate||Date.now();EQPM.err=''}
   catch(x){EQPM.err=x.message}finally{EQPM.busy=false}}
-function pmParse(g){const h=(g[0]||[]).map(x=>String(x).trim()),all=n=>h.reduce((a,x,i)=>(x===n&&a.push(i),a),[]),c=n=>h.indexOf(n),st=all('Status');
+function pmParse(g){const h=(g[0]||[]).map(x=>String(x).trim()),all=n=>h.reduce((a,x,i)=>(x===n&&a.push(i),a),[]),c=n=>h.indexOf(n),st=all('Status'),pmw=i=>g.slice(1,80).filter(r=>/^(overdue|upcoming|snoozed|due soon)$/i.test(String(r[i]||'').trim())).length;
+  /* Fleetio has two "Status" columns and doesn't keep them in the same order: the PM one holds Overdue / Upcoming / Snoozed / Due Soon */
+  if(st.length>1&&pmw(st[1])>pmw(st[0]))st.reverse();
   const I={rs:st[0],vs:st[1],task:c('Service Task'),due:c('Due Date'),last:c('Last Completed At'),wo:c('Incomplete Work Order #'),sn:c('Snoozed Until'),u:c('Vehicle'),grp:c('Group'),type:c('Type'),meter:c('Meter Variance'),mu:c('Meter Variance Unit')};
   return g.slice(1).map(r=>({u:String(r[I.u]||'').trim().toUpperCase(),st:String(r[I.rs]||''),vst:String(r[I.vs]||''),task:String(r[I.task]||''),due:String(r[I.due]||''),last:String(r[I.last]||''),wo:String(r[I.wo]||''),snooze:String(r[I.sn]||'').split(' ')[0],grp:String(r[I.grp]||''),type:String(r[I.type]||'')}))
     .filter(x=>x.u&&/HD Dedicated\|640/.test(x.grp)&&!/turned in|^sold$|for sale/i.test(x.vst))}
