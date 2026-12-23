@@ -15,10 +15,11 @@ async function eqLoad(force){if(EQ.busy||(EQ.fleet&&!force))return;EQ.busy=true;
     const id=(((await r.json()).messages)||[])[0]?.id;if(!id){EQ.err='none';return}
     const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),e=await gmAttach(m),f=e&&(e.csv||[])[0];if(!f)throw new Error('no CSV on the Fleetio email');
     eqParse(new TextDecoder().decode(f.bytes));
-    EQ.at=+m.internalDate||Date.now();EQ.err=''}
+    EQ.at=+m.internalDate||Date.now();EQ.up=/\[Uploaded\]/.test(((m.payload&&m.payload.headers)||[]).map(h=>h.value).join(' '));EQ.err=''}
   catch(e){EQ.err=e.message}finally{EQ.busy=false}}
 /* Fleetio "Time in Status Since" (Central time): 07/03/2023 01:11:24 PM -> ms, 0 if blank */
-function eqSince(v){const m=String(v||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]M)?/i);if(!m)return 0;let h=+m[4]%12;if(/p/i.test(m[7]||''))h+=12;return new Date(+m[3],m[1]-1,+m[2],h,+m[5],+(m[6]||0)).getTime()}
+function eqSince(v){const m=String(v||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]M)?/i);if(!m)return 0;
+  let h=+m[4];if(m[7]){h%=12;if(/p/i.test(m[7]))h+=12}const y=m[3].length===2?2000+(+m[3]):+m[3];return new Date(y,m[1]-1,+m[2],h,+m[5],+(m[6]||0)).getTime()}
 function eqSinceTxt(f){if(!f||!f.since)return '';const d=new Date(f.since),n=Math.floor((Date.now()-f.since)/864e5);return 'since '+(d.getMonth()+1)+'/'+d.getDate()+'/'+String(d.getFullYear()).slice(2)+(n>=1?' ('+n+' day'+(n===1?'':'s')+')':' (today)')}
 function eqParse(text){
   const rows=csvRows(text),h=rows[0].map(x=>String(x).replace(/^\uFEFF/,'').trim()),c=n=>{const e=h.findIndex(x=>x.toLowerCase()===n.toLowerCase());return e>=0?e:h.findIndex(x=>x.toLowerCase().startsWith(n.toLowerCase()))};

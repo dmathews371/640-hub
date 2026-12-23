@@ -9,21 +9,21 @@ const FLEETIO_URL='https://secure.fleetio.com/login';
 const EQ2_CATS=[['Tractors','Tractor'],['Trailers','Trailer'],['Box trucks','Box truck'],['Straight trucks','Straight truck'],['Moffetts','Moffett']];
 const eq2md=s=>String(s||'').split(',')[0].replace(/\/\d{4}$/,'');
 /* Fleetio status changes still waiting on the manager: the latest 'fleetupd' note per unit says "Change to X" */
+/* when a "Done" was clicked: date + "Clicked 8:31 AM" (from 12/23). Older notes have no time: count them as end of that day */
+function eqClickAt(n){const d=pd(n.date);if(!d)return 0;const m=String(n.note||'').match(/Clicked (\d{1,2}):(\d{2})\s*([AP]M)/i);
+  if(!m)return d.getTime()+864e5-1;let h=+m[1]%12;if(/p/i.test(m[3]))h+=12;return d.getTime()+(h*60+(+m[2]))*6e4}
 function eqFleetPending(){const last={};(EQ.notes||[]).filter(n=>n.issue==='fleetupd').forEach(n=>{last[n.unit]=n});
-  const rep=EQ.at?pd(new Date(EQ.at).toLocaleDateString('en-US')):0,by=Object.fromEntries((EQ.fleet||[]).map(x=>[x.unit,x]));
-  const ok=(f,to)=>to==='Active'?!eqDown(f.status):eqDown(f.status);
-  return Object.values(last).map(n=>{const a=String(n.action||''),m=a.match(/^(Change to|Changed in Fleetio:) (.+)$/);if(!m)return null;
-      const p={u:n.unit,to:m[2],date:n.date,by:n.by,said:/^Changed/.test(m[1])},f=by[p.u],nd=pd(p.date);
-      /* Fleetio shows the new status, and it changed on or after the ask: done for sure (Time in Status Since) */
-      if(f&&ok(f,p.to)&&(!f.since||f.since>=nd))return null;
-      if(f&&ok(f,p.to))return null;   /* already right */
-      if(!p.said)return p;   /* not done yet */
-      /* manager clicked Done: only doubt it once a report from a later day still shows the old status */
-      if(!f||!rep||rep<=nd)return null;p.doubt=true;p.now=f.status;return p}).filter(Boolean)}
+  const by=Object.fromEntries((EQ.fleet||[]).map(x=>[x.unit,x])),ok=(f,to)=>to==='Active'?!eqDown(f.status):eqDown(f.status);
+  return Object.values(last).map(n=>{const m=String(n.action||'').match(/^(Change to|Changed in Fleetio:) (.+)$/);if(!m)return null;
+      const p={u:n.unit,to:m[2],date:n.date,by:n.by,said:/^Changed/.test(m[1])},f=by[p.u];
+      if(f&&ok(f,p.to))return null;   /* Fleetio shows it: done */
+      if(!p.said)return p;            /* not done yet */
+      /* manager clicked Done: doubt it only when a report pulled after the click still shows the old status */
+      if(!f||!EQ.at||EQ.at<=eqClickAt(n))return null;p.doubt=true;p.now=f.status;return p}).filter(Boolean)}
 /* the reminder pop-up. units = [[kind,unit],...] */
 function eqFleetAsk(units,to){if(!units||!units.length)return;const L=units.map(([k,u])=>[k||'Unit',String(u).toUpperCase()]);
-  const save=async(action)=>{for(const [,u] of L){const row=[todayStr(),u,'fleetupd',action,'',String(me||'').split('@')[0]];
-      try{if(!PREVIEW)await appendRows("'Equipment notes'!A:F",[row],{log:false});(EQ.notes=EQ.notes||[]).push({date:row[0],unit:u,issue:'fleetupd',action,note:'',by:row[5]})}catch(e){toast('Not saved: '+e.message);return}}
+  const save=async(action)=>{const tm=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});for(const [,u] of L){const row=[todayStr(),u,'fleetupd',action,/^Changed/.test(action)?'Clicked '+tm:'',String(me||'').split('@')[0]];
+      try{if(!PREVIEW)await appendRows("'Equipment notes'!A:F",[row],{log:false});(EQ.notes=EQ.notes||[]).push({date:row[0],unit:u,issue:'fleetupd',action,note:row[4],by:row[5]})}catch(e){toast('Not saved: '+e.message);return}}
     logAdd(L.map(([,u])=>['Equipment notes',u,action,'','Fleetio reminder']))};
   save('Change to '+to).then(()=>{if(view.tab==='equip')render()});
   openDim(`<div class="dim ctr"><div class="modal eqfl" data-stop role="dialog" aria-label="Change it in Fleetio" style="max-width:470px">
@@ -87,7 +87,7 @@ function rEquip2(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI
   if(!EQPM.rows&&!EQPM.busy&&!EQPM.tried)pmLoad().then(()=>{if(view.tab==='equip'&&(EQPM.rows||EQPM.err&&EQPM.err!=='no mail'))render()});
   const A=isAdmin(),F=EQ.fleet||[],R=eqUnits(false),W=R.W,q=EQ.q.trim().toUpperCase(),V=EQ2.view;
   const act=R.L.filter(x=>x.stage<3);
-  const fleetLine=EQ.at?`Fleetio report from ${esc(new Date(EQ.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}))}.`:EQ.err&&EQ.err!=='none'?`<span style="color:var(--red)">Couldn't read the Fleetio report (${esc(EQ.err)}).</span> <button class="btn ghost sm" data-eq="reload">Try again</button>`:EQ.busy?'Reading the Fleetio report…':'';
+  const fleetLine=EQ.at?`Fleetio report from ${esc(new Date(EQ.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}))}${EQ.up?' (you uploaded it)':''}.${eqCanUp()?' <button type="button" class="btn ghost sm" data-equp="open">Upload Fleetio report</button>':''}`:EQ.err&&EQ.err!=='none'?`<span style="color:var(--red)">Couldn't read the Fleetio report (${esc(EQ.err)}).</span> <button class="btn ghost sm" data-eq="reload">Try again</button>`:EQ.busy?'Reading the Fleetio report…':'';
   /* type cards */
   const downU=new Set(act.filter(x=>x.stage>=1).map(x=>x.u));F.filter(x=>eqDown(x.status)).forEach(x=>downU.add(x.unit));
   const types=EQ2_CATS.map(([c,one])=>{const L=F.filter(x=>eqCat(x.type)===c);if(!L.length)return '';const dn=L.filter(x=>downU.has(x.unit)).length,run=L.length-dn,rep=act.filter(x=>x.cat===c&&x.stage===0).length;
@@ -197,3 +197,42 @@ async function eq2OkAdd(k){const o=eq2OkSet();o.add(k);const old=(S.cfg&&S.cfg['
   try{await setCfg('Fleetio ok',v);S.cfg['fleetio ok']=v;if(typeof logAdd==='function')logAdd([['Settings','Fleetio ok',k,'','This is fine']]);toast('Taken off the list');render()}catch(e){toast('Not saved: '+e.message)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-eq2ok]');if(!b)return;e.stopPropagation();eq2OkAdd(b.dataset.eq2ok)},true);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-eq2names]');if(!b)return;e.stopPropagation();EQ2.namesOpen=!EQ2.namesOpen;render()},true);
+
+/* ===== Upload the Fleetio Vehicle Report by hand (Dave only, 12/23). Saved to the database like the nightly email, so every hub sees it. ===== */
+const eqCanUp=()=>typeof DB_LIVE!=='undefined'&&DB_LIVE&&String(me||'').toLowerCase()==='admin.signin@example.com';
+function eqUpOpen(){openDim(`<div class="dim ctr"><div class="modal" data-stop role="dialog" aria-label="Upload Fleetio report" style="max-width:480px">
+  <h2 style="margin:0 0 6px">Upload Fleetio report</h2>
+  <p class="sub" style="margin:0 0 10px">In Fleetio, export the <b>640 and 642 Vehicle Report</b> (CSV or Excel), then drop it here. Every manager's page updates right away. Tonight's email replaces it as usual.</p>
+  <label class="equpz" id="eqUpZ"><input type="file" accept=".csv,.xlsx,.xls" id="eqUpF" hidden><b>Drop the file here</b><span class="sub" style="margin:0">or click to pick it</span></label>
+  <div id="eqUpMsg" class="sub" style="margin:8px 0 0"></div>
+  <div class="actions"><button class="btn ghost" data-equp="close">Close</button></div></div></div>`);
+  const z=document.getElementById('eqUpZ');
+  ['dragover','dragenter'].forEach(e=>z.addEventListener(e,v=>{v.preventDefault();z.classList.add('on')}));
+  ['dragleave','drop'].forEach(e=>z.addEventListener(e,v=>{v.preventDefault();z.classList.remove('on')}));
+  z.addEventListener('drop',v=>{const f=v.dataTransfer.files[0];if(f)eqUpFile(f)});
+  document.getElementById('eqUpF').addEventListener('change',v=>{const f=v.target.files[0];if(f)eqUpFile(f)})}
+let eqXlsx=null;
+function eqXlsxLib(){return eqXlsx=eqXlsx||new Promise((ok,no)=>{if(window.XLSX)return ok(window.XLSX);const t=document.createElement('script');
+  t.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';t.onload=()=>ok(window.XLSX);t.onerror=()=>{eqXlsx=null;no(new Error('Couldn\'t load the Excel reader. Export it as CSV instead.'))};document.head.appendChild(t)})}
+/* check the file is the Vehicle Report with 640 units. Returns the unit count; never touches the loaded report. */
+function eqUpCheck(csv){const keep=[EQ.fleet,EQ._al,EQ._alN];try{eqParse(csv);const n=(EQ.fleet||[]).length,h=String(csv.split(/\r?\n/)[0]||'');
+    if(!/\bName\b/i.test(h)||!/Status/i.test(h)||!/Group/i.test(h))throw new Error('This isn\'t the Fleetio Vehicle Report (no Name, Status and Group columns).');
+    if(!n)throw new Error('No 640 units in this file. Make sure it\'s the 640 and 642 Vehicle Report.');return n}
+  finally{[EQ.fleet,EQ._al,EQ._alN]=keep}}
+async function eqUpFile(file){const msg=document.getElementById('eqUpMsg'),say=(t,bad)=>{if(msg){msg.innerHTML=t;msg.style.color=bad?'var(--red)':''}};
+  try{say('Reading '+esc(file.name)+'…');let csv;
+    if(/\.csv$/i.test(file.name))csv=(await file.text()).replace(/^\uFEFF/,'');
+    else if(/\.xlsx?$/i.test(file.name)){const X=await eqXlsxLib(),nf='mm/dd/yyyy hh:mm:ss AM/PM',wb=X.read(await file.arrayBuffer(),{type:'array',cellDates:true,dateNF:nf});csv=X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]],{dateNF:nf})}
+    else throw new Error('Pick a .csv or .xlsx file.');
+    const n=eqUpCheck(csv);say(`Found ${n} units for 640. Saving…`);
+    const b=new TextEncoder().encode(csv);let bin='';for(let i=0;i<b.length;i+=8192)bin+=String.fromCharCode.apply(null,b.subarray(i,i+8192));
+    const name='fleetio-vehicle-report-uploaded.csv',body=btoa(bin).replace(/.{76}/g,'$&\r\n');
+    const eml=['MIME-Version: 1.0','Subject: 640 THD | [Uploaded] 640 and 642 Vehicle Report','Date: '+new Date().toUTCString(),'Content-Type: multipart/mixed; boundary="b640up"','',
+      '--b640up','Content-Type: text/plain; charset=utf-8','','Uploaded on the hub by Dave ('+file.name+')','--b640up',
+      `Content-Type: text/csv; name="${name}"`,`Content-Disposition: attachment; filename="${name}"`,'Content-Transfer-Encoding: base64','',body,'--b640up--',''].join('\r\n');
+    if(!PREVIEW){const {error}=await DBC.rpc('hub_fleet_upload',{p_data:btoa(eml),p_name:file.name});if(error)throw new Error(error.message)}
+    else EQ._upEml=eml;
+    IB.meta=null;if(!PREVIEW)await eqLoad(true);else{eqParse(csv);EQ.at=Date.now();EQ.up=true}
+    closeDim();toast(`Fleetio report updated: ${n} units.`);if(view.tab==='equip')render();if(typeof tdRedraw==='function')tdRedraw()}
+  catch(e){say(esc(e.message),true)}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-equp]');if(!b)return;e.stopPropagation();if(b.dataset.equp==='open'){if(eqCanUp())eqUpOpen()}else closeDim()},true);
