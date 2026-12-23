@@ -199,8 +199,7 @@ async function stfSave(){stfGrab();const E=STF.ed,isNew=E.id==='__new',err=m=>{S
     if(PREVIEW){if(old)Object.assign(old,{...rec,work:rec.work_email,view:rec.view_pages,full:rec.full_access,assign:rec.can_assign,staffAtt:rec.on_staff_att,approverUntil:rec.approver_until,accessUntil:rec.access_until,ownOnly:rec.own_only,handedTo:rec.handed_to||old.handedTo});else STF.rows.push({id:'p'+Date.now(),...rec,work:rec.work_email,view:rec.view_pages,full:rec.full_access,assign:rec.can_assign,staffAtt:rec.on_staff_att,approverUntil:rec.approver_until,accessUntil:rec.access_until,ownOnly:rec.own_only})}
     else{const q=isNew?DBC.from('staff').insert({id:crypto.randomUUID(),...rec,extra:{}}):DBC.from('staff').update(rec).eq('id',E.id);const {error}=await q;if(error)throw error}
     /* a renamed manager keeps their old records: issues, steps and exceptions that carry the old name are updated too */
-    if(old&&old.name!==E.name&&!PREVIEW){try{await DBC.from('driver_issues').update({manager:E.name}).eq('manager',old.name)}catch(e){}
-      try{const X=mgExc();let ch=false;Object.keys(X).forEach(d=>{X[d]=X[d].map(n=>{if(n===old.name){ch=true;return E.name}return n})});if(ch)await setCfg('Driver manager exceptions',JSON.stringify(X))}catch(e){}}
+    /* a renamed manager: the database carries the new name to their issues, missed check-ins, Staff Attendance, task labels and Settings by itself (12/23) */
     if(!PREVIEW){await stfLoad(true);await stfWriteDerived()}else stfApply();
     /* new sign-ins also get the 640 – Operations sheet shared, as before (needs the one-time access permission) */
     const add=E.status==='Gone'?[]:ems.filter(e=>!old||!(old.emails||[]).map(stfLo).includes(e)||old.status==='Gone');let shareNote='';

@@ -252,7 +252,13 @@ async function applyAtt(name,date,to,by){let a=S.att.find(x=>x.name===name&&x.da
     await write([{range:`'Driver Issues'!D${ir}:I${ir}`,values:[['Compliance',wtxt,'','','Closed',date]]}]);S.issues.push({row:ir,date,name,type:'Compliance',what:wtxt,action:'',mgr:'',open:'Closed',closed:date})}
   if(a.code==='Terminated'&&was!=='Terminated')await termFromAtt(a,true);if(typeof discSync==='function')discSync(a.name);return a}
 /* rename a person everywhere their name is stored */
-async function renameEverywhere(from,to){if(PREVIEW){S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;return 0}
+/* Database: every record carries the person's ID, and a name change on People updates the name on all of them in the same save
+   (attendance, issues, check-ins, misses, defects, trailers, route changes, tasks, nightly check, incoming, approvals, to-do history, Settings lists).
+   So the hub saves the People name once and reloads (12/23, audit 2 #2). The old cell-by-cell rename below is only for the sheet hub. */
+async function renameEverywhere(from,to){if(!PREVIEW&&typeof DBC!=='undefined'){const p=person(from);if(!p)throw new Error(from+' is not on People');
+    const n=S.att.filter(a=>a.name===from).length+S.issues.filter(i=>i.name===from).length+((typeof CI!=='undefined'&&CI.rows)||[]).filter(x=>x.name===from).length;
+    await write([{range:`People!B${p.row}`,values:[[to]]}]);renameLocal(from,to);setTimeout(()=>{if(typeof loadAll==='function')loadAll()},2500);return n}
+  if(PREVIEW){S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;return 0}
   const [pc,ac,arc,ic,nc,oc,cic,rce,rcf,cmc,dfj,tkh]=await batchGet(['People!B2:B','Attendance!B3:B',"'Attendance Archive'!B3:B","'Driver Issues'!B2:B",'Incoming!B2:B','Settings!H2:H300',
     "'Check-ins'!F2:F","'Route changes'!E2:E","'Route changes'!F2:F","'Check-in misses'!C2:C",'Defects!J2:J','Tasks!H2:H']);
   const data=[],hit=(col,start,sh,c)=>(col||[]).forEach((r,i)=>{if(String(r[0]||'')===from)data.push({range:`${sh}!${c}${i+start}`,values:[[to]]})});
@@ -261,10 +267,12 @@ async function renameEverywhere(from,to){if(PREVIEW){S.att.forEach(a=>{if(a.name
   if(data.length)await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
   const when=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
   try{await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:[[when,me||'','People',to,'Name (changed everywhere: '+data.length+' cells)',from,to]]})})}catch(e){}
-  S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});S.inc&&S.inc.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;
+  renameLocal(from,to);return data.length}
+/* the names on this page follow at once (the database or the sheet has already been changed) */
+function renameLocal(from,to){S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});S.inc&&S.inc.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;
   if(typeof CI!=='undefined'&&CI.rows)CI.rows.forEach(x=>{if(x.name===from)x.name=to});if(typeof RC!=='undefined'){RC.rows.forEach(x=>{if(x.orig===from)x.orig=to;if(x.driver===from)x.driver=to});RC.ver++}
   if(typeof CM!=='undefined'&&CM.rows)CM.rows.forEach(x=>{if(x.name===from)x.name=to});if(typeof CI!=='undefined'&&CI.defs)CI.defs.forEach(x=>{if(x.name===from)x.name=to});
-  const lo=from.toLowerCase();if(S.overrides&&S.overrides[lo]){S.overrides[to.toLowerCase()]={...S.overrides[lo],name:to};delete S.overrides[lo]}if(view.who===from)view.who=to;return data.length}
+  const lo=from.toLowerCase();if(S.overrides&&S.overrides[lo]){S.overrides[to.toLowerCase()]={...S.overrides[lo],name:to};delete S.overrides[lo]}if(view.who===from)view.who=to}
 async function decideAppr(id,ok){const x=(S.appr||[]).find(y=>y.id===id);if(!x||x.status!=='Pending'||!(typeof isApprover==='function'?isApprover():isAdmin()))return;if(!isAdmin()&&String(x.by||'').toLowerCase()===String(me||'').toLowerCase()){toast('Someone else has to approve your own request');return}const by=(x.by||'').split('@')[0];
   try{if(ok){if(x.type==='att'){const [d,...n]=x.key.split('|'),ch=apprStale(x);if(ch)throw new Error(`${n.join('|')}'s ${d} changed since this was asked (now ${ch}). Reject it, and have them ask again if it still needs changing.`);await applyAtt(n.join('|'),d,x.to,by+' (ok by '+String(me).split('@')[0]+')')}
       else if(x.type==='nostart'){const t=x.to||{},p=person(t.name);if(!p)throw new Error(t.name+' is not on People');await scGone(p,t.note||'',by)}
