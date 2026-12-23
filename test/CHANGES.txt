@@ -2,3 +2,4 @@
 12/23 02:55 PM test 3: Staff record: one place for managers, clerks and admins (Settings > People & access)
 12/23 03:43 PM test 4: Access rights: database checks page rights, view-only pages, stand-in approver, access end dates, hand-off when someone leaves, outside-access checklist, per-person scorecard setting
 12/23 04:29 PM test 5: Counts match everywhere: repairs to send (one per unit and problem), hires coming (one list), Equipment Down 3+ days tile, ProHub THD sheet vs our 12 shown side by side
+12/23 04:37 PM test 6: People checks on the To-do: mismatches and setup not done per manager, This is right / not needed with a reason, kept list with Undo; ProHub compares THD flat vs our flat + PRR
