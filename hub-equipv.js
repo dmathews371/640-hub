@@ -199,7 +199,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-eq2ok]');i
 document.addEventListener('click',e=>{const b=e.target.closest('[data-eq2names]');if(!b)return;e.stopPropagation();EQ2.namesOpen=!EQ2.namesOpen;render()},true);
 
 /* ===== Upload the Fleetio Vehicle Report by hand (Dave only, 12/23). Saved to the database like the nightly email, so every hub sees it. ===== */
-const eqCanUp=()=>typeof DB_LIVE!=='undefined'&&DB_LIVE&&String(me||'').toLowerCase()==='admin.signin@example.com';
+const eqCanUp=()=>typeof DB_LIVE!=='undefined'&&DB_LIVE&&typeof tvMe==='function'&&tvMe()===TV_TOP;   /* Dave only; the database also refuses anyone else */
 function eqUpOpen(){openDim(`<div class="dim ctr"><div class="modal" data-stop role="dialog" aria-label="Upload Fleetio report" style="max-width:480px">
   <h2 style="margin:0 0 6px">Upload Fleetio report</h2>
   <p class="sub" style="margin:0 0 10px">In Fleetio, export the <b>640 and 642 Vehicle Report</b> (CSV or Excel), then drop it here. Every manager's page updates right away. Tonight's email replaces it as usual.</p>
