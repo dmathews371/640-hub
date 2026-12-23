@@ -182,7 +182,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tvl]');if(
 
 /* ===== Stage 3 (Dave 12/22): admins get a to-do too. What's on it follows the pages they can open
    (Settings › Who sees which pages): turn on a page for them and that page's items show up. Plus any task assigned to them. ===== */
-const TV_PAGE={checkin:['ci'],att:['att','start'],people:['ppl','hire'],equip:['equip'],issues:['iss','pe','peov','sci'],points:['steps'],routes:['nodrv'],forms:['t191','rtw']};
+const TV_PAGE={checkin:['ci'],att:['att','start'],people:['ppl','hire','offb'],equip:['equip'],issues:['iss','pe','peov','sci'],points:['steps'],routes:['nodrv'],forms:['t191','rtw']};
 function tvStaffKs(){if(isAdmin()||(typeof tdMgr==='function'&&tdMgr()))return null;const pg=pagesFor(me)||[],ks=pg.flatMap(k=>TV_PAGE[k]||[]);return ks.length?ks:null}
 {const tdSections0=tdSections;tdSections=function(){const ks=tvStaffKs();if(!ks)return tdSections0();
   const own=tdSections0().filter(x=>/^ta/.test(x.k)),top=admins().find(e=>mgK(whoName(e))===TV_TOP)||admins()[0];

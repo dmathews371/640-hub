@@ -17,7 +17,9 @@ function hMsg(r,cur){var s=r.s;if(s.indexOf('640')<0)return null;
   var m3=null,sp=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').split(/\s+-\s+/);
   /* "640 - Estes Application -First Last - Pro Hub - Office Clerk/Dispatcher" (office and dispatch hires) */
   var m4=s.replace(/^((re|fw|fwd)\s*:\s*|\[[^\]]*\]\s*)+/gi,'').match(/^640\s*-\s*Estes Application\s*-\s*([A-Za-z'.]+(?:\s+[A-Za-z'.]+){1,3})\s+-\s+(.+?)\.?$/i);
-  if(sp.length>=3&&sp[0].trim()==='640'&&/^[A-Za-z'.]+(\s+[A-Za-z'.]+){1,3}$/.test(sp[2].trim()))m3=[0,sp[1],sp[2].trim(),sp.slice(3).join(' - ')];
+  /* a name is 2-4 capitalized words and no everyday words ("640 - Prohub - Ran short today" isn't a hire, Dave 12/23) */
+  var hNameOk=function(n){n=String(n||'').trim();return /^[A-Z][A-Za-z'.]*(\s+[A-Z][A-Za-z'.]*){1,3}$/.test(n)&&!/\b(today|tomorrow|tonight|short|ran|need|needs|needed|update|schedule|route|routes|call|meeting|help|request|hiring|hire|drivers|staff|out|off|issue|please|fyi|coverage|week|day|shift|load|loads|truck|trucks)\b/i.test(n)};
+  if(sp.length>=3&&sp[0].trim()==='640'&&hNameOk(sp[2]))m3=[0,sp[1],sp[2].trim(),sp.slice(3).join(' - ')];
   if(m2){name=m2[1];pos='CDL FDC Flatbed';tail='FDC';via='People Source'}
   else if(m&&/^pro\s*-?\s*hub$/i.test(m[2].trim())){var nm=m[3].match(/^\s*-\s*([A-Za-z'.]+(?:\s+[A-Za-z'.]+){1,3})/);if(!nm)return null;name=nm[1];pos='Pro Hub '+m[1];tail='FDC';via='Estes'}
   else if(m&&!/Contractor/.test(m[2])){name=m[2];pos=m[1];tail=m[3];via='Estes'}

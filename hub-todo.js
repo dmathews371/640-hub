@@ -32,6 +32,11 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* termination paperwork (PCF / Big E Add/Delete / People Source emails) */
   const tm=A?termDue():[];
   if(tm.length)L.push({k:'term',t:'Termination paperwork not done',n:tm.length,bad:true,go:['tab','forms','Open Forms'],items:tm.map(p=>({b:p.name,m:`${TERM_LBL[termKind(p)]} · terminated ${p.term}`,go:['who',p.name]}))});
+  /* offboarding steps not done: on the to-do of the person's manager, not just on People (Dave 12/23) */
+  {const ob=(S.people||[]).filter(p=>typeof offbOpen==='function'&&offbOpen(p)&&(A||(typeof mgIsMine==='function'&&mgIsMine(p.name))));
+   if(ob.length)L.push({k:'offb',t:'Offboarding not finished',n:ob.length,bad:ob.some(p=>{const t=pd(p.term);return t&&(pd(todayStr())-t)/864e5>=2}),go:['tab','people','Open People'],
+     note:'Each one clears when every step is checked off on their People record.',
+     items:ob.sort((a,b)=>pd(a.term)-pd(b.term)).map(p=>{const left=offbItems(p).filter(([k])=>!offbDone(p).includes(k)).map(x=>x[1]);return {b:p.name,m:`terminated ${p.term} · left: ${left.join(', ')}`,go:['who',p.name]}})})}
   /* premium earlies: excuses to approve, overdue (3+ days), and payroll coming */
   {const op=peOpen().filter(i=>A||peCan(i)),pp=A?pePend():[],ap=A?op.filter(i=>i.action===PE_PEND):[],ov=op.filter(peOver),dow=new Date().getDay(),thisW=fd(peSat(new Date()));
    const pay=(dow===5||dow===6)?op.filter(i=>!peOver(i)&&i.action!==PE_PEND&&pd(i.date)&&fd(peSat(pd(i.date)))===thisW):[];
