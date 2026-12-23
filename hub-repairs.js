@@ -48,7 +48,7 @@ function rRepairs(){rpLovesSync();
   const none=D.filter(x=>!x.vendor&&x.sev!=='Cosmetic');
   out+=`  <div class="card spad"><h2 class="sh">No vendor set <span class="tag">${none.length}</span></h2><p class="sub" style="margin:0 0 6px">Problems that don't match a vendor on Settings, or older check-ins from before vendors were set. Handle them the usual way and tap Fixed.</p>${none.length?tbl(none.map(x=>row(x,0)),0):'<p class="sub" style="margin:0">None.</p>'}</div>`;
   return out}
-function rpPicked(vn,id){return (CI.defs||[]).filter(x=>x.vendor===vn&&(id?x.id===id&&x.status!=='Fixed':x.status==='Open'&&RP.sel[x.id]!==false))}
+function rpPicked(vn,id){const ids=id?String(id).split(','):null;return (CI.defs||[]).filter(x=>x.vendor===vn&&(id?ids.includes(x.id)&&x.status!=='Fixed':x.status==='Open'&&RP.sel[x.id]!==false))}
 function rpBody(vn,id){return rpMail(vn,rpPicked(vn,id).map(rpDefRow)).text}
 /* ---- the email itself: THD wants their serial (last 6 of the VIN), OOS date, a short description and a carrier contact ---- */
 const rpFleet=u=>typeof EQ!=='undefined'&&EQ.fleet&&EQ.fleet.find(x=>x.unit===String(u).toUpperCase())||null;
@@ -134,9 +134,9 @@ async function rpAutoSent(L){L=L.filter(x=>x.status==='Open');if(!L.length)retur
   t.querySelector('button').onclick=async()=>{clearTimeout(kill);t.remove();
     try{for(const x of L)await defWrite(x.id,{Q:'',R:''});logAdd(L.map(x=>['Repairs',x.type+' '+x.unit,'Emailed','Sent to '+x.vendor,'Undone (not sent)']));L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Open';y.sentBy='';y.sentAt=''}});render();toast('Back to “to send”')}
     catch(e){toast('Undo failed: '+e.message)}}}
-async function rpMark(vn,id){const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');RP.busy=vn;render();
+async function rpMark(vn,id,how){const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');RP.busy=vn;render();
   const by=String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
-  try{for(const x of L)await defWrite(x.id,{Q:by,R:at});logAdd(L.map(x=>['Repairs',x.type+' '+x.unit,'Marked sent','Open','Sent to '+x.vendor]));
+  try{for(const x of L)await defWrite(x.id,{Q:by,R:at});logAdd(L.map(x=>['Repairs',x.type+' '+x.unit,how||'Marked sent','Open',(how?how+': ':'Sent to ')+x.vendor]));
     L.forEach(x=>{const y=CI.defs.find(z=>z.id===x.id);if(y){y.status='Sent';y.sentBy=by;y.sentAt=at}});toast(`Marked ${L.length} sent`)}
   catch(e){toast('Not saved: '+e.message)}RP.busy='';render()}
 async function rpFixed(id,auto){if(!auto&&!rpMgr())return toast('Only managers can mark repairs fixed');const x=(CI.defs||[]).find(y=>y.id===id);if(!x)return;
@@ -157,6 +157,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rp]');if(!
     const subj=`${v.subject||'Estes 640 Dallas | Repair'}${L.length===1?' | '+L[0].type+' '+(rpSN(L[0].unit,L[0].type)||L[0].unit):' | '+L.length+' units'} | ${todayStr()}`;
     rpSend(v,rpMail(vn,L.map(rpDefRow)),subj,a==='copy',b.dataset.mode);if(a==='mail')rpAutoSent(L)}
   else if(a==='sent')rpMark(vn,b.dataset.id);
+  else if(a==='atven'){const L=rpPicked(vn,b.dataset.id);if(!L.length)return;if(!confirm(`${L[0].type} ${L[0].unit}: ${vn} already has it?\n\nNo email goes out. It's marked sent to ${vn} and moves to Down: get it back.`))return;rpMark(vn,b.dataset.id,'At vendor already')}
   else if(a==='addr'||a==='addrcc'){const v=venByName(vn)||{},t=a==='addr'?v.to:v.cc;navigator.clipboard.writeText(t||'').then(()=>toast('Copied: '+t),()=>toast(t))}
   else if(a==='add')rpAddOpen('');else if(a==='addu')rpAddOpen(b.dataset.u||'');
   else if(a==='fixed'){const id=b.dataset.id;if(RP.arm!==id){RP.arm=id;render();setTimeout(()=>{if(RP.arm===id){RP.arm='';render()}},5000)}else{RP.arm='';rpFixed(id)}}},true);

@@ -63,7 +63,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   if(T.trk||CI.defs){const W=eqWork(!A),hot=W.hot,lines=[];
     W.out.forEach(r=>lines.push({b:r.label+': went out while down',m:`${r.why} · ${r.when}${r.who?' ('+r.who+')':''} · pull it, or mark it fixed on Equipment`,go:['tab','equip'],bad:1}));
     if(hot.length){const pe=hot.filter(r=>r.late).length;lines.push({b:`${hot.length} down 3+ days`,m:`${pe?pe+' past their ETC or no ETC · ':''}longest: ${hot[0].label}, ${hot[0].days} days (${hot[0].who})`,go:['tab','equip']})}
-    if(W.send.length)lines.push({b:`${W.send.length} repair${W.send.length===1?'':'s'} not sent to a vendor yet`,m:W.send.slice(0,3).map(x=>x.type+' '+x.unit).join(', ')+(W.send.length>3?'…':'')+' · open Equipment, Email vendor',go:['tab','equip']});
+    if(W.send.length)lines.push({b:`${W.send.length} repair${W.send.length===1?'':'s'} not sent to a vendor yet`,m:W.send.slice(0,3).map(x=>x.type+' '+x.unit).join(', ')+(W.send.length>3?'…':'')+' · open Equipment: Email vendor, or Already at vendor',go:['tab','equip']});
     if(A&&W.rec.length)lines.push({b:`${W.rec.length} record${W.rec.length===1?'':'s'} to clean up`,m:'Fleetio or the Loves tracker doesn\'t match what\'s happening. Trucks are fine.',go:['tab','equip']});
     const n=W.out.length+hot.length+W.send.length+(A?W.rec.length:0);
     if(lines.length)L.push({k:'equip',t:'Equipment',n,crit:W.out.length>0,bad:W.out.length>0||hot.length>0,go:['tab','equip','Open Equipment'],
