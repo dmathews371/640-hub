@@ -32,6 +32,9 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* termination paperwork (PCF / Big E Add/Delete / People Source emails) */
   const tm=A?termDue():[];
   if(tm.length)L.push({k:'term',t:'Termination paperwork not done',n:tm.length,bad:true,go:['tab','forms','Open Forms'],items:tm.map(p=>({b:p.name,m:`${TERM_LBL[termKind(p)]} · terminated ${p.term}`,go:['who',p.name]}))});
+  /* the encrypted hiring emails are only read when Dave or Erik click Check hiring emails: remind after a day (12/23) */
+  if(A){const at=+((S.cfg&&S.cfg['hiring scan'])||0),h=(Date.now()-at)/36e5;if(h>=24)L.push({k:'hscan',t:'Check hiring emails',n:1,bad:h>=48,go:['tab','settings','Open Settings'],
+     note:'Hiring emails are encrypted, so statuses and start dates only update when you click Check hiring emails (Settings → Email & vendors).',items:[{b:at?'Last checked '+new Date(at).toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not checked yet',m:'Takes one click on this computer',go:['tab','settings']}]})}
   /* hiring candidates stuck: Safety approved 3+ days with no DocuSign, Applied 5+ days with nothing back (Dave and Erik only, 12/23) */
   if(A&&typeof incOpen==='function'){const now=Date.now(),age=x=>{const d=Date.parse(String(x.last||'').slice(0,10)+'T12:00:00');return d?Math.floor((now-d)/864e5):0};
    const st=incOpen().filter(x=>!incOnPeople(x)&&!x.ds&&!x.conf&&((x.status==='Safety approved'&&age(x)>=3)||((x.status==='Applied'||x.status==='Background')&&age(x)>=5)));

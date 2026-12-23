@@ -20,7 +20,9 @@ async function hireScanDb(){if(hBusy)return;hBusy=true;const st=document.getElem
     const when=hr&&hr.at?new Date(hr.at).toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
     say(when?`Inbox last read hiring emails ${when}${hr.err?' (error: '+hr.err+')':''}.`:'');hireReview(found,[],[],hr)}
   catch(e){say('Not done: '+e.message)}finally{hBusy=false}}
-async function hireScan(pickNew){if(typeof DB_LIVE!=='undefined'&&DB_LIVE)return hireScanDb();if(hBusy)return;hBusy=true;const st=document.getElementById('hireMsg');const say=m=>{if(st)st.textContent=m};
+/* The OneDrive EmailLog is the reader that matters: hiring emails are [encrypt] secure mail, and only Outlook's copy (the EmailLog)
+   has the words. The Gmail copy the inbox script reads is just "You have a secure message", so it only knows the name (Dave 12/23). */
+async function hireScan(pickNew){if(hBusy)return;hBusy=true;const st=document.getElementById('hireMsg');const say=m=>{if(st)st.textContent=m};
   try{let files=[];
     if(window.showDirectoryPicker){let dir=pickNew?null:await hGet('emaillogDir');
       if(dir&&(await dir.queryPermission({mode:'read'}))!=='granted'&&(await dir.requestPermission({mode:'read'}))!=='granted')dir=null;
@@ -38,7 +40,7 @@ async function hireScan(pickNew){if(typeof DB_LIVE!=='undefined'&&DB_LIVE)return
         if((String(x.dec).startsWith('Not coming')||(x.dec==='Removed - checked'&&h.status!=='Removed'))&&wi&&h.last>wi){const d=`Back in process (was ${x.dec} ${x.when})`;Object.assign(x,{dec:d,by:'',when:''});data.push({range:`Incoming!K${x.row}:M${x.row}`,values:[[d,'','']]});back++}}
       else{inc.push({row:next,...h,dec:'',by:'',when:'',conf:'',hs:'',_new:1});data.push({range:`Incoming!A${next}:J${next}`,values:[vals]});if(h.ds)data.push({range:`Incoming!N${next}`,values:[[h.ds]]});next++;added++}}
     if(data.length)await write(data);
-    const t=new Date().toLocaleString();await hSet('hireLast',t);
+    const t=new Date().toLocaleString();await hSet('hireLast',t);try{await setCfg('Hiring scan',String(Date.now()))}catch(e){}
     say(`Done ${t}: ${added} new, ${changed} updated${back?`, ${back} back in process`:''}, ${incReady().length} ready to add.`);toast(`Hiring emails checked: ${added} new, ${changed} updated${back?`, ${back} back`:''}`);hireReview(found,files.map(f=>f.name),rows)}
   catch(e){say(e.name==='AbortError'?'Cancelled.':'Not done: '+e.message)}finally{hBusy=false}}
 /* After each check: who was found, grouped by what needs doing, one card per person with the next step on it.
@@ -76,8 +78,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-hrgo]');if
   if(a==='add'){const x=(S.inc||[]).find(y=>y.row===k);if(!x)return;incAdding=x.row;const c=pd(hsCan(x)),started=x.status==='Started'||(c&&c<=new Date());
     openDim(personForm({name:x.name,status:started?'Active':'Offered',group:x.group,position:x.pos,via:x.via,hire:started?incHireDay(x):hsCan(x),review:'Added from hiring email - finish their info'}))}
   else if(a==='person'){const p=S.people.find(z=>z.row===k);if(p){view.who=p.name;view.tab='lookup';render()}}},true);
-function hireCard(){return `<div class="card spad"><h2 class="sh">Hiring emails</h2><p class="sub" style="margin:0 0 10px">${typeof DB_LIVE!=='undefined'&&DB_LIVE?'The inbox reads the 640 HIRING emails every 5 minutes and updates People → Incoming hires. This shows who it found and what each one needs.':'Reads this month\'s and last month\'s EmailLog from your OneDrive and updates People → Incoming hires. Pick the EmailLog folder the first time on each computer; after that it\'s one click.'}</p>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn red" data-act="hireScan">Check hiring emails</button>${window.showDirectoryPicker&&!(typeof DB_LIVE!=='undefined'&&DB_LIVE)?'<button class="btn ghost" data-act="hireFolder">Change folder</button>':''}<span id="hireMsg" class="sub" style="margin:0"></span></div></div>`}
+function hireCard(){return `<div class="card spad"><h2 class="sh">Hiring emails</h2><p class="sub" style="margin:0 0 10px">Reads this month's and last month's EmailLog from your OneDrive and updates People → Incoming hires. Pick the EmailLog folder the first time on each computer; after that it's one click. The hiring emails are encrypted, so this is the only place the hub sees what they say (status, start dates, DocuSign).</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn red" data-act="hireScan">Check hiring emails</button>${window.showDirectoryPicker?'<button class="btn ghost" data-act="hireFolder">Change folder</button>':''}<span id="hireMsg" class="sub" style="margin:0"></span></div></div>`}
 /* 6 tabs instead of 9: related cards share a tab. Old saved tab keys map to their new home. */
 const SG_TABS=[['access','People & access','Who can open the hub and which pages they see.'],['mgr','Managers','Which managers own which group, exceptions, scorecard issues and the manager to-do.'],
   ['mail','Email & vendors','Email groups, the email fetch and hiring emails, and repair vendors.'],['appr','Approvals & records','Changes waiting on you or Erik, and the attendance archive.'],
