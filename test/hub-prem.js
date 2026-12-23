@@ -40,7 +40,7 @@ const PE_PEND='Excuse pending';
 function peOpen(){return (S.issues||[]).filter(i=>i.open==='Open'&&i.type===PE_TYPE)}
 function peMine(){return peOpen().filter(i=>i.action!==PE_PEND&&peCan(i))}
 function peAge(i){const d=pd(i.date);return d?Math.floor((new Date()-d)/864e5):0}
-function peOver(i){return i.action!==PE_PEND&&peAge(i)>3}
+function peOver(i){return i.action!==PE_PEND&&peAge(i)>overN()}
 /* pay week (Sun–Sat) a date falls in, and whether that week is already exported */
 function peSat(d){d=new Date(d);d.setDate(d.getDate()+(6-d.getDay()));return d}
 function pePaidMax(){const l=paidWeeks().map(pd).filter(Boolean);return l.length?new Date(Math.max(...l)):null}

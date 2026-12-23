@@ -1,7 +1,7 @@
 /* names */
 const NSUF=new Set(['jr','sr','ii','iii','iv']);
 function ntoks(s){s=String(s||'');if(s.includes(',')){const i=s.indexOf(',');s=s.slice(i+1)+' '+s.slice(0,i)}return s.toLowerCase().replace(/[^a-z\s]/g,'').split(/\s+/).filter(t=>t&&!NSUF.has(t))}
-function lev(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)):j}return d[a.length][b.length]}
+/* lev() lives in hub-pages.js (one copy, 12/23) */
 function close(a,b){if(a===b)return true;const m=Math.min(a.length,b.length);if(m>=3&&(a.startsWith(b)||b.startsWith(a)))return true;if(m<4)return false;return lev(a,b)<=(m>=7&&a.slice(0,4)===b.slice(0,4)?3:m>=7?2:1)}
 function nameMatch(a,b){const A=ntoks(a),B=ntoks(b);const [s,l]=A.length<=B.length?[A,B]:[B,A];return s.length>=2&&s.every(t=>l.some(u=>close(t,u)))}
 function normKey(k){return String(k||'').toUpperCase().replace(/\s+/g,'').replace(/(TURN)?\d$/,'').replace(/TURN$/,'')}

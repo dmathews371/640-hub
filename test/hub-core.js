@@ -38,6 +38,10 @@ const GROUP_KIND={FDC:['checkin','thdplan','routefile'],DFS:['thdplan','routefil
 function groupsAll(){const L=((typeof S!=='undefined'&&S.lists&&S.lists.group)||[]).filter(Boolean);return L.length?L:Object.keys(GROUP_KIND)}
 function groupsOf(k){return groupsAll().filter(g=>(GROUP_KIND[g]||[]).includes(k))}
 const grpIs=(g,k)=>!!(GROUP_KIND[g]||[]).includes(k);
+/* ===== "Overdue after" and "Goes to Dave after" (audit 12/23: 3 days was typed in 6 places). Settings › Checks.
+   Used by: stuck applicants, stuck hires, premium earlies, scorecard reviews, equipment down, Sitting too long. ===== */
+function overN(){const v=parseInt((typeof S!=='undefined'&&S.cfg&&S.cfg['overdue after'])||'',10);return v>0?v:3}
+function topN(){const v=parseInt((typeof S!=='undefined'&&S.cfg&&S.cfg['goes to dave after'])||'',10);return v>overN()?v:Math.max(5,overN()+1)}
 function codesOf(...k){return CODES.filter(c=>k.some(x=>CODE_KIND[c].includes(x)))}
 const codeIs=(c,k)=>!!(CODE_KIND[c]||[]).includes(k);
 const TABS = [['home','Home'],['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['checkin','Check-in'],['equip','Equipment'],['repairs','Repairs'],['forms','Forms'],['thd','THD FDC Call'],['score','Scorecard'],['dscall','Driver Scorecards'],['plan','Weekly Plan'],['staff','Staff Attendance'],['policy','Policies'],['settings','Settings']];
@@ -64,7 +68,8 @@ function fd(d){return d?(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear():''}
 function todayStr(){return fd(new Date())}
 function thisSat(){const d=new Date();d.setDate(d.getDate()+(6-d.getDay()));return fd(d)}
 function lastSat(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+1)%7));return fd(d)}
-function isoOf(s){const d=pd(s);return d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):''}
+/* any date (12/23/2026, 2026-12-23 or a Date) as 2026-12-23; '' when it isn't one */
+function isoOf(s){const m=String(s??'').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;const d=pd(s);return d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):''}
 function fromIso(v){const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?(+m[2])+'/'+(+m[3])+'/'+m[1]:''}
 function mins(t){const m=String(t||'').match(/(\d+):(\d+)\s*(AM|PM)/i);if(!m)return 9999;let h=+m[1]%12;if(m[3].toUpperCase()==='PM')h+=12;return h*60+ +m[2]}
 function isNight(p){const m=mins(p&&p.start);return m<180||(m>=1080&&m<9999)}

@@ -193,7 +193,15 @@ function seCard(){const l=seList(7);
 
 /* ---------- Settings tab + to-do ---------- */
 function gdCards(){if(!isAdmin())return '';if(!FD.list&&!FD.busy&&!FD.tried){FD.tried=1;fdRefresh().then(()=>{if(view.tab==='settings'&&FD.list)render()})}if(!S.log&&typeof loadLog==='function'&&!SE_LD.on){SE_LD.on=1;loadLog().then(()=>{if(view.tab==='settings')render()}).catch(()=>{})}
-  return fdCard()+nlCard()+dcCard()+rsCard()}
+  return fdCard()+nlCard()+dcCard()+rsCard()+odCard()}
+/* ---------- 6. when something counts as overdue (one place for the whole hub, 12/23) ---------- */
+function odCard(){return `<div class="card spad" id="sOver"><h2 class="sh">When something is overdue</h2><p class="sub" style="margin:0 0 10px">Used for stuck applicants and hires, premium earlies, scorecard reviews, equipment down, and Sitting too long on the To-do.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end"><label class="sub" style="display:flex;flex-direction:column;margin:0">Overdue after (days)<input class="in" id="odN" inputmode="numeric" value="${overN()}" style="width:80px"></label>
+  <label class="sub" style="display:flex;flex-direction:column;margin:0">Goes to Dave after (days)<input class="in" id="odT" inputmode="numeric" value="${topN()}" style="width:80px"></label><button class="btn red" data-od="save">Save</button></div>
+  <p class="sub" style="margin:8px 0 0">Overdue lines go on Erik's list at the first number and on yours at the second. T-191s (3 days out in a row) follow company policy and aren't changed here.</p></div>`}
+document.addEventListener('click',async e=>{if(!e.target.closest('[data-od]'))return;const n=parseInt(document.getElementById('odN').value,10),t=parseInt(document.getElementById('odT').value,10);
+  if(!(n>=1&&n<=30)||!(t>n&&t<=60)){toast('Overdue after: 1 to 30 days. Goes to Dave after: more than that.');return}
+  try{const was=overN()+' / '+topN();if(n===overN()&&t===topN()){toast('Nothing changed.');return}await setCfg('Overdue after',String(n));S.cfg['overdue after']=String(n);await setCfg('Goes to Dave after',String(t));S.cfg['goes to dave after']=String(t);logAdd([['Settings','Overdue rule','Overdue after / goes to Dave',was,n+' / '+t]]);toast('Saved.');render()}catch(x){toast('Not saved: '+x.message)}});
 /* ---------- 5. route slots: how many routes of each kind run a day (Home checks routed against these) ---------- */
 function rsCard(){const sl=typeof hmSlots==='function'?hmSlots():{};
   return `<div class="card spad" id="sSlots"><h2 class="sh">Routes we run each day</h2><p class="sub" style="margin:0 0 10px">Home checks who's coded Routed against these. FDC and DFS are checked against the route file instead (or THD's plan when there's no file).</p>

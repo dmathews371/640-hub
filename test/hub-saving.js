@@ -28,11 +28,19 @@ function saveAtt(key){
 }
 /* Marking someone Terminated in attendance also closes them out on People, so they drop off future days */
 async function termFromAtt(a,quiet){const p=person(a.name);if(!p||attLocked(a.date))return;
-  const first=p.status!=='Terminated';if(first&&!quiet)a._pt={status:p.status,term:p.term||'',reason:p.reason||'',notes:p.notes||''};p.status='Terminated';if(!p.term||first)p.term=a.date;if(a.note)p.reason=a.note;
+  const first=p.status!=='Terminated';if(first&&!quiet)a._pt={status:p.status,term:p.term||'',reason:p.reason||'',notes:p.notes||''};p.status='Terminated';if(!p.term||first)p.term=a.date;   /* the reason comes from the term reason list (pop-up below), not the attendance note (12/23 audit) */
   const by=(me||'').split('@')[0],stamp=`Terminated in Attendance ${a.date}${by?' by '+by:''}${a.note?': '+a.note:''}`;
   if(first)p.notes=p.notes?p.notes+' | '+stamp:stamp;
   try{if(!PREVIEW)await write([{range:`People!C${p.row}`,values:[['Terminated']]},{range:`People!K${p.row}:L${p.row}`,values:[[p.term,p.reason||'']]},{range:`People!Z${p.row}`,values:[[p.notes||'']]}]);
-    if(!quiet&&first)setTimeout(()=>termCheck(p),300);if(!quiet)toast(first?`${p.name} is now Terminated on People (last day ${p.term}). Offboarding steps are on People → Offboarding.${a.note?'':' Type the reason in the note and it goes to People too.'}`:`Reason saved to People for ${p.name}`)}catch(e){toast('People not updated: '+e.message)}}
+    if(!quiet&&first)setTimeout(()=>termCheck(p),300);if(!quiet){toast(`${p.name} is now Terminated on People (last day ${p.term}). Offboarding steps are on People → Offboarding.`);if(!p.reason)setTimeout(()=>termReasonPop(p),first?900:0)}}catch(e){toast('People not updated: '+e.message)}}
+/* the term reason, picked from the list (Lists tab "Term reason"). Skipping it leaves "missing term reason" on the To-do. */
+function termReasonPop(p){const R=(S.lists&&S.lists.reason)||[];if(!R.length||document.getElementById('trPop'))return;
+  openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" id="trPop" data-stop role="dialog" style="max-width:440px"><h2>Why is ${esc(p.name)} leaving?</h2><p class="sub" style="margin:2px 0 10px">Goes on People as the term reason.</p>
+  <select class="in" id="trSel" style="width:100%"><option value="">Pick a reason…</option>${R.map(r=>`<option>${esc(r)}</option>`).join('')}</select>
+  <div class="actions"><button class="btn red" data-trsave="${p.row}">Save</button><button class="btn ghost" data-act="closeDim">Later</button></div></div></div>`)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-trsave]');if(!b)return;e.preventDefault();e.stopPropagation();const v=(document.getElementById('trSel')||{}).value||'';if(!v){toast('Pick a reason');return}
+  const p=S.people.find(x=>String(x.row)===b.dataset.trsave);if(!p)return;b.disabled=true;
+  (PREVIEW?Promise.resolve():write([{range:`People!L${p.row}`,values:[[v]]}])).then(()=>{p.reason=v;closeDim();toast('Term reason saved: '+v);render()}).catch(er=>{b.disabled=false;toast('Not saved: '+er.message)})},true);
 /* Terminated picked by mistake on this row: offer to put People back the way it was (only what this row changed) */
 async function termUndo(a){const was=a._pt;a._pt=null;const p=person(a.name);
   if(!p||p.status!=='Terminated'||p.term!==a.date)return;

@@ -47,7 +47,8 @@ function dbRange(range){const m=String(range).match(/^(.*?)!([A-Z]+)?(\d+)?(?::(
   let c2,r2;if(hasEnd){c2=m[4]?colNum(m[4]):99;r2=m[5]?+m[5]:null}else{c2=c1;r2=r1}
   return {sheet,c1,r1,c2,r2}}
 const usd=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${+m[2]}/${+m[3]}/${m[1]}`:''};
-function isoOf(v){const s=String(v??'').trim().replace(/^'/,'');if(!s)return null;let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+/* the database's own date reader: null for empty, undefined for text that isn't a date (kept raw). Named apart from the hub's isoOf (12/23: it used to replace it everywhere) */
+function dbIso(v){const s=String(v??'').trim().replace(/^'/,'');if(!s)return null;let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
   m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`}return undefined}
 function cellOut(spec,rec){if(!spec)return '';
   if(spec==='=setup'){if(!rec.name)return '';const n=(rec.employee_no?1:0)+(rec.driver_login?1:0)+(b(rec.samsara_setup)?1:0)+(b(rec.rp_login_setup)?1:0)+(rec.uniform_size?1:0);return n+' of 5'}
@@ -58,7 +59,7 @@ function cellIn(spec,v,rec,set,extra){if(!spec||spec.startsWith('='))return;
   const s=v===null||v===undefined?'':String(v).replace(/^'/,'');
   if(spec.startsWith('x:')){const k=spec.slice(2);if(s===''&&!(k in extra))return;extra[k]=s;return}
   const [f,k]=spec.split(':');
-  if(k==='d'){const d=isoOf(s);if(d===undefined){set[f]=null;extra['raw '+f]=s}else{set[f]=d;delete extra['raw '+f]}return}
+  if(k==='d'){const d=dbIso(s);if(d===undefined){set[f]=null;extra['raw '+f]=s}else{set[f]=d;delete extra['raw '+f]}return}
   if(k==='b'){set[f]=s===''?null:(v===true||/^(true|yes|y|x)$/i.test(s));return}
   if(k==='i'){const n=parseInt(s,10);set[f]=isNaN(n)?null:n;return}
   if(k==='n'){const n=parseFloat(s);set[f]=isNaN(n)?null:n;return}
@@ -254,7 +255,7 @@ function dbGate(){if(document.getElementById('dbGate'))return;const d=document.c
     <button id="dbIn" style="background:#C8102E;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:15px;cursor:pointer">Sign in to the database</button></div>`;
   document.body.appendChild(d);d.querySelector('#dbIn').onclick=()=>DBC.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}})}
 function dbBar(){const t=document.createElement('div');t.id='dbBar';t.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#FFB81C;color:#2B2B2B;font:600 13px system-ui;padding:5px 12px;display:flex;gap:12px;align-items:center';
-  t.innerHTML=`<span>TEST SITE (test 9, 12/23 5:02 PM): saves go to the test database only (a copy of live). Nothing here changes the real hub, the Loves tracker, Gmail or Drive.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
+  t.innerHTML=`<span>TEST SITE (test 10, 12/23 5:10 PM): saves go to the test database only (a copy of live). Nothing here changes the real hub, the Loves tracker, Gmail or Drive.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
   document.body.appendChild(t);t.querySelector('#dbOut').onclick=async()=>{await DBC.auth.signOut();location.reload()}}
 DBC.auth.onAuthStateChange((ev,s)=>{DB_SESSION=s;const w=document.getElementById('dbWho');if(w)w.textContent=s?'Database: '+s.user.email:''});
 document.addEventListener('DOMContentLoaded',()=>{if(!DB_LIVE)dbBar();DBC.auth.getSession().then(({data})=>{DB_SESSION=data.session;if(!DB_SESSION)dbGate();else{const w=document.getElementById('dbWho');if(w)w.textContent='Database: '+DB_SESSION.user.email}})});

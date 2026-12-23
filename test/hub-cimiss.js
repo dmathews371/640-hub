@@ -41,7 +41,7 @@ function cmMore(){const f=CM.f,el=document.getElementById('cmMore');if(!el)retur
    :f.fault==='Ours'?`<label style="display:block;margin-top:10px">Who was responsible<input class="in" list="cmWho" data-cm="who" value="${esc(f.who)}" placeholder="Manager or admin"><datalist id="cmWho">${cmStaff().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></label>`:''}
 async function cmRec(f,fault,step,status,ap){const id='M-'+Date.now().toString(36),at=new Date().toLocaleString('en-US');
   const x={id,date:f.date,name:f.name,fault,step:step||'',why:f.why,who:fault==='Ours'?f.who:'',by:me,at,status,ap:ap||''};
-  x.row=PREVIEW?((CM.rows||[]).length+2):await appendRows("'Check-in misses'!A:K",[[id,"'"+f.date,f.name,fault,x.step,f.why,x.who,me,at,status,x.ap]]);
+  x.row=PREVIEW?((CM.rows||[]).length+2):await appendRows("'Check-in misses'!A:K",[[id,"'"+f.date,typeof ciFlip==='function'&&!person(f.name)?ciFlip(f.name):f.name,fault,x.step,f.why,x.who,me,at,status,x.ap]]);
   (CM.rows=CM.rows||[]).push(x);return x}
 async function cmIssue(t,by){const r=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[["'"+t.date,t.name]]);
   const what='Missed check-in: '+t.why,act=t.step==='Note only'?'':t.step;

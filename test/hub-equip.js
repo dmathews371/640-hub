@@ -246,7 +246,7 @@ function eqWork(mine){const ok=u=>!mine||eqMine(String(u||'').toUpperCase());let
     G('idle','Rentals nobody is using','We pay rent on these every day.','Send it back, or put it on a route.',
       D.idle.filter(z=>/rental/i.test(z.x.own)).map(z=>({u:z.x.unit,label:'Rental '+eqKind(z.x.type).toLowerCase()+' '+z.x.unit,t:z.last?`Last used ${md(z.last.date)}${nm(z.last.name)}. Nothing in the last ${EQ_DAYS} days.`:`No check-ins on record in the last ${EQ_DAYS} days.`})))}
   const rec=recG.flatMap(g=>g.items);
-  const hot=down.filter(r=>r.days>=3),pastEtc=down.filter(r=>r.late).length;
+  const hot=down.filter(r=>r.days>=overN()),pastEtc=down.filter(r=>r.late).length;
   return {D,out,down,hot,pastEtc,send,swaps,rec,recG}}
 
 function rEquip(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI.rl=1;ciLoad(true).finally(()=>{CI.rl=0;if(view.tab==='equip')render()})}

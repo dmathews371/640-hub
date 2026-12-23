@@ -6,3 +6,4 @@
 12/23 04:42 PM test 7: Feeds: late email feeds and the resource sheet can be marked Not sent today or Loaded by hand (note, History, undo); clears until next due
 12/23 04:51 PM test 8: Attendance code rules in one table (what each code means); People Source total shows training days; Late counted as at work on the staffing report; route checks flag any time-off code
 12/23 05:04 PM test 9: Notes needed on every code but Routed, Available, Scheduled Off (new codes from 12/23 on); groups come from the Lists tab in one order, what each group does in one table
+12/23 05:11 PM test 10: Overdue after / goes to Dave in Settings (one place); unowned units follow the last driver's group, ProHub included; term reason picked from the list; one isoOf and one lev; check-in miss names in normal order

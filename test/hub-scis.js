@@ -64,11 +64,15 @@ const EQ_SHOP=/love|speedco|penske|ryder|tire|palfinger|repair|shop|service|body
 function eqOwn(){try{return JSON.parse(localStorage.getItem('eqOwn')||'{}')}catch(e){return {}}}
 /* managers known to the hub: Settings › Managers groups + the "640 managers" email group */
 function mgKnown(){let E=[];try{E=JSON.parse((S.cfg&&S.cfg['email groups'])||'[]')}catch(e){}const g=E.find(x=>String(x.name).toLowerCase()==='640 managers');return [...new Set(Object.values(mgGroups()).flat().concat(g?(g.people||[]).map(p=>String(p.n||'').trim()):[]))].filter(Boolean)}
-function eqMgrs(u){u=String(u||'').trim().toUpperCase();const G=mgGroups(),all=mgKnown(),grp=k=>(G[mgGroupKey(k)]||[]).slice(),both=()=>[...new Set(grp('FDC').concat(grp('DFS')))];
+/* the group of the last driver who checked in with this unit (shared data, so everyone sees the same owner; 12/23 audit) */
+function eqLastGroup(u){let best=null;(CI.rows||[]).forEach(x=>{if([x.tractor,x.trailer,x.trailer2,x.moffett,x.box].some(v=>String(v||'').toUpperCase()===u)){const d=pd(x.date)||0;if(!best||d>best.d)best={d,g:x.group||((typeof person==='function'&&person(x.name))||{}).group||''}}});return best&&best.g||''}
+function eqMgrs(u){u=String(u||'').trim().toUpperCase();const G=mgGroups(),all=mgKnown(),grp=k=>(G[mgGroupKey(k)]||[]).slice(),
+    /* no Fleetio manager or location: the last driver's group, else every group's managers (ProHub included) */
+    both=()=>{const lg=eqLastGroup(u);if(lg&&grp(lg).length)return grp(lg);return [...new Set(groupsAll().flatMap(g=>grp(g)))]};
   const f=(EQ.fleet||[]).find(x=>x.unit===u);if(!f)return both();
   if(f.mgr){const m=all.filter(n=>{const a=mgK(n),b=mgK(f.mgr);return a&&b&&(a===b||b.includes(a)||a.includes(b))});if(m.length)return m}
   const l=String(f.loc||'').trim(),O=eqOwn();if(!l)return both();
-  if(EQ_SHOP.test(l)&&!/5824|FDC|GRAND PRAI/i.test(l))return O[u]?grp(O[u]):both();
+  if(EQ_SHOP.test(l)&&!/5824|FDC|GRAND PRAI/i.test(l)){const lg=eqLastGroup(u);return lg&&grp(lg).length?grp(lg):O[u]?grp(O[u]):both()}
   const k=/5824|FDC|GRAND PRAI/i.test(l)?'FDC':'DFS';if(O[u]!==k){O[u]=k;try{localStorage.setItem('eqOwn',JSON.stringify(O))}catch(e){}}return grp(k)}
 function eqMine(u){return isAdmin()||eqMgrs(u).some(n=>mgK(n)===mgK(whoName(me)))}
 function tdMgr(){if(isAdmin()||!mtdOn())return false;const n=mgK(whoName(me));return !!n&&(mgKnown().some(x=>mgK(x)===n)||Object.values(mgExc()).some(l=>l.some(x=>mgK(x)===n)))}

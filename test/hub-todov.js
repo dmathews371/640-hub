@@ -101,8 +101,8 @@ function tvLine(l){const go=g=>esc(JSON.stringify(g)),cls=l.due==='now'?'now':l.
     side=(x.toggle||'')+(x.go?`<button type="button" class="btn ghost sm" data-td="go" data-g="${go(x.go)}">${esc(x.go[2]||'Open')}</button>`:'')}
   const d=TV_DUE.find(z=>z[0]===l.due),lk=esc(l.key),A=isAdmin()&&!TV.as;
   const tags=[l.ask?`<span class="tvtag w">Later asked by ${esc(String(l.ask.later_by||'').split(' ')[0])} · waiting on ${esc(tvApprover(l.ask.later_by)||'Dave')}'s OK</span>`:'',l.part?`<span class="tvtag">${l.part} more put off until later</span>`:'',l.no?`<span class="tvtag r">Later not OK'd by ${esc(String(l.no.ok_by||'').split(' ')[0])}: do it now</span>`:'',
-    l.age>=5?'<span class="tvtag r">On Dave\'s list</span>':l.age>=3?'<span class="tvtag w">On Erik\'s list</span>':''].join('');
-  const age=tvDb()&&TVS.rows?`<div class="tvage${l.age>=3?' r':''}">${l.age}<small> day${l.age===1?'':'s'} open</small></div>`:'';
+    l.age>=topN()?'<span class="tvtag r">On Dave\'s list</span>':l.age>=overN()?'<span class="tvtag w">On Erik\'s list</span>':''].join('');
+  const age=tvDb()&&TVS.rows?`<div class="tvage${l.age>=overN()?' r':''}">${l.age}<small> day${l.age===1?'':'s'} open</small></div>`:'';
   const acts=TV.later?`<button type="button" class="btn ghost sm" data-tvl="back" data-k="${lk}">Bring it back</button>`:`${tvDb()&&!l.ask?`<button type="button" class="btn ghost sm" data-tvl="later" data-k="${lk}">Later…</button>`:''}${A&&l.kind!=='s'?`<button type="button" class="btn ghost sm" data-tvl="hand" data-k="${lk}">Hand off…</button>`:''}`;
   return `<div class="tvline ${cls}" data-tvq="${esc(tvSearch(l))}"><div class="tvwho">${who}${tags?`<div class="tvtags">${tags}</div>`:''}</div><div class="tvits">${body}${TV.later&&l.later?`<div class="tvnote">Later: "${esc(l.later.later_why||'')}" · back ${esc(tvMd(l.later.later_until))} · ${esc(l.later.later_by||'')}${l.later.ok_by&&mgK(l.later.ok_by)!==mgK(l.later.later_by)?' · OK\'d by '+esc(l.later.ok_by):''}</div>`:''}</div><div class="tvside"><div class="tvby ${d[2]}">${esc(d[1])}</div>${age}${side}${acts}</div></div>`}
 const tvMd=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(+m[2])+'/'+(+m[3]):String(s||'')};
@@ -161,9 +161,9 @@ function tvSitting(all){if(!TVS.rows||typeof mgPeople!=='function')return '';con
   const ownOf=nm=>{const m=mgrOf(nm);return m.list.length>1&&!m.exc?[(m.group||'Shared')+' team']:m.list},offAll=nm=>{const m=mgrOf(nm);return m.list};
   const units=[];all.filter(l=>!l.later&&l.due!=='later').forEach(l=>{if(l.kind==='b')l.es.forEach(e=>{if(!tvLaterOn(tvRow(e.key)))units.push({nm:e.i.b,age:tvAgeFor(e.key,offAll(e.i.b)),own:ownOf(e.i.b)})});
     else if(l.kind==='p')units.push({nm:l.p.name,age:Math.max(0,...l.es.map(e=>tvAgeFor(e.key,offAll(l.p.name)))),own:ownOf(l.p.name)})});
-  units.forEach(u=>u.own.forEach(o=>{const b=by[o]=by[o]||{n:0,old:null};if(u.age>=3){b.n++;if(!b.old||u.age>b.old.age)b.old=u}}));
+  units.forEach(u=>u.own.forEach(o=>{const b=by[o]=by[o]||{n:0,old:null};if(u.age>=overN()){b.n++;if(!b.old||u.age>b.old.age)b.old=u}}));
   const names=Object.keys(by).sort((a,b)=>by[b].n-by[a].n||a.localeCompare(b));tvSitSave(by);if(!names.length)return '';
-  return `<div class="tvgrp"><h3>Sitting too long</h3><span>Open 3+ days goes on Erik's list, 5+ on Dave's. Days the manager was off don't count. Lines a whole group of managers shares count once, on the team row.</span></div><div class="tvareas">${names.map(o=>{const b=by[o],team=/ team$/.test(o),off=!team&&tvOff(o),nm=b.old?b.old.nm:'';
+  return `<div class="tvgrp"><h3>Sitting too long</h3><span>Open ${overN()}+ days goes on Erik's list, ${topN()}+ on Dave's. Days the manager was off don't count. Lines a whole group of managers shares count once, on the team row.</span></div><div class="tvareas">${names.map(o=>{const b=by[o],team=/ team$/.test(o),off=!team&&tvOff(o),nm=b.old?b.old.nm:'';
     return `<div class="tvarea" style="cursor:default"><span class="n">${esc(o)}${off?' · off today':''}</span><span class="tot" style="${b.n?'color:var(--red)':''}">${b.n}</span><span class="m">${b.n?`past due · oldest: ${esc(nm)}, ${b.old.age} days`:'All on time'}${off?' · Erik covering':''}</span></div>`}).join('')}</div>`}
 /* the Monday scorecard email reads this (Settings "Sitting too long"); saved at most once an hour when Dave or Erik look (12/23 audit) */
 let TV_SIT_AT=0;function tvSitSave(by){if(PREVIEW||!isAdmin()||Date.now()-TV_SIT_AT<3600e3||!tvLoaded(tdSections()))return;TV_SIT_AT=Date.now();

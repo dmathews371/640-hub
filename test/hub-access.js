@@ -9,7 +9,8 @@ function accPeople(){const pa=pageAccess(),adm=admins(),sh=new Map((ACC.list||[]
   return ems.map(em=>{const s=sh.get(em),a=adm.includes(em),pages=(pagesFor(em)||[]).filter(k=>k!=='mgr'&&k!=='mail'&&k!=='asg'),flags=[];
     if(!a&&!s&&ACC.list)flags.push('not shared on the sheet');if(!a&&s&&!pages.length&&s.role!=='owner')flags.push('has the sheet but no pages');if(s&&s.role==='reader'&&pages.length)flags.push('view-only on the sheet');
     return {em,a,s,owner:s&&s.role==='owner',pages,mgr:isMgr(em),flags}}).sort((x,y)=>(y.a-x.a)||x.em.localeCompare(y.em))}
-function peopleCard(){if(!ACC.state){let had='';try{had=localStorage.getItem('hubAcc')||''}catch(e){}if(had||PREVIEW)setTimeout(loadAccess,0);else ACC.state='need'}
+/* the old per-email access list; replaced by Settings › People & access (hub-staffdir.js peopleCard). Kept only for reference. */
+function accPeopleCardOld(){if(!ACC.state){let had='';try{had=localStorage.getItem('hubAcc')||''}catch(e){}if(had||PREVIEW)setTimeout(loadAccess,0);else ACC.state='need'}
   if(ACC.state==='need')return `<div class="card spad"><h2 class="sh">People with access</h2><p class="sub">The hub needs one more Google permission to see and change who has access. One time only, for you and Erik.</p><button class="btn red" data-act="accGrant">Allow managing access</button></div>`;
   if(!ACC.list)return `<div class="card spad"><h2 class="sh">People with access</h2><p class="sub">${ACC.state==='err'?'Could not load the list: '+esc(ACC.msg):'Loading who has access…'}</p></div>`;
   let ng=[];try{ng=JSON.parse((S.cfg&&S.cfg['check-in needs gmail'])||'[]')}catch(e){}

@@ -38,7 +38,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
      note:'Hiring emails are encrypted, so statuses and start dates only update when you click Check hiring emails (Settings → Email & vendors).',items:[{b:at?'Last checked '+new Date(at).toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not checked yet',m:'Takes one click on this computer',go:['tab','settings']}]})}
   /* hiring candidates stuck: Safety approved 3+ days with no DocuSign, Applied 5+ days with nothing back (Dave and Erik only, 12/23) */
   if(A&&typeof incOpen==='function'){const now=Date.now(),age=x=>{const d=Date.parse(String(x.last||'').slice(0,10)+'T12:00:00');return d?Math.floor((now-d)/864e5):0};
-   const st=incOpen().filter(x=>!incOnPeople(x)&&!x.ds&&!x.conf&&((x.status==='Safety approved'&&age(x)>=3)||((x.status==='Applied'||x.status==='Background')&&age(x)>=5)));
+   const st=incOpen().filter(x=>!incOnPeople(x)&&!x.ds&&!x.conf&&((x.status==='Safety approved'&&age(x)>=overN())||((x.status==='Applied'||x.status==='Background')&&age(x)>=topN())));
    if(st.length)L.push({k:'hstuck',t:'Stuck in hiring',n:st.length,bad:st.some(x=>age(x)>=7),go:['pstat','incoming','Open Incoming hires'],note:'Push recruiting on these, or mark them Not coming.',
      items:st.sort((a,b)=>age(b)-age(a)).map(x=>({b:x.name,m:`${x.status} · no news in ${age(x)} days · ${x.group} ${POSLABEL[x.pos]||x.pos}`,go:['hs',x.row]}))})}
   /* offboarding steps not done: on the to-do of the person's manager, not just on People (Dave 12/23) */
@@ -51,12 +51,12 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
    const pay=(dow===5||dow===6)?op.filter(i=>!peOver(i)&&i.action!==PE_PEND&&pd(i.date)&&fd(peSat(pd(i.date)))===thisW):[];
    const who=i=>(peWho(i).map(w=>w.split(' ')[0]).join(' / ')||'Nobody assigned');
    if(ap.length)L.push({k:'pe',t:'Premium early excuses to approve',n:ap.length,bad:true,go:['tab','issues','Open Driver Issues'],items:ap.map(i=>({b:i.name,m:i.date+' · asked by '+(i.mgr||'?'),go:['pedo',i.row]}))});
-   if(ov.length||pp.length)L.push({k:'peov',t:'Premium earlies overdue (over 3 days)',n:ov.length+pp.length,bad:true,go:['tab','issues','Open Driver Issues'],items:[...pp.map(x=>({b:'Order '+x.wo+' · '+x.day,m:x.ch+' · arrived '+x.arr+' · no driver on People, pick one',go:['pepick',x.wo]})),...ov.map(i=>({b:i.name,m:i.date+' · '+peAge(i)+' days · '+who(i)+' hasn\'t decided',go:['pedo',i.row]}))]});
+   if(ov.length||pp.length)L.push({k:'peov',t:'Premium earlies overdue (over '+overN()+' days)',n:ov.length+pp.length,bad:true,go:['tab','issues','Open Driver Issues'],items:[...pp.map(x=>({b:'Order '+x.wo+' · '+x.day,m:x.ch+' · arrived '+x.arr+' · no driver on People, pick one',go:['pepick',x.wo]})),...ov.map(i=>({b:i.name,m:i.date+' · '+peAge(i)+' days · '+who(i)+' hasn\'t decided',go:['pedo',i.row]}))]});
    if(pay.length)L.push({k:'pepay',t:'Premium earlies to decide before payroll',n:pay.length,bad:true,go:['tab','issues','Open Driver Issues'],items:pay.map(i=>({b:i.name,m:i.date+' · '+who(i)+' to decide',go:['pedo',i.row]}))})}
   /* scorecard reviews (D/F, or C two weeks running) */
   {const so=typeof sciOpen==='function'?sciOpen().filter(i=>A||sciCan(i)):[],sp=A?so.filter(i=>i.action===SCI_PEND):[],sm=so.filter(i=>i.action!==SCI_PEND);
    if(sp.length)L.push({k:'scip',t:'Scorecard step changes to approve',n:sp.length,bad:true,go:['tab','issues','Open Driver Issues'],items:sp.map(i=>({b:i.name,m:i.date+' · asked by '+(i.mgr||'?'),go:['scido',i.row]}))});
-   if(sm.length)L.push({k:'sci',t:'Scorecard reviews',n:sm.length,bad:sm.some(i=>sciAge(i)>3),go:['tab','issues','Open Driver Issues'],items:sm.map(i=>({b:i.name,m:`${String(i.what).split(' · ').slice(0,2).join(' · ')} · suggested ${sciSug(i)}${sciAge(i)>3?' · '+sciAge(i)+' days open':''}${A?' · '+(mgrOf(i.name).list.map(w=>w.split(' ')[0]).join(' / ')||'nobody assigned'):''}`,go:['scido',i.row]}))})}
+   if(sm.length)L.push({k:'sci',t:'Scorecard reviews',n:sm.length,bad:sm.some(i=>sciAge(i)>overN()),go:['tab','issues','Open Driver Issues'],items:sm.map(i=>({b:i.name,m:`${String(i.what).split(' · ').slice(0,2).join(' · ')} · suggested ${sciSug(i)}${sciAge(i)>3?' · '+sciAge(i)+' days open':''}${A?' · '+(mgrOf(i.name).list.map(w=>w.split(' ')[0]).join(' / ')||'nobody assigned'):''}`,go:['scido',i.row]}))})}
   /* People Source payroll email: Saturday on, until sent */
   {const we=lastSat(),dow=new Date().getDay();if(A&&(dow===6||dow===0||dow===1)&&!psSentWeeks().includes(we)&&psWeek(we).rows.length)L.push({k:'psmail',t:'People Source payroll email not sent',n:1,bad:dow!==6,go:['psmail',we,'Open the email'],items:[{b:'Week ending '+we,m:psWeek(we).rows.length+' People Source drivers',go:['psmail',we]}]})}
   /* T-191: 3 unexcused days out in a row */
@@ -78,7 +78,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* Equipment: one card, same lists as the Equipment page (eqWork in hub-equip.js) */
   if(T.trk||CI.defs){const W=eqWork(!A),hot=W.hot,lines=[];
     W.out.forEach(r=>lines.push({b:r.label+': went out while down',m:`${r.why} · ${r.when}${r.who?' ('+r.who+')':''} · pull it, or mark it fixed on Equipment`,go:['eqf','hot'],bad:1}));
-    if(hot.length){const pe=hot.filter(r=>r.late).length;lines.push({b:`${hot.length} down 3+ days`,m:`${pe?pe+' past their ETC or no ETC · ':''}longest: ${hot[0].label}, ${hot[0].days} days (${hot[0].who})`,go:['eqf','d3']})}
+    if(hot.length){const pe=hot.filter(r=>r.late).length;lines.push({b:`${hot.length} down ${overN()}+ days`,m:`${pe?pe+' past their ETC or no ETC · ':''}longest: ${hot[0].label}, ${hot[0].days} days (${hot[0].who})`,go:['eqf','d3']})}
     if(W.send.length)lines.push({b:`${W.send.length} repair${W.send.length===1?'':'s'} not sent to a vendor yet`,m:W.send.slice(0,3).map(x=>x.type+' '+x.unit).join(', ')+(W.send.length>3?'…':'')+' · open Equipment: Email vendor, or Already at vendor',go:['eqf','send']});
     const fp=typeof eqFleetPending==='function'?eqFleetPending().filter(p=>A||eqMine(p.u)):[];{if(fp.length)lines.push({b:`${fp.length} unit${fp.length===1?'':'s'} to change in Fleetio`,m:fp.slice(0,4).map(p=>p.u+' → '+p.to).join(', ')+' · tap to open the reminder and Fleetio',go:['fleetio','']})}
     if(A&&W.rec.length)lines.push({b:`${W.rec.length} record${W.rec.length===1?'':'s'} to clean up`,m:'Fleetio or the Loves tracker doesn\'t match what\'s happening. Trucks are fine.',go:['eqf','rec']});
