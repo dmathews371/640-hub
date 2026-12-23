@@ -165,6 +165,18 @@ function rcForm(rid){if(!TR.rows){trLoad().then(()=>rcForm(rid));return}
   </div><div class="err" id="rcErr"></div>
   <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-rcsave="1">Save change</button></div></div></div>`);
   rcList()}
+/* 12/23 review: route changes and attendance notes stay in step. Adds or takes out a note line on a driver's attendance for that day
+   (skipped on a closed day: that needs an approval and the route change itself is what counts). */
+async function rcAttNote(name,date,add,drop){const a=S.att.find(x=>x.name===name&&x.date===date);if(!a||(typeof attLocked==='function'&&attLocked(date)))return;
+  let n=String(a.note||'');if(drop)n=n.split(' · ').filter(x=>x.trim()&&!x.includes(drop)).join(' · ');if(add&&!n.includes(add))n=[n.trim(),add].filter(Boolean).join(' · ');
+  if(n===String(a.note||''))return;a.note=n;try{if(!PREVIEW)await write([{range:`${attSheet(a)}!I${a.row}`,values:[[n]]}])}catch(e){}}
+/* a cover saved from Home writes the same Route changes row the Routing form does */
+async function rcAddCover(date,orig,driver,note){if(!R.routes||!R.routes.length||R.date!==date)return 0;let ck;try{ck=routeCheck()}catch(e){return 0}
+  const d=ck.drivers.find(x=>x.name===orig);if(!d)return 0;const at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}),by=String(me||'').split('@')[0]||'preview',p=person(driver);let n=0;
+  for(const r of d.routes){if(!r.id)continue;const rid=String(r.id),c=rcFor(date,rid,1);if(c&&c.driver===driver)continue;const label=r.truck||shortRoute(r.truck)||rid;
+    const row=[date,rid,label,'Both',orig,driver,p?'':'Yes','','','',note||'From Home',by,at];if(!PREVIEW)await appendRows("'Route changes'!A:M",[row]);
+    RC.rows.push({row:0,date,rid,route:label,turn:'Both',orig,driver,typed:!p,thd:'',trailer:'',why:'',note:row[10],by,at});n++}
+  if(n)RC.ver++;return n}
 async function rcSave(){const f=RC.f,err=document.getElementById('rcErr');if(!f)return;const v=id=>(document.getElementById(id)||{}).value||'';
   const driver=v('rcD').trim()||f.orig,turn=f.two?(v('rcT')||'Both'):'Both',tsel=turn==='Both'?f.L[0]:f.L.find(x=>x.turn===+turn),thd=tsel?tsel.thdTrailer:'';
   let trailer=trNum(v('rcTr').trim());if(f.two&&turn==='Both')trailer='';
@@ -176,6 +188,10 @@ async function rcSave(){const f=RC.f,err=document.getElementById('rcErr');if(!f)
   const at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}),by=String(me||'').split('@')[0]||'preview';
   const row=[f.date,f.rid,f.label,turn,f.orig,name,p?'':'Yes',thd,trailer||'',trailer&&trailer!==thd?why:'',v('rcN'),by,at];
   try{if(!PREVIEW)await appendRows("'Route changes'!A:M",[row]);RC.ver++;RC.rows.push({row:0,date:f.date,rid:f.rid,route:f.label,turn,orig:f.orig,driver:name,typed:!p,thd,trailer:row[8],why:row[9],note:row[10],by,at});
+    /* notes on both drivers' attendance; undoing a cover takes the old cover note back out */
+    const prev=now0&&now0.driver&&now0.driver!==f.orig?now0.driver:'',lb=shortRoute(f.label)||f.label;
+    if(prev&&prev!==name){await rcAttNote(prev,f.date,'',`Covered ${f.label} for ${f.orig}`);await rcAttNote(f.orig,f.date,'',`${lb} run by ${prev}`)}
+    if(name!==f.orig)await rcAttNote(f.orig,f.date,`${lb} run by ${name}`,'');
     const mark=document.getElementById('rcAtt');
     if(p&&p.name!==f.orig&&mark&&mark.checked){const a=S.att.find(x=>x.name===p.name&&x.date===f.date),to={code:'Routed',min:'',exc:false,doc:false,note:`Covered ${f.label} for ${f.orig}`};
       if(!(a&&a.code==='Routed')){if(attLocked(f.date))await askAppr('att',f.date+'|'+p.name,{code:a?a.code:''},to);else await applyAtt(p.name,f.date,to,me)}}

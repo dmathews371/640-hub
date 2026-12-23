@@ -214,16 +214,20 @@ async function applyAtt(name,date,to,by){let a=S.att.find(x=>x.name===name&&x.da
   if(a.code==='Terminated'&&was!=='Terminated')await termFromAtt(a,true);if(typeof discSync==='function')discSync(a.name);return a}
 /* rename a person everywhere their name is stored */
 async function renameEverywhere(from,to){if(PREVIEW){S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;return 0}
-  const [pc,ac,arc,ic,nc,oc]=await batchGet(['People!B2:B','Attendance!B3:B',"'Attendance Archive'!B3:B","'Driver Issues'!B2:B",'Incoming!B2:B','Settings!H2:H300']);
+  const [pc,ac,arc,ic,nc,oc,cic,rce,rcf,cmc,dfj,tkh]=await batchGet(['People!B2:B','Attendance!B3:B',"'Attendance Archive'!B3:B","'Driver Issues'!B2:B",'Incoming!B2:B','Settings!H2:H300',
+    "'Check-ins'!F2:F","'Route changes'!E2:E","'Route changes'!F2:F","'Check-in misses'!C2:C",'Defects!J2:J','Tasks!H2:H']);
   const data=[],hit=(col,start,sh,c)=>(col||[]).forEach((r,i)=>{if(String(r[0]||'')===from)data.push({range:`${sh}!${c}${i+start}`,values:[[to]]})});
   hit(pc,2,'People','B');hit(ac,3,'Attendance','B');hit(arc,3,"'Attendance Archive'",'B');hit(ic,2,"'Driver Issues'",'B');hit(nc,2,'Incoming','B');hit(oc,2,'Settings','H');
+  hit(cic,2,"'Check-ins'",'F');hit(rce,2,"'Route changes'",'E');hit(rcf,2,"'Route changes'",'F');hit(cmc,2,"'Check-in misses'",'C');hit(dfj,2,'Defects','J');hit(tkh,2,'Tasks','H');
   if(data.length)await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
   const when=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
   try{await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:[[when,me||'','People',to,'Name (changed everywhere: '+data.length+' cells)',from,to]]})})}catch(e){}
   S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});S.inc&&S.inc.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;
+  if(typeof CI!=='undefined'&&CI.rows)CI.rows.forEach(x=>{if(x.name===from)x.name=to});if(typeof RC!=='undefined'){RC.rows.forEach(x=>{if(x.orig===from)x.orig=to;if(x.driver===from)x.driver=to});RC.ver++}
+  if(typeof CM!=='undefined'&&CM.rows)CM.rows.forEach(x=>{if(x.name===from)x.name=to});if(typeof CI!=='undefined'&&CI.defs)CI.defs.forEach(x=>{if(x.name===from)x.name=to});
   const lo=from.toLowerCase();if(S.overrides&&S.overrides[lo]){S.overrides[to.toLowerCase()]={...S.overrides[lo],name:to};delete S.overrides[lo]}if(view.who===from)view.who=to;return data.length}
 async function decideAppr(id,ok){const x=(S.appr||[]).find(y=>y.id===id);if(!x||x.status!=='Pending'||!isAdmin())return;const by=(x.by||'').split('@')[0];
-  try{if(ok){if(x.type==='att'){const [d,...n]=x.key.split('|');await applyAtt(n.join('|'),d,x.to,by+' (ok by '+String(me).split('@')[0]+')')}
+  try{if(ok){if(x.type==='att'){const [d,...n]=x.key.split('|'),ch=apprStale(x);if(ch)throw new Error(`${n.join('|')}'s ${d} changed since this was asked (now ${ch}). Reject it, and have them ask again if it still needs changing.`);await applyAtt(n.join('|'),d,x.to,by+' (ok by '+String(me).split('@')[0]+')')}
       else if(x.type==='nostart'){const t=x.to||{},p=person(t.name);if(!p)throw new Error(t.name+' is not on People');await scGone(p,t.note||'',by)}
       else if(x.type==='step'){const t=x.to||{},s=stepState(t.name);if(s.last&&pd(t.date)<pd(s.last.date))throw new Error('a later step is already on record for '+t.name);for(const st of (t.steps||[]))await addStep('drv',t.name,t.date,st,t.what,t.mgr,'Entered after the fact by '+by+', approved by '+String(me).split('@')[0])}
       else if(/^ci(step|ours)$/.test(x.type)&&typeof cmApprove==='function')await cmApprove(x);
@@ -231,11 +235,15 @@ async function decideAppr(id,ok){const x=(S.appr||[]).find(y=>y.id===id);if(!x||
     const when=new Date().toLocaleString('en-US');x.status=ok?'Approved':'Rejected';x.dby=me;x.dat=when;
     if(!PREVIEW)await write([{range:`Approvals!H${x.row}:J${x.row}`,values:[[x.status,me,when]]}],{log:false});if(/^ci(step|ours)$/.test(x.type)&&typeof cmSetStatus==='function')await cmSetStatus(x.id,ok?'Done':'Rejected');logAdd([['Approvals',String(x.key).split('|').slice(1).join('|')||x.key,x.status+' ('+x.type+')','Asked by '+by,x.status]]);toast(ok?'Approved and saved':'Rejected');render()}
   catch(e){toast('Not done: '+e.message)}}
+/* 12/23 review: what the day says now, if it isn't what it said when the change was asked for */
+function apprStale(x){if(x.type!=='att')return '';const [d,...n]=x.key.split('|'),a=S.att.find(y=>y.name===n.join('|')&&y.date===d),f=x.from||{},now=a?((a._o?a._o.code:a.code)||''):'';/* last saved code, not an unsaved edit on screen */
+  return now!==(f.code||'')?(now||'blank'):''}
 function apprText(x){if(/^ci(step|ours)$/.test(x.type)&&typeof cmApprText==='function')return cmApprText(x);if(x.type==='nostart'){const t=x.to||{};return `Not coming: <b>${esc(t.name)}</b> (start date ${esc(t.start||'')}) · by ${esc(String(x.by).split('@')[0])}${t.note?`<br><span class="sub" style="margin:0">${esc(t.note)}</span>`:''}`}
   if(x.type==='step'){const t=x.to||{};return `Step already done: <b>${esc(t.name)}</b> · <b>${esc((t.steps||[]).join(' + '))}</b> on ${esc(t.date)} by ${esc(t.mgr)}<br><span class="sub" style="margin:0">${esc(t.what||'')}</span>`}
   if(x.type==='rename')return `Change name <b>${esc(x.from.name)}</b> → <b>${esc(x.to.name)}</b>`;
   const [d,...n]=x.key.split('|'),f=x.from||{},t=x.to||{},c=o=>(o.code||'blank')+(o.code==='Late'&&o.min?` (${o.min} min)`:'')+(o.exc?', excused':'')+(o.doc?', Dr note':'');
-  return `<b>${esc(n.join('|'))}</b> · ${esc(d)}: ${esc(c(f))} → <b>${esc(c(t))}</b>${(t.note||'')!==(f.note||'')?`<br><span class="sub" style="margin:0">Note: ${esc(t.note||'(blank)')}</span>`:''}${t.why?`<br><span class="sub" style="margin:0">Take compliance: ${esc(t.why)}, ${esc(t.what)}</span>`:''}`}
+  const st=apprStale(x);
+  return `${st?`<span class="tag bad">Changed since asked: now ${esc(st)}</span> `:''}<b>${esc(n.join('|'))}</b> · ${esc(d)}: ${esc(c(f))} → <b>${esc(c(t))}</b>${(t.note||'')!==(f.note||'')?`<br><span class="sub" style="margin:0">Note: ${esc(t.note||'(blank)')}</span>`:''}${t.why?`<br><span class="sub" style="margin:0">Take compliance: ${esc(t.why)}, ${esc(t.what)}</span>`:''}`}
 function apprCard(){const L=(S.appr||[]).filter(x=>x.status==='Pending');if(!isAdmin())return '';if(!L.length)return view.tab==='settings'?'<div class="card spad"><h2 class="sh">Approvals</h2><p class="sub" style="margin:0">Nothing waiting on you or Erik.</p></div>':'';
   return `<div class="card spad" style="border-left:5px solid var(--gold)"><h2 class="sh">Waiting for your approval <span class="pill">${L.length}</span></h2><p class="sub" style="margin:0 0 8px">Changes to closed days and name changes. Nothing changes until you approve.</p>
   <div class="scroll"><table class="t"><thead><tr><th>Change</th><th>Asked by</th><th>When</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${apprText(x)}</td><td>${esc(String(x.by).split('@')[0])}</td><td style="white-space:nowrap">${esc(x.at)}</td><td style="white-space:nowrap;text-align:right"><button class="btn red sm" data-appr="${esc(x.id)}" data-ok="1">Approve</button> <button class="btn ghost sm" data-appr="${esc(x.id)}" data-ok="0">Reject</button></td></tr>`).join('')}</tbody></table></div></div>`}

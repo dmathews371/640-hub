@@ -16,13 +16,19 @@ async function ciLoad(force){if(CI.rows&&!force)return;if(PREVIEW){CI.rows=CI.ro
     CI.err=''}catch(e){CI.err=e.message;CI.rows=CI.rows||[];CI.defs=CI.defs||[]}}
 async function ciRowOf(id){const [a]=await batchGet(["'Check-ins'!A2:A"]);const i=(a||[]).findIndex(r=>r[0]===id);if(i<0)throw new Error('that check-in is no longer on the sheet');return i+2}
 /* who should check in today: routed FDC/ProHub drivers (after covers) */
+/* 12/23 review: a route-file name written "Last, First" shows as "First Last"; managers on the Staff list are never expected to check in;
+   a cover on turn 2 only puts the cover driver on the list too (they check in for that turn) */
+const ciFlip=n=>String(n||'').replace(/^\s*([^,]+),\s*(.+?)\s*$/,'$2 $1');
+const ciStaff=n=>{const k=mgK(ciFlip(n));return (typeof staffNames==='function'?staffNames():[]).concat(typeof ST!=='undefined'&&ST.staff?ST.staff.map(x=>x.name):[]).some(s=>mgK(s)===k)};
 function ciRouted(date){const h=(R.hist||{})[date];if(!h||!h.routes)return [];const out=new Map();
-  h.routes.forEach(r=>{if(!r.id)return;const p=byKey(r.key)||byName(r.name),rid=String(r.id);
-    const turns=(typeof trAt==='function'?trAt(date,rid):[]).filter(x=>!x.note).sort((a,b)=>a.turn-b.turn);
-    const c=typeof rcFor==='function'?rcFor(date,rid,1):null,cov=c&&c.driver&&c.driver!==(c.orig||'')?c.driver:'';
-    const name=cov||(p?p.name:r.name),pp=person(name)||(cov?null:p);if(pp&&!CI_GROUPS.includes(pp.group)&&!/RELAY|FDC/i.test(String(r.truck||r.route||r.id||'')))return;/* a DFS floater on an FDC route checks in like anyone else */
-    const o=out.get(name)||{name,p:pp,routes:[],cover:!!cov};
-    o.routes.push({rid,label:shortRoute(r.truck)||rid,start:r.start||'',t1:turns[0]?turns[0].trailer:'',t2:turns[1]?turns[1].trailer:''});out.set(name,o)});
+  h.routes.forEach(r=>{if(!r.id)return;const p=byKey(r.key)||byName(r.name)||byName(ciFlip(r.name)),rid=String(r.id);
+    const turns=(typeof trAt==='function'?trAt(date,rid):[]).filter(x=>!x.note).sort((a,b)=>a.turn-b.turn),nt=Math.max(1,new Set(turns.map(x=>x.turn)).size);
+    const base=p?p.name:ciFlip(r.name),who=new Map();
+    for(let t=1;t<=nt;t++){const c=typeof rcFor==='function'?rcFor(date,rid,t):null,cov=c&&c.driver&&c.driver!==(c.orig||'')?c.driver:'';const n=cov||base;if(!who.has(n))who.set(n,!!cov)}
+    who.forEach((isCov,name)=>{const pp=person(name)||(isCov?null:p);if(!pp&&ciStaff(name))return;
+      if(pp&&!CI_GROUPS.includes(pp.group)&&!/RELAY|FDC/i.test(String(r.truck||r.route||r.id||'')))return;/* a DFS floater on an FDC route checks in like anyone else */
+      const o=out.get(name)||{name,p:pp,routes:[],cover:isCov};
+      o.routes.push({rid,label:shortRoute(r.truck)||rid,start:r.start||'',t1:turns[0]?turns[0].trailer:'',t2:turns[1]?turns[1].trailer:''});out.set(name,o)})});
   return [...out.values()]}
 function ciLast(name,field){const L=(CI.rows||[]).filter(x=>x.name===name&&x[field]).sort((a,b)=>pd(b.date)-pd(a.date)||String(b.time).localeCompare(String(a.time)));return L[0]?L[0][field]:''}
 function ciLastHolder(field,unit,notName){if(!unit)return null;const L=(CI.rows||[]).filter(x=>x[field]===unit).sort((a,b)=>pd(b.date)-pd(a.date)||String(b.time).localeCompare(String(a.time)));const x=L[0];return x&&x.name!==notName?x:null}
@@ -31,7 +37,9 @@ function ciToday(){const d=todayStr();return (CI.rows||[]).filter(x=>x.date===d)
 /* only days since the hub took over check-in count (the old app missed most returns) */
 function ciStart(){const h=(CI.rows||[]).filter(x=>x.src==='Hub').map(x=>pd(x.date)).filter(Boolean);return h.length?new Date(Math.min(...h)):null}
 function ciMissing(date){if(!CI.rows)return [];const d=pd(date),now=new Date(),st=ciStart();if(!d||!st||d<st)return [];const today=pd(todayStr());if(d>today||(+d===+today&&now.getHours()<17))return [];
-  const done=new Set(CI.rows.filter(x=>x.date===date).map(x=>x.name));return ciRouted(date).filter(x=>!done.has(x.name))}
+  /* 12/23 review: someone coded off that day (called out, sick, off…) isn't a missed check-in; Routing shows "Called out, no cover entered" for them */
+  const done=new Set(CI.rows.filter(x=>x.date===date).map(x=>x.name)),OFF=['Call Out','No Call / No Show','Sick','Vacation','Scheduled Off','FMLA','Appointment','Terminated'];
+  return ciRouted(date).filter(x=>{if(done.has(x.name))return false;const a=S.att.find(y=>y.name===x.name&&y.date===date);return !(a&&OFF.includes(a.code))})}
 function rCheckin(){if(!CI.rows){ciLoad().then(()=>{if(view.tab==='checkin')render()});return '<h1>Check-in</h1><p class="sub">Loading…</p>'}
   if(typeof rpLovesSync==='function')rpLovesSync();
   if(CI.f)return ciForm();

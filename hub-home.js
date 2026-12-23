@@ -236,10 +236,11 @@ function rcFix(o){if(o&&o.k==='short')return rcShort(o);if(!o||!o.n)return;const
     if(o.k==='off'){const who=document.getElementById('rcWho').value,code=document.getElementById('rcCode').value;if(!who)return err('Pick who ran the route.');
       a.code=code;if(code!=='Late')a.min='';
       addNote(a,(who==='__cut'?`Ran short - ${o.r} not run`:`${o.r} run by ${who}`)+(extra?' - '+extra:''));saveAtt(attKey(a));
-      if(who!=='__cut')rcFill(who,`Ran ${o.r} for ${o.n}`)}
+      if(who!=='__cut'){rcFill(who,`Ran ${o.r} for ${o.n}`);if(typeof rcAddCover==='function')rcAddCover(todayStr(),o.n,who,extra||'From Home').catch(e=>toast('Route change not saved: '+e.message))}}
     else{const v=document.getElementById('rcWhat').value;if(!v)return err('Pick what they did.');let txt='';
       if(v.startsWith('for:')){const n=v.slice(4)||document.getElementById('rcFor').value;if(!n)return err('Pick whose route they ran.');txt=`Ran ${n}'s route`;
-        const b=rcToday(n);if(b&&!String(b.note||'').includes(o.n)){addNote(b,`Route run by ${o.n}`);saveAtt(attKey(b))}}
+        const b=rcToday(n);if(b&&!String(b.note||'').includes(o.n)){addNote(b,`Route run by ${o.n}`);saveAtt(attKey(b))}
+        if(typeof rcAddCover==='function')rcAddCover(todayStr(),n,o.n,extra||'From Home').catch(e=>toast('Route change not saved: '+e.message))}
       else if(v==='DFS'||v==='ProHub')txt=`Covered ${v}`;else if(v==='train'){a.code='Training';a.min='';txt='Training / ride-along'}else{if(!extra)return err('Type what they did in the note.');}
       addNote(a,[txt,extra].filter(Boolean).join(' - '));saveAtt(attKey(a))}
     closeDim();toast('Saved to Attendance.');setTimeout(()=>{if(typeof render==='function')render()},300)})}
