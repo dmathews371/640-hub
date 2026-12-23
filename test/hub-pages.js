@@ -494,7 +494,7 @@ function payFilter(base){
   let list=base;if(view.pg)list=list.filter(p=>p.group===view.pg);const gL=list;
   list=list.filter(fvOk);const vL=list;
   list=list.filter(fpOk);
-  let html=`<div class="pips" role="group" aria-label="Group"><span class="pl">Group</span>${['FDC','ProHub','DFS'].map(g=>`<button class="pip ${!view.pg||view.pg===g?'on':''}" data-pg="${g}" aria-pressed="${view.pg===g}"><i></i>${g}<span class="n">${base.filter(p=>p.group===g).length}</span></button>`).join('')}${view.pg?'<button class="pipall" data-pg="*">All groups</button>':''}</div>`;
+  let html=`<div class="pips" role="group" aria-label="Group"><span class="pl">Group</span>${groupsAll().map(g=>`<button class="pip ${!view.pg||view.pg===g?'on':''}" data-pg="${g}" aria-pressed="${view.pg===g}"><i></i>${g}<span class="n">${base.filter(p=>p.group===g).length}</span></button>`).join('')}${view.pg?'<button class="pipall" data-pg="*">All groups</button>':''}</div>`;
   const vc={};gL.forEach(p=>{const k=p.via||'Not set';vc[k]=(vc[k]||0)+1});const vk=['Estes','People Source','Other contractor',...Object.keys(vc).filter(k=>!['Estes','People Source','Other contractor'].includes(k)).sort()].filter(k=>vc[k]||view.pvia===k);
   html+=`<div class="pips" role="group" aria-label="Hired through"><span class="pl">Hired through</span>${vk.map(k=>`<button class="pip ${!view.pvia||view.pvia===k?'on':''}" data-pvia="${esc(k)}" aria-pressed="${view.pvia===k}"><i></i>${esc(k)}<span class="n">${vc[k]||0}</span></button>`).join('')}${view.pvia?'<button class="pipall" data-pvia="*">All</button>':''}</div>`;
   const c={};vL.forEach(p=>{const k=posKey(p)||'No position';c[k]=(c[k]||0)+1});const ord=view.pg?(POSORDER[view.pg]||[]):[...new Set(Object.values(POSORDER).flat())];
@@ -601,7 +601,7 @@ async function saveWkc(){const w=window.__wkc;if(!w)return;const v=id=>{const e=
 const WKSHORT={'No Call / No Show':'NCNS','Scheduled Off':'Off'};
 function wkCls(a){if(!a)return 'k-none';const c=a.code;if(!c)return notStarted(a)?'k-none':'k-blank';if(['Routed','Available'].includes(c))return 'k-ok';if(c==='Training')return 'k-tr';if(c==='Late')return 'k-late';if(['Call Out','No Call / No Show','Terminated'].includes(c))return 'k-bad';if(c==='Sick')return 'k-sick';return 'k-off'}
 function weekRows(rows){const end=pd(view.week),start=new Date(end);start.setDate(start.getDate()-6);const days=[];for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);days.push(fd(d))}
-  const order=['FDC','ProHub','DFS'];
+  const order=groupsAll();
   const out=rows.slice().sort((x,y)=>((order.indexOf(x.group)+9)%9)-((order.indexOf(y.group)+9)%9)||x.name.localeCompare(y.name)).map(r=>{const by=days.map(d=>S.att.find(a=>a.name===r.name&&a.date===d)||null);const n=c=>by.filter(a=>a&&a.code===c).length;
     return {...r,by,late:n('Late'),co:n('Call Out'),nc:n('No Call / No Show')}});
   return {days,rows:out}}

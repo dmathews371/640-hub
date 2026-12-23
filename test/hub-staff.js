@@ -5,7 +5,7 @@ const STAFF_ID='1aRIZ0a6KziLlS6DEwBi0qGSXaEtiYsVNeZcfyYCKCjY';
 const STAPI='https://sheets.googleapis.com/v4/spreadsheets/'+STAFF_ID;
 const ST={loaded:false,busy:false,err:'',staff:[],att:[],iss:[],v:'day',role:'',date:todayStr(),istat:'Open',who:'',all:false};
 const ST_CODES=['Worked','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Training','Other'];
-const ST_ROLES=['Manager','Clerk'],ST_STAT=['Active','On leave','Gone'],ST_LOC=['FDC','DFS','ProHub','Office'],ST_ITYPE=['Performance','Attendance','Conduct','Compliance','Other'];
+const ST_ROLES=['Manager','Clerk'],ST_STAT=['Active','On leave','Gone'],ST_LOC=['FDC','DFS','ProHub','Office']   /* default only; the form uses the Lists tab groups + Office */,ST_ITYPE=['Performance','Attendance','Conduct','Compliance','Other'];
 const ST_DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const stCls=c=>c==='Worked'?'ok':(CODECLS[c]||'off');
 const ST_CTX={get att(){return ST.att},get iss(){return ST.iss},pts:n=>stPts(n)};
@@ -146,7 +146,7 @@ function stPersonForm(p){p=p||{status:'Active',role:'Manager'};const offs=String
   const starts=(S.lists&&S.lists.start)||[];
   openDim(stDrawer(p.name?'Edit '+esc(p.name):'Add a person',`<label class="full">Name<input class="in" data-sf="name" value="${esc(p.name||'')}"></label>
     <label>Role${stSel('role',ST_ROLES,p.role,false)}</label><label>Title<input class="in" data-sf="title" value="${esc(p.title||'')}" placeholder="Driver Supervisor, Admin…"></label>
-    <label>Location${stSel('loc',ST_LOC,p.loc)}</label><label>Start time<input class="in" data-sf="start" list="stStarts" value="${esc(p.start||'')}" placeholder="4:30 AM"><datalist id="stStarts">${starts.map(s=>`<option>${esc(s)}</option>`).join('')}</datalist></label>
+    <label>Location${stSel('loc',[...groupsAll(),'Office'],p.loc)}</label><label>Start time<input class="in" data-sf="start" list="stStarts" value="${esc(p.start||'')}" placeholder="4:30 AM"><datalist id="stStarts">${starts.map(s=>`<option>${esc(s)}</option>`).join('')}</datalist></label>
     <label class="full">Days off<span style="display:flex;gap:10px;flex-wrap:wrap;color:var(--ink);font-weight:400">${ST_DAYS.map(d=>`<label class="cb"><input type="checkbox" data-sday="${d}" ${offs.includes(d.toLowerCase())?'checked':''}> ${d}</label>`).join('')}</span></label>
     <label>Status${stSel('status',ST_STAT,p.status||'Active',false)}</label><label>Start date<input class="in" type="date" data-sf="since" value="${p.since?isoOf(p.since):''}"></label>
     <label class="full">Notes<input class="in" data-sf="notes" value="${esc(p.notes||'')}"></label>`,'psave',p.name))}
@@ -212,7 +212,7 @@ document.addEventListener('change',async e=>{const t=e.target;if(view.tab!=='sta
   if(t.id==='stDate'){const v=fromIso(t.value);if(v){ST.date=v;render()}return}
   const f=t.dataset&&t.dataset.stf;if(!f)return;const name=t.dataset.k,d=ST.date,cur=stRow(name,d)||{};
   /* same note rule as drivers: Late, Call Out, No Call / No Show... need a note (asked again when the code changes) */
-  if(f==='code'&&ncNeed(t.value)&&t.value!==cur.code&&(!String(cur.note||'').trim()||cur.code)){const c=t.value;t.value=cur.code||'';stNotePrompt(name,d,c,cur);return}
+  if(f==='code'&&codeIs(t.value,'problem')&&t.value!==cur.code&&(!String(cur.note||'').trim()||cur.code)){const c=t.value;t.value=cur.code||'';stNotePrompt(name,d,c,cur);return}
   const patch=f==='code'?{code:t.value,...(t.value?{}:{exc:false,note:cur.note||''})}:f==='exc'?{exc:t.checked}:f==='min'?{min:t.value}:{note:t.value.trim()};
   if(f==='code'&&t.value==='Late')patch.min=cur.min||'';
   try{await stSaveAtt(name,d,patch);if(f==='code')render()}catch(er){toast('Not saved: '+er.message);render()}});

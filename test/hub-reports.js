@@ -2,7 +2,7 @@
 function weekSummary(){
   const end=pd(view.week),start=new Date(end);start.setDate(start.getDate()-6);end.setHours(23,59);
   const inWk=d=>{const x=pd(d);return x&&x>=start&&x<=end};
-  const G=['FDC','ProHub','DFS'],att=S.att.filter(a=>inWk(a.date)).map(a=>({...a,p:person(a.name)||{}}));
+  const G=groupsAll(),att=S.att.filter(a=>inWk(a.date)).map(a=>({...a,p:person(a.name)||{}}));
   const act=S.people.filter(p=>p.status==='Active');
   const cnt=(g,c)=>att.filter(a=>(g==='All'||a.p.group===g)&&a.code===c).length;
   const names=[...new Set(att.map(a=>a.name))],pay=names.map(n=>payFor(n,view.week));
@@ -44,7 +44,7 @@ async function copyEmail(){
   const isTr=a=>a.code==='Training'||(/trainee/i.test(a.p.position||'')&&codeIs(a.code,'ontime'));
   const plan=sc=>{if(!sc.n){const pp=R.res&&R.res.plan&&R.res.plan[view.date],v=pp&&pp[sc.g]&&pp[sc.g][normTime(sc.start)];if(v)return v}
     const d=sc.n?nightDay(view.date):view.date,day=R.res&&R.res.map[d];if(!day)return null;const n=day.filter(x=>tabGroup(x.tab)===sc.g&&(()=>{const t=normTime(x.val);if(!t)return false;return sc.n?isNight({start:t}):mins(t)===mins(sc.start)})()).length;return n||null};let noRes=false;
-  const multi=view.show==='All', gOrd=['FDC','DFS','ProHub'];
+  const multi=view.show==='All', gOrd=groupsAll();
   const secs={};base.forEach(a=>{const n=isNight(a.p),k=(multi?(a.p.group||''):'')+'|'+(n?'night':String(a.p.start||''));
     (secs[k]=secs[k]||{g:a.p.group||'',n,start:a.p.start||'',rows:[]}).rows.push(a)});
   const list=Object.values(secs).sort((x,y)=>(multi?((gOrd.indexOf(x.g)+9)%9)-((gOrd.indexOf(y.g)+9)%9):0)||(y.n-x.n)||(mins(x.start)-mins(y.start)));

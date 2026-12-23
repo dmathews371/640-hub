@@ -117,7 +117,7 @@ const fdcNeed=r=>r?plNum(r.dFdc)+plNum(r.dExt)+plNum(r.dIntra):0;
 const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat'];
 function planChanges(W){const out=[];
   for(let i=1;i<W.length;i++){const a=W[i-1],b=W[i],wk=`<b>${fwLabel(b.fw)}</b> (wk of ${mdL(pd(b.mon))})`;
-    ['FDC','DFS'].forEach(g=>{const x=a[g],y=b[g];if(!x||!y)return;
+    groupsOf('thdplan').forEach(g=>{const x=a[g],y=b[g];if(!x||!y)return;
       const t0=plNum(x.trucks),t1=plNum(y.trucks),s0=plNum(x.satTrucks),s1=plNum(y.satTrucks);
       if(t0!==t1)out.push({g,bad:t1<t0,h:`<b>${g}</b> goes from ${t0} to <b>${t1} trucks</b> in ${wk}.${s0!==s1?` Saturday ${s0} → ${s1}.`:''}${y.domLast?'':(t1<t0?' <span class="sub">The file doesn\'t say which store.</span>':'')}`});
       else if(s0!==s1)out.push({g,bad:s1<s0,h:`<b>${g} Saturday</b> goes from ${s0} to <b>${s1}</b> in ${wk}.`});
@@ -158,7 +158,7 @@ function planChecks(w,R,later){const L=[],add=(g,st,what,plan,sheet,todo)=>L.pus
     if(!filled.length)add(g,'wait',`${g} daily start times`,`${live.map(i=>x.fc[i]).join(' / ')} a day`,'Not filled in yet','Re-checks every time the page opens.');
     else add(g,short.length?'bad':'ok',`${g} daily start times`,'Every day at forecast',short.length?short.map(i=>`${DAYS[i]} ${-x.under[i]} short`).join(', '):'All days at forecast',short.length?'Fill the open seats or fix the forecast.':'');
     const off=[0,1,2,3,4].filter(i=>!x.fc[i]);if(off.length)add(g,'info',`${g} days with no forecast`,'Plan doesn\'t show holidays',off.map(i=>DAYS[i]).join(', ')+': no forecast','Expected on holidays. Not counted against the plan.')});
-  (later||[]).forEach(n=>{const pw=n.prev||w;['FDC','DFS'].forEach(g=>{const a=pw[g],b=n.w[g];if(!a||!b)return;const ta=g==='FDC'?fdcNeed(a):plNum(a.trucks),tb=g==='FDC'?fdcNeed(b):plNum(b.trucks),sa=g==='FDC'?ta-plNum(a.satCut):plNum(a.satTrucks),sb=g==='FDC'?tb-plNum(b.satCut):plNum(b.satTrucks);
+  (later||[]).forEach(n=>{const pw=n.prev||w;groupsOf('thdplan').forEach(g=>{const a=pw[g],b=n.w[g];if(!a||!b)return;const ta=g==='FDC'?fdcNeed(a):plNum(a.trucks),tb=g==='FDC'?fdcNeed(b):plNum(b.trucks),sa=g==='FDC'?ta-plNum(a.satCut):plNum(a.satTrucks),sb=g==='FDC'?tb-plNum(b.satCut):plNum(b.satTrucks);
     if(ta!==tb||sa!==sb)add(g,'bad',`Next sheet (${fwLabel(n.w.fw)})`,`${g} ${tb} weekday / ${sb} Saturday`,n.has?'Sheet exists':'Sheet not made yet',`When the ${fwLabel(n.w.fw)} sheet is built, the ${g} forecast must be ${tb} / ${sb}.`)})});
   return L}
 function planPeople(){const act=S.people.filter(p=>p.status==='Active'),c=(g,re)=>act.filter(p=>p.group===g&&re.test(p.position||'')).length;
@@ -278,7 +278,7 @@ async function planMarkSeen(plan){if(PREVIEW||!isAdmin()||!plan||mySeen()===plan
     const c=document.getElementById('tdCt');if(c)c.textContent=tdCount()||''}catch(e){}PL.marking=0}
 /* what changed between the plan you last opened and the latest one, week by week */
 function planDiff(oldP,newP){const A=planWeeks(oldP),B=planWeeks(newP),out=[];
-  B.forEach(b=>{const a=A.find(x=>x.fw===b.fw);if(!a)return;['FDC','DFS'].forEach(g=>{const x=a[g],y=b[g];if(!x||!y)return;
+  B.forEach(b=>{const a=A.find(x=>x.fw===b.fw);if(!a)return;groupsOf('thdplan').forEach(g=>{const x=a[g],y=b[g];if(!x||!y)return;
     [['trucks','trucks'],['routes','routes'],['satTrucks','Saturday trucks']].forEach(([k,l])=>{const p=plNum(x[k]),q=plNum(y[k]);if(p!==q)out.push({g,bad:q<p||k==='satTrucks'&&q>p,t:`${fwLabel(b.fw)} ${g} ${l}: ${p} → ${q}`})});
     const s0=plStores(x.satStores),s1=plStores(y.satStores),on=s1.filter(s=>!s0.includes(s)),off=s0.filter(s=>!s1.includes(s));
     if(on.length)out.push({g,bad:true,t:`${fwLabel(b.fw)} ${g} Saturday stores added: ${on.join(', ')}`});if(off.length)out.push({g,t:`${fwLabel(b.fw)} ${g} Saturday stores dropped: ${off.join(', ')}`})})});

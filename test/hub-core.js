@@ -13,24 +13,31 @@ const PREVIEW = !CLIENT_ID;
    late     late                                    out      unplanned absence (T-191 counts these)
    away     planned time off                        off      a normal day off
    gone     terminated                              train    training day
-   note     needs a note (the notes check)          excusable  Excused / Dr note boxes show
+   note     needs a note: SOP, anything but on time / day off (Dave 12/23)   excusable  Excused / Dr note boxes show
    problem  attendance problem on reports           normal   not an exception on the driver file          ===== */
 const CODE_KIND={
   'Routed':['ontime','present','drives','onroute','normal'],
   'Available':['ontime','present','drives','normal'],
-  'Training':['present','train','normal'],
+  'Training':['present','train','normal','note'],
   'Late':['present','drives','onroute','late','note','excusable','problem'],
   'Call Out':['out','note','excusable','problem'],
   'No Call / No Show':['out','note','excusable','problem'],
-  'Sick':['out','excusable'],
-  'Vacation':['away','excusable'],
-  'Appointment':['away','excusable'],
+  'Sick':['out','excusable','note'],
+  'Vacation':['away','excusable','note'],
+  'Appointment':['away','excusable','note'],
   'Scheduled Off':['away','off','normal'],
-  'FMLA':['away','excusable'],
-  'Other - Pay':[],
-  'Other - No Pay':[],
+  'FMLA':['away','excusable','note'],
+  'Other - Pay':['note'],
+  'Other - No Pay':['note'],
   'Terminated':['gone']};
 const CODES=Object.keys(CODE_KIND);
+/* ===== Groups: the list and its order come from the Lists tab (Group column), so a new group is added there.
+   What each group does is here (audit 12/23: groups were typed into 9 places):
+   checkin   drivers check in at the FDC        thdplan    on THD's weekly plan file        routefile  on the nightly route file ===== */
+const GROUP_KIND={FDC:['checkin','thdplan','routefile'],DFS:['thdplan','routefile'],ProHub:['checkin']};
+function groupsAll(){const L=((typeof S!=='undefined'&&S.lists&&S.lists.group)||[]).filter(Boolean);return L.length?L:Object.keys(GROUP_KIND)}
+function groupsOf(k){return groupsAll().filter(g=>(GROUP_KIND[g]||[]).includes(k))}
+const grpIs=(g,k)=>!!(GROUP_KIND[g]||[]).includes(k);
 function codesOf(...k){return CODES.filter(c=>k.some(x=>CODE_KIND[c].includes(x)))}
 const codeIs=(c,k)=>!!(CODE_KIND[c]||[]).includes(k);
 const TABS = [['home','Home'],['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['checkin','Check-in'],['equip','Equipment'],['repairs','Repairs'],['forms','Forms'],['thd','THD FDC Call'],['score','Scorecard'],['dscall','Driver Scorecards'],['plan','Weekly Plan'],['staff','Staff Attendance'],['policy','Policies'],['settings','Settings']];

@@ -168,7 +168,7 @@ function dayBar(){const days=routeDays();if(!days.length)return '';const i=days.
   ${R.pin?`<span class="tag warn">Looking back at ${esc(lbl(R.date))}</span><button class="btn ghost sm" data-rday="${esc(days[0])}">Back to latest</button>`:''}
   <span class="sub" style="margin:0 0 0 auto">Every night is kept, starting 12/14.</span></div>`}
 function routeChips(){const act=S.people.filter(p=>p.status==='Active'&&fvOk(p)&&fpOk(p)),c=g=>act.filter(p=>p.group===g).length;
-  return `<div class="bar">${['FDC','ProHub','DFS'].map(g=>`<button class="chip ${view.rg===g?'on':''}" data-rg="${g}">${g}<span class="n">${c(g)}</span></button>`).join('')}
+  return `<div class="bar">${groupsAll().map(g=>`<button class="chip ${view.rg===g?'on':''}" data-rg="${g}">${g}<span class="n">${c(g)}</span></button>`).join('')}
     <span class="sub" style="margin:0 0 0 6px">${view.rg==='FDC'?'Tonight\'s routes checked against People, attendance and the resource sheet.':'What the resource sheet has for '+esc(view.rg)+' on '+esc(rDate())+', checked against People and attendance.'}</span></div>`}
 function rPosRow(list){const g=view.rg;if(!POSORDER[g])return '';const c={};list.forEach(p=>{if(!p)return;const k=posKey(p)||'No position';c[k]=(c[k]||0)+1});
   const keys=[...POSORDER[g].filter(k=>c[k]||g==='ProHub'||k.startsWith('ADL')),...Object.keys(c).filter(k=>!POSORDER[g].includes(k)).sort()];

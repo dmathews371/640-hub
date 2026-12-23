@@ -9,7 +9,7 @@ function hmOnToday(fn){const t=todayStr();if(typeof R==='undefined'||R.date===t|
    Managers: their own drivers only: how many still need a code (with a button to code them), out today,
    check-ins, their to-do and who starts soon. Every number opens the page behind it. ===== */
 const HM_OUT=/^(Late|Call Out|No Call \/ No Show|Sick)$/;
-const HM_GRP=['FDC','DFS','ProHub'];
+const HM_GRP={forEach:(...a)=>groupsAll().forEach(...a),map:(...a)=>groupsAll().map(...a)};   /* the Lists tab's groups */
 /* Dave 12/21: a driver who ran a route counts, whatever the code says about how (late, Other - Pay).
    Attendance and the Routing page are checked against each other; that's where fixes are made. */
 const HM_RAN=/^(Routed|Late|Other - Pay)$/;
@@ -31,7 +31,7 @@ function hmGroupOf(n){return (person(n)||{}).group||''}
 function hmRunGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.position||''))return 'ADL';
   try{const day=R&&R.res&&R.res.map&&R.res.map[t];if(day){const hit=day.filter(x=>nameMatch(x.name,p.name)&&normTime(x.val));const other=hit.find(x=>tabGroup(x.tab)!==p.group);if(other&&!hit.some(x=>tabGroup(x.tab)===p.group))return tabGroup(other.tab)}}catch(e){}
   /* no resource sheet loaded: the attendance note can say it ("Covering Roanoke Store DFS side") */
-  try{const a=S.att.find(x=>!x.arch&&x.name===p.name&&x.date===t),nt=String(a&&a.note||'');for(const g of ['FDC','DFS','ProHub'])if(g!==p.group&&new RegExp('\\b'+g+'\\b','i').test(nt)&&/cover|side|ran|running|for/i.test(nt))return g}catch(e){}
+  try{const a=S.att.find(x=>!x.arch&&x.name===p.name&&x.date===t),nt=String(a&&a.note||'');for(const g of groupsAll())if(g!==p.group&&new RegExp('\\b'+g+'\\b','i').test(nt)&&/cover|side|ran|running|for/i.test(nt))return g}catch(e){}
   return p.group}
 /* what someone ran today, by the resource sheet first (managers rotate people; People is what they were hired for):
    the row's note / truck type ("Pro Route Recovery" = PRR, "BOPIS", "Box", "Flat"); People position only if the sheet says nothing */
@@ -112,7 +112,7 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
     const cov=(x.flags||[]).find(f=>/covered by/.test(f[1]));if(cov){const m=cov[1].match(/covered by (.+)$/);if(m)covd.add(m[1].trim());return} /* out, and a note says who covered it: fine */
     {const a=T.A.find(y=>y.name===p.name);if(c&&a&&String(a.note||'').trim())return;} /* coded, with a note saying who ran it: handled (Dave 12/22) */
     {const rt=x.routes.map(r=>shortRoute(r.truck)).join(', ');add(p.group,p.name,`On the route file (${rt}) but coded ${c?c:'nothing yet'}. Who ran the route?`,['rcfix',{n:p.name,k:'off',r:rt}])}})}
-  ['FDC','DFS'].forEach(g=>{const routed=T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g);
+  groupsOf('routefile').forEach(g=>{const routed=T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g);
     if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||covd.has(a.name)||(p&&isShut(p)))return;if(String(a.note||'').trim())return; /* any note explains it (Dave 12/22) */add(g,a.name,`Coded ${a.code} but not on today's ${g} route file. Where did they run?`,['rcfix',{n:a.name,k:'nf',g}])});return}
     const pl=plan&&plan[g];if(pl==null||!routed.length)return;const n=T.G[g]?T.G[g].routed:routed.length;
     if(n<pl){const av=T.A.filter(a=>a.code==='Available'&&hmGroupOf(a.name)===g).map(a=>a.name);add(g,`${pl-n} under plan`,`${n} ran, THD planned ${pl}.${av.length?' Available: '+av.join(', ')+'.':''} No ${g} route file today to check names against.`,['grp',g,0])}

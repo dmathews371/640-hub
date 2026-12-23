@@ -67,7 +67,7 @@ function eqData(){const F=EQ.fleet||[],by=Object.fromEntries(F.map(x=>[x.unit,x]
   return {F,U,by,dfs,going,fvl,nf,idle,other,rep,fix:fix+rep.length,fixedToday,grpOf}}
 /* whose unit: the Fleetio driver's group on People; no driver = FDC pool */
 /* fleet count (Dave 12/22): every kind of unit, how many, whose, and how many are down */
-function eqFleetCount(F,D){const cats=['Tractors','Straight trucks','Box trucks','Trailers','Pup','Moffetts','Cars','Other'],cols=[['FDC','FDC'],['DFS','DFS'],['ProHub','ProHub'],['pool','No driver'],['Other','Not in People']];
+function eqFleetCount(F,D){const cats=['Tractors','Straight trucks','Box trucks','Trailers','Pup','Moffetts','Cars','Other'],cols=[...groupsAll().map(g=>[g,g]),['pool','No driver'],['Other','Not in People']];
   const rows=cats.map(c=>{const L=F.filter(x=>eqCat(x.type)===c);if(!L.length)return null;const by={};L.forEach(x=>{const g=eqGrp(x,D);by[g]=(by[g]||0)+1});
     return {c,n:L.length,by,down:L.filter(x=>eqDown(x.status)).length,rent:L.filter(x=>/rental/i.test(x.own)).length}}).filter(Boolean);
   const tot=k=>rows.reduce((a,r)=>a+(k==='n'?r.n:k==='down'?r.down:k==='rent'?r.rent:(r.by[k]||0)),0),z=n=>n?n:'<span class="sub">0</span>';

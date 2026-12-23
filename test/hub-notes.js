@@ -2,7 +2,7 @@
    1. Settings › Approvals & records: "Attendance notes" card, Check notes pop-up (Dave & Erik): Blank / Incomplete tabs,
       Other - Pay / Other - No Pay (with the management note), Fix note, Note is fine, Mark all blanks.
    2. Grace: an entry isn't "missing a note" until the day locks (10 AM the next day, Settings).
-   3. Late, Call Out and No Call / No Show can't be saved without a note.
+   3. Codes that need a note (codesOf('note'): everything but Routed, Available, Scheduled Off, Terminated) can't be saved without one.
    4. To-do "Notes missing": managers see their own drivers (Fix note only).
    5. Attendance: "entered twice" filters to the duplicates, with Keep this one.
    6. Any attendance change re-checks that driver's write-ups: not given (no signature, no "went over" note) and now
@@ -10,9 +10,12 @@
       A No Call / No Show write-up stands whatever the points (HR 5.00). Escalated steps are left alone. */
 const NC_MGMT='Management failed to account for attendance issue and will not be penalized.';
 const NC_CODES=codesOf('note');
-const NC_HINT={'Late':'What time they got in and why.','Call Out':'Why they called out (sick, car trouble, family…), when they called, and who covered.','No Call / No Show':'Who tried to reach them, how and when (e.g. Mitchell called 5:45 and 6:15, no answer).'};
+const NC_HINT={'Training':'Who trained them, and on what (e.g. day 2, riding with Marcus).','Sick':'What they said and when they called.','Vacation':'Approved by whom, and the dates.','Appointment':'What kind, and when they called it in.','FMLA':'Approved leave, and the expected return date.','Other - Pay':'What happened and why it\'s paid.','Other - No Pay':'What happened.','Late':'What time they got in and why.','Call Out':'Why they called out (sick, car trouble, family…), when they called, and who covered.','No Call / No Show':'Who tried to reach them, how and when (e.g. Mitchell called 5:45 and 6:15, no answer).'};
 const NC={tab:'blank',mode:'adm',fix:'',busy:false};
 const ncNeed=c=>NC_CODES.includes(c);
+/* the codes added 12/23 (Training, Sick, Vacation, Appointment, FMLA, Other - Pay / No Pay) count from 12/23/2026 on, so older days don't flood the list */
+const NC_OLD=['Late','Call Out','No Call / No Show'],NC_NEW_FROM=pd('12/23/2026');
+const ncDue=a=>ncNeed(a.code)&&(NC_OLD.includes(a.code)||(pd(a.date)&&pd(a.date)>=NC_NEW_FROM));
 /* ask for the note when it's blank, or when the code is changing (the old note was written for the old code) */
 const ncAsk=(a,c)=>ncNeed(c)&&a.code!==c&&(!String(a.note||'').trim()||!!a.code);
 const ncKey=a=>a.date+'|'+a.name;
@@ -30,17 +33,17 @@ function ncWhy(a){const raw=String(a.note||'').trim();if(!raw)return 'blank';
   if(a.code==='Late'&&/\b\d{1,2}:\d{2}(?!\d)|\b\d{3,4}\b|\b\d{1,2}\s*(am|pm)\b|\b\d+\s*(min|mins|minutes)\b/i.test(t.replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g,' ')))return '';
   const words=t.replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g,' ').replace(/@\s*\d{1,2}:\d{2}\s*(am|pm)?/gi,' ').replace(/'/g,'').replace(/[^a-z ]/gi,' ').split(/\s+/).map(w=>w.toLowerCase()).filter(w=>w.length>=3&&!NC_FILL.has(w)&&!/^n\/?a$/.test(w));
   if(words.length)return '';
-  return a.code==='Late'?'No arrival time or reason':cover?'No reason for the call out (only says who covered)':'No reason for the call out'}
+  return a.code==='Late'?'No arrival time or reason':a.code==='Call Out'?(cover?'No reason for the call out (only says who covered)':'No reason for the call out'):'Note doesn\'t say what happened'}
 
 /* entries needing a note. mode 'adm' = all (rolling lookback); 'mgr' = mine, last 14 days */
 function ncList(mode){const L=S.lists||{},ok=ncOkSet(),now=Date.now(),from=new Date();from.setHours(0,0,0,0);
   from.setDate(from.getDate()-(mode==='adm'?(L.lookback||365):14));const lc=pd(LAUNCH);
-  return S.att.filter(a=>ncNeed(a.code)&&(!a.exc||!String(a.note||'').trim())&&pd(a.date)&&pd(a.date)>=from&&(mode==='adm'||(pd(a.date)>=lc&&(isAdmin()||mgIsMine(a.name))))&&now>attDue(a.date)&&!ok.has(ncKey(a)))
+  return S.att.filter(a=>ncDue(a)&&(!a.exc||!String(a.note||'').trim())&&pd(a.date)&&pd(a.date)>=from&&(mode==='adm'||(pd(a.date)>=lc&&(isAdmin()||mgIsMine(a.name))))&&now>attDue(a.date)&&!ok.has(ncKey(a)))
     .map(a=>({a,why:a.exc&&!String(a.note||'').trim()?'blank':ncWhy(a)})).filter(x=>x.why).sort((x,y)=>x.a.name.localeCompare(y.a.name)||pd(y.a.date)-pd(x.a.date))}
 
 /* ---- the Settings card ---- */
 function ncCard(){if(!isAdmin())return '';const l=S.archLoaded?ncList('adm'):null,b=l?l.filter(x=>x.why==='blank').length:0,i=l?l.length-b:0;
-  return `<div class="card spad" id="sNotes"><h2 class="sh">Attendance notes</h2><p class="sub" style="margin:0 0 10px">Late, Call Out and No Call / No Show entries with no note, or a note that doesn't say what happened. Rolling ${(S.lists&&S.lists.lookback)||365} days. Today's entries wait until the day locks at ${(S.lists&&S.lists.due)||10} AM tomorrow.</p>
+  return `<div class="card spad" id="sNotes"><h2 class="sh">Attendance notes</h2><p class="sub" style="margin:0 0 10px">Every code except Routed, Available and Scheduled Off needs a note (company SOP): entries with no note, or a note that doesn't say what happened. Rolling ${(S.lists&&S.lists.lookback)||365} days. Today's entries wait until the day locks at ${(S.lists&&S.lists.due)||10} AM tomorrow.</p>
   ${l?`<p style="margin:0 0 10px">${b||i?`<b style="color:var(--red)">${b} blank</b> · <b>${i} incomplete</b>`:'<span class="ok">Every note is filled in.</span>'}</p>`:'<p class="sub">Loading older attendance…</p>'}
   <button class="btn red" data-nc="open" ${l?'':'disabled'}>Check notes</button></div>`}
 

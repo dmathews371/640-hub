@@ -4,7 +4,7 @@
          'Defects' A Defect, B Record, C Date, D Unit type, E Unit, F Severity, G What's wrong, H Photo, I Reported by, J Driver, K Status, L Loves tracker, M Closed by, N Closed at
    Prefill: route and trailer from dispatch + THD's check-in sheet (after Change covers/swaps); tractor, moffett and box unit from the driver's last check-in. */
 const CI={rows:null,defs:null,busy:false,q:'',f:null};
-const CI_GROUPS=['FDC','ProHub'];
+const CI_GROUPS={includes:g=>grpIs(g,'checkin')}   /* groups that check in: GROUP_KIND in hub-core */;
 const ciTagSpot=t=>t==='Trailer'?'on the glad hand':t==='Moffett'?'on the steering wheel':'on the driver side door handle';
 const CI_SEV=['Cosmetic','Needs repair','Out of service'];
 const CI_UNITS=['Tractor','Trailer','Moffett','Box truck','Straight truck'];
