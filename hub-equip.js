@@ -17,10 +17,13 @@ async function eqLoad(force){if(EQ.busy||(EQ.fleet&&!force))return;EQ.busy=true;
     eqParse(new TextDecoder().decode(f.bytes));
     EQ.at=+m.internalDate||Date.now();EQ.err=''}
   catch(e){EQ.err=e.message}finally{EQ.busy=false}}
+/* Fleetio "Time in Status Since" (Central time): 07/03/2023 01:11:24 PM -> ms, 0 if blank */
+function eqSince(v){const m=String(v||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]M)?/i);if(!m)return 0;let h=+m[4]%12;if(/p/i.test(m[7]||''))h+=12;return new Date(+m[3],m[1]-1,+m[2],h,+m[5],+(m[6]||0)).getTime()}
+function eqSinceTxt(f){if(!f||!f.since)return '';const d=new Date(f.since),n=Math.floor((Date.now()-f.since)/864e5);return 'since '+(d.getMonth()+1)+'/'+d.getDate()+'/'+String(d.getFullYear()).slice(2)+(n>=1?' ('+n+' day'+(n===1?'':'s')+')':' (today)')}
 function eqParse(text){
   const rows=csvRows(text),h=rows[0].map(x=>String(x).replace(/^\uFEFF/,'').trim()),c=n=>{const e=h.findIndex(x=>x.toLowerCase()===n.toLowerCase());return e>=0?e:h.findIndex(x=>x.toLowerCase().startsWith(n.toLowerCase()))};
-    const I={oc:h.findIndex(x=>x.toLowerCase()==='ownership custom'),name:c('Name'),loc:c('Domiciled'),grp:c('Group'),year:c('Year'),make:c('Make'),model:c('Model'),type:c('Type'),status:c('Status'),op:c('Operator'),mgr:c('Manager'),own:c('Ownership'),rent:c('Rental Type'),oos:c('OOS'),vin:c('VIN'),plate:c('License')};
-    EQ.fleet=rows.slice(1).map(r=>({unit:String(r[I.name]||'').trim().toUpperCase(),loc:String(r[I.loc]||'').trim(),grp:r[I.grp]||'',ymm:[r[I.year],r[I.make],r[I.model]].filter(Boolean).join(' '),type:r[I.type]||'',status:r[I.status]||'',op:String(r[I.op]||'').trim(),mgr:String(r[I.mgr]||'').trim(),own:r[I.own]||'',rent:r[I.rent]||'',oos:String(r[I.oos]||'').trim(),vin:String(r[I.vin]||'').trim().toUpperCase(),plate:String(r[I.plate]||'').trim(),owner:I.oc>=0?String(r[I.oc]||'').trim():''}))
+    const I={oc:h.findIndex(x=>x.toLowerCase()==='ownership custom'),name:c('Name'),loc:c('Domiciled'),grp:c('Group'),year:c('Year'),make:c('Make'),model:c('Model'),type:c('Type'),status:c('Status'),op:c('Operator'),mgr:c('Manager'),own:c('Ownership'),rent:c('Rental Type'),oos:c('OOS'),vin:c('VIN'),plate:c('License'),since:c('Time in Status Since'),svc:c('Serviced By'),link:c('Linked Vehicles')};
+    EQ.fleet=rows.slice(1).map(r=>({unit:String(r[I.name]||'').trim().toUpperCase(),loc:String(r[I.loc]||'').trim(),grp:r[I.grp]||'',ymm:[r[I.year],r[I.make],r[I.model]].filter(Boolean).join(' '),type:r[I.type]||'',status:r[I.status]||'',op:String(r[I.op]||'').trim(),mgr:String(r[I.mgr]||'').trim(),own:r[I.own]||'',rent:r[I.rent]||'',oos:String(r[I.oos]||'').trim(),vin:String(r[I.vin]||'').trim().toUpperCase(),plate:String(r[I.plate]||'').trim(),owner:I.oc>=0?String(r[I.oc]||'').trim():'',since:I.since>=0?eqSince(r[I.since]):0,svc:I.svc>=0?String(r[I.svc]||'').trim():'',link:I.link>=0?String(r[I.link]||'').trim():''}))
       .filter(x=>x.unit&&/640/.test(x.grp)&&!/turned in|^sold$|for sale/i.test(x.status))   /* not part of the fleet anymore (Dave 12/22) */;
 }
 /* who used which unit which day: THD check-in (trailers) + hub check-ins (everything) */

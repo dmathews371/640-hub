@@ -10,9 +10,16 @@ const EQ2_CATS=[['Tractors','Tractor'],['Trailers','Trailer'],['Box trucks','Box
 const eq2md=s=>String(s||'').split(',')[0].replace(/\/\d{4}$/,'');
 /* Fleetio status changes still waiting on the manager: the latest 'fleetupd' note per unit says "Change to X" */
 function eqFleetPending(){const last={};(EQ.notes||[]).filter(n=>n.issue==='fleetupd').forEach(n=>{last[n.unit]=n});
-  return Object.values(last).filter(n=>/^Change to /.test(n.action)).map(n=>({u:n.unit,to:n.action.replace(/^Change to /,''),date:n.date,by:n.by}))
-    /* tonight's Fleetio report already shows it: done */
-    .filter(p=>{const f=(EQ.fleet||[]).find(x=>x.unit===p.u);if(!f||!EQ.at||pd(eq2md(new Date(EQ.at).toLocaleDateString('en-US')))<pd(p.date))return true;return p.to==='Active'?eqDown(f.status):!eqDown(f.status)})}
+  const rep=EQ.at?pd(new Date(EQ.at).toLocaleDateString('en-US')):0,by=Object.fromEntries((EQ.fleet||[]).map(x=>[x.unit,x]));
+  const ok=(f,to)=>to==='Active'?!eqDown(f.status):eqDown(f.status);
+  return Object.values(last).map(n=>{const a=String(n.action||''),m=a.match(/^(Change to|Changed in Fleetio:) (.+)$/);if(!m)return null;
+      const p={u:n.unit,to:m[2],date:n.date,by:n.by,said:/^Changed/.test(m[1])},f=by[p.u],nd=pd(p.date);
+      /* Fleetio shows the new status, and it changed on or after the ask: done for sure (Time in Status Since) */
+      if(f&&ok(f,p.to)&&(!f.since||f.since>=nd))return null;
+      if(f&&ok(f,p.to))return null;   /* already right */
+      if(!p.said)return p;   /* not done yet */
+      /* manager clicked Done: only doubt it once a report from a later day still shows the old status */
+      if(!f||!rep||rep<=nd)return null;p.doubt=true;p.now=f.status;return p}).filter(Boolean)}
 /* the reminder pop-up. units = [[kind,unit],...] */
 function eqFleetAsk(units,to){if(!units||!units.length)return;const L=units.map(([k,u])=>[k||'Unit',String(u).toUpperCase()]);
   const save=async(action)=>{for(const [,u] of L){const row=[todayStr(),u,'fleetupd',action,'',String(me||'').split('@')[0]];
@@ -64,7 +71,7 @@ function eqUnits(mine){const W=eqWork(mine),D=W.D,by=D?D.by:Object.fromEntries((
   /* Fleetio: what it says vs where the unit is; reminders not done yet */
   const pend=Object.fromEntries(eqFleetPending().map(p=>[p.u,p]));
   Object.values(M).forEach(x=>{const f=x.f;
-    if(pend[x.u])x.flags.push(['w',`Fleetio not updated yet: set it ${pend[x.u].to}`,`<button type="button" class="lnk" data-eqfl="again" data-u="${esc(x.u)}">change it now</button>`]);
+    if(pend[x.u])x.flags.push(['w',pend[x.u].doubt?`Marked changed in Fleetio ${eq2md(pend[x.u].date)}, but Fleetio still says ${pend[x.u].now}`:`Fleetio not updated yet: set it ${pend[x.u].to}`,`<button type="button" class="lnk" data-eqfl="again" data-u="${esc(x.u)}">change it now</button>`]);
     else if(!f&&EQ.fleet)x.flags.push(['w','Not in Fleetio']);
     else if(f&&x.stage>=1&&x.stage<3&&!eqDown(f.status))x.flags.push(['w',`Fleetio still says ${f.status}`]);
     else if(f&&x.stage===3&&eqDown(f.status))x.flags.push(['w',`Back, but Fleetio still says ${f.status}`]);
@@ -129,7 +136,8 @@ function eq2Row(x){const f=x.f,cls=x.hot?'hot':x.late&&x.stage<3?'late':'';const
     ${open?`<div class="eq2rb"><div><b class="eq2h">Its story</b><ul class="eq2tl">${x.story.length?x.story.map(s=>`<li><span class="d">${esc(eq2md(s[0]))}</span><span class="eq2src ${s[1]}">${EQ2_SRC[s[1]]}</span><span>${esc(s[2])}</span></li>`).join(''):'<li class="sub">Nothing logged yet.</li>'}
       ${use?`<li><span class="d">${esc(eq2md(use.date))}</span><span class="eq2src C">Check-in</span><span>Last used${use.name?' by '+esc(use.name):''}</span></li>`:''}</ul></div>
       <div><b class="eq2h">What each system says right now</b><table class="eq2truth"><tr><td>Hub</td><td><b>${esc(x.stage<0?'Reported':EQ2_ST[x.stage])}</b></td></tr>
-      <tr><td>Fleetio</td><td class="${x.flags.some(z=>/Fleetio/.test(z[1]))?'x':''}">${f?esc(f.status)+(f.op?' · '+esc(f.op):''):'Not in Fleetio'}</td></tr>
+      <tr><td>Fleetio</td><td class="${x.flags.some(z=>/Fleetio/.test(z[1]))?'x':''}">${f?esc(f.status)+(f.since?' '+esc(eqSinceTxt(f)):'')+(f.op?' · '+esc(f.op):''):'Not in Fleetio'}</td></tr>
+      ${f&&f.svc?`<tr><td>Serviced by</td><td>${esc(f.svc)}</td></tr>`:''}${f&&f.link?`<tr><td>Linked to</td><td>${f.link.split(/[,;|]\s*/).filter(Boolean).map(u=>`<button type="button" class="lnk" data-equ="${esc(u.toUpperCase())}">${esc(u)}</button>`).join(', ')}</td></tr>`:''}
       <tr><td>Loves tracker</td><td>${(T.trk||[]).some(o=>String(o['Unit #']).toUpperCase()===x.u)?'On it':'Not on it'}</td></tr>
       <tr><td>Last check-in</td><td class="${x.hot?'x':''}">${use?esc(eq2md(use.date))+(use.name?' · '+esc(use.name):''):'None in 2 weeks'}</td></tr></table>
       <p class="sub" style="margin:6px 0 0">Red = doesn't match the hub. <a href="${FLEETIO_URL}" target="_blank" rel="noopener">Open Fleetio ↗</a></p>
@@ -143,7 +151,7 @@ function eq2All(F,R,q){const D=R.D,U=D?D.U:{},M=Object.fromEntries(R.L.map(x=>[x
   if(!F.length)return '<div class="eq2empty">The Fleetio report isn\'t loaded yet.</div>';
   return `<p class="sub" style="margin:0 0 8px">Every unit Fleetio has for 640, running or not (${L.length} shown). Red ✗ = Fleetio doesn't match the hub.${EQ2.pm?` Showing only units with a PM ${EQ2.pm==='sn'?'snoozed. Review why each one is snoozed':'past due'}. <span class="lnk" data-eq2pm="">Show all</span>`:''}${/^__no/.test(EQ2.who)?` Showing units with no ${EQ2.who==='__noloc'?'domicile':'manager'} in Fleetio. "This is fine" takes a unit off the list for good. <span class="lnk" data-eq2who="">Show all</span>`:EQ2.who&&/^[ml]:/.test(EQ2.who)?` Showing units where Fleetio says ${EQ2.who[0]==='m'?'manager':'domicile'} "${esc(EQ2.who.slice(2))}". <span class="lnk" data-eq2who="">Show all</span>`:''}${EQPM.at?` PM from Fleetio's Service Reminders, ${esc(new Date(EQPM.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}))}.`:EQPM.err&&EQPM.err!=='none'?' PM report: '+esc(EQPM.err):''}</p><div class="scroll"><table class="t eq2ft"><thead><tr><th>Unit</th><th>Type</th><th>Hub says</th><th>Fleetio says</th><th>Driver</th><th>Manager</th><th>Domicile</th><th>Last used</th><th>PM</th></tr></thead><tbody>
   ${L.slice(0,600).map(f=>{const x=M[f.unit],hub=x&&x.stage<3?(x.stage<0?'Reported':EQ2_ST[x.stage])+(x.stage>0&&x.vendor?' · '+(x.vendor===LOVES?'Loves':x.vendor):''):'Running',bad=x?x.flags.some(z=>/Fleetio/.test(z[1])):eqDown(f.status),use=(U[f.unit]||[])[0],idle=!use||eqDays(use.date)>7;
-    return `<tr><td><button type="button" class="lnk eqU" data-equ="${esc(f.unit)}"><b>${esc(f.unit)}</b></button></td><td>${esc(eqKind(f.type))}</td><td>${esc(hub)}</td><td class="${bad?'x':''}">${esc(f.status)}${bad?' ✗':''}</td><td>${esc(f.op||'FDC pool')}</td><td class="${f.mgr?'':'x'}">${esc(f.mgr||'none')}</td><td class="${f.loc?'':'x'}">${esc(f.loc||'none')}${/^__no/.test(EQ2.who)?` <span class="lnk" data-eq2ok="${esc('u:'+f.unit)}">This is fine</span>`:''}</td><td class="${idle?'w':''}">${use?esc(eq2md(use.date))+(eqDays(use.date)>7?` (idle ${eqDays(use.date)} days)`:''):'Not in 2 weeks'}</td><td class="${(pmOf(f.unit)||{}).txt?'w':''}">${EQPM.rows?(EQ2.pm==='sn'?((pmOf(f.unit)||{}).sn||[]).map(z=>`${esc(z.task)}: snoozed until ${esc(z.snooze||'?')}${z.due?' · was due '+esc(eq2md(z.due)):''}`).join('<br>'):esc(((pmOf(f.unit)||{}).txt||'Current').replace(/^PM /,''))):'—'}</td></tr>`}).join('')}</tbody></table></div>`}
+    return `<tr><td><button type="button" class="lnk eqU" data-equ="${esc(f.unit)}"><b>${esc(f.unit)}</b></button></td><td>${esc(eqKind(f.type))}</td><td>${esc(hub)}</td><td class="${bad?'x':''}">${esc(f.status)}${bad?' ✗':''}${eqDown(f.status)&&f.since?`<div class="sub" style="margin:0">${esc(eqSinceTxt(f))}</div>`:''}${f.svc?`<div class="sub" style="margin:0">${esc(f.svc)}</div>`:''}</td><td>${esc(f.op||'FDC pool')}</td><td class="${f.mgr?'':'x'}">${esc(f.mgr||'none')}</td><td class="${f.loc?'':'x'}">${esc(f.loc||'none')}${/^__no/.test(EQ2.who)?` <span class="lnk" data-eq2ok="${esc('u:'+f.unit)}">This is fine</span>`:''}</td><td class="${idle?'w':''}">${use?esc(eq2md(use.date))+(eqDays(use.date)>7?` (idle ${eqDays(use.date)} days)`:''):'Not in 2 weeks'}</td><td class="${(pmOf(f.unit)||{}).txt?'w':''}">${EQPM.rows?(EQ2.pm==='sn'?((pmOf(f.unit)||{}).sn||[]).map(z=>`${esc(z.task)}: snoozed until ${esc(z.snooze||'?')}${z.due?' · was due '+esc(eq2md(z.due)):''}`).join('<br>'):esc(((pmOf(f.unit)||{}).txt||'Current').replace(/^PM /,''))):'—'}</td></tr>`}).join('')}</tbody></table></div>`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-eq2v],[data-eq2ty],[data-eq2f],[data-eq2who],[data-eq2tog],[data-eq2card]');if(!b)return;
   if(e.target.closest('button,a,select,input')&&b.dataset.eq2tog!==undefined&&e.target.closest('button,a,select,input')!==b)return;
   e.stopPropagation();const d=b.dataset;
