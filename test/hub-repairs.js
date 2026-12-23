@@ -39,17 +39,25 @@ function rRepairs(){rpLovesSync();
   let out=`<div class="cihead">${view.tab==='repairs'?'':'<button class="btn ghost sm" data-rp="back">‹ Check-in</button>'}<h1 style="margin:0;flex:1">${view.tab==='repairs'?'Repairs':'Repairs to send'}</h1><button class="btn red sm" data-rp="add">+ Report a problem</button></div>
   <div class="card spad" style="padding:10px 14px"><span>Estes contact on your emails: <b>${esc(rpPoc()||'none set')}</b></span><p class="sub" style="margin:4px 0 0">${rpPoc()?'Set by Dave or Erik on Settings › Access.':'Dave or Erik can add yours on Settings › Access. Until then your Outlook signature covers it.'}</p></div>
   <ol class="sub" style="margin:0 0 12px;padding-left:20px;line-height:1.6"><li>Check where each unit is (the box under it). Pick one or type an address.</li><li><b>Email checked</b> for several units, or <b>Email</b> on one row. Outlook opens with To, CC and subject filled in.</li><li>Click in the body and press <b>Ctrl+V</b>. The whole formatted email pastes in. Add anyone else for that location.</li><li>Send it. Clicking Email marks the units sent here; tap <b>Undo</b> if you didn't send it. (Used Copy instead? Tap <b>Sent</b> after.)</li></ol>`;
-  [...V,venLoves()].forEach(v=>{const open=D.filter(x=>x.vendor===v.name&&x.status==='Open'),sent=D.filter(x=>x.vendor===v.name&&x.status==='Sent');
+  [...V,venLoves()].forEach(v=>{const open0=D.filter(x=>x.vendor===v.name&&x.status==='Open'),open=rpUniq(open0),sent=rpUniq(D.filter(x=>x.vendor===v.name&&x.status==='Sent')),twice=open.filter(x=>open0.filter(y=>rpKey(y)===rpKey(x)).length>1);
     out+=`<div class="card spad"><div class="bar" style="margin:0 0 6px"><h2 class="sh" style="margin:0;flex:1">${esc(v.loves?'Loves':v.name)} <span class="tag ${open.length?'bad':'ok'}">${open.length} to send</span></h2>
       ${open.length?`<button class="btn red sm" data-rp="mail" data-v="${esc(v.name)}">Email checked</button><button class="btn ghost sm" data-rp="copy" data-v="${esc(v.name)}">Copy</button><button class="btn ghost sm" data-rp="sent" data-v="${esc(v.name)}">${RP.busy===v.name?'Saving…':'Mark checked sent'}</button>`:''}</div>
       <p class="sub" style="margin:0 0 6px">${v.loves?'Already added to the Loves tracker; this is the email to go with it. ':''}To: ${esc(v.to||'not set')}${v.cc?' · CC: '+esc(v.cc):''}${!v.to?' · set it on Settings':` <button class="btn ghost sm" data-rp="addr" data-v="${esc(v.name)}">Copy To</button>${v.cc?` <button class="btn ghost sm" data-rp="addrcc" data-v="${esc(v.name)}">Copy CC</button>`:''}`}${v.phone?'<br>Call: '+esc(v.phone):''}${v.esc?'<br>Escalations: '+esc(v.esc):''}</p>
-      ${open.length?tbl(open.map(x=>row(x,1)),1):'<p class="sub" style="margin:0">Nothing to send.</p>'}
+      ${open.length?tbl(open.map(x=>row(x,1)),1):'<p class="sub" style="margin:0">Nothing to send.</p>'}${twice.length?`<p class="sub" style="margin:6px 0 0">${esc(twice.map(x=>x.type+' '+x.unit+' ('+(x.prob||x.what||'')+') was reported '+open0.filter(y=>rpKey(y)===rpKey(x)).length+' times').join('; '))}. It's one repair: one line in the email, and sending or fixing it covers every report.</p>`:''}
       ${sent.length?`<p class="sub" style="margin:10px 0 4px"><b>Sent, waiting on the repair (${sent.length})</b></p>${tbl(sent.map(x=>row(x,0)),0)}`:''}${v.loves?rpTrkList():''}</div>`});
   const none=D.filter(x=>!x.vendor&&x.sev!=='Cosmetic');
   out+=`  <div class="card spad"><h2 class="sh">No vendor set <span class="tag">${none.length}</span></h2><p class="sub" style="margin:0 0 6px">Problems that don't match a vendor on Settings, or older check-ins from before vendors were set. Handle them the usual way and tap Fixed.</p>${none.length?tbl(none.map(x=>row(x,0)),0):'<p class="sub" style="margin:0">None.</p>'}</div>`;
   return out}
-function rpPicked(vn,id){const ids=id?String(id).split(','):null;return (CI.defs||[]).filter(x=>x.vendor===vn&&(id?ids.includes(x.id)&&x.status!=='Fixed':x.status==='Open'&&RP.sel[x.id]!==false))}
-function rpBody(vn,id){return rpMail(vn,rpPicked(vn,id).map(rpDefRow)).text}
+/* the same unit, vendor and problem reported more than once is ONE repair: one line on the page and in the email, one count everywhere.
+   Sending or fixing it covers every report of it. (audit 12/23: badge said 4, Equipment said 3) */
+const rpKey=x=>[String(x.unit||'').toUpperCase(),x.vendor||'',String(x.prob||x.what||'').trim().toLowerCase()].join('|');
+function rpUniq(L){const m=new Map();L.forEach(x=>{const k=rpKey(x),o=m.get(k);if(!o||(pd(x.date)||0)>(pd(o.date)||0))m.set(k,x)});return [...m.values()]}
+function rpSibs(x){return (CI.defs||[]).filter(y=>y.id!==x.id&&y.status===x.status&&rpKey(y)===rpKey(x))}
+/* the count every page shows: open repairs with a vendor, one per unit + problem */
+function rpToSend(mine){const ok=u=>!mine||(typeof eqMine==='function'&&eqMine(String(u||'').toUpperCase()));return rpUniq((CI.defs||[]).filter(x=>x.status==='Open'&&x.vendor&&x.sev!=='Cosmetic'&&ok(x.unit)))}
+function rpPicked0(vn,id){const ids=id?String(id).split(','):null;return (CI.defs||[]).filter(x=>x.vendor===vn&&(id?ids.includes(x.id)&&x.status!=='Fixed':x.status==='Open'&&RP.sel[x.id]!==false))}
+function rpPicked(vn,id){const L=rpPicked0(vn,id),out=[...L];L.forEach(x=>rpSibs(x).forEach(y=>{if(y.vendor===vn&&!out.includes(y))out.push(y)}));return out}
+function rpBody(vn,id){return rpMail(vn,rpUniq(rpPicked(vn,id)).map(rpDefRow)).text}
 /* ---- the email itself: THD wants their serial (last 6 of the VIN), OOS date, a short description and a carrier contact ---- */
 const rpFleet=u=>typeof EQ!=='undefined'&&EQ.fleet&&EQ.fleet.find(x=>x.unit===String(u).toUpperCase())||null;
 const rpSN=(u,type)=>{const f=rpFleet(u);if(f&&f.vin)return f.vin.replace(/[^A-Z0-9]/g,'').slice(-6);return /trailer/i.test(type||'')&&/^\d{6}$/.test(String(u))?String(u):''};
@@ -156,13 +164,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-rp]');if(!
   if(a==='back'){CI.view='';render()}else if(a==='open'){CI.view='repairs';CI.f=null;render();window.scrollTo(0,0)}
   else if(a==='mail'||a==='copy'){const v=venByName(vn),id=b.dataset.id;if(!v)return;const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');
     
-    const subj=`${v.subject||'Estes 640 Dallas | Repair'}${L.length===1?' | '+L[0].type+' '+(rpSN(L[0].unit,L[0].type)||L[0].unit):' | '+L.length+' units'} | ${todayStr()}`;
-    rpSend(v,rpMail(vn,L.map(rpDefRow)),subj,a==='copy',b.dataset.mode);if(a==='mail')rpAutoSent(L)}
+    const U=rpUniq(L),subj=`${v.subject||'Estes 640 Dallas | Repair'}${U.length===1?' | '+U[0].type+' '+(rpSN(U[0].unit,U[0].type)||U[0].unit):' | '+U.length+' units'} | ${todayStr()}`;
+    rpSend(v,rpMail(vn,U.map(rpDefRow)),subj,a==='copy',b.dataset.mode);if(a==='mail')rpAutoSent(L)}
   else if(a==='sent')rpMark(vn,b.dataset.id);
   else if(a==='atven'){const L=rpPicked(vn,b.dataset.id);if(!L.length)return;if(!confirm(`${L[0].type} ${L[0].unit}: ${vn} already has it?\n\nNo email goes out. It's marked sent to ${vn} and moves to Down: get it back.`))return;rpMark(vn,b.dataset.id,'At vendor already')}
   else if(a==='addr'||a==='addrcc'){const v=venByName(vn)||{},t=a==='addr'?v.to:v.cc;navigator.clipboard.writeText(t||'').then(()=>toast('Copied: '+t),()=>toast(t))}
   else if(a==='add')rpAddOpen('');else if(a==='addu')rpAddOpen(b.dataset.u||'');
-  else if(a==='fixed'){const id=b.dataset.id;if(RP.arm!==id){RP.arm=id;render();setTimeout(()=>{if(RP.arm===id){RP.arm='';render()}},5000)}else{RP.arm='';rpFixed(id)}}},true);
+  else if(a==='fixed'){const id=b.dataset.id;if(RP.arm!==id){RP.arm=id;render();setTimeout(()=>{if(RP.arm===id){RP.arm='';render()}},5000)}else{RP.arm='';const x=(CI.defs||[]).find(y=>y.id===id),sib=x?rpSibs(x).map(y=>y.id):[];(async()=>{await rpFixed(id);for(const s_ of sib)await rpFixed(s_)})()}}},true);
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.rpsel)RP.sel[t.dataset.rpsel]=t.checked});
 /* ---- Settings card ---- */
 /* account number fields for one vendor; f = 'data-vf="i"' or 'data-vfl' */

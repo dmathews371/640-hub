@@ -215,6 +215,8 @@ function rPlanWeekly(){
     ${W.filter(x=>x.FDC).map(x=>{const r=x.FDC,p=prevOf(x,'FDC'),dr=p?plNum(r.routes)-plNum(p.routes):0;
       return `<tr class="${cur&&x.mon===cur.mon?'plnow':''}"><td><b>${fwLabel(x.fw)}</b> · wk of ${mdL(pd(x.mon))}${nowTag(x)}</td>${cell(plNum(r.routes))}${cell(plNum(r.trucks))}${cell(plNum(r.satTrucks))}${cell(plNum(r.dFdc))}${cell(plNum(r.dExt))}${cell(plNum(r.dIntra))}${cell(plNum(r.shut))}
       <td>${!p?'<span class="sub">—</span>':dr?`<span class="tag ${dr<0?'bad':'ok'}">${dr>0?'+':''}${dr} route${Math.abs(dr)>1?'s':''}</span>`:'<span class="sub">No change</span>'}</td></tr>`}).join('')}</tbody></table></div>
+    ${(()=>{const rt=plNum(f1.routes),tk=plNum(f1.trucks),thd=rt!=null&&tk>rt?tk-rt:null,sl=typeof hmSlots==='function'&&typeof hmTrucks==='function'?hmTrucks(hmSlots().ProHub||{}):null;
+      return thd!=null?`<p class="sub plnote">Trucks includes ProHub: THD's sheet has <b>${thd}</b> ProHub trucks this week.${sl&&sl!==thd?` We run <b>${sl}</b> a day (Settings › Route slots), and Home uses ${sl}.`:''}</p>`:''})()}
     <div class="plppl"><b>Our people today:</b> route drivers ${P.route} vs ${plNum(f1.dFdc)} planned (${diff(P.route,plNum(f1.dFdc))}) · relay ${P.relay} vs ${plNum(f1.dExt)+plNum(f1.dIntra)} (${diff(P.relay,plNum(f1.dExt)+plNum(f1.dIntra))}) · shuttles ${P.shut} for ${plNum(f1.shut)} trailers · cover ${P.cover} (floaters and trainees)</div>${score(f1.prod!==undefined?f1:null)}`}
   if(show('DFS')&&W.some(x=>x.DFS)){const d1=(w||W[0]).DFS||{};
     dfs=`<h2 class="plh">DFS · next 4 weeks </h2>

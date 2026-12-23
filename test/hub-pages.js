@@ -23,7 +23,7 @@ function navCount(k){try{
   if(k==='att'){const n=attTodo();return n?{n,t:n+' still need a code today'}:null}
   if(k==='routes'&&R.routes&&R.routes.length&&typeof rcCheck==='function'){const ck=routeCheck(),M=rcLoadMap(),n=ck.drivers.filter(x=>rcCheck(x).includes('tag bad')).length+ck.notRouted.filter(x=>rcDouble(x.p.name,M)).length;return n?{n,t:n+' to fix: call-outs with no cover or double routed'}:null}
   if(k==='checkin'&&CI.rows&&R.hist&&R.hist[todayStr()]){const done=new Set(ciToday().map(x=>x.name)),n=ciRouted(todayStr()).filter(x=>!done.has(x.name)).length;return n?{n,g:new Date().getHours()<17?1:0,t:n+' routed drivers not checked in yet'}:null}
-  if(k==='repairs'&&CI.defs){const n=CI.defs.filter(x=>x.status==='Open'&&x.vendor).length;return n?{n,t:n+' repairs waiting to be emailed'}:null}
+  if(k==='repairs'&&CI.defs){const n=rpToSend(false).length;return n?{n,t:n+' repair'+(n>1?'s':'')+' waiting to be emailed'}:null}
   if(k==='equip'&&(T.trk||CI.defs)){let W;try{W=eqWork(!isAdmin())}catch(e){return null}const n=W.out.length+W.hot.length+W.send.length;return n?{n,t:`${W.out.length?W.out.length+' went out while down, ':''}${W.hot.length} down 3+ days, ${W.send.length} repairs to send`}:null}
   if(k==='issues'){const pe=typeof peMine==='function'?peMine().length:0,pa=(typeof isApprover==='function'?isApprover():isAdmin())&&typeof peOpen==='function'?peOpen().filter(i=>i.action===PE_PEND).length:0,sc=typeof sciMine==='function'?sciMine().length:0,sp=(typeof isApprover==='function'?isApprover():isAdmin())&&typeof sciOpen==='function'?sciOpen().filter(i=>i.action===SCI_PEND).length:0;if(pe||pa||sc||sp)return {n:pe+pa+sc+sp,t:[pe?pe+' premium earl'+(pe>1?'ies':'y')+' for you to decide':'',pa?pa+' excuse'+(pa>1?'s':'')+' to approve':'',sc?sc+' scorecard review'+(sc>1?'s':''):'',sp?sp+' step change'+(sp>1?'s':'')+' to approve':''].filter(Boolean).join(' · ')};const n=(S.issues||[]).filter(i=>i.open==='Open'&&pOk(i.name)).length;return n?{n,g:1,t:n+' open issues'}:null}
   if(k==='settings'&&isAdmin()){const n=(S.appr||[]).filter(x=>x.status==='Pending').length;return n?{n,t:'Waiting for your approval'}:null}}catch(e){}return null}
@@ -190,7 +190,8 @@ const incSetBy=x=>String(x.dec||'').startsWith('Set to ');
 const incClosed=x=>(!!x.dec&&!incBack(x)&&!incSetBy(x))||incStartedRemoved(x);
 function incOpen(){return (S.inc||[]).filter(x=>!incClosed(x))}
 function mdyIso(s){const m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`:String(s||'').slice(0,10)}
-function incReady(){return incOpen().filter(x=>INC_READY.includes(x.status)&&!incOnPeople(x))}
+/* hires coming: one list for the Incoming chip, the to-do, Home and the hiring check (hsList: paperwork out, or a start date set or confirmed). 12/23 audit: chip said 2, to-do said 3 */
+function incReady(){if(typeof hsList==='function')return hsList().map(o=>o.x);return incOpen().filter(x=>(INC_READY.includes(x.status)||x.conf)&&!incOnPeople(x))}
 function incChip(){const n=incReady().length;return `<button class="chip ${view.pstat==='incoming'?'on':''}" data-pstat="incoming" style="${n?'border-color:var(--red)':''}">Incoming hires<span class="n">${n}</span></button>`}
 function rIncoming(){
   const f=view.inc||'ready',open=incOpen();
