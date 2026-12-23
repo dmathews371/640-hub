@@ -26,16 +26,53 @@ function tvDue(x,i){if(TV_DUEK[x.k])return TV_DUEK[x.k];if(x.k==='ppl')return /e
 const tvRank=d=>TV_DUE.findIndex(z=>z[0]===d);
 const tvTidy=m=>String(m||'').replace(/\s*·\s*tap to [^·]*$/i,'').replace(/\s*·\s*tap (one|here)[^·]*$/i,'');
 
+/* ===== Stage 2 (Dave 12/22): days open, Later with an OK, Sitting too long, manager off =====
+   One row per to-do item in the database table todo_state (backed up to the "To-do state" tab every 5 minutes). */
+const TVS={rows:null,at:0,busy:false,sent:new Set(),err:''};
+const TV_TOP='davemathews',TV_SR='eriktyler';               /* chain of command: managers → Erik → Dave */
+const tvDb=()=>typeof DBC!=='undefined'&&typeof DB_LIVE!=='undefined'&&DB_LIVE;
+const tvKey=(x,i)=>x.k+'|'+i.b+'|'+JSON.stringify(i.go||'');
+const tvMe=()=>mgK(whoName(me)||'');
+const tvRow=k=>TVS.rows&&TVS.rows[k];
+const tvDay0=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
+const tvAge=k=>{const r=tvRow(k);if(!r||!r.first_seen||r.cleared_at)return 0;return Math.max(0,Math.round((tvDay0(Date.now())-tvDay0(r.first_seen))/864e5))};
+const tvToday=()=>{const t=new Date();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`};
+const tvLaterOn=r=>r&&r.later_status==='ok'&&r.later_until&&r.later_until>=tvToday()&&!r.cleared_at;
+const tvApprover=by=>mgK(by)===TV_TOP?'':mgK(by)===TV_SR?'Dave':'Erik';
+async function tvsLoad(force){if(!tvDb()||TVS.busy)return;if(!force&&TVS.rows&&Date.now()-TVS.at<60000)return;TVS.busy=true;
+  try{const {data,error}=await DBC.from('todo_state').select('*').is('removed_at',null).limit(5000);if(error)throw error;const m={};(data||[]).forEach(r=>m[r.item_key]=r);TVS.rows=m;TVS.at=Date.now();TVS.err=''}
+  catch(e){TVS.err=e.message||String(e)}finally{TVS.busy=false}}
+async function tvsSave(k,patch){const r=tvRow(k);if(!r)return;const {data,error}=await DBC.from('todo_state').update(patch).eq('id',r.id).select().single();if(error)throw error;TVS.rows[k]=data;return data}
+/* first time an item shows up, note the time; items that went away are marked cleared (Dave/Erik's full view only, after 15 minutes gone) */
+function tvsTrack(es,full){if(!tvDb()||!TVS.rows)return;const now=new Date().toISOString(),keys=new Set(es.map(e=>e.key)),add=[];
+  es.forEach(e=>{const r=tvRow(e.key);if(TVS.sent.has(e.key))return;
+    if(!r){TVS.sent.add(e.key);add.push({item_key:e.key,item_label:(e.i.b+': '+e.x.t).slice(0,200),first_seen:now})}
+    else if(r.cleared_at){TVS.sent.add(e.key);tvsSave(e.key,{cleared_at:null,first_seen:now,later_until:null,later_why:null,later_by:null,later_at:null,later_status:null,ok_by:null,ok_at:null,extra:{}}).catch(()=>{})}
+    else if(r.extra&&r.extra.gone){TVS.sent.add(e.key);tvsSave(e.key,{extra:{}}).catch(()=>{})}});
+  if(add.length)DBC.from('todo_state').insert(add).select().then(({data,error})=>{if(error){add.forEach(a=>DBC.from('todo_state').insert(a).select().single().then(({data:d})=>{if(d)TVS.rows[d.item_key]=d}))}else(data||[]).forEach(d=>TVS.rows[d.item_key]=d)});
+  if(!full)return;
+  Object.values(TVS.rows).forEach(r=>{if(r.cleared_at||keys.has(r.item_key)||TVS.sent.has('gone|'+r.item_key))return;TVS.sent.add('gone|'+r.item_key);const g=r.extra&&r.extra.gone;
+    if(!g)tvsSave(r.item_key,{extra:{...(r.extra||{}),gone:now}}).catch(()=>{});else if(Date.now()-new Date(g)>15*60000)tvsSave(r.item_key,{cleared_at:now}).catch(()=>{})})}
+/* is everything the hub needs loaded? (so a section still loading isn't mistaken for cleared) */
+const tvLoaded=L=>!L.some(x=>x.wait)&&!Object.values(TD.busy||{}).some(Boolean)&&!!(typeof CI==='undefined'||CI.rows);
+/* manager off today (Staff Attendance), so Erik covers their lines */
+const TV_OFF=['Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Training'];
+function tvOff(name){if(typeof ST==='undefined'||!ST.loaded)return false;const p=(ST.staff||[]).find(x=>mgK(x.name)===mgK(name));if(!p)return false;const t=todayStr(),r=typeof stRow==='function'&&stRow(p.name,t);
+  return r&&r.code?TV_OFF.includes(r.code):typeof stOffDay==='function'&&stOffDay(p,t)}
+/* who a line belongs to (for Sitting too long) */
+const tvOwners=l=>l.kind==='p'?(mgrOf(l.p.name).list||[]):l.kind==='b'?[...new Set(l.ps.flatMap(p=>mgrOf(p.name).list||[]))]:[];
+
 /* lines: a driver's items together; units and hub items stay on their own; 4+ drivers with only the same one thing become one line */
 function tvLines(L){const by=new Map(),lines=[];
-  L.forEach(x=>{if(x.k==='tamine')return;(x.items||[]).forEach(i=>{const p=x.k!=='equip'&&person(i.b);const e={x,i,due:tvDue(x,i),area:tvArea(x.k)};
+  L.forEach(x=>{if(x.k==='tamine')return;(x.items||[]).forEach(i=>{const p=x.k!=='equip'&&person(i.b);const e={x,i,due:tvDue(x,i),area:tvArea(x.k),key:tvKey(x,i)};
     if(p){if(!by.has(p.name))by.set(p.name,{kind:'p',p,key:'p:'+p.name,es:[]});by.get(p.name).es.push(e)}
     else{const k='s:'+x.k;let s=lines.find(l=>l.key===k);if(!s){s={kind:'s',x,key:k,es:[]};lines.push(s)}s.es.push(e)}})});
   const single={};by.forEach(l=>{if(l.es.length===1){const k=l.es[0].x.k;(single[k]=single[k]||[]).push(l)}});
   Object.entries(single).forEach(([k,G])=>{if(G.length<4)return;G.forEach(l=>by.delete(l.p.name));lines.push({kind:'b',x:G[0].es[0].x,key:'b:'+k,es:G.map(l=>l.es[0]),ps:G.map(l=>l.p)})});
   by.forEach(l=>lines.push(l));
   lines.forEach(l=>{l.due=l.es.reduce((a,e)=>tvRank(e.due)<tvRank(a)?e.due:a,'later');l.area=l.es[0].area;l.bad=l.es.some(e=>e.i.bad||e.x.bad&&e.due==='now');
-    l.grp=l.kind==='p'?(l.p.group||'Other'):l.kind==='b'?(l.ps[0].group||'Other'):l.x.k==='equip'?'Equipment':'Office'});
+    l.grp=l.kind==='p'?(l.p.group||'Other'):l.kind==='b'?(l.ps[0].group||'Other'):l.x.k==='equip'?'Equipment':'Office';
+    l.age=Math.max(0,...l.es.map(e=>tvAge(e.key)));const rs=l.es.map(e=>tvRow(e.key));l.later=rs.length&&rs.every(tvLaterOn)?rs[0]:null;l.ask=rs.find(r=>r&&r.later_status==='asked'&&!r.cleared_at)||null;l.no=rs.find(r=>r&&r.later_status==='no'&&!r.cleared_at)||null;l.part=l.later?0:rs.filter(tvLaterOn).length;if(l.part)l.es=l.es.filter(e=>!tvLaterOn(tvRow(e.key)))});
   return lines.sort((a,b)=>tvRank(a.due)-tvRank(b.due)||b.es.length-a.es.length)}
 
 /* "See it as": run the same rules as if that person were signed in, then put everything back */
@@ -59,12 +96,19 @@ function tvLine(l){const go=g=>esc(JSON.stringify(g)),cls=l.due==='now'?'now':l.
     const row=e=>`<div class="tvit"><div class="tvw"><b>${esc(e.i.b)}</b><span>${esc(tvTidy(e.i.m))}</span></div>${btn(e,e.i.bad||e.due==='now')}</div>`;
     body=l.es.slice(0,4).map(row).join('')+(l.es.length>4?`<details class="tvmore"><summary>${l.es.length-4} more</summary><div class="tvits">${l.es.slice(4).map(row).join('')}</div></details>`:'')+(x.note?`<div class="tvnote">${esc(x.note)}</div>`:'');
     side=(x.toggle||'')+(x.go?`<button type="button" class="btn ghost sm" data-td="go" data-g="${go(x.go)}">${esc(x.go[2]||'Open')}</button>`:'')}
-  const d=TV_DUE.find(z=>z[0]===l.due);
-  return `<div class="tvline ${cls}" data-tvq="${esc(tvSearch(l))}"><div class="tvwho">${who}</div><div class="tvits">${body}</div><div class="tvside"><div class="tvby ${d[2]}">${esc(d[1])}</div>${side}</div></div>`}
+  const d=TV_DUE.find(z=>z[0]===l.due),lk=esc(l.key),A=isAdmin()&&!TV.as;
+  const tags=[l.ask?`<span class="tvtag w">Later asked by ${esc(String(l.ask.later_by||'').split(' ')[0])} · waiting on ${esc(tvApprover(l.ask.later_by)||'Dave')}'s OK</span>`:'',l.part?`<span class="tvtag">${l.part} more put off until later</span>`:'',l.no?`<span class="tvtag r">Later not OK'd by ${esc(String(l.no.ok_by||'').split(' ')[0])}: do it now</span>`:'',
+    l.age>=5?'<span class="tvtag r">On Dave\'s list</span>':l.age>=3?'<span class="tvtag w">On Erik\'s list</span>':''].join('');
+  const age=tvDb()&&TVS.rows?`<div class="tvage${l.age>=3?' r':''}">${l.age}<small> day${l.age===1?'':'s'} open</small></div>`:'';
+  const acts=TV.later?`<button type="button" class="btn ghost sm" data-tvl="back" data-k="${lk}">Bring it back</button>`:`${tvDb()&&!l.ask?`<button type="button" class="btn ghost sm" data-tvl="later" data-k="${lk}">Later…</button>`:''}${A&&l.kind!=='s'?`<button type="button" class="btn ghost sm" data-tvl="hand" data-k="${lk}">Hand off…</button>`:''}`;
+  return `<div class="tvline ${cls}" data-tvq="${esc(tvSearch(l))}"><div class="tvwho">${who}${tags?`<div class="tvtags">${tags}</div>`:''}</div><div class="tvits">${body}${TV.later&&l.later?`<div class="tvnote">Later: "${esc(l.later.later_why||'')}" · back ${esc(tvMd(l.later.later_until))} · ${esc(l.later.later_by||'')}${l.later.ok_by&&mgK(l.later.ok_by)!==mgK(l.later.later_by)?' · OK\'d by '+esc(l.later.ok_by):''}</div>`:''}</div><div class="tvside"><div class="tvby ${d[2]}">${esc(d[1])}</div>${age}${side}${acts}</div></div>`}
+const tvMd=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(+m[2])+'/'+(+m[3]):String(s||'')};
 
 function tvBody(){const asEm=TV.as,asP=asEm&&tvAsList().find(p=>p.em===asEm);
   const L=tvAs(asEm,()=>tdSections()),mine=tvAs(asEm,()=>typeof taMineHtml==='function'?taMineHtml():'');
-  const lines=tvLines(L),waits=L.filter(x=>x.wait),A=isAdmin()&&!asEm;
+  const all=tvLines(L),waits=L.filter(x=>x.wait),A=isAdmin()&&!asEm;TV.lines=all;
+  if(!asEm)tvsTrack(all.flatMap(l=>l.es),A&&tvLoaded(L));
+  const later=all.filter(l=>l.later),lines=TV.later?later:all.filter(l=>!l.later);
   const name=asP?asP.n.split(' ')[0]:(()=>{const loc=String(me||'').split('@')[0],w=typeof whoName==='function'?String(whoName(me)||''):'';const n=(w&&w!==loc&&!w.includes('@')?w:loc.replace(/[._\d]+/g,' ').trim()).split(' ')[0]||'';return n?n[0].toUpperCase()+n.slice(1):''})();
   const h=new Date().getHours(),hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening',n77=L.reduce((s,x)=>s+(+x.n||0),0);
   const inA=l=>!TV.area||l.area===TV.area,inC=l=>!TV.chip||l.grp===TV.chip,show=lines.filter(l=>inA(l)&&inC(l));
@@ -81,9 +125,10 @@ function tvBody(){const asEm=TV.as,asP=asEm&&tvAsList().find(p=>p.em===asEm);
     ${typeof taBar==='function'&&!asEm?taBar():''}
     <div class="tvpad">${mine?`<div class="tvmine">${mine}</div>`:''}
     <div class="tvareas">${areas}</div><div class="tvdue">${due}</div>
-    <div class="tvbar"><input class="in" id="tvQ" placeholder="Find a driver or unit" value="${esc(TV.q)}" autocomplete="off">${chips}</div>
+    ${A?tvOkBox()+tvSitting(all):''}
+    <div class="tvbar"><input class="in" id="tvQ" placeholder="Find a driver or unit" value="${esc(TV.q)}" autocomplete="off">${chips}${tvDb()?`<button type="button" class="chip${TV.later?' on':''}" data-tv="later">Later (${later.length})</button>`:''}</div>${TV.later?'<p class="sub" style="margin:4px 0 0">Put off with a reason and a date. Each one comes back on its own on that date.</p>':''}${TVS.err?`<p class="sub tvwait">Days open and Later can't load: ${esc(TVS.err)}</p>`:''}
     ${waits.length?`<p class="sub tvwait">${waits.map(x=>esc(x.t+': '+x.wait)).join(' · ')}</p>`:''}
-    <div id="tvList">${list||`<div class="tvempty">${TV.area||TV.chip?'Nothing here. Every line in this view is cleared.':'Nothing waiting. Everything is cleared.'}</div>`}</div></div>
+    <div id="tvList">${list||`<div class="tvempty">${TV.later?'Nothing put off.':TV.area||TV.chip?'Nothing here. Every line in this view is cleared.':'Nothing waiting. Everything is cleared.'}</div>`}</div></div>
     <div class="tdfoot"><label class="cb"><input type="checkbox" data-td="auto" ${tdOn()?'checked':''}> Show this when I open the hub</label><span class="spacer"></span><button class="btn red" data-act="closeDim">Got it</button></div>`}
 function tvFilter(){const q=TV.q.trim().toLowerCase(),box=document.getElementById('tvList');if(!box)return;box.querySelectorAll('.tvline').forEach(e=>{e.hidden=!!q&&!e.dataset.tvq.includes(q)})}
 
@@ -93,8 +138,44 @@ function tvPaneBody(){const loc=String(me||'').split('@')[0],w=typeof whoName===
   return `<div class="tvtop"><div><h2>${TD.tab==='asg'?'Assign a task':'Assigned by me'}</h2><p class="sub">${TD.tab==='asg'?'Send a task to a manager, a group or an admin. It shows at the top of their to-do.':'Everything you\'ve handed out, and where each one stands.'}</p></div><div class="tvhead"><button class="btn ghost sm" data-act="closeDim" aria-label="Close">✕</button></div></div>${taBar()}<div class="tvpad tvpane">${taPane()}</div>`}
 {const tdBody0=tdBody;tdBody=function(){const bar=typeof taBar==='function'?taBar():'';if(bar&&TD.tab&&TD.tab!=='mine'){try{return tvPaneBody()}catch(e){console.error(e);return tdBody0()}}try{return tvBody()}catch(e){console.error(e);return tdBody0()}}}
 {const tdRedraw0=tdRedraw;tdRedraw=function(f){tdRedraw0(f);const b=document.getElementById('tdBox');if(b){b.classList.add('tvwide');tvFilter()}}}
+{const tdFetch0=tdFetch;tdFetch=function(){const p=tdFetch0();if(tvDb())tvsLoad().then(()=>tdRedraw()).catch(()=>{});return p}}
 {const tdOpen0=tdOpen;tdOpen=function(){tdOpen0();const b=document.getElementById('tdBox');if(b){b.classList.add('tvwide');tvFilter()}}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tv]');if(!b||b.tagName==='SELECT')return;e.stopPropagation();const k=b.dataset.k;
-  if(b.dataset.tv==='area')TV.area=TV.area===k?'':k;else if(b.dataset.tv==='chip')TV.chip=TV.chip===k?'':k;tdRedraw(true)},true);
+  if(b.dataset.tv==='area')TV.area=TV.area===k?'':k;else if(b.dataset.tv==='chip')TV.chip=TV.chip===k?'':k;else if(b.dataset.tv==='later')TV.later=!TV.later;tdRedraw(true)},true);
 document.addEventListener('change',e=>{const s=e.target.closest('[data-tv="as"]');if(!s)return;TV.as=s.value;TV.area='';TV.chip='';tdRedraw(true)},true);
 document.addEventListener('input',e=>{if(e.target.id!=='tvQ')return;TV.q=e.target.value;tvFilter()},true);
+
+/* Needs your OK: Later requests. Erik OKs managers'; Dave OKs everyone's (Erik's go to Dave only). */
+function tvOkGroups(){if(!TVS.rows)return [];const mk=tvMe(),G={};
+  Object.values(TVS.rows).filter(r=>r.later_status==='asked'&&!r.cleared_at).forEach(r=>{const ap=tvApprover(r.later_by);if(mk===TV_SR&&ap!=='Erik')return;if(mk!==TV_TOP&&mk!==TV_SR)return;
+    const k=r.later_by+'|'+r.later_at;(G[k]=G[k]||{by:r.later_by,at:r.later_at,why:r.later_why,until:r.later_until,rows:[]}).rows.push(r)});return Object.entries(G).map(([k,g])=>({k,...g}))}
+function tvOkBox(){const G=tvOkGroups();if(!G.length)return '';
+  return `<div class="tvgrp"><h3>Needs your OK</h3><span>A manager asked to put these off. They stay on their list until you say yes.</span></div>`+G.map(g=>`<div class="tvline soon"><div class="tvwho"><b>${esc(g.rows[0].item_label.split(':')[0])}</b><div class="tvt">${esc(g.rows.map(r=>r.item_label.split(': ').slice(1).join(': ')).join(', '))}</div></div>
+    <div class="tvits"><div class="tvit"><div class="tvw"><b>"${esc(g.why||'')}"</b><span>${esc(g.by)} wants it back on ${esc(tvMd(g.until))}</span></div><button type="button" class="btn dark sm" data-tvl="ok" data-k="${esc(g.k)}">OK it</button><button type="button" class="btn ghost sm" data-tvl="no" data-k="${esc(g.k)}">No, do it now</button></div></div><div class="tvside"></div></div>`).join('')}
+/* Sitting too long: past due 3 days goes on Erik's list, 5 on Dave's */
+function tvSitting(all){if(!TVS.rows||typeof mgPeople!=='function')return '';const by={};
+  const units=[];all.filter(l=>!l.later&&l.due!=='later').forEach(l=>{if(l.kind==='b')l.es.forEach(e=>{if(!tvLaterOn(tvRow(e.key)))units.push({nm:e.i.b,age:tvAge(e.key),own:mgrOf(e.i.b).list||[]})});else if(l.kind==='p')units.push({nm:l.p.name,age:l.age,own:tvOwners(l)})});
+  units.forEach(u=>u.own.forEach(o=>{const b=by[o]=by[o]||{n:0,old:null};if(u.age>=3){b.n++;if(!b.old||u.age>b.old.age)b.old=u}}));
+  const names=Object.keys(by).sort((a,b)=>by[b].n-by[a].n||a.localeCompare(b));if(!names.length)return '';
+  return `<div class="tvgrp"><h3>Sitting too long</h3><span>Open 3+ days goes on Erik's list, 5+ on Dave's. A manager who's off today shows it, and Erik covers their lines.</span></div><div class="tvareas">${names.map(o=>{const b=by[o],off=tvOff(o),nm=b.old?b.old.nm:'';
+    return `<div class="tvarea" style="cursor:default"><span class="n">${esc(o)}${off?' · off today':''}</span><span class="tot" style="${b.n?'color:var(--red)':''}">${b.n}</span><span class="m">${b.n?`past due · oldest: ${esc(nm)}, ${b.old.age} days`:'All on time'}${off?' · Erik covering':''}</span></div>`}).join('')}</div>`}
+/* Later… / Bring it back / OK / No / Hand off */
+function tvLaterForm(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l)return;const t=new Date();t.setDate(t.getDate()+1);const d=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+  const mk=tvMe(),ap=mk===TV_TOP?'':mk===TV_SR?'Dave':'Erik',nm=l.kind==='p'?l.p.name:l.kind==='b'?l.ps.length+' '+l.x.t:l.x.t;
+  openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" style="max-width:460px"><h2>Later: ${esc(nm)}</h2><p class="sub">${ap?`It stays on your list until ${ap} OKs it. Then it comes back on the date you pick, with your note.`:'It leaves the list and comes back on the date you pick, with your note.'}</p>
+    <label class="sub" for="tvlWhy">Why</label><input class="in" id="tvlWhy" placeholder="Waiting on her new card" maxlength="200"><label class="sub" for="tvlDate" style="display:block;margin-top:8px">Bring it back on</label><input class="in" id="tvlDate" type="date" value="${d}" min="${tvToday()}">
+    <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn dark" data-tvl="save" data-k="${esc(k)}">${ap?'Ask '+ap:'Put it off'}</button></div></div></div>`);setTimeout(()=>{const e=document.getElementById('tvlWhy');e&&e.focus()},50)}
+async function tvLaterSave(k){const l=(TV.lines||[]).find(x=>x.key===k),why=(document.getElementById('tvlWhy')||{}).value||'',until=(document.getElementById('tvlDate')||{}).value||'';
+  if(!why.trim()){toast('Add a reason first.');return}if(!until||until<tvToday()){toast('Pick a date from today on.');return}if(!l)return;
+  const mk=tvMe(),who=whoName(me)||me,now=new Date().toISOString(),top=mk===TV_TOP,patch={later_until:until,later_why:why.trim(),later_by:who,later_at:now,later_status:top?'ok':'asked',ok_by:top?who:null,ok_at:top?now:null};
+  try{await tvsLoad(true);for(const e of l.es)await tvsSave(e.key,patch);closeDim();toast(top?'Put off until '+tvMd(until):'Sent to '+(mk===TV_SR?'Dave':'Erik')+' to OK');openDimTd()}catch(er){toast('Not saved: '+er.message)}}
+async function tvOkSave(k,yes){const g=tvOkGroups().find(x=>x.k===k);if(!g)return;const who=whoName(me)||me,now=new Date().toISOString();
+  try{for(const r of g.rows)await tvsSave(r.item_key,{later_status:yes?'ok':'no',ok_by:who,ok_at:now});toast(yes?`OK'd. Back on ${tvMd(g.until)}.`:`${g.by.split(' ')[0]} sees: not OK'd, do it now.`);tdRedraw(true)}catch(er){toast('Not saved: '+er.message)}}
+async function tvBack(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l)return;try{for(const e of l.es)await tvsSave(e.key,{later_status:null,later_until:null});toast('Back on the list');tdRedraw(true)}catch(er){toast('Not saved: '+er.message)}}
+function tvHand(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l||typeof taForm!=='function')return;const nm=l.kind==='p'?l.p.name:'';
+  const t=new Date();if(t.getHours()>=16)t.setDate(t.getDate()+1);
+  TA.f={to:[],title:(nm?nm+': ':'')+l.es.map(e=>e.x.t).join(', ').slice(0,120),det:l.es.map(e=>(l.kind==='b'?e.i.b+' · ':'')+e.x.t+': '+tvTidy(e.i.m)).join('\n').slice(0,900),drv:nm,dd:`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`,dt:'17:00',urg:false,mail:false};
+  TD.tab='asg';tdRedraw(true)}
+function openDimTd(){setTimeout(()=>{if(typeof tdOpen==='function')tdOpen()},60)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tvl]');if(!b)return;e.stopPropagation();const a=b.dataset.tvl,k=b.dataset.k;
+  if(a==='later')tvLaterForm(k);else if(a==='save')tvLaterSave(k);else if(a==='ok')tvOkSave(k,true);else if(a==='no')tvOkSave(k,false);else if(a==='back')tvBack(k);else if(a==='hand')tvHand(k)},true);
