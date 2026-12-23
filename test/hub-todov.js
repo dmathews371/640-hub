@@ -29,7 +29,7 @@ const tvTidy=m=>String(m||'').replace(/\s*·\s*tap to [^·]*$/i,'').replace(/\s*
 /* ===== Stage 2 (Dave 12/22): days open, Later with an OK, Sitting too long, manager off =====
    One row per to-do item in the database table todo_state (backed up to the "To-do state" tab every 5 minutes). */
 const TVS={rows:null,at:0,busy:false,sent:new Set(),err:''};
-const TV_TOP='davemathews',TV_SR='eriktyler';               /* chain of command: managers → Erik → Dave */
+let TV_TOP='davemathews',TV_SR='eriktyler';   /* set from Staff (Director / the other Full access) by hub-staffdir.js */               /* chain of command: managers → Erik → Dave */
 const tvDb=()=>typeof DBC!=='undefined'&&typeof DB_LIVE!=='undefined'&&DB_LIVE;
 const tvKey=(x,i)=>x.k+'|'+i.b+'|'+JSON.stringify(i.go||'');
 const tvMe=()=>mgK(whoName(me)||'');

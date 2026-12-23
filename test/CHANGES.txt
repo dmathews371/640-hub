@@ -1,1 +1,2 @@
 12/23 02:40 PM test 1: test site gets its own copy of the code
+12/23 02:55 PM test 3: Staff record: one place for managers, clerks and admins (Settings > People & access)

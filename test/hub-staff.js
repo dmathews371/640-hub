@@ -30,7 +30,7 @@ function sLog(tab,rec,change){if(PREVIEW)return;sAppend("'Change Log'!A:E",[[new
 
 async function stLoad(){if(ST.busy)return;ST.busy=true;ST.err='';
   try{if(PREVIEW)stSample();else{const [s,a,i]=await sGet(['Staff!A2:I200','Attendance!A2:H5000','Issues!A2:I2000']);
-      ST.staff=s.map((r,ix)=>({row:ix+2,name:String(r[0]||'').trim(),role:r[1]||'',title:r[2]||'',loc:r[3]||'',start:String(r[4]||''),off:String(r[5]||''),status:r[6]||'Active',since:String(r[7]||''),notes:r[8]||''})).filter(x=>x.name);
+      ST.staff=s.map((r,ix)=>({row:ix+2,name:String(r[0]||'').trim(),role:r[1]||'',title:r[2]||'',loc:r[3]||'',start:String(r[4]||''),off:String(r[5]||''),status:r[6]||'Active',since:String(r[7]||''),notes:r[8]||''})).filter(x=>x.name&&!(typeof stfOfName==='function'&&(stfOfName(x.name)||{}).staffAtt===false));   /* 12/23: Dave and Erik are on Staff for access, not for attendance */
       ST.att=a.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:String(r[1]||'').trim(),code:r[2]||'',min:r[3]??'',exc:stBool(r[4]),doc:stBool(r[5]),note:r[6]||'',by:r[7]||''})).filter(x=>x.name&&x.date);
       ST.iss=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:String(r[1]||'').trim(),type:r[2]||'',what:r[3]||'',action:r[4]||'',by:r[5]||'',open:r[6]||'Open',closed:String(r[7]||''),note:String(r[8]||'')})).filter(x=>x.name)}
     ST.loaded=true}

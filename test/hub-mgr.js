@@ -13,19 +13,17 @@ function mgPeople(){const s=new Set(staffNames());Object.values(mgGroups()).forE
 /* Settings › Managers */
 function mgCard(){if(!MG.ed)MG.ed={g:mgGroups(),x:mgExc()};const G=MG.ed.g,X=MG.ed.x,ppl=mgPeople(),drivers=(S.people||[]).filter(p=>p.status!=='Terminated'&&p.status!=='Never started').map(p=>p.name).sort();
   const opt=(l,cur)=>l.map(n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`).join('');
-  return `<div class="card spad"><div class="axbar" style="margin:0"><h2 class="sh" style="margin:0;flex:1">Managers by group</h2><button class="btn red sm" data-mg="save" ${MG.busy?'disabled':''}>${MG.busy?'Saving…':'Save'}</button></div>
+  return `<div class="card spad"><div class="axbar" style="margin:0"><h2 class="sh" style="margin:0;flex:1">Managers by group</h2><button class="btn red sm" data-mg="save" ${MG.busy?'disabled':''}>${MG.busy?'Saving…':'Save exceptions'}</button></div>
   <p class="sub" style="margin:4px 0 12px">Each driver gets the managers of their group on People. These managers decide that driver's premium earlies, and the driver shows on their scorecard list. ${esc(MG.msg)}</p>
-  <table class="t stab"><thead><tr><th>Group</th><th>Managers</th><th style="width:230px">Add a manager</th><th></th></tr></thead><tbody>
-  ${Object.keys(G).map(g=>`<tr><td><b>${esc(g)}</b></td><td>${G[g].length?G[g].map((n,j)=>`<span class="tag" style="margin:0 4px 4px 0;white-space:nowrap;display:inline-flex;align-items:center;gap:2px">${esc(n)} <button class="btn ghost sm" style="padding:0 4px;min-height:0" data-mg="rm" data-g="${esc(g)}" data-j="${j}" aria-label="Remove ${esc(n)}">×</button></span>`).join(''):'<span class="no">No one. Only Dave and Erik.</span>'}</td>
-    <td><select class="in" data-mgadd="${esc(g)}" style="width:100%"><option value="">Pick…</option>${opt(ppl.filter(n=>!G[g].includes(n)))}</select></td>
-    <td>${G[g].length?'':`<button class="btn ghost sm" data-mg="delg" data-g="${esc(g)}">Remove group</button>`}</td></tr>`).join('')}
+  <table class="t stab"><thead><tr><th>Group</th><th>Managers</th></tr></thead><tbody>
+  ${Object.keys(G).map(g=>`<tr><td><b>${esc(g)}</b></td><td>${G[g].length?G[g].map(n=>`<span class="tag" style="margin:0 4px 4px 0">${esc(n)}</span>`).join(''):'<span class="no">Nobody</span>'}</td></tr>`).join('')}
   </tbody></table>
-  <div class="axbar" style="margin:10px 0 0"><input class="in" id="mgNewG" placeholder="New group name" style="max-width:220px"><button class="btn ghost sm" data-mg="addg">+ Group</button></div>
+  <p class="sub" style="margin:6px 0 0">Change who manages a group on <button type="button" class="lnk" data-sg="access">People &amp; access</button> (open the person, tick their groups).</p>
   <label style="display:flex;gap:8px;align-items:center;margin:14px 0 0"><input type="checkbox" data-mgown ${String((S.cfg&&S.cfg['scorecards own drivers only'])||'')==='yes'?'checked':''}> Managers see only their own drivers on Drivers › Scorecards (you and Erik always see everyone)</label>
   <h3 style="margin:20px 0 4px">Exceptions</h3><p class="sub" style="margin:0 0 8px">A driver who reports to someone other than their group's managers. You can also set this on the driver's file.</p>
   <table class="t stab"><thead><tr><th>Driver</th><th>Group</th><th>Managers</th><th></th></tr></thead><tbody>
   ${Object.keys(X).sort().map(d=>{const p=(S.people||[]).find(x=>x.name===d)||{};return `<tr><td>${esc(d)}</td><td>${esc(p.group||'')}</td><td>${esc(X[d].join(', '))}</td><td><button class="btn ghost sm" data-mg="rmx" data-d="${esc(d)}">Back to group</button></td></tr>`}).join('')||'<tr><td colspan="4" class="empty">No exceptions.</td></tr>'}
-  <tr><td><select class="in" id="mgXd"><option value="">Driver…</option>${opt(drivers)}</select></td><td></td><td><select class="in" id="mgXm"><option value="">Manager…</option>${opt(ppl)}</select></td><td><button class="btn ghost sm" data-mg="addx">+ Exception</button></td></tr>
+  <tr><td><select class="in" id="mgXd"><option value="">Driver…</option>${opt(drivers)}</select></td><td></td><td><select class="in" id="mgXm"><option value="">Manager…</option>${opt(typeof stfManagers==='function'&&STF.rows?stfManagers():ppl)}</select></td><td><button class="btn ghost sm" data-mg="addx">+ Exception</button></td></tr>
   </tbody></table></div>`}
 document.addEventListener('change',e=>{const s=e.target.closest('[data-mgadd]');if(!s||!MG.ed||!s.value)return;const g=s.dataset.mgadd;if(!MG.ed.g[g].includes(s.value))MG.ed.g[g].push(s.value);MG.msg='Not saved yet.';render()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mg]');if(!b||!MG.ed)return;e.stopPropagation();const a=b.dataset.mg,G=MG.ed.g,X=MG.ed.x;
@@ -37,7 +35,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-mg]');if(!
   else if(a==='save'){mgSave();return}
   MG.msg='Not saved yet.';render()},true);
 async function mgSave(){{const g=JSON.stringify(MG.ed.g),x=JSON.stringify(MG.ed.x);if(g===String(S.cfg['managers by group']||'')&&x===String(S.cfg['driver manager exceptions']||'{}')){MG.msg='Nothing changed.';render();return}}
-  MG.busy=true;render();try{const g=JSON.stringify(MG.ed.g),x=JSON.stringify(MG.ed.x);await setCfg('Managers by group',g);await setCfg('Driver manager exceptions',x);
+  MG.busy=true;render();try{const g=JSON.stringify(MG.ed.g),x=JSON.stringify(MG.ed.x);await setCfg('Driver manager exceptions',x);   /* groups are set on People & access now (12/23) */
   S.cfg['managers by group']=g;S.cfg['driver manager exceptions']=x;MG.msg='Saved.';logAdd([['Settings','Managers by group','Managers','',Object.entries(MG.ed.g).map(([k,v])=>k+': '+v.join(' / ')).join('; ')]])}catch(er){MG.msg='Not saved: '+er.message}MG.busy=false;render()}
 /* driver file: manager line with change (admins) */
 function mgLine(name){const m=mgrOf(name),adm=isAdmin();
