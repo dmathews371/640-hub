@@ -171,7 +171,12 @@ function rAtt(){
 }
 
 const INC_READY=['Start date set','Started'],INC_PROC=['Applied','Background','Safety approved','Paperwork sent'];
-function incOnPeople(x){return byName(x.name)}
+/* already with us: on People, or on Staff (Dave 12/23: Nancy and Itzel were on Staff Attendance but still listed as new hires) */
+const STN={set:null,busy:false};
+function stnLoad(){if(STN.set||STN.busy||PREVIEW||typeof DB_LIVE==='undefined'||!DB_LIVE||typeof DBC==='undefined')return;STN.busy=true;
+  DBC.rpc('hub_staff_names').then(({data,error})=>{if(!error){STN.set=new Set((data||[]).map(n=>mgK(typeof n==='string'?n:n&&n.hub_staff_names)));try{render();if(typeof tdRedraw==='function')tdRedraw()}catch(e){}}}).finally(()=>{STN.busy=false})}
+function onStaff(name){const k=mgK(name);if(!k)return false;if(typeof ST!=='undefined'&&(ST.staff||[]).some(s=>mgK(s.name)===k))return true;stnLoad();return !!(STN.set&&STN.set.has(k))}
+function incOnPeople(x){return byName(x.name)||(onStaff(x.name)?{name:x.name,status:'Active',staff:true}:null)}
 const incBack=x=>String(x.dec||'').startsWith('Back in process');
 function incOpen(){return (S.inc||[]).filter(x=>!x.dec||incBack(x))}
 function mdyIso(s){const m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`:String(s||'').slice(0,10)}
@@ -185,6 +190,7 @@ function rIncoming(){
   const act=x=>(isAdmin()?`<button class="btn ghost sm" data-hst="${x.row}" title="Set this person's hiring status">Status</button> `:'')+actB(x);
   const actB=x=>{const p=incOnPeople(x);
     if(f==='done')return `<span class="sub" style="margin:0">${esc(x.dec)}${x.by?' by '+esc(x.by):''}${x.when?' · '+esc(x.when):''}</span>`;
+    if(p&&p.staff)return `<span class="tag off">On Staff</span> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Already on Staff">Clear</button>`;
     if(x.status==='Removed')return p&&p.status!=='Terminated'?`<span class="tag bad">Still ${esc(p.status)} on People</span> <button class="btn ghost sm" data-person="${p.row}">Open</button> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Removed - checked">Done</button>`:`<button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Removed - checked">Clear</button>`;
     if(p)return `<span class="tag off">On People · ${esc(p.status)}</span> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Already on People">Clear</button>`;
     return `<button class="btn red sm" data-incadd="${x.row}">Add to People</button> <button class="btn ghost sm" data-hs="open" data-k="${x.row}">Start date</button> <button class="btn ghost sm" data-incdone="${x.row}" data-incdec="Not coming">Not coming</button>`};
