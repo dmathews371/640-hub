@@ -129,7 +129,7 @@ function thdNeed(kind,rd,wk){const w=wkDates(wk),day=864e5,t=+rd;if(!w.length)re
   if(kind==='eod'||kind==='dlm')return t>=+w[0]&&t<=+w[6];
   if(kind==='call')return t>=+w[1]+day&&t<=+w[6]+3*day;
   if(kind==='dfs')return t>=+w[1]+day&&t<=+w[6]+4*day;return false}
-async function thdPull(loud){if(PREVIEW||T.busy)return;T.busy='Checking Gmail…';render();
+async function thdPull(loud){if(PREVIEW||T.busy)return;T.pulledAt=Date.now();T.busy='Checking Gmail…';render();
   try{Object.assign(T.msgs,thdCache());const H=thdHeads(),q=encodeURIComponent('subject:"640 THD |"');let ids=[],pt='';
     if(!T.store){T.busy='Opening your THD data sheet…';render();await thdStoreLoad(H)}
     const useGm=mailOn(),own=thdOwner();
@@ -278,6 +278,8 @@ function thdSec(id,title,count,body){const open=T.fold[id]!=null?T.fold[id]:true
 function rThd(){
   if(!canThd())return '<h1>THD FDC Call</h1><p class="sub">This page isn\'t open yet.</p>';
   if(!PREVIEW&&!T.state&&!T.busy){T.state='loading';Object.assign(T.msgs,thdCache());setTimeout(()=>{thdNotesLoad();thdPull(false)},0)}
+  /* page opened again later: look for emails that came in since the last check (Dave 12/23: Irma's file didn't show until Check Gmail now) */
+  else if(!PREVIEW&&!T.busy&&T.pulledAt&&Date.now()-T.pulledAt>90000)setTimeout(()=>thdPull(false),0);
   const D=thdData(),F=thdFlags(D),C=F.C,CK=D.call&&D.call.data,TG='FDC';
   const tm=x=>x?new Date(x.at).toLocaleString('en-US',{weekday:'short',hour:'numeric',minute:'2-digit'}):'';
   const today=new Date();today.setHours(0,0,0,0);const yest=new Date(today);yest.setDate(yest.getDate()-1);yest.setHours(15);
@@ -531,3 +533,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-teq],[data
   if(b.dataset.teco!==undefined){T.teq.co=b.dataset.teco;b.parentElement.querySelectorAll('[data-teco]').forEach(x=>x.classList.toggle('on',x===b));return}
   const a=b.dataset.teq;if(a==='edit')trkEditForm(b.dataset.k);else if(a==='save')trkEditSave();else if(a==='add')trkAddForm();else if(a==='addsave')trkAddSave()},true);
 document.addEventListener('input',e=>{if(e.target.id==='taU')trkAddList()});
+
+/* while the THD page is open, check for new emails every 3 minutes (the inbox saves them every 15) */
+setInterval(()=>{if(!PREVIEW&&typeof view!=='undefined'&&view.tab==='thd'&&!T.busy&&T.pulledAt&&Date.now()-T.pulledAt>170000&&!document.hidden){if(typeof IB!=='undefined')IB.meta=null;thdPull(false)}},60000);
