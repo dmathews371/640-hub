@@ -16,7 +16,13 @@ const FD_DEF=[
   {k:'dvir',n:'DVIR report',re:/DVIR/i,due:10,when:'by 10 AM'},
   {k:'ci',n:'Driver Check In',re:/Driver Check In/i,due:7,days:[1,2,3,4,5,6],when:'by 7 AM, Mon to Sat'},
   {k:'veh',n:'Vehicle Report',re:/Vehicle Report/i,maxH:30,when:'every day'},
-  {k:'eod',n:'End Of Day (Dallas FDC)',re:/End Of Day/i,info:1,when:'when THD sends it'}];
+  {k:'eod',n:'End Of Day (Dallas FDC)',re:/End Of Day/i,info:1,when:'when THD sends it'},
+  /* added 12/23 audit */
+  {k:'pm',n:'Service Reminders (Fleetio PM)',re:/Service Reminders/i,maxH:30,when:'every evening'},
+  {k:'rcf',n:'Morning Recap · FDC',re:/FDC.*Morning Rec/i,due:10,days:[1,2,3,4,5,6],when:'by 10 AM, Mon to Sat'},
+  {k:'rcd',n:'Morning Recap · DFS',re:/DFS.*Morning Rec/i,due:10,days:[1,2,3,4,5,6],when:'by 10 AM, Mon to Sat'},
+  {k:'wpl',n:'Weekly FLAT plan (THD)',re:/FLAT Operational Plan/i,maxH:8*24,when:'every week'},
+  {k:'h1',n:'Half-year plan or truck change (THD)',re:/\b[12] ?H\b.*(plan|change)/i,info:1,when:'when THD sends one'}];
 const FD={list:null,at:0,busy:false,odd:[]};
 const fdAgo=ts=>{if(!ts)return 'never';const m=Math.round((Date.now()-ts)/60000);return m<60?m+' min ago':m<48*60?Math.round(m/60)+' hr ago':Math.round(m/1440)+' days ago'};
 const fdWhen=ts=>ts?new Date(ts).toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'never';
@@ -32,6 +38,13 @@ async function fdRefresh(){if(FD.busy||!isAdmin())return;if(PREVIEW){FD.list=FD.
       late:!ib||Date.now()-ib.at>20*60000||!!ib.err,why:!ib?'Never ran':ib.err?'Error: '+ib.err:Date.now()-ib.at>20*60000?'Has not run in '+fdAgo(ib.at).replace(' ago',''):''});
     const hr=fdJson('hiring read');out.push({k:'hir',n:'Hiring email reader (every 5 min)',last:hr&&hr.at,when:'every 5 min',
       late:!hr||Date.now()-hr.at>20*60000||!!hr.err,why:!hr?'Never ran':hr.err?'Error: '+hr.err:Date.now()-hr.at>20*60000?'Has not run in '+fdAgo(hr.at).replace(' ago',''):''});
+    /* the backup to the Google Sheet (12/23 audit): the backup script stamps the database every run */
+    if(typeof ibDb==='function'&&ibDb())try{const {data}=await DBC.rpc('hub_beats');const ok=data&&data['backup ok'],run=data&&data['backup run'],b=ok||run,at=b?+b.at:0;
+      out.push({k:'bk',n:'Backup to the Google Sheet (every 5 min)',last:at,when:'every 5 min',late:!at||Date.now()-at>20*60000,why:!at?'No backup run recorded yet':Date.now()-at>20*60000?'Has not run in '+fdAgo(at).replace(' ago',''):'',subj:ok&&ok.info?ok.info:''})}catch(e){}
+    /* hiring news: the newest hiring email the reader saved on Incoming (Mon to Fri; quiet 4+ business days is worth a look) */
+    try{const ds=(S.inc||[]).map(x=>Date.parse(String(x.last||'').slice(0,10)+'T12:00:00')).filter(Boolean).sort((a,b)=>b-a),last=ds[0]||0;let bd=0;const d=new Date(last);while(last&&d<now){d.setDate(d.getDate()+1);if(d.getDay()>0&&d.getDay()<6)bd++}
+      out.push({k:'hmail',n:'Hiring emails (640 Hiring to Gmail flow)',last,when:'when recruiters send them',late:!last||bd>4,why:!last?'None saved yet':bd>4?`No hiring email in ${bd} business days. Check the flow is on, or recruiting is just quiet.`:''})}catch(e){}
+    if(typeof T!=='undefined'&&T.trkErr)out.push({k:'loves',n:'Loves repair tracker',late:true,why:T.trkErr});
     /* the emails */
     let meta=[];if(typeof inboxOn==='function'&&(ibDb()||inboxOn())){try{meta=await ibMeta()}catch(e){out.push({k:'ib',n:'Hub inbox',late:true,why:e.message})}}
     FD_DEF.forEach(f=>{const hit=meta.filter(m=>f.re.test(m.subj)).sort((a,b)=>b.ts-a.ts),last=hit[0]?hit[0].ts:0;let late=false,why='';

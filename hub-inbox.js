@@ -16,10 +16,16 @@ async function ibMeta(){if(IB.meta&&Date.now()-IB.at<60000)return IB.meta;if(IB.
   try{return await IB.busy}finally{IB.busy=null}}
 const ibRes=(obj,status=200)=>new Response(JSON.stringify(obj),{status,headers:{'Content-Type':'application/json'}});
 const colA1=n=>{let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+/* Gmail-style subject search over the saved emails (12/23 audit: {a b} groups were ignored, so the half-year plan check took the newest THD email).
+   subject:"two words" and subject:word must all match; {subject:a subject:b} needs any one of them. */
+function ibQ(q){const term=t=>{const m=t.match(/^subject:(?:"([^"]+)"|(\S+))$/i);if(!m)return null;if(m[1]){const x=m[1].toLowerCase();return s=>s.includes(x)}
+    const re=new RegExp('(^|[^a-z0-9])'+m[2].replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9])','i');return s=>re.test(s)};
+  const all=[];String(q).replace(/\{([^}]*)\}|subject:"[^"]*"|\S+/g,(tok,grp)=>{if(grp!=null){const L=(grp.match(/subject:"[^"]*"|\S+/g)||[]).map(term).filter(Boolean);if(L.length)all.push(s=>L.some(f=>f(s)))}else{const f=term(tok);if(f)all.push(f)}return ''});
+  return subj=>{const s=String(subj||'').toLowerCase();return all.every(f=>f(s))}}
 async function mfetch(url){if(!ibDb()&&(gmailOn()||!inboxOn()))return gfetch(url);
   try{const u=new URL(url),path=u.pathname.replace(/^.*\/users\/me\//,''),meta=await ibMeta();
-    if(path==='messages'){const q=u.searchParams.get('q')||'',subs=[...q.matchAll(/subject:"([^"]+)"/gi)].map(m=>m[1].toLowerCase()),nd=q.match(/newer_than:(\d+)d/),max=+u.searchParams.get('maxResults')||100;
-      const since=nd?Date.now()-(+nd[1])*864e5:0,hit=meta.filter(m=>m.ts>=since&&subs.every(s=>m.subj.toLowerCase().includes(s))).sort((a,b)=>b.ts-a.ts).slice(0,max);
+    if(path==='messages'){const q=u.searchParams.get('q')||'',nd=q.match(/newer_than:(\d+)d/),max=+u.searchParams.get('maxResults')||100;
+      const since=nd?Date.now()-(+nd[1])*864e5:0,ok=ibQ(q),hit=meta.filter(m=>m.ts>=since&&ok(m.subj)).sort((a,b)=>b.ts-a.ts).slice(0,max);
       return ibRes({messages:hit.map(m=>({id:m.id,threadId:m.id}))})}
     let m=path.match(/^messages\/([^/]+)\/attachments\/([^/?]+)$/);
     if(m){const x=meta.find(y=>y.id===m[1]);if(!x||!x.n)return ibRes({error:'not found'},404);
@@ -37,7 +43,12 @@ async function inboxRunNow(){const v=String(Date.now());await setCfg('Inbox run 
   const poll=async()=>{if(Date.now()-t0>7*60000)return;try{const [x]=await batchGet(['Settings!A2:B']);(x||[]).forEach(r=>{if(r[0])S.cfg[String(r[0]).trim().toLowerCase()]=String(r[1]||'').trim()})}catch(e){}
     const st=inboxStatus()||{};if(st.at>was){IB.meta=null;toast(st.err?'Inbox fetch failed: '+st.err:`Inbox fetched ${st.n} new email${st.n===1?'':'s'}.`);gmLast=0;if(canTab('routes'))pullGmail(false);render();return}setTimeout(poll,20000)};setTimeout(poll,20000)}
 /* write one Settings row by name (A:B) */
-async function setCfg(key,val){if(PREVIEW){S.cfg[key.toLowerCase()]=val;return}const [rows]=await batchGet(['Settings!A2:B']);
+/* 12/23 audit: in database mode one call finds the row by name (or the next free one) inside the database, so two new settings saved
+   at the same time can't land on the same row. Settings changes are logged to History by the database. */
+async function setCfg(key,val){if(PREVIEW){S.cfg[key.toLowerCase()]=val;return}
+  if(typeof DB_LIVE!=='undefined'&&DB_LIVE&&typeof DBC!=='undefined'){const {error}=await DBC.rpc('hub_cfg_set',{p_key:key,p_val:String(val??'')});if(error)throw new Error(error.message);
+    if(typeof DB!=='undefined'&&DB.grid)delete DB.grid.Settings;S.cfg[key.toLowerCase()]=String(val??'');return}
+  const [rows]=await batchGet(['Settings!A2:B']);
   let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).findIndex(r=>!String(r[0]||'').trim());if(ix<0)ix=(rows||[]).length;}
   await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}],{log:false});S.cfg[key.toLowerCase()]=val}
 function inboxCard(){const st=inboxStatus(),ago=t=>{if(!t)return 'never';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'};
@@ -70,3 +81,9 @@ function mwApply(fresh){const has=re=>fresh.some(s=>re.test(s)),run=(f,...a)=>{t
   setTimeout(redraw,1500)}
 setInterval(mwCheck,120000);setTimeout(mwCheck,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)mwCheck()});
+/* 12/23 audit: "Check for new emails" on Routing, THD FDC Call and Weekly Plan re-reads what's saved right away AND asks the
+   inbox script to fetch from Gmail now (it looks every 5 minutes for the request). The new-email watcher shows it when it lands. */
+let IB_ASK=0;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pl="pull"],[data-h1="pull"],[data-thd="pull"],[data-act="gmailPull"]');
+  if(!b||!isAdmin()||PREVIEW||!(typeof ibDb==='function'&&ibDb()))return;if(Date.now()-IB_ASK<120000)return;IB_ASK=Date.now();
+  setCfg('Inbox run now',String(Date.now())).then(()=>setTimeout(()=>toast('Also asked Gmail for anything new. It shows up here within 5 minutes on its own.'),1500)).catch(()=>{})},true);

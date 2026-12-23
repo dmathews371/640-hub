@@ -24,7 +24,7 @@ const DBT={
   'Equipment notes':{t:'equipment_notes',start:2,cols:['note_date:d','unit','issue','action','note','note_by']},
   Trailers:{t:'trailers',start:2,cols:['route_date:d','route_id','driver','thd_label','turn','trailer','spot','bird_box','coffin','note','gmail_id']},
   'Route changes':{t:'route_changes',start:2,cols:['change_date:d','route_id','route','turn','routed_driver','driver_ran','not_in_people','thd_trailer','trailer_used','why_changed','note','entered_by','x:col 13']},
-  Tasks:{t:'tasks',start:2,cols:['code','created','assigned_by','assigned_to','to_label','task','details','driver','due','urgent','status','seen','done_by','done_at','replies','cant_do_reason']},
+  Tasks:{t:'tasks',start:2,cols:['code','created','assigned_by','assigned_to','to_label','task','details','driver','due','urgent','status','seen','done_by','done_at','replies','cant_do_reason','x:repeats']},
   Approvals:{t:'approvals',start:2,cols:['code','appr_type','which_record','was','change_to','asked_by','asked_at','status','decided_by','decided_at','note']},
   'THD Notes':{t:'thd_notes',start:2,cols:['note_key','kind','ord','day','note','fields','note_by','updated']},
   'Nightly Check':{t:'nightly_check',start:2,cols:['check_date:d','name','grp','what_to_fix','fixed']},

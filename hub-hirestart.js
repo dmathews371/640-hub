@@ -23,7 +23,7 @@ const hsBad=o=>o.n>=HS_LATE||(!o.cd)||(o.due&&!o.conf&&!o.x.start);
 function hsLine(o){const x=o.x;return `${x.group} ${POSLABEL[x.pos]||x.pos}${x.loc?' · '+x.loc:''} · ${o.cd?(o.due?'could start '+(o.can===todayStr()?'today':hsDay(o.can)):'starts '+hsDay(o.can))+' ('+hsWhy(x)+')':'no start date yet, fill it in'}`}
 /* to-do section, every manager */
 function hsTodo(){const L=hsList();if(!L.length)return null;
-  return {k:'hire',t:'New hires coming',n:L.length,bad:L.some(hsBad),go:['tab','people','Open Incoming hires'],note:'Paperwork is out, so they can start the next business day. Fill in the real start date if you know it.',
+  return {k:'hire',t:'New hires coming',n:L.length,bad:L.some(hsBad),go:['pstat','incoming','Open Incoming hires'],note:'Paperwork is out, so they can start the next business day. Fill in the real start date if you know it.',
     items:L.map(o=>({b:o.x.name,m:hsLine(o),go:['hs',o.x.row]}))}}
 /* Attendance: from the Can start day */
 function hsBanner(){const L=hsList().filter(o=>o.due&&(view.show==='All'||o.x.group===view.show));if(!L.length)return '';

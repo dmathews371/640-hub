@@ -1,10 +1,11 @@
 document.addEventListener('click',e=>{
   if(!e.target.closest('.xmenu'))document.querySelectorAll('.xmenu.open').forEach(x=>x.classList.remove('open'));else if(e.target.closest('.xdd'))setTimeout(()=>document.querySelectorAll('.xmenu.open').forEach(x=>x.classList.remove('open')),0);
-  const t=e.target.closest('[data-termmake],[data-termlog],[data-t191],[data-t191rtw],[data-t191make],[data-fmd],[data-fmi],[data-appr],[data-rday],[data-offbv],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel],[data-fg],[data-flt],[data-sec],[data-fclr]');
+  const t=e.target.closest('[data-termmake],[data-termlog],[data-t191],[data-t191rtw],[data-t191make],[data-fmd],[data-fmi],[data-appr],[data-rday],[data-offbv],[data-offbf],[data-pg],[data-ppos],[data-pvia],[data-ptab],[data-wkc],[data-incf],[data-incadd],[data-incdone],[data-rg],[data-rpos],[data-pos],[data-pip],[data-q],[data-tab],[data-show],[data-sort],[data-pstat],[data-istat],[data-pts],[data-act],[data-person],[data-close],[data-look],[data-clearrev],[data-issue],[data-idel],[data-fg],[data-flt],[data-sec],[data-fclr]');
   if(!t)return;
   if(t.dataset.act==='closeDim'&&e.target.closest('[data-stop]')&&!e.target.closest('button'))return;
   if(t.dataset.incf){view.inc=t.dataset.incf;render();return}
   if(t.dataset.offbv){view.offb=t.dataset.offbv;render();return}
+  if(t.dataset.offbf){offbForm(t.dataset.offbf);return}
   if(t.dataset.incdone){incDecide(+t.dataset.incdone,t.dataset.incdec);return}
   if(t.dataset.incadd){const x=S.inc.find(y=>y.row===+t.dataset.incadd);incAdding=x.row;const sd=pd(hsCan(x)),started=x.status==="Started"||(sd&&sd<=new Date());openDim(personForm({name:x.name,status:started?'Active':'Offered',group:x.group,position:x.pos,via:x.via,hire:started?incHireDay(x):hsCan(x),review:'Added from hiring email - finish their info'}));return}
   if(t.dataset.pg){const g=t.dataset.pg;view.pg=(g==='*'||view.pg===g)?'':g;view.ppos='';render();return}
@@ -98,6 +99,7 @@ document.addEventListener('change',e=>{
     if(t.dataset.f==='code'){if(a.code!=='Late')a.min='';saveAtt(attKey(a));if(a.code==='Terminated')termFromAtt(a);render();t191Check(a);return}
     saveAtt(attKey(a));if(t.dataset.f==='exc')t191Check(a); return}
   if(t.dataset.offb){offbToggle(+t.dataset.offb,t.dataset.k,t.checked);return}
+  if(t.dataset.offbs){offbSet(+t.dataset.offbs,t.dataset.k,t.value);return}
   if(t.id==='rDay'){showRouteDay(t.value);return}
   if(t.id==='attDate'){view.date=fromIso(t.value)||todayStr();render()}
   if(t.id==='whoSel'&&person(t.value)){view.who=t.value;render()}

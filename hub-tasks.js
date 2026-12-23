@@ -8,7 +8,7 @@
    Saved on the "Tasks" tab: A id, B created, C by, D to (sign-ins, ;), E to label, F task, G details, H driver, I due,
    J urgent, K status (Open / Done / Can't do / Cancelled / Closed), L seen, M done by, N done at, O replies, P can't do reason. */
 const TA={rows:null,err:'',busy:false,f:null,open:null,draft:{},filt:'open',first:true};
-const TA_RANGE="'Tasks'!A2:P";
+const TA_RANGE="'Tasks'!A2:Q";   /* Q: repeats (day / week / month), added 12/23 audit */
 if(typeof RG!=='undefined')RG.Tasks={key:'A',to:'A',list:()=>TA.rows||[],id:x=>[x.id],col:"'Tasks'!A2:A",start:2};
 const taLo=v=>String(v||'').trim().toLowerCase();
 function taStamp(d){d=d||new Date();let h=d.getHours();const ap=h>=12?'PM':'AM';h=h%12||12;return `${d.getMonth()+1}/${d.getDate()}/${d.getFullYear()} ${h}:${String(d.getMinutes()).padStart(2,'0')} ${ap}`}
@@ -16,7 +16,7 @@ const taTxt=v=>"'"+String(v==null?'':v); /* stored as text so Sheets never turns
 function taParse(s){const d=new Date(String(s||'').replace(',',''));return isNaN(d)?null:d}
 async function taLoad(){if(PREVIEW||!token||TA.busy)return;TA.busy=true;
   try{const [v]=await batchGet([TA_RANGE]);TA.err='';
-    TA.rows=(v||[]).map((r,i)=>({row:i+2,id:String(r[0]||''),at:String(r[1]||''),by:taLo(r[2]),to:String(r[3]||'').split(/[;,\s]+/).map(taLo).filter(Boolean),lbl:String(r[4]||''),title:String(r[5]||''),det:String(r[6]||''),drv:String(r[7]||''),due:String(r[8]||''),urg:/^y/i.test(String(r[9]||'')),status:String(r[10]||'Open')||'Open',seen:String(r[11]||''),dby:taLo(r[12]),dat:String(r[13]||''),rep:String(r[14]||''),why:String(r[15]||'')})).filter(t=>t.id)}
+    TA.rows=(v||[]).map((r,i)=>({rpt:String(r[16]||''),row:i+2,id:String(r[0]||''),at:String(r[1]||''),by:taLo(r[2]),to:String(r[3]||'').split(/[;,\s]+/).map(taLo).filter(Boolean),lbl:String(r[4]||''),title:String(r[5]||''),det:String(r[6]||''),drv:String(r[7]||''),due:String(r[8]||''),urg:/^y/i.test(String(r[9]||'')),status:String(r[10]||'Open')||'Open',seen:String(r[11]||''),dby:taLo(r[12]),dat:String(r[13]||''),rep:String(r[14]||''),why:String(r[15]||'')})).filter(t=>t.id)}
   catch(e){TA.err=String(e.message||e)}
   TA.busy=false;const c=document.getElementById('tdCt');if(c)c.textContent=tdCount()||'';
   if(TA.first){TA.first=false;try{renderWho()}catch(e){}}
@@ -62,7 +62,7 @@ function taPane(){return TD.tab==='asg'?taForm():taTrack()}
 function taMineHtml(){const L=taMine();if(!L.length)return '';
   return `<section class="tds ta-mine"><h3>Assigned to you <span class="tdn">${L.length}</span></h3>${L.map(t=>{const o=TA.open&&TA.open.id===t.id?TA.open.k:'';const over=taOver(t),left=taLeft(t);
     return `<article class="ta-card${t.urg||over?' hot':''}"><div class="ta-meta">${t.urg?'<span class="ta-badge r">URGENT</span>':''}${over?'<span class="ta-badge r">PAST DUE</span>':''}${t.drv?`<span>About <button type="button" class="lnk" data-ta="drv" data-n="${esc(t.drv)}">${esc(t.drv)}</button></span>`:''}<span class="ta-from">from ${esc(taName(t.by))} · ${esc(taWhen(t.at))}</span></div>
-      <b class="ta-title">${esc(t.title)}</b>${t.det?`<p class="ta-det">${esc(t.det)}</p>`:''}
+      <b class="ta-title">${esc(t.title)}</b>${t.rpt?` <span class="sub">· repeats ${{day:"every work day",week:"weekly",month:"monthly"}[t.rpt]||t.rpt}</span>`:""}${t.det?`<p class="ta-det">${esc(t.det)}</p>`:''}
       ${t.due?`<p class="ta-due${over||t.urg?' r':''}">Due ${esc(taWhen(t.due))}${left&&!over?' · '+left:''}</p>`:''}${t.to.length>1?`<p class="sub" style="margin:2px 0 0">Sent to ${esc(t.lbl||t.to.map(taName).join(', '))}. Done when one of you finishes it.</p>`:''}
       ${t.rep?t.rep.split('\n').filter(Boolean).map(r=>`<p class="ta-rep${/: Reopened|: Sent back/.test(r)?' r':''}">${esc(r)}</p>`).join(''):''}
       ${o?`<div class="ta-in"><label class="sub" for="taIn">${o==='why'?'Why can\'t you do it? It goes back to '+esc(taName(t.by))+'.':o==='done'?'Note for '+esc(taName(t.by))+': what you did or found (optional)':'Reply to '+esc(taName(t.by))}</label><textarea id="taIn" class="in" rows="2" data-ta-draft="${esc(t.id+o)}">${esc(TA.draft[t.id+o]||'')}</textarea>
@@ -71,7 +71,7 @@ function taMineHtml(){const L=taMine();if(!L.length)return '';
 
 /* + Assign a task */
 function taDefDue(){const d=new Date();if(d.getHours()>=16)d.setDate(d.getDate()+1);return {d:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,t:'17:00'}}
-function taForm(){const f=TA.f||(TA.f={to:[],title:'',det:'',drv:'',...(o=>({dd:o.d,dt:o.t}))(taDefDue()),urg:false,mail:false});
+function taForm(){const f=TA.f||(TA.f={to:[],title:'',det:'',drv:'',...(o=>({dd:o.d,dt:o.t}))(taDefDue()),urg:false,mail:false,rpt:''});
   const P=taPeople().filter(p=>p.em!==taLo(me)),G=taGroups(),who=f.to.length===1?taKeyName(f.to[0]).split(' ')[0]:f.to.length?f.to.length+' picks':'';
   const n=taResolve(f.to).filter(e=>e!==taLo(me)).length;
   return `<form class="ta-form" data-ta-form onsubmit="return false">
@@ -83,6 +83,7 @@ function taForm(){const f=TA.f||(TA.f={to:[],title:'',det:'',drv:'',...(o=>({dd:
   <div class="ta-2"><div class="ta-f"><label for="taDrv">About a driver <span class="sub">(optional)</span></label><input id="taDrv" class="in" list="taDrvL" value="${esc(f.drv)}" data-ta-f="drv"><datalist id="taDrvL">${S.people.filter(p=>p.status!=='Terminated').map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist></div>
     <div class="ta-f"><label for="taDd">Due</label><div class="ta-due2"><input id="taDd" type="date" class="in" value="${esc(f.dd)}" data-ta-f="dd"><input type="time" class="in" aria-label="Due time" value="${esc(f.dt)}" data-ta-f="dt"></div></div></div>
   <fieldset class="ta-f ta-urg"><legend>How urgent?</legend><label class="${f.urg?'':'on'}"><input type="radio" name="taU" value="0" data-ta-f="urg" ${f.urg?'':'checked'}> Normal</label><label class="${f.urg?'on':''}"><input type="radio" name="taU" value="1" data-ta-f="urg" ${f.urg?'checked':''}> Urgent <span class="sub">(pops up when they open the hub)</span></label></fieldset>
+  <div class="ta-f"><label for="taRpt">Repeats</label><select id="taRpt" class="in" data-ta-f="rpt">${[['','Doesn\'t repeat'],['day','Every work day (Mon to Sat)'],['week','Every week'],['month','Every month']].map(([k,l])=>`<option value="${k}" ${(f.rpt||'')===k?'selected':''}>${l}</option>`).join('')}</select><p class="sub" style="margin:3px 0 0">When it's marked done, the next one is made with the next due date.</p></div>
   <label class="cb ta-mail"><input type="checkbox" data-ta-f="mail" ${f.mail?'checked':''}> Also send an email (opens Outlook ready to send, you and Erik copied)</label>
   <div class="ta-btns end"><button type="button" class="btn ghost" data-ta="clear">Clear</button><button type="button" class="btn red" data-ta="assign" ${n&&f.title.trim()?'':'disabled'}>${n?'Assign to '+esc(who):'Assign'}</button></div></form>`}
 
@@ -96,7 +97,7 @@ function taTrack(){const all=taByMe(),f=TA.filt,cut=new Date();cut.setHours(0,0,
   return `<div class="ta-track"><div class="ta-pills">${fb('open','Open',open.length)}${fb('done','Done today',doneT.length)}${fb('all','All',null)}</div>
   ${TA.err?`<p class="sub">Couldn't read the Tasks tab: ${esc(TA.err)}</p>`:''}${!L.length?`<p class="sub" style="padding:8px 0">${f==='open'?'Nothing open. Use + Assign a task to send one.':'Nothing here yet.'}</p>`:''}
   ${L.map(t=>{const [s,c]=taStatus(t),o=TA.open&&TA.open.id===t.id?TA.open.k:'',to=t.lbl||t.to.map(taName).join(', ');
-    return `<article class="ta-card${c==='r'?' hot':''}${t.status==='Done'||t.status==='Cancelled'||t.status==='Closed'?' dim2':''}"><div class="ta-row"><b class="ta-title">${esc(t.title)}</b><span class="ta-badge ${c}">${s}</span></div>
+    return `<article class="ta-card${c==='r'?' hot':''}${t.status==='Done'||t.status==='Cancelled'||t.status==='Closed'?' dim2':''}"><div class="ta-row"><b class="ta-title">${esc(t.title)}</b>${t.rpt?` <span class="sub">· repeats ${{day:"every work day",week:"weekly",month:"monthly"}[t.rpt]||t.rpt}</span>`:""}<span class="ta-badge ${c}">${s}</span></div>
       <p class="ta-det">To <b>${esc(to)}</b>${t.due?' · due '+esc(taWhen(t.due)):''}${t.status==='Open'&&t.seen?' · opened '+esc(taWhen(t.seen)):''}${t.status==='Done'?' · done by '+esc(taName(t.dby))+' '+esc(taWhen(t.dat)):''}${t.urg?' · urgent':''}${t.drv?' · '+esc(t.drv):''}</p>
       ${t.status==="Can't do"?`<p class="ta-rep"><b>${esc(taName(t.dby))}:</b> ${esc(t.why||'no reason given')}</p>`:''}
       ${t.rep?t.rep.split('\n').filter(Boolean).map(r=>`<p class="ta-rep">${esc(r)}</p>`).join(''):''}
@@ -119,11 +120,18 @@ async function taSave(t,ch,expect){if(PREVIEW){Object.assign(t,ch);return true}
   await write(data);Object.assign(t,ch);return true}
 async function taAssign(){const f=TA.f;if(!f)return;const ems=taResolve(f.to).filter(e=>e!==taLo(me));if(!ems.length)return toast('Pick who it is for.');if(!f.title.trim())return toast('Say what needs to happen.');
   const dd=f.dd?new Date(f.dd+'T'+(f.dt||'17:00')):null,due=dd&&!isNaN(dd)?taStamp(dd):'',lbl=f.to.map(taKeyName).join(', ');
-  const t={id:'T-'+Date.now().toString(36),at:taStamp(),by:taLo(me),to:ems,lbl,title:f.title.trim(),det:f.det.trim(),drv:f.drv.trim(),due,urg:!!f.urg,status:'Open',seen:'',dby:'',dat:'',rep:'',why:''};
-  t.row=PREVIEW?Math.max(1,...(TA.rows||[]).map(x=>x.row))+1:await appendRows("'Tasks'!A:P",[[t.id,taTxt(t.at),t.by,ems.join(';'),lbl,t.title,t.det,t.drv,taTxt(due),t.urg?'Yes':'','Open','','','','','']]);
+  const t={id:'T-'+Date.now().toString(36),at:taStamp(),by:taLo(me),to:ems,lbl,title:f.title.trim(),det:f.det.trim(),drv:f.drv.trim(),due,urg:!!f.urg,status:'Open',seen:'',dby:'',dat:'',rep:'',why:'',rpt:f.rpt||''};
+  t.row=await taAppend(t);
   (TA.rows=TA.rows||[]).push(t);
   if(f.mail)await taMail(t);
   TA.f=null;TD.tab='by';TA.filt='open';tdRedraw(true);toast(`Assigned to ${lbl}`)}
+async function taAppend(t){if(PREVIEW)return Math.max(1,...(TA.rows||[]).map(x=>x.row))+1;
+  return appendRows("'Tasks'!A:Q",[[t.id,taTxt(t.at),t.by,t.to.join(';'),t.lbl,t.title,t.det,t.drv,taTxt(t.due),t.urg?'Yes':'','Open','','','','','',t.rpt||'']])}
+/* a repeating task that's done makes the next one (12/23 audit) */
+function taNextDue(t){const base=taParse(t.due)||new Date(),d=new Date(Math.max(+base,Date.now()-864e5));
+  if(t.rpt==='day'){do{d.setDate(d.getDate()+1)}while(d.getDay()===0)}else if(t.rpt==='week')d.setDate(d.getDate()+7);else if(t.rpt==='month')d.setMonth(d.getMonth()+1);return taStamp(d)}
+async function taRepeat(t){if(!t.rpt)return;const n={...t,id:'T-'+Date.now().toString(36),at:taStamp(),due:taNextDue(t),status:'Open',seen:'',dby:'',dat:'',rep:'',why:''};
+  try{n.row=await taAppend(n);(TA.rows=TA.rows||[]).push(n);toast('Next one is due '+taWhen(n.due))}catch(e){toast('Next repeat not made: '+e.message)}}
 async function taMail(t){const to=t.to.map(e=>typeof workOf==='function'?workOf(e):'').filter(Boolean);
   const td='padding:6px 10px;border:1px solid #D9D5CE;font:14px Calibri,Arial,sans-serif;vertical-align:top;',row=(k,v)=>v?`<tr><td style="${td}color:#6B6B6B;width:120px;">${esc(k)}</td><td style="${td}">${esc(v)}</td></tr>`:'';
   const html=`<p style="font:14px Calibri,Arial,sans-serif">${esc(t.title)}</p><table style="border-collapse:collapse">${row('Details',t.det)}${row('Driver',t.drv)}${row('Due',t.due)}${row('Urgent',t.urg?'Yes':'')}</table><p style="font:13px Calibri,Arial,sans-serif;color:#6B6B6B">It's on your To-do in the 640 hub. Mark it Done there when it's finished.</p>`;
@@ -151,7 +159,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-ta]'
   if(a==='cancelIn'){TA.open=null;tdRedraw(true);return}
   if(a==='assign'){b.disabled=true;await taAssign();return}
   if(!t)return;b.disabled=true;
-  if(a==='done'||a==='doneNote'){const txt=String(TA.draft[t.id+'done']||'').trim();await taSave(t,{status:'Done',dby:taLo(me),dat:taStamp(),...(txt?{rep:[t.rep,line('Done: '+txt)].filter(Boolean).join('\n')}:{})},['Open']);delete TA.draft[t.id+'done'];TA.open=null;toast('Done. '+taName(t.by)+' will see it.')}
+  if(a==='done'||a==='doneNote'){const txt=String(TA.draft[t.id+'done']||'').trim();await taSave(t,{status:'Done',dby:taLo(me),dat:taStamp(),...(txt?{rep:[t.rep,line('Done: '+txt)].filter(Boolean).join('\n')}:{})},['Open']);await taRepeat(t);delete TA.draft[t.id+'done'];TA.open=null;toast('Done. '+taName(t.by)+' will see it.')}
   else if(a==='reply'||a==='cant'){const k=t.id+(a==='cant'?'why':'rep'),txt=String(TA.draft[k]||'').trim();if(!txt){b.disabled=false;return toast(a==='cant'?'Say why so they can sort it out.':'Type a reply first.')}
     if(a==='cant')await taSave(t,{status:"Can't do",why:txt,dby:taLo(me),dat:taStamp()},['Open']);else await taSave(t,{rep:[t.rep,line(txt)].filter(Boolean).join('\n')});
     delete TA.draft[k];TA.open=null;toast(a==='cant'?'Sent back to '+taName(t.by):'Reply sent')}

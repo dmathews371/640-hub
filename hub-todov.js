@@ -57,8 +57,11 @@ function tvsTrack(es,full){if(!tvDb()||!TVS.rows)return;const now=new Date().toI
 const tvLoaded=L=>!L.some(x=>x.wait)&&!Object.values(TD.busy||{}).some(Boolean)&&!!(typeof CI==='undefined'||CI.rows);
 /* manager off today (Staff Attendance), so Erik covers their lines */
 const TV_OFF=['Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Training'];
-function tvOff(name){if(typeof ST==='undefined'||!ST.loaded)return false;const p=(ST.staff||[]).find(x=>mgK(x.name)===mgK(name));if(!p)return false;const t=todayStr(),r=typeof stRow==='function'&&stRow(p.name,t);
+function tvOff(name,t){if(typeof ST==='undefined'||!ST.loaded)return false;const p=(ST.staff||[]).find(x=>mgK(x.name)===mgK(name));if(!p)return false;t=t||todayStr();const r=typeof stRow==='function'&&stRow(p.name,t);
   return r&&r.code?TV_OFF.includes(r.code):typeof stOffDay==='function'&&stOffDay(p,t)}
+/* 12/23 audit: days a line sat while its owner(s) were off don't count. A shared line only pauses when everyone on it was off. */
+function tvAgeFor(k,own){const r=tvRow(k);if(!r||!r.first_seen||r.cleared_at)return 0;const d=tvDay0(r.first_seen),end=tvDay0(Date.now());let n=0;
+  while(d<end){d.setDate(d.getDate()+1);const ds=fd(d);if(own&&own.length&&own.every(o=>tvOff(o,ds)))continue;n++}return n}
 /* who a line belongs to (for Sitting too long) */
 const tvOwners=l=>l.kind==='p'?(mgrOf(l.p.name).list||[]):l.kind==='b'?[...new Set(l.ps.flatMap(p=>mgrOf(p.name).list||[]))]:[];
 
@@ -72,7 +75,7 @@ function tvLines(L){const by=new Map(),lines=[];
   by.forEach(l=>lines.push(l));
   lines.forEach(l=>{l.due=l.es.reduce((a,e)=>tvRank(e.due)<tvRank(a)?e.due:a,'later');l.area=l.es[0].area;l.bad=l.es.some(e=>e.i.bad||e.x.bad&&e.due==='now');
     l.grp=l.kind==='p'?(l.p.group||'Other'):l.kind==='b'?(l.ps[0].group||'Other'):l.x.k==='equip'?'Equipment':'Office';
-    l.age=Math.max(0,...l.es.map(e=>tvAge(e.key)));const rs=l.es.map(e=>tvRow(e.key));l.later=rs.length&&rs.every(tvLaterOn)?rs[0]:null;l.ask=rs.find(r=>r&&r.later_status==='asked'&&!r.cleared_at)||null;l.no=rs.find(r=>r&&r.later_status==='no'&&!r.cleared_at)||null;l.part=l.later?0:rs.filter(tvLaterOn).length;if(l.part)l.es=l.es.filter(e=>!tvLaterOn(tvRow(e.key)))});
+    l.age=Math.max(0,...l.es.map(e=>tvAgeFor(e.key,tvOwners(l))));const rs=l.es.map(e=>tvRow(e.key));l.later=rs.length&&rs.every(tvLaterOn)?rs[0]:null;l.ask=rs.find(r=>r&&r.later_status==='asked'&&!r.cleared_at)||null;l.no=rs.find(r=>r&&r.later_status==='no'&&!r.cleared_at)||null;l.part=l.later?0:rs.filter(tvLaterOn).length;if(l.part)l.es=l.es.filter(e=>!tvLaterOn(tvRow(e.key)))});
   return lines.sort((a,b)=>tvRank(a.due)-tvRank(b.due)||b.es.length-a.es.length)}
 
 /* "See it as": run the same rules as if that person were signed in, then put everything back */
@@ -154,11 +157,17 @@ function tvOkBox(){const G=tvOkGroups();if(!G.length)return '';
     <div class="tvits"><div class="tvit"><div class="tvw"><b>"${esc(g.why||'')}"</b><span>${esc(g.by)} wants it back on ${esc(tvMd(g.until))}</span></div><button type="button" class="btn dark sm" data-tvl="ok" data-k="${esc(g.k)}">OK it</button><button type="button" class="btn ghost sm" data-tvl="no" data-k="${esc(g.k)}">No, do it now</button></div></div><div class="tvside"></div></div>`).join('')}
 /* Sitting too long: past due 3 days goes on Erik's list, 5 on Dave's */
 function tvSitting(all){if(!TVS.rows||typeof mgPeople!=='function')return '';const by={};
-  const units=[];all.filter(l=>!l.later&&l.due!=='later').forEach(l=>{if(l.kind==='b')l.es.forEach(e=>{if(!tvLaterOn(tvRow(e.key)))units.push({nm:e.i.b,age:tvAge(e.key),own:mgrOf(e.i.b).list||[]})});else if(l.kind==='p')units.push({nm:l.p.name,age:l.age,own:tvOwners(l)})});
+  /* 12/23 audit: a line every FDC manager shares (no driver exception) counts once, on the "<group> team" row, not four times */
+  const ownOf=nm=>{const m=mgrOf(nm);return m.list.length>1&&!m.exc?[(m.group||'Shared')+' team']:m.list},offAll=nm=>{const m=mgrOf(nm);return m.list};
+  const units=[];all.filter(l=>!l.later&&l.due!=='later').forEach(l=>{if(l.kind==='b')l.es.forEach(e=>{if(!tvLaterOn(tvRow(e.key)))units.push({nm:e.i.b,age:tvAgeFor(e.key,offAll(e.i.b)),own:ownOf(e.i.b)})});
+    else if(l.kind==='p')units.push({nm:l.p.name,age:Math.max(0,...l.es.map(e=>tvAgeFor(e.key,offAll(l.p.name)))),own:ownOf(l.p.name)})});
   units.forEach(u=>u.own.forEach(o=>{const b=by[o]=by[o]||{n:0,old:null};if(u.age>=3){b.n++;if(!b.old||u.age>b.old.age)b.old=u}}));
-  const names=Object.keys(by).sort((a,b)=>by[b].n-by[a].n||a.localeCompare(b));if(!names.length)return '';
-  return `<div class="tvgrp"><h3>Sitting too long</h3><span>Open 3+ days goes on Erik's list, 5+ on Dave's. A manager who's off today shows it, and Erik covers their lines.</span></div><div class="tvareas">${names.map(o=>{const b=by[o],off=tvOff(o),nm=b.old?b.old.nm:'';
+  const names=Object.keys(by).sort((a,b)=>by[b].n-by[a].n||a.localeCompare(b));tvSitSave(by);if(!names.length)return '';
+  return `<div class="tvgrp"><h3>Sitting too long</h3><span>Open 3+ days goes on Erik's list, 5+ on Dave's. Days the manager was off don't count. Lines a whole group of managers shares count once, on the team row.</span></div><div class="tvareas">${names.map(o=>{const b=by[o],team=/ team$/.test(o),off=!team&&tvOff(o),nm=b.old?b.old.nm:'';
     return `<div class="tvarea" style="cursor:default"><span class="n">${esc(o)}${off?' · off today':''}</span><span class="tot" style="${b.n?'color:var(--red)':''}">${b.n}</span><span class="m">${b.n?`past due · oldest: ${esc(nm)}, ${b.old.age} days`:'All on time'}${off?' · Erik covering':''}</span></div>`}).join('')}</div>`}
+/* the Monday scorecard email reads this (Settings "Sitting too long"); saved at most once an hour when Dave or Erik look (12/23 audit) */
+let TV_SIT_AT=0;function tvSitSave(by){if(PREVIEW||!isAdmin()||Date.now()-TV_SIT_AT<3600e3||!tvLoaded(tdSections()))return;TV_SIT_AT=Date.now();
+  const o={at:Date.now(),by:Object.fromEntries(Object.entries(by).map(([k,b])=>[k,{n:b.n,oldest:b.old?b.old.nm:'',days:b.old?b.old.age:0}]))};setCfg('Sitting too long',JSON.stringify(o)).catch(()=>{})}
 /* Later… / Bring it back / OK / No / Hand off */
 function tvLaterForm(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l)return;const t=new Date();t.setDate(t.getDate()+1);const d=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
   const mk=tvMe(),ap=mk===TV_TOP?'':mk===TV_SR?'Dave':'Erik',nm=l.kind==='p'?l.p.name:l.kind==='b'?l.ps.length+' '+l.x.t:l.x.t;

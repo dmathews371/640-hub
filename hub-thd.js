@@ -39,11 +39,25 @@ const TRACKER_ID='1Ha7fGoX7xP_zNZx11V-v1mgIDh56PV15jjARI5pZgzo';
 const THD_DATA_DEFAULT='1e3np8t6VDxlpEfeeN6mH_0WC0Gi5z5d692cyV3qA964';
 function thdDataId(){return (S.cfg&&S.cfg['thd data sheet'])||THD_DATA_DEFAULT}
 async function dapi(path,opt={}){const r=await gfetch('https://sheets.googleapis.com/v4/spreadsheets/'+thdDataId()+path,{...opt,headers:{'Content-Type':'application/json'}});if(!r.ok)throw new Error('data sheet '+r.status);return r.json()}
-async function thdStoreLoad(H){try{const j=await dapi('/values:batchGet?ranges='+encodeURIComponent('Data!A2:E5000')+'&ranges='+encodeURIComponent('Heads!A2:C20000'));
+/* 12/23 audit: saved reports live in the database (thd_store / thd_heads), not the separate Google sheet.
+   The first time Dave opens the page, whatever is in the old sheet is copied over once. */
+const thdDb=()=>typeof DB_LIVE!=='undefined'&&DB_LIVE&&typeof DBC!=='undefined';
+async function thdDbLoad(H){let d=[],h=[];for(let f=0;;f+=1000){const {data,error}=await DBC.from('thd_store').select('id,kind,rd,subj,at').range(f,f+999);if(error)throw new Error('saved reports: '+error.message);d=d.concat(data||[]);if(!data||data.length<1000)break}
+  for(let f=0;;f+=1000){const {data,error}=await DBC.from('thd_heads').select('id,subj,ts').range(f,f+999);if(error)throw new Error('saved reports: '+error.message);h=h.concat(data||[]);if(!data||data.length<1000)break}
+  T.store={};d.forEach(r=>{T.store[r.id]={row:0,kind:r.kind,rd:r.rd,subj:r.subj,at:+r.at||0}});T.storeHeads=new Set();h.forEach(r=>{T.storeHeads.add(r.id);if(!H[r.id])H[r.id]={s:r.subj||'',ts:+r.ts||0}})}
+async function thdDbCopyOld(){if(!thdOwner()||PREVIEW)return;try{if(localStorage.getItem('thdCopied'))return}catch(e){}
+  try{const j=await dapi('/values:batchGet?ranges='+encodeURIComponent('Data!A2:AD5000')+'&ranges='+encodeURIComponent('Heads!A2:C20000'));const [d,h]=j.valueRanges.map(v=>v.values||[]);
+    const D=d.filter(r=>r[0]).map(r=>{let data=null;try{data=JSON.parse(r.slice(5).join(''))}catch(e){}return {id:r[0],kind:r[1]||'',rd:r[2]||'',subj:r[3]||'',at:+r[4]||0,data}}).filter(x=>x.data);
+    for(let i=0;i<D.length;i+=20){const {error}=await DBC.from('thd_store').upsert(D.slice(i,i+20),{onConflict:'id',ignoreDuplicates:true});if(error)throw new Error(error.message)}
+    const Hh=h.filter(r=>r[0]).map(r=>({id:r[0],subj:r[1]||'',ts:+r[2]||0}));for(let i=0;i<Hh.length;i+=500){const {error}=await DBC.from('thd_heads').upsert(Hh.slice(i,i+500),{onConflict:'id',ignoreDuplicates:true});if(error)throw new Error(error.message)}
+    try{localStorage.setItem('thdCopied',String(Date.now()))}catch(e){}if(D.length)toast(`Copied ${D.length} saved THD reports into the database.`)}catch(e){console.warn('THD copy',e)}}
+async function thdStoreLoad(H){if(thdDb()){try{await thdDbCopyOld();await thdDbLoad(H)}catch(e){T.store=T.store||{};T.storeHeads=T.storeHeads||new Set();T.storeErr=e.message}return}
+  try{const j=await dapi('/values:batchGet?ranges='+encodeURIComponent('Data!A2:E5000')+'&ranges='+encodeURIComponent('Heads!A2:C20000'));
     const [d,h]=j.valueRanges.map(v=>v.values||[]);T.store={};d.forEach((r,i)=>{if(r[0])T.store[r[0]]={row:i+2,kind:r[1],rd:r[2],subj:r[3],at:+r[4]||0}});
     T.storeHeads=new Set();h.forEach(r=>{if(r[0]){T.storeHeads.add(r[0]);if(!H[r[0]])H[r[0]]={s:r[1]||'',ts:+r[2]||0}}})}
   catch(e){T.store=T.store||{};T.storeHeads=T.storeHeads||new Set();T.storeErr=e.message}}
-async function thdStoreGet(ids){const rows=ids.map(id=>T.store[id].row),out={};if(!rows.length)return out;
+async function thdStoreGet(ids){if(thdDb()){const out={};for(let i=0;i<ids.length;i+=20){const {data,error}=await DBC.from('thd_store').select('id,data').in('id',ids.slice(i,i+20));if(error)throw new Error(error.message);(data||[]).forEach(r=>{out[r.id]=r.data})}return out}
+  const rows=ids.map(id=>T.store[id].row),out={};if(!rows.length)return out;
   for(let i=0;i<rows.length;i+=40){const part=rows.slice(i,i+40);const j=await dapi('/values:batchGet?'+part.map(r=>'ranges='+encodeURIComponent(`Data!F${r}:AD${r}`)).join('&'));
     j.valueRanges.forEach((v,k)=>{const id=ids[i+k];try{out[id]=JSON.parse(((v.values||[])[0]||[]).join(''))}catch(e){}})}return out}
 function thdStoreRow(id,m){const js=JSON.stringify(m.data),ch=[];for(let i=0;i<js.length;i+=45000)ch.push(js.slice(i,i+45000));const d=new Date(m.rd);
@@ -143,7 +157,7 @@ async function thdPull(loud){if(PREVIEW||T.busy)return;T.pulledAt=Date.now();T.b
       const m=await (await mfetch(`${GM}/messages/${id}?format=metadata&metadataHeaders=Subject`)).json();
       const sj=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name));H[id]={s:sj?sj.value:'',ts:+m.internalDate}}
     const live=new Set(ids);Object.keys(H).forEach(k=>{if(!live.has(k))delete H[k]});try{localStorage.setItem('thdH',JSON.stringify(H))}catch(e){}
-    const newH=useGm&&own?ids.filter(id=>H[id]&&!T.storeHeads.has(id)):[];if(newH.length&&!T.storeErr){try{await dapi('/values/'+encodeURIComponent('Heads!A:C')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:newH.map(id=>[id,H[id].s,String(H[id].ts)])})});newH.forEach(id=>T.storeHeads.add(id))}catch(e){}}
+    const newH=useGm&&own?ids.filter(id=>H[id]&&!T.storeHeads.has(id)):[];if(newH.length&&!T.storeErr&&thdDb()){try{const {error}=await DBC.from('thd_heads').upsert(newH.map(id=>({id,subj:H[id].s,ts:H[id].ts})),{onConflict:'id'});if(error)throw error;newH.forEach(id=>T.storeHeads.add(id))}catch(e){}}else if(newH.length&&!T.storeErr){try{await dapi('/values/'+encodeURIComponent('Heads!A:C')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:newH.map(id=>[id,H[id].s,String(H[id].ts)])})});newH.forEach(id=>T.storeHeads.add(id))}catch(e){}}
     if(!T.wk){const y=new Date();y.setDate(y.getDate()-1);T.wk=satOf(y)}
     const heads=ids.map(id=>{const h=H[id],kind=thdKind(h.s),sd=!useGm&&T.store[id]&&String(T.store[id].rd||'').match(/(\d{4})-(\d{2})-(\d{2})/);return {id,subj:h.s,ts:h.ts,kind,rd:sd?new Date(+sd[1],sd[2]-1,+sd[3]):kind?repDate(h.s,kind,h.ts):null}}).filter(h=>h.kind);
     /* newest copy per kind + report day, only what this week needs */
@@ -160,7 +174,8 @@ async function thdPull(loud){if(PREVIEW||T.busy)return;T.pulledAt=Date.now();T.b
         T.msgs[h.id]={subj:h.subj,ts:h.ts,at:Date.parse(e.date)||h.ts,rd:+h.rd,kind:h.kind,data};if(!T.store[h.id])toStore.push(h.id)}catch(er){console.warn('THD read',h.subj,er);toast('Could not read: '+h.subj.slice(0,60))}}
     /* drop other copies of the same report */
     const keep=new Set(Object.values(pick).map(h=>h.id));heads.forEach(h=>{if(T.msgs[h.id]&&!keep.has(h.id)&&thdNeed(h.kind,h.rd,T.wk))delete T.msgs[h.id]});
-    if(toStore.length&&!T.storeErr&&own){try{const r=await dapi('/values/'+encodeURIComponent('Data!A:AD')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:toStore.map(id=>thdStoreRow(id,T.msgs[id]))})});
+    if(toStore.length&&!T.storeErr&&thdDb()){try{for(const id of toStore){const x=T.msgs[id],d=new Date(x.rd);const {error}=await DBC.from('thd_store').upsert({id,kind:x.kind,rd:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),subj:x.subj,at:x.at,data:x.data},{onConflict:'id'});if(error)throw error;T.store[id]={row:0,kind:x.kind,subj:x.subj,at:x.at}}}catch(e){toast('Read from Gmail, but not saved to the database: '+e.message)}}
+    else if(toStore.length&&!T.storeErr&&own){try{const r=await dapi('/values/'+encodeURIComponent('Data!A:AD')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:toStore.map(id=>thdStoreRow(id,T.msgs[id]))})});
       const m=String(r.updates&&r.updates.updatedRange||'').match(/!A(\d+)/),r0=m?+m[1]:0;toStore.forEach((id,i)=>{const x=T.msgs[id];T.store[id]={row:r0+i,kind:x.kind,subj:x.subj,at:x.at}})}catch(e){toast('Read from Gmail, but not saved to your data sheet: '+e.message)}}
     thdSave();T.state='ok';if(loud)toast(n?`Loaded ${n} report${n>1?'s':''}`:'Nothing new in Gmail');
   }catch(e){bgErr('Gmail',e,loud)}finally{T.busy='';T.last=Date.now();render()}
@@ -294,8 +309,8 @@ function rThd(){
   const mode=`<span class="thdmode"><button class="${T.pres?'':'on'}" data-thd="mode0">Your view</button><button class="${T.pres?'on':''}" data-thd="mode1">Presentation mode</button></span>`;
   const head=`<h1>THD FDC Call · Dallas 640${mode}</h1><p class="sub">Week of ${mdL(D.wd[0])} – ${mdL(D.wd[6])}${CK?` · Irma's file ${esc(CK.file.replace(/\.xlsx$/i,''))}`:''}<span class="thdint">${CK?` came in ${esc(tm(D.call))}`:''}. ${thdOwner()?'Reports come from your Gmail and are kept in the "640 THD Data" sheet':'Reports load from the 640 THD Data sheet'}${T.storeErr?' <b style="color:var(--red)">(can\'t open it: '+esc(T.storeErr)+')</b>':''}. Add or Edit on a row saves to the THD Notes tab and goes into Irma's file.</span></p>`;
   const strip=`<div class="card thdint" style="padding:10px 12px;margin-bottom:12px;border-style:dashed"><div class="bar" style="margin-bottom:8px"><span class="sub" style="margin:0;font-weight:700">Reports for today${thdOwner()?' · only you see these buttons':''}</span><span style="flex:1"></span>
-    ${!thdOwner()?`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Refresh'}</button>`:!ibDb()&&(T.state==='needGmail'||(!gmailOn()&&String(me).toLowerCase()===thdDef()[0]))?'<button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>':`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Check Gmail now'}</button>`}
-    ${thdOwner()?`<a class="btn ghost sm" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center" href="${RESEND_URL}" target="_blank" rel="noopener" title="Opens the Resend Last Day flow. Click Run there, wait a minute, then Check Gmail now.">Resend from Outlook</a>`:''}</div>
+    ${!thdOwner()?`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Refresh'}</button>`:!ibDb()&&(T.state==='needGmail'||(!gmailOn()&&String(me).toLowerCase()===thdDef()[0]))?'<button class="btn ghost sm" data-act="gmailGrant">Connect Gmail</button>':`<button class="btn ghost sm" data-thd="pull" ${T.busy?'disabled':''}>${T.busy?esc(T.busy):'Check for new emails'}</button>`}
+    ${thdOwner()?`<a class="btn ghost sm" style="text-decoration:none;color:var(--ink);display:inline-flex;align-items:center" href="${RESEND_URL}" target="_blank" rel="noopener" title="Opens the Resend Last Day flow. Click Run there, wait a minute, then Check for new emails.">Resend from Outlook</a>`:''}</div>
     <div class="summary" style="margin:0;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${feed}</div></div>`;
   const dn=d=>d.toLocaleDateString('en-US',{weekday:'short'});
   const weeks=`<div class="bar"><button class="btn ghost sm" data-thdwk="-1" aria-label="Week before">‹</button><b style="font-size:15px">Week of ${mdL(D.wd[0])} – ${mdL(D.wd[6])}</b><button class="btn ghost sm" data-thdwk="1" aria-label="Week after" ${pd(T.wk)>=pd(thisSat())?'disabled':''}>›</button>${T.wk!==satOf(new Date())?'<button class="btn ghost sm" data-thdwk="0">This week</button>':''}<span style="width:10px"></span>

@@ -151,7 +151,17 @@ function hmRcSec(){if(!hmReady())return '<section class="hm-card"><p class="sub"
 function hmOutTable(out){if(!out.length)return '<p class="hm-ok" style="margin:8px 0 0"><b>Nobody out or late today.</b></p>';
   return `<div class="scroll"><table class="t hm-t"><thead><tr><th>Driver</th><th>Group</th><th>Code</th><th>Note</th></tr></thead><tbody>${out.map(a=>{let s='';try{const st=stepState(a.name);if(st&&st.due&&st.due.length)s=` · ${st.pts.toFixed(1)} pts, ${st.due.join(' + ')} due`}catch(e){}
     return `<tr><td><button type="button" class="lnk" data-hm='${hmEsc(JSON.stringify(['who',a.name]))}'><b>${hmEsc(a.name)}</b></button></td><td>${hmEsc(hmGroupOf(a.name))}</td><td><span class="tag bad">${hmEsc(a.code==='No Call / No Show'?'NC/NS':a.code)}</span></td><td>${hmEsc(a.note||'')}${a.min?` (${hmEsc(a.min)} min)`:''}<span class="sub">${hmEsc(s)}</span></td></tr>`}).join('')}</tbody></table></div>`}
-function hmStat(lbl,a,b){return `<div class="hm-st"><span class="sub">${lbl}</span><b>${a||0}</b><span class="sub">last week ${b||0}</span></div>`}
+function hmStat(lbl,a,b,code){return `<button type="button" class="hm-st hm-stb" data-hm='${hmEsc(JSON.stringify(['wk',code,lbl]))}' title="See who"><span class="sub">${lbl}</span><b>${a||0}</b><span class="sub">last week ${b||0}</span></button>`}
+/* every to-do section reaches Home (12/23 audit), except the ones Home already shows in their own boxes */
+const HM_OWN=['steps','ci','sci','feeds','equip','hire'];
+function hmNeeds(L){const G=L.filter(x=>!HM_OWN.includes(x.k)&&x.n!=='…').sort((a,b)=>'chmr'.indexOf(tdTier(a))-'chmr'.indexOf(tdTier(b)));
+  return (G.length?G.map(s=>hmItem(s,s.t)).join(''):'<li><span class="hm-li"><b class="hm-ok">Nothing waiting on you</b></span></li>')}
+/* "This week so far" numbers open who they are (12/23 audit) */
+function hmWeekPop(code,lbl){const mon=plMonday(new Date()),prev=new Date(mon);prev.setDate(prev.getDate()-7);const now=new Date();now.setHours(23,59,59);
+  const rows=(f,t)=>S.att.filter(a=>a.code===code&&hmMine(a.name)&&(d=>d&&d>=f&&d<t)(pd(a.date))).sort((x,y)=>pd(y.date)-pd(x.date));
+  const tb=L=>L.length?`<div class="scroll"><table class="t hm-t"><thead><tr><th>Date</th><th>Driver</th><th>Group</th><th>Note</th></tr></thead><tbody>${L.map(a=>`<tr><td>${hmEsc(a.date)}</td><td><button type="button" class="lnk" data-hm='${hmEsc(JSON.stringify(['who',a.name]))}'><b>${hmEsc(a.name)}</b></button></td><td>${hmEsc(hmGroupOf(a.name))}</td><td>${hmEsc(a.note||'')}${a.min?` (${hmEsc(a.min)} min)`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">None.</p>';
+  const c=rows(mon,now),l=rows(prev,mon);
+  openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop style="max-width:720px"><h2>${hmEsc(lbl)}</h2><h3>This week (${c.length})</h3>${tb(c)}<h3>Last week (${l.length})</h3>${tb(l)}<div class="actions"><button class="btn red" data-act="closeDim">Close</button></div></div></div>`)}
 function hmSec(L,k){return L.find(x=>x.k===k)}
 function hmItem(s,lbl,alt){if(!s)return alt?`<li><span class="hm-li"><b>${lbl} · 0</b><br><span class="sub">${alt}</span></span></li>`:'';
   return `<li><button type="button" class="hm-li" data-hm='${hmEsc(JSON.stringify(['td',s.k]))}'><b>${lbl} · ${s.n}</b><br><span class="sub">${hmEsc((s.items||[]).slice(0,2).map(i=>i.b+(i.m?': '+i.m:'')).join(' · ').slice(0,150))}</span></button></li>`}
@@ -196,17 +206,17 @@ function hmAdmin(T,L,groups,routed,blank,day,time,ci){const plan=hmPlan(),W=hmWe
   <div class="hm-cols"><div class="hm-main">
   <section class="hm-card"><div class="hm-h"><h2>Out or late today</h2><button type="button" class="lnk" data-hm='["tab","att"]'>Open Attendance</button></div>${hmOutTable(T.out)}</section>
   <section class="hm-card"><div class="hm-h"><h2>This week so far</h2><span class="sub">since Monday vs all of last week</span></div>
-  <div class="hm-grid4">${hmStat('Lates',c['Late'],l['Late'])}${hmStat('Call outs',c['Call Out'],l['Call Out'])}${hmStat('NC / NS',c['No Call / No Show'],l['No Call / No Show'])}${hmStat('Sick',c['Sick'],l['Sick'])}</div>
+  <div class="hm-grid4">${hmStat('Lates',c['Late'],l['Late'],'Late')}${hmStat('Call outs',c['Call Out'],l['Call Out'],'Call Out')}${hmStat('NC / NS',c['No Call / No Show'],l['No Call / No Show'],'No Call / No Show')}${hmStat('Sick',c['Sick'],l['Sick'],'Sick')}</div>
   <div class="hm-grid3 hm-sub3">
   <button type="button" class="hm-mini" data-hm='["td","sci"]'><span class="sub">Scorecard reviews</span><b>${sci?sci.n:0}</b></button>
   <button type="button" class="hm-mini" data-hm='["pts","due"]'><span class="sub">Write-up steps due</span><b class="${steps?'hm-bad':''}">${steps?steps.n:0}${steps&&steps.items?` · ${steps.items.filter(i=>/behind/.test(i.m)).length} behind`:''}</b></button>
   <button type="button" class="hm-mini" data-hm='["tab","checkin"]'><span class="sub">Check-ins today</span><b>${ci==null?'…':ci}</b>${cis?`<span class="hm-bad">${cis.n} missed earlier</span>`:''}</button></div></section>
   </div><div class="hm-side">
-  <section class="hm-card hm-you"><h2>Needs you</h2><p class="sub" style="margin:2px 0 8px">Only you and Erik see this</p><ul class="hm-ul">
-  ${hmItem(hmSec(L,'taover'),'Tasks you assigned: past due')}${hmItem(hmSec(L,'taback'),"Tasks they can't do")}${hmItem(hmSec(L,'termrev'),'Termination reviews')}${hmItem(hmSec(L,'term'),'Termination paperwork')}${hmItem(hmSec(L,'pe'),'Premium early excuses')}${hmItem(hmSec(L,'peov'),'Premium earlies overdue')}${hmItem(hmSec(L,'dsrev'),'Write-ups under their points')}${hmItem(hmSec(L,'dc'),"Records that don't line up")}${hmItem(hmSec(L,'appr'),'Approvals','Nothing waiting')}</ul></section>
+  <section class="hm-card hm-you"><h2>Needs you</h2><p class="sub" style="margin:2px 0 8px">Every to-do item not shown elsewhere on this page. Only you and Erik see this.</p><ul class="hm-ul">
+  ${hmNeeds(L)}</ul></section>
   <section class="hm-card"><h2>Equipment</h2>${outrep?`<button type="button" class="hm-li" data-hm='["td","equip"]'><b class="hm-bad">${hmEsc((outrep.items||[])[0]?outrep.items[0].b:outrep.n+' to do')}</b><br><span class="sub">${hmEsc((outrep.items||[]).slice(1,4).map(i=>i.b).join(' · '))}</span></button>`:'<p class="hm-ok" style="margin:6px 0 0"><b>Nothing down past 3 days, nothing waiting to send.</b></p>'}
   ${typeof EQ!=='undefined'&&EQ.fleet?`<p class="sub" style="margin:8px 0 0">${EQ.fleet.filter(f=>/out of service/i.test(f.status)).length} units out of service in Fleetio</p>`:''}</section>
-  <section class="hm-card"><h2>Coming up</h2>${hire&&hire.items&&hire.items.length?`<ul class="hm-hire">${hire.items.map(i=>`<li><b>${hmEsc(i.b)}</b> · ${hmEsc(i.m)}</li>`).join('')}</ul>`:'<p class="sub" style="margin:6px 0 0">No new hires on the way.</p>'}</section>
+  <section class="hm-card"><h2>Coming up</h2>${hire&&hire.items&&hire.items.length?`<ul class="hm-hire">${hire.items.map(i=>`<li><button type="button" class="lnk" data-hm='${hmEsc(JSON.stringify(i.go))}'><b>${hmEsc(i.b)}</b></button> · ${hmEsc(i.m)}</li>`).join('')}</ul>`:'<p class="sub" style="margin:6px 0 0">No new hires on the way.</p>'}</section>
   <section class="hm-card"><div class="hm-h"><h2>Feeds</h2>${feeds?`<button type="button" class="lnk hm-bad" data-hm='["chk","sFeeds"]'><b>${feeds.n} late</b></button>`:'<span class="hm-ok"><b>All on time</b></span>'}</div>${feeds?`<p class="sub" style="margin:6px 0 0">${hmEsc((feeds.items||[]).slice(0,3).map(i=>i.b).join(' · '))}${(feeds.items||[]).length>3?` and ${(feeds.items||[]).length-3} more`:''}</p>`:''}</section>
   </div></div></div>`}
 function hmMgr(T,L,groups,routed,blank,day,ci){const mine=groups.map(g=>g.g).join(' / ')||'drivers',out=T.out;
@@ -218,7 +228,7 @@ function hmMgr(T,L,groups,routed,blank,day,ci){const mine=groups.map(g=>g.g).joi
   <section class="hm-card"><h2>Out or late today</h2>${out.length?out.map(a=>`<button type="button" class="hm-li" data-hm='${hmEsc(JSON.stringify(['who',a.name]))}'><b>${hmEsc(a.name)}</b> · ${hmEsc(a.code==='No Call / No Show'?'NC/NS':a.code)}<br><span class="sub">${hmEsc(a.note||'No note yet')}</span></button>`).join(''):'<p class="hm-ok" style="margin:6px 0 0"><b>Nobody.</b></p>'}</section>
   <section class="hm-card"><div class="hm-h"><h2>Check-ins</h2><span><b>${ci==null?'…':ci}</b> of ${sched}</span></div><div class="hm-bar" aria-hidden="true"><i class="hm-r" style="width:${ci&&sched?Math.min(100,100*ci/sched).toFixed(0):0}%"></i></div>${hmSec(L,'ci')?`<p class="hm-bad" style="margin:8px 0 0"><b>${hmSec(L,'ci').n} missed earlier</b></p>`:''}</section>
   <section class="hm-card"><h2>Your to-do</h2>${todo.length?`<ul class="hm-ul hm-todo">${todo.map(s=>`<li><button type="button" class="hm-li hm-row" data-hm='${hmEsc(JSON.stringify(['td',s.k]))}'><span>${hmEsc(s.t)}</span><b class="${s.bad?'hm-bad':''}">${s.n}</b></button></li>`).join('')}</ul>`:'<p class="hm-ok" style="margin:6px 0 0"><b>Nothing on your to-do.</b></p>'}</section>
-  ${hire&&hire.items&&hire.items.length?`<section class="hm-card"><h2>Starting soon</h2><ul class="hm-hire">${hire.items.map(i=>`<li><b>${hmEsc(i.b)}</b> · ${hmEsc(i.m)}</li>`).join('')}</ul></section>`:''}</div>`}
+  ${hire&&hire.items&&hire.items.length?`<section class="hm-card"><h2>Starting soon</h2><ul class="hm-hire">${hire.items.map(i=>`<li><button type="button" class="lnk" data-hm='${hmEsc(JSON.stringify(i.go))}'><b>${hmEsc(i.b)}</b></button> · ${hmEsc(i.m)}</li>`).join('')}</ul></section>`:''}</div>`}
 /* clicks: ["tab",k] page · ["grp",g] Attendance for that group · ["who",name] Driver Lookup · ["td",k] that to-do section · anything else goes to tdGo */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hm]');if(!b)return;e.preventDefault();let g;try{g=JSON.parse(b.dataset.hm)}catch(x){return}
   if(g[0]==='grp'){view.tab='att';view.date=todayStr();if(typeof loadF==='function'&&view.fg===undefined)loadF();view._fgOnce=view._fgOnce||{fg:view.fg};view.fg=g[1];view.left=!!g[2];render();return}   /* one-time filter (Dave 12/22): not saved, put back when they leave Attendance */
@@ -226,6 +236,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-hm]');if(!
   if(g[0]==='rc'){const el=document.getElementById('hmRc');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
   if(g[0]==='fix'){view.tab='att';view.date=todayStr();view.left=false;if(typeof loadF==='function'&&view.fg===undefined)loadF();const p=person(g[1]);view._fgOnce=view._fgOnce||{fg:view.fg};view.fg='';view.q=g[1];render();return}
   if(g[0]==='left'){view.tab='att';view.date=todayStr();view.left=true;render();return}
+  if(g[0]==='wk'){hmWeekPop(g[1],g[2]);return}
   if(g[0]==='td'){const s=hmTd().find(x=>x.k===g[1]);if(s&&s.go){tdGo(s.go);return}tdOpen();return}
   tdGo(g)});
 

@@ -173,7 +173,7 @@ function rPlanWeekly(){
   if(isAdmin()&&!PREVIEW&&mailOn()&&!PL.busy&&!PL.tried){PL.tried=true;let last=0;try{last=+localStorage.getItem('planChecked')||0}catch(e){}if(Date.now()-last>6*3600e3)setTimeout(()=>planPull(false),300)}
   const plans=planList();if(!PL.plan||!plans.includes(PL.plan))PL.plan=plans[0]||'';
   const unseen=isAdmin()&&plans[0]&&mySeen()!==plans[0]?mySeen():null;if(isAdmin()&&plans[0]&&PL.plan===plans[0])setTimeout(()=>planMarkSeen(plans[0]),1500);
-  const admin=isAdmin()?`${mailOn()?`<button class="btn ghost sm" data-pl="pull" ${PL.busy?'disabled':''}>${PL.busy?esc(PL.busy):'Check Gmail now'}</button>`:''}<label class="btn ghost sm" style="cursor:pointer">Load plan file<input type="file" accept=".xlsb,.eml" data-pl="file" hidden></label>`:'';
+  const admin=isAdmin()?`${mailOn()?`<button class="btn ghost sm" data-pl="pull" ${PL.busy?'disabled':''}>${PL.busy?esc(PL.busy):'Check for new emails'}</button>`:''}<label class="btn ghost sm" style="cursor:pointer">Load plan file<input type="file" accept=".xlsb,.eml" data-pl="file" hidden></label>`:'';
   if(!PL.plan)return `<h1>Weekly Plan · Dallas 640</h1><p class="sub">THD's truck plan for the next 4 weeks.</p><div class="bar">${admin}</div><div class="card empty" style="padding:24px">${PL.err?esc(PL.err):'No plan saved yet. It shows up here after THD\'s Tuesday plan email comes in.'}</div>`;
   const W=planWeeks(PL.plan),r0=planRows(PL.plan)[0]||{},g=PL.g,show=x=>!g||!x||x===g;
   const cur=W.find(w=>pd(w.mon)<=new Date()&&new Date()<new Date(pd(w.mon).getTime()+7*864e5));
@@ -270,10 +270,9 @@ function planSampleRes(mon){const m=pd(mon),now=plMonday(new Date());if(m-now>8*
 function planSeen(){try{return JSON.parse((S.cfg&&S.cfg['plan reviewed'])||'{}')}catch(e){return {}}}
 const mySeen=()=>planSeen()[String(me||'').toLowerCase()]||'';
 async function planMarkSeen(plan){if(PREVIEW||!isAdmin()||!plan||mySeen()===plan||PL.marking)return;PL.marking=1;
-  try{const [rows]=await batchGet(['Settings!A2:B']);const cur=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()==='plan reviewed');
-    let o={};try{o=JSON.parse(cur>=0?(rows[cur][1]||'{}'):'{}')}catch(e){}o[String(me).toLowerCase()]=plan;const v=JSON.stringify(o);
-    let ix=cur;if(ix<0){ix=(rows||[]).length;if(ix>18)throw new Error('Settings is full')}
-    await write([cur<0?{range:`Settings!A${ix+2}:B${ix+2}`,values:[['Plan reviewed',v]]}:{range:`Settings!B${ix+2}`,values:[[v]]}],{log:false});S.cfg['plan reviewed']=v;
+  try{const [rows]=await batchGet(['Settings!A2:B']);const cur=(rows||[]).find(r=>String(r[0]||'').trim().toLowerCase()==='plan reviewed');
+    let o={};try{o=JSON.parse(cur?(cur[1]||'{}'):'{}')}catch(e){}o[String(me).toLowerCase()]=plan;const v=JSON.stringify(o);
+    await setCfg('Plan reviewed',v);
     const c=document.getElementById('tdCt');if(c)c.textContent=tdCount()||''}catch(e){}PL.marking=0}
 /* what changed between the plan you last opened and the latest one, week by week */
 function planDiff(oldP,newP){const A=planWeeks(oldP),B=planWeeks(newP),out=[];
@@ -300,11 +299,18 @@ async function h1Parse(bytes,label){await loadXLSX();const wb=XLSX.read(bytes,{t
   const fws=[...new Set([...Object.keys(fl),...Object.keys(fd)].map(Number))].sort((a,b)=>a-b);
   if(!fws.length)throw new Error('No Dallas / Estes rows in that file.');
   return {label,weeks:fws.map(fw=>({fw,flat:fl[fw]||null,fdc:fd[fw]||null}))}}
-async function h1Save(d,got,from){const old=h1Data();const rec={label:d.label,got,from,weeks:d.weeks,prev:old&&old.weeks?{label:old.label,got:old.got,weeks:old.weeks}:null};
+/* 12/23 audit: THD sends one side at a time (the 12/22 "FDC Truck Change" had no FLAT sheet). A file only replaces the side it has;
+   the other side, and weeks it doesn't cover, stay as they were. */
+function h1Merge(old,d){if(!old||!old.weeks)return d.weeks;const by={};old.weeks.forEach(w=>by[w.fw]={fw:w.fw,flat:w.flat,fdc:w.fdc});
+  const hasF=d.weeks.some(w=>w.flat),hasD=d.weeks.some(w=>w.fdc);
+  d.weeks.forEach(w=>{const o=by[w.fw]||{fw:w.fw,flat:null,fdc:null};by[w.fw]={fw:w.fw,flat:hasF?w.flat:o.flat,fdc:hasD?w.fdc:o.fdc}});
+  return Object.values(by).sort((a,b)=>a.fw-b.fw)}
+async function h1Save(d,got,from){const old=h1Data();const hasF=d.weeks.some(w=>w.flat),hasD=d.weeks.some(w=>w.fdc);
+  const rec={label:d.label,got,from,weeks:h1Merge(old,d),only:hasF&&hasD?'':hasF?'FLAT':'FDC',prev:old&&old.weeks?{label:old.label,got:old.got,weeks:old.weeks}:null};
   if(old&&old.got===got)rec.prev=old.prev||null;await setCfg('1H plan',JSON.stringify(rec));logAdd([['Weekly Plan',d.label+' plan','Loaded',old?old.got:'',got]])}
 const h1Label=s=>{const m=String(s||'').match(/([12])\s*H\s*(\d{4})/i);return m?m[1]+'H '+m[2]:'Half-year'};
 async function h1Pull(loud){if(PREVIEW||H1.busy||!mailOn())return;H1.busy='Checking Gmail…';render();
-  try{const q=encodeURIComponent('subject:"640 THD" {subject:1H subject:2H} {subject:plan subject:plans} newer_than:200d');
+  try{const q=encodeURIComponent('subject:"640 THD" {subject:1H subject:2H} {subject:plan subject:plans subject:change} newer_than:200d');
     const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${q}&maxResults=5`);if(!r.ok)throw new Error('Gmail said '+r.status);
     const id=(((await r.json()).messages)||[])[0]?.id,old=h1Data();if(!id){if(loud)toast('No half-year plan in Gmail yet.');return}
     const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),got=new Date(+m.internalDate).toISOString();
@@ -320,7 +326,7 @@ async function h1FromFile(f){if(!f)return;H1.busy='Reading '+f.name+'…';render
   catch(e){toast('Not loaded: '+e.message)}H1.busy='';render()}
 function rH1(){const D=h1Data();
   if(isAdmin()&&!PREVIEW&&mailOn()&&!H1.busy&&!H1.tried){H1.tried=true;let last=0;try{last=+localStorage.getItem('h1Checked')||0}catch(e){}if(Date.now()-last>6*3600e3)setTimeout(()=>h1Pull(false),300)}
-  const admin=isAdmin()?`${mailOn()?`<button class="btn ghost sm" data-h1="pull" ${H1.busy?'disabled':''}>${H1.busy?esc(H1.busy):'Check Gmail now'}</button>`:''}<label class="btn ghost sm" style="cursor:pointer">Load plan file<input type="file" accept=".xlsx,.eml" data-h1="file" hidden></label>`:'';
+  const admin=isAdmin()?`${mailOn()?`<button class="btn ghost sm" data-h1="pull" ${H1.busy?'disabled':''}>${H1.busy?esc(H1.busy):'Check for new emails'}</button>`:''}<label class="btn ghost sm" style="cursor:pointer">Load plan file<input type="file" accept=".xlsx,.eml" data-h1="file" hidden></label>`:'';
   if(!D)return `<p class="sub">THD's half-year plan: how many trucks and drivers they expect from Dallas each fiscal week.</p><div class="bar">${admin}</div><div class="card empty" style="padding:24px">No half-year plan saved yet. It shows up here when THD's "1H … FLAT + FDC Plans" email comes in.</div>`;
   const now=fiscalOf().code,P=D.prev?Object.fromEntries(D.prev.weeks.map(w=>[w.fw,w])):null;
   const cell=(w,i,grp,k,bold)=>{const v=w[grp]?w[grp][k]:'',pw=i?D.weeks[i-1]:null,pv=pw&&pw[grp]?pw[grp][k]:null,was=P&&P[w.fw]&&P[w.fw][grp]?P[w.fw][grp][k]:null;

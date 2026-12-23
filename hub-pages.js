@@ -232,7 +232,11 @@ const setupOpen=p=>{if(!['Active','Offered'].includes(p.status)||!setupMissing(p
 const OFFB=[['fuel','Fuel card turned off'],['samsara','Removed from Samsara'],['rp','RP login removed'],['gear','Uniform and equipment back'],['pcf','Term paperwork (PCF) sent']];
 const OFFB_FROM='12/1/2026';
 function offbItems(p){return OFFB.filter(([k])=>k!=='fuel'||p.fuel||needsFuel(p))}
-const offbDone=p=>String(p.offb||'').split(',').filter(Boolean);
+/* a step is "done" when ticked, or marked Not needed (stored as key:na), e.g. no fuel card, no Samsara account (Dave 12/23) */
+const offbRaw=p=>String(p.offb||'').split(',').map(x=>x.trim()).filter(Boolean);
+const offbDone=p=>offbRaw(p).map(x=>x.replace(/:na$/,''));
+const offbNa=p=>offbRaw(p).filter(x=>/:na$/.test(x)).map(x=>x.replace(/:na$/,''));
+const offbSt=(p,k)=>offbNa(p).includes(k)?'na':offbDone(p).includes(k)?'done':'';
 function offbApplies(p){const t=pd(p.term);return p.status==='Terminated'&&t&&t>=pd(OFFB_FROM)}
 const offbOpen=p=>offbApplies(p)&&offbItems(p).some(([k])=>!offbDone(p).includes(k));
 function mismatches(){
@@ -275,20 +279,31 @@ function rSetup(){const t=pd(todayStr()),list=S.people.filter(setupOpen).map(p=>
   </tbody></table></div>`}
 function rOffb(){const show=view.offb==='all'?S.people.filter(offbApplies):S.people.filter(offbOpen);
   const list=show.slice().sort((a,b)=>pd(b.term)-pd(a.term)),t=pd(todayStr());
-  return `<h1>People</h1><p class="sub">Everyone terminated since ${OFFB_FROM}. Tick each step when it's done. It saves right away. Fuel card only shows for people who had one or drive.</p>${pBar()}
+  return `<h1>People</h1><p class="sub">Everyone terminated since ${OFFB_FROM}. Mark each step Done, or Not needed when it doesn't apply (no fuel card, no Samsara account). It saves right away. Fuel card only shows for people who had one or drive.</p>${pBar()}
   <div class="pips"><span class="pl">Show</span><button class="pip ${view.offb!=='all'?'on':''}" data-offbv="open"><i></i>Still open<span class="n">${S.people.filter(offbOpen).length}</span></button><button class="pip ${view.offb==='all'?'on':''}" data-offbv="all"><i></i>All<span class="n">${S.people.filter(offbApplies).length}</span></button></div>
   <div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Group</th><th>Term date</th><th>Days since</th>${OFFB.map(o=>`<th>${o[1]}</th>`).join('')}<th></th></tr></thead><tbody>
   ${list.map(p=>{const done=offbDone(p),items=offbItems(p).map(x=>x[0]),days=Math.round((t-pd(p.term))/864e5);
     return `<tr><td><b>${esc(p.name)}</b>${p.fuel?`<div style="font-size:12px;color:var(--mute)">Fuel card •••• ${esc(p.fuel)}</div>`:''}</td><td><span class="pill ${esc(p.group)}">${esc(p.group)}</span></td><td>${esc(p.term)}</td><td style="${days>3&&offbOpen(p)?'color:var(--red2);font-weight:600':''}">${days}</td>
-    ${OFFB.map(([k])=>`<td>${items.includes(k)?`<label class="cb"><input type="checkbox" data-offb="${p.row}" data-k="${k}" ${done.includes(k)?'checked':''}> Done</label>`:'<span style="color:var(--mute)">n/a</span>'}</td>`).join('')}
+    ${OFFB.map(([k])=>`<td>${items.includes(k)?offbSel(p,k):'<span style="color:var(--mute)">n/a</span>'}</td>`).join('')}
     <td><button class="btn ghost sm" data-person="${p.row}">Open</button></td></tr>`}).join('')||`<tr><td colspan="${OFFB.length+5}" class="empty">Nothing open.</td></tr>`}
   </tbody></table></div>`}
-async function offbToggle(row,k,on){const p=S.people.find(x=>x.row===row);if(!p)return;
-  const d=new Set(offbDone(p));on?d.add(k):d.delete(k);p.offb=OFFB.map(x=>x[0]).filter(x=>d.has(x)).join(',');
+function offbSel(p,k){const v=offbSt(p,k);return `<select class="in sm" data-offbs="${p.row}" data-k="${k}" style="min-width:110px;${v?'':'border-color:var(--red)'}"><option value="" ${v?'':'selected'}>Not done</option><option value="done" ${v==='done'?'selected':''}>Done</option><option value="na" ${v==='na'?'selected':''}>Not needed</option></select>`}
+async function offbSet(row,k,st){const p=S.people.find(x=>x.row===row);if(!p)return;
+  const m=new Map(offbRaw(p).map(x=>[x.replace(/:na$/,''),x]));if(st==='done')m.set(k,k);else if(st==='na')m.set(k,k+':na');else m.delete(k);
+  p.offb=OFFB.map(x=>x[0]).filter(x=>m.has(x)).map(x=>m.get(x)).join(',');
   const data=[{range:`People!AF${row}`,values:[[p.offb]]}];
-  if(on&&k==='samsara'&&p.samsara){p.samsara=false;data.push({range:`People!W${row}`,values:[[false]]})}
-  if(on&&k==='rp'&&p.rp){p.rp=false;data.push({range:`People!X${row}`,values:[[false]]})}
-  try{await write(data);toast(offbOpen(p)?'Saved':p.name+': offboarding done')}catch(e){toast('Not saved: '+e.message)}render()}
+  if(st==='done'&&k==='samsara'&&p.samsara){p.samsara=false;data.push({range:`People!W${row}`,values:[[false]]})}
+  if(st==='done'&&k==='rp'&&p.rp){p.rp=false;data.push({range:`People!X${row}`,values:[[false]]})}
+  try{await write(data);toast(offbOpen(p)?'Saved':p.name+': offboarding done')}catch(e){toast('Not saved: '+e.message)}
+  if(document.getElementById('offbBox'))offbForm(p.name);else render()}
+const offbToggle=(row,k,on)=>offbSet(row,k,on?'done':'');
+/* the to-do line and Driver Lookup open this: every step for one person, Done / Not needed / Not done */
+function offbForm(name){const p=S.people.find(x=>x.name===name&&offbApplies(x));if(!p){toast(name+': no offboarding to do.');return}
+  closeDim();openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop id="offbBox" style="max-width:520px"><h2>Offboarding: ${esc(p.name)}</h2>
+  <p class="sub">${esc(p.group)} · ${esc(p.position||'')} · terminated ${esc(p.term)}${p.fuel?' · fuel card •••• '+esc(p.fuel):''}. Each change saves right away.</p>
+  <table class="t"><tbody>${offbItems(p).map(([k,l])=>`<tr><td><b>${esc(l)}</b></td><td>${offbSel(p,k)}</td></tr>`).join('')}</tbody></table>
+  <p class="sub" style="margin:8px 0 0">${offbOpen(p)?'The to-do line clears when every step is Done or Not needed.':'<b style="color:var(--green,#1d7a46)">All done.</b>'}</p>
+  <div class="actions"><button class="btn red" data-act="closeDim">Close</button></div></div></div>`)}
 function rPeople(){
   const stats={current:p=>['Active','Offered','On leave'].includes(p.status),Terminated:p=>p.status==='Terminated',review:p=>!!p.review||!!startFlag(p),cont:p=>isCont(p),all:()=>true};
   if(view.pstat==='incoming')return rIncoming();
@@ -395,7 +410,7 @@ function rLookup(){
     <section class="card blk"><h3>Job</h3><dl>
       ${row('Employee ID #',val(p.empId))}${row('Driver login',val(p.login))}${row('Hire date',val(p.hire))}${row('Time with us',days!==''?days+' days':'<span class="no">—</span>')}
       ${typeof mgLine==='function'?mgLine(p.name):''}${row('Days off',val(p.daysOff))}${row('Last day worked',last?esc(last.date):'<span class="no">None on file</span>')}
-      ${p.status==='Terminated'?row('Term date',val(p.term))+row('Term reason',val(p.reason))+row('OK to rehire',p.rehire?'Yes':'No')+(offbApplies(p)?row('Offboarding',offbOpen(p)?`<span class="tag warn">${offbItems(p).filter(([k])=>offbDone(p).includes(k)).length} of ${offbItems(p).length} done</span>`:'<span class="tag ok">Done</span>'):''):''}
+      ${p.status==='Terminated'?row('Term date',val(p.term))+row('Term reason',val(p.reason))+row('OK to rehire',p.rehire?'Yes':'No')+(offbApplies(p)?row('Offboarding',offbOpen(p)?`<button type="button" class="btn ghost sm" data-offbf="${esc(p.name)}">${offbItems(p).filter(([k])=>offbDone(p).includes(k)).length} of ${offbItems(p).length} done · finish it</button>`:'<span class="tag ok">Done</span>'):''):''}
     </dl></section>
     <section class="card blk"><h3>License and setup</h3><dl>
       ${row('CDL expires',exp(p.cdl))}${row('DOT card expires',exp(p.dot))}${row('Samsara set up',yn(p.samsara))}${row('RP login set up',yn(p.rp))}
@@ -488,8 +503,7 @@ function isMgr(em){em=String(em||me||'').toLowerCase();if(admins().includes(em))
   const on=pagesFor(em);return any?on.includes('mgr'):on.some(k=>k!=='checkin'&&k!=='mgr')}
 function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return oldThd(em)?['thd']:[]}
 function canTab(k){if(signedOut())return false;if(k==='home')return isAdmin()||PREVIEW||pagesFor(me).includes('att');if(k==='settings'||k==='staff'||k==='policy')return isAdmin();if(k==='score')return !!me;if(k==='dscall')return canTab('lookup')||canTab('people');if(k==='repairs')return canTab('checkin')||canTab('equip');if(k==='forms')return canTab('lookup')||canTab('people');if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
-async function setCfg(key,val){const [rows]=await batchGet(['Settings!A2:B']);let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).length;}
-  await write([{range:`Settings!A${ix+2}:B${ix+2}`,values:[[key,val]]}]);S.cfg[key.toLowerCase()]=val}
+/* setCfg lives in hub-inbox.js (one copy; saves by name in the database) */
 /* sheet tab locks that follow page access */
 const ROSTER_PG=['att','people','lookup','issues','points','pay'];
 const TAB_LOCKS=[['Attendance',[...ROSTER_PG,'checkin']],['Attendance Archive',ROSTER_PG],['Approvals',ROSTER_PG],['People',ROSTER_PG],['Driver Issues',[...ROSTER_PG,'checkin']],['Incoming',ROSTER_PG],['Routes',['routes']],['Trailers',['routes']],['Route changes',['routes','checkin']],['Check-ins',['checkin']],['Defects',['checkin']],['Equipment notes',['equip']],['THD Notes',['thd']]];

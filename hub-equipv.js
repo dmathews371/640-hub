@@ -98,12 +98,12 @@ function rEquip2(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI
   if(R.pend.length)S.push(['fl','Fleetio not updated',R.pend.length,1]);
   const mgrs=[...new Set(R.L.map(x=>x.mgr).filter(Boolean))].sort();
   let L=R.L.filter(x=>(EQ2.back||x.stage<3||V==='board')&&(!EQ2.ty||x.cat===EQ2.ty)&&(!EQ2.who||x.mgr===EQ2.who)&&(!q||x.u.includes(q)||x.label.toUpperCase().includes(q)||x.probs.some(p=>(p.t+' '+p.sub).toUpperCase().includes(q))));
-  const fl=EQ2.filt;if(fl==='hot')L=L.filter(x=>x.hot);if(fl==='send')L=L.filter(x=>x.stage===0);if(fl==='down')L=L.filter(x=>x.stage>=1&&x.stage<3);if(fl==='late')L=L.filter(x=>x.late);if(fl==='fl')L=L.filter(x=>x.flags.some(f=>/^Fleetio not updated/.test(f[1])));
+  const fl=EQ2.filt;if(fl==='hot')L=L.filter(x=>x.hot);if(fl==='send')L=L.filter(x=>x.stage===0);if(fl==='down')L=L.filter(x=>x.stage>=1&&x.stage<3);if(fl==='late')L=L.filter(x=>x.late);if(fl==='fl')L=L.filter(x=>x.flags.some(f=>/^Fleetio not updated/.test(f[1])));if(fl==='d3')L=L.filter(x=>x.stage>=0&&x.stage<3&&x.days>=3);
   let o=`<div class="eqhead"><div style="flex:1 1 360px;min-width:0"><h1 style="margin:0">Equipment</h1><p class="sub" style="margin:4px 0 0">One line per unit: where it is, how long, what happens next. Click a line for its whole story. ${fleetLine}</p></div>
     <div class="eq2seg" role="tablist">${[['list','List'],['board','Board'],['all','All units']].map(([k,l])=>`<button type="button" class="${V===k?'on':''}" data-eq2v="${k}">${l}</button>`).join('')}</div>
     <button class="btn red" data-rp="addu" data-u="">Report a problem</button></div>
   ${types?`<div class="eq2types">${types}</div>`:''}
-  <div class="eq2stats">${S.map(([k,l,n,b])=>`<button type="button" class="eq2st ${b&&n?'bad':''} ${fl===k?'on':''}" data-eq2f="${k}"><div class="v">${n}</div><div class="k">${l}</div></button>`).join('')}</div>
+  ${fl==='d3'?`<div class="eq2alert" style="background:var(--card);border-color:var(--line)">Showing units down 3 days or more. <button type="button" class="lnk" data-eq2f="d3">Show everything</button></div>`:''}<div class="eq2stats">${S.map(([k,l,n,b])=>`<button type="button" class="eq2st ${b&&n?'bad':''} ${fl===k?'on':''}" data-eq2f="${k}"><div class="v">${n}</div><div class="k">${l}</div></button>`).join('')}</div>
   ${act.filter(x=>x.hot).map(x=>`<div class="eq2alert"><b>Pull it:</b> ${esc(x.label)} is down, but it ${esc((x.flags.find(f=>f[0]==='r')||['',''])[1].replace(/^Went out while down: /,''))}.</div>`).join('')}
   <div class="eq2tools"><label class="sr" for="eqQ">Find a unit or driver</label><input class="in" id="eqQ" placeholder="Find a unit, problem or driver" value="${esc(EQ.q)}" style="width:250px">
     <button type="button" class="chip ${!EQ2.who?'on':''}" data-eq2who="">Everyone</button>${mgrs.map(m=>`<button type="button" class="chip ${EQ2.who===m?'on':''}" data-eq2who="${esc(m)}">${esc(m.split(' ')[0])}'s units</button>`).join('')}${A?eq2Pip(F):''}
@@ -236,3 +236,7 @@ async function eqUpFile(file){const msg=document.getElementById('eqUpMsg'),say=(
     closeDim();toast(`Fleetio report updated: ${n} units.`);if(view.tab==='equip')render();if(typeof tdRedraw==='function')tdRedraw()}
   catch(e){say(esc(e.message),true)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-equp]');if(!b)return;e.stopPropagation();if(b.dataset.equp==='open'){if(eqCanUp())eqUpOpen()}else closeDim()},true);
+
+/* to-do lines open the list they're about (12/23): hot, d3 (down 3+ days), send, late, fl, rec (Fleetio upkeep) */
+function eqGoList(f){view.tab='equip';EQ2.view='list';EQ2.ty='';EQ2.who='';EQ.q='';EQ2.filt=f==='rec'?'':f;if(f==='rec')EQ.open.rec=1;render();
+  setTimeout(()=>{const el=f==='rec'?document.querySelector('[data-eqsec="rec"]'):document.querySelector('.eq2stats');if(el)el.scrollIntoView({block:'start'})},60)}
