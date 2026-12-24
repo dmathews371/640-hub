@@ -158,16 +158,36 @@ function tvOkBox(){const G=tvOkGroups();if(!G.length)return '';
 /* Sitting too long: past due 3 days goes on Erik's list, 5 on Dave's */
 function tvSitting(all){if(!TVS.rows||typeof mgPeople!=='function')return '';const by={};
   /* 12/23 audit: a line every FDC manager shares (no driver exception) counts once, on the "<group> team" row, not four times */
-  const ownOf=nm=>{const m=mgrOf(nm);return m.list.length>1&&!m.exc?[(m.group||'Shared')+' team']:m.list},offAll=nm=>{const m=mgrOf(nm);return m.list};
-  const units=[];all.filter(l=>!l.later&&l.due!=='later').forEach(l=>{if(l.kind==='b')l.es.forEach(e=>{if(!tvLaterOn(tvRow(e.key)))units.push({nm:e.i.b,age:tvAgeFor(e.key,offAll(e.i.b)),own:ownOf(e.i.b)})});
-    else if(l.kind==='p')units.push({nm:l.p.name,age:Math.max(0,...l.es.map(e=>tvAgeFor(e.key,offAll(l.p.name)))),own:ownOf(l.p.name)})});
+  /* 12/24 (Dave): a shared line counts against the manager who had the driver: the one who last coded their attendance on or before
+     the day the line showed up. Nobody on the team coded them yet: it stays on the team row. Only that manager's days off pause it. */
+  const ownOf=(nm,keys)=>{const m=mgrOf(nm);if(!(m.list.length>1&&!m.exc))return m.list;const o=tvOwnerOf(nm,m.list,keys);return o?[o]:[(m.group||'Shared')+' team']};
+  const offFor=(own,nm)=>own.length===1&&!/ team$/.test(own[0])?own:mgrOf(nm).list;
+  const units=[];all.filter(l=>!l.later&&l.due!=='later').forEach(l=>{if(l.kind==='b')l.es.forEach(e=>{if(!tvLaterOn(tvRow(e.key))){const own=ownOf(e.i.b,[e.key]);units.push({nm:e.i.b,age:tvAgeFor(e.key,offFor(own,e.i.b)),own})}});
+    else if(l.kind==='p'){const own=ownOf(l.p.name,l.es.map(e=>e.key));units.push({nm:l.p.name,age:Math.max(0,...l.es.map(e=>tvAgeFor(e.key,offFor(own,l.p.name)))),own})}});
   units.forEach(u=>u.own.forEach(o=>{const b=by[o]=by[o]||{n:0,old:null};if(u.age>=overN()){b.n++;if(!b.old||u.age>b.old.age)b.old=u}}));
   const names=Object.keys(by).sort((a,b)=>by[b].n-by[a].n||a.localeCompare(b));tvSitSave(by);if(!names.length)return '';
-  return `<div class="tvgrp"><h3>Sitting too long</h3><span>Open ${overN()}+ days goes on Erik's list, ${topN()}+ on Dave's. Days the manager was off don't count. Lines a whole group of managers shares count once, on the team row.</span></div><div class="tvareas">${names.map(o=>{const b=by[o],team=/ team$/.test(o),off=!team&&tvOff(o),nm=b.old?b.old.nm:'';
+  return `<div class="tvgrp"><h3>Sitting too long</h3><span>Open ${overN()}+ days goes on Erik's list, ${topN()}+ on Dave's. Days the manager was off don't count. A line the whole group shares counts against the manager who last coded that driver; if none of them has, it stays on the team row.</span></div><div class="tvareas">${names.map(o=>{const b=by[o],team=/ team$/.test(o),off=!team&&tvOff(o),nm=b.old?b.old.nm:'';
     return `<div class="tvarea" style="cursor:default"><span class="n">${esc(o)}${off?' · off today':''}</span><span class="tot" style="${b.n?'color:var(--red)':''}">${b.n}</span><span class="m">${b.n?`past due · oldest: ${esc(nm)}, ${b.old.age} days`:'All on time'}${off?' · Erik covering':''}</span></div>`}).join('')}</div>`}
+function tvOwnerOf(nm,list,keys){const fs=keys.map(k=>tvRow(k)).filter(r=>r&&r.first_seen).map(r=>tvDay0(r.first_seen).getTime());if(!fs.length)return '';
+  const until=Math.min(...fs)+864e5-1,ks=list.map(w=>[w,mgK(w)]);
+  const rows=(S.att||[]).filter(a=>a.name===nm&&a.by&&pd(a.date)&&pd(a.date).getTime()<=until).sort((a,b)=>pd(b.date)-pd(a.date));
+  for(const a of rows){const w=mgK(typeof whoName==='function'?whoName(a.by):a.by),bk=mgK(a.by),hit=ks.find(([n,k])=>k===w||(k&&bk.includes(k))||(k&&k.length>3&&bk.endsWith(k)));if(hit)return hit[0]}return ''}
 /* the Monday scorecard email reads this (Settings "Sitting too long"); saved at most once an hour when Dave or Erik look (12/23 audit) */
 let TV_SIT_AT=0;function tvSitSave(by){if(PREVIEW||!isAdmin()||Date.now()-TV_SIT_AT<3600e3||!tvLoaded(tdSections()))return;TV_SIT_AT=Date.now();
-  const o={at:Date.now(),by:Object.fromEntries(Object.entries(by).map(([k,b])=>[k,{n:b.n,oldest:b.old?b.old.nm:'',days:b.old?b.old.age:0}]))};setCfg('Sitting too long',JSON.stringify(o)).catch(()=>{})}
+  const o={at:Date.now(),by:Object.fromEntries(Object.entries(by).map(([k,b])=>[k,{n:b.n,oldest:b.old?b.old.nm:'',days:b.old?b.old.age:0}]))};setCfg('Sitting too long',JSON.stringify(o)).catch(()=>{});
+  try{const r=tvRollup(o);if(r)setCfg('Weekly rollup',JSON.stringify(r)).catch(()=>{})}catch(e){console.warn('rollup',e)}}
+/* Monday scorecard roll-up (Dave 12/24): per manager, last fiscal week. To-do lines open 3+ days (now), attendance notes still missing,
+   missed check-ins nobody has decided yet. Saved with "Sitting too long"; the Monday email reads Settings "Weekly rollup". */
+function tvRollup(sit){if(typeof fiscalOf!=='function'||!S.att)return null;const d=new Date();d.setDate(d.getDate()-7);const f=fiscalWeek(fiscalOf(d).code),inW=x=>{const t=pd(x);return t&&t>=f.start&&t<=new Date(f.end.getTime()+864e5-1)};
+  const by={},row=m=>by[m]=by[m]||{todo:0,oldest:'',days:0,notes:0,cim:0};
+  const ownOf=(nm,bykey)=>{const m=mgrOf(nm);if(!(m.list.length>1&&!m.exc))return m.list;if(bykey){const ks=m.list.map(w=>[w,mgK(w)]),bk=mgK(bykey),w=mgK(typeof whoName==='function'?whoName(bykey):bykey),hit=ks.find(([n,k])=>k===w||(k&&bk.includes(k)));if(hit)return [hit[0]]}return [(m.group||'Shared')+' team']};
+  Object.values(typeof mgGroups==='function'?mgGroups():{}).flat().forEach(m=>row(m));
+  Object.entries((sit&&sit.by)||{}).forEach(([m,b])=>{const r=row(m);r.todo=b.n;r.oldest=b.oldest;r.days=b.days});
+  const nOk=typeof ncList==='function'&&S.archLoaded,cOk=typeof cmOpen==='function'&&typeof CI!=='undefined'&&CI.rows&&typeof CM!=='undefined'&&CM.rows;
+  if(!nOk||!cOk)Object.values(by).forEach(r=>{if(!nOk)r.notes=null;if(!cOk)r.cim=null});
+  if(nOk)ncList('adm').filter(x=>inW(x.a.date)).forEach(x=>ownOf(x.a.name,x.a.by).forEach(m=>row(m).notes++));
+  if(cOk)cmOpen(14).filter(x=>inW(x.date)).forEach(x=>ownOf(x.name).forEach(m=>row(m).cim++));
+  return {at:Date.now(),code:fiscalOf(d).code,by}}
 /* Later… / Bring it back / OK / No / Hand off */
 function tvLaterForm(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l)return;const t=new Date();t.setDate(t.getDate()+1);const d=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
   const mk=tvMe(),ap=mk===TV_TOP?'':mk===TV_SR?'Dave':'Erik',nm=l.kind==='p'?l.p.name:l.kind==='b'?l.ps.length+' '+l.x.t:l.x.t;
