@@ -10,3 +10,4 @@
 12/23 05:37 PM test 13: Person IDs on every record; a name change on People follows the ID everywhere (records, approval keys, to-do history, task labels, Settings lists); manager renames too; rename is one save; Checks lists records not linked to a person
 12/23 05:58 PM test 14: Audit fixes: Equipment unit panel opens for units with a Fleetio driver; names and emails removed from code and tests; live script copies off the repo
 12/23 06:58 PM test 15: Checks: Records not linked to a person leaves out Staff (database) and has a Not a driver button with Undo; the to-do count follows it
+12/23 07:04 PM test 16: Same as live v336: to-do keeps your place; Not a driver button

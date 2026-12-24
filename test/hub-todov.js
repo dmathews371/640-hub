@@ -197,3 +197,11 @@ function tvStaffKs(){if(isAdmin()||(typeof tdMgr==='function'&&tdMgr()))return n
   const own=tdSections0().filter(x=>/^ta/.test(x.k)),top=admins().find(e=>mgK(whoName(e))===TV_TOP)||admins()[0];
   const all=tvAs(top,()=>tdSections0()).filter(x=>ks.includes(x.k));return [...own,...all]}}
 {const tdCan0=tdCan;tdCan=function(){return tdCan0()||!!tvStaffKs()}}
+/* keep your place in the to-do list (Dave 12/23): the list stays where you scrolled when it redraws,
+   and when it opens again after you handle an item. Starts at the top only after 15 minutes away. */
+const TDPOS={y:0,at:0};
+document.addEventListener('scroll',e=>{const b=e.target;if(b&&b.id==='tdBox'){TDPOS.y=b.scrollTop;TDPOS.at=Date.now()}},true);
+function tdPosBack(){const b=document.getElementById('tdBox');if(!b||!TDPOS.y||Date.now()-TDPOS.at>15*60000)return;
+  const go=()=>{if(b.isConnected&&Math.abs(b.scrollTop-TDPOS.y)>2)b.scrollTop=TDPOS.y};go();requestAnimationFrame(go);setTimeout(go,120)}
+{const _r=tdRedraw;tdRedraw=function(f){const b=document.getElementById('tdBox'),y=b?b.scrollTop:0;if(b&&y){TDPOS.y=y;TDPOS.at=Date.now()}_r.apply(this,arguments);tdPosBack()}}
+{const _o=tdOpen;tdOpen=function(){_o.apply(this,arguments);tdPosBack()}}
