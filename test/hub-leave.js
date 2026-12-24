@@ -1,13 +1,13 @@
 /* ===== FMLA / T-191 leave (Dave 12/24) =====
    One attendance code, shown as "FMLA / T-191" (stored as FMLA so old rows still read). Coding it on an employee starts a leave:
-   - look back: call outs / NC-NS / sick days since the last worked day can be changed to the leave (each one's old code and note is kept)
+   - look back: call outs / NC-NS / sick / Other - No Pay days since the last worked day can be changed to the leave (each one's old code and note is kept)
    - return date, or "not known yet" (then a weekly "still out?" line)
    - while out, each new daily row is filled FMLA / T-191, excused, with the leave note (like travel drivers)
    - a worked code on someone on leave asks "back from leave?"; yes closes it and the usual return-to-work (Section C) pop-up follows
    - Benefits' answer: only Dave and Erik set it. Denied opens a recode list: look-back days go back to what they were, the rest to Call Out,
      each day can be unticked; nothing changes until "Code these days". Not now leaves a to-do line.
    Stored on People col AN ("Leave") as JSON {cur, past}. Contractors (People Source etc.) can't be put on it. */
-const LV_CODE='FMLA',LV_LABEL='FMLA / T-191',LV_OUT=['Call Out','No Call / No Show','Sick'],LV_DECS=['Pending','Approved: FMLA','Approved: company leave','Denied'];
+const LV_CODE='FMLA',LV_LABEL='FMLA / T-191',LV_OUT=['Call Out','No Call / No Show','Sick','Other - No Pay'],LV_DECS=['Pending','Approved: FMLA','Approved: company leave','Denied'];
 const lvLbl=c=>c===LV_CODE?LV_LABEL:c;
 function lvGet(p){try{const o=JSON.parse((p&&p.leave)||'{}');return {cur:o.cur||null,past:Array.isArray(o.past)?o.past:[]}}catch(e){return {cur:null,past:[]}}}
 function lvCur(p){return p&&p.status==='On leave'?lvGet(p).cur:null}
