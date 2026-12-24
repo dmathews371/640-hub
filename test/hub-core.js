@@ -349,7 +349,7 @@ const ldGap=ms=>typeof DBC!=='undefined'?30:ms;
 async function loadAll(){
   banner('Loading…');
   try{
-    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AG','Attendance!A3:J',"'Driver Issues'!A2:M",'Lists!A1:V30','Settings!A2:B','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:P500','Approvals!A2:K3000']);
+    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AL','Attendance!A3:J',"'Driver Issues'!A2:M",'Lists!A1:V30','Settings!A2:B','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:P500','Approvals!A2:K3000']);
     S.appr=(ap||[]).map((r,ix)=>({row:ix+2,id:r[0]||'',type:r[1]||'',key:r[2]||'',from:jp(r[3]),to:jp(r[4]),by:r[5]||'',at:String(r[6]||''),status:r[7]||'',dby:r[8]||'',dat:String(r[9]||''),note:r[10]||''})).filter(x=>x.id);S.archLoaded=false;S.archBusy=false;
     S.inc=(inc||[]).map((r,ix)=>({_raw:r,row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||''),ds:String(r[13]||''),conf:String(r[14]||''),hs:String(r[15]||'')})).filter(x=>x.name);
     takeSharedRoutes(rt);
@@ -368,7 +368,7 @@ async function loadAll(){
 }
 function rowToPerson(r,row){
   const g=k=>r[k]??'';
-  return {row,id:g(0),name:g(1),status:g(2),group:g(3),position:g(4),start:String(g(5)),via:g(6),empId:String(g(7)),login:g(8),hire:String(g(9)),term:String(g(10)),reason:g(11),rehire:b(g(12)),cdl:String(g(13)),dot:String(g(14)),daysOff:g(15),phone:g(16),email:g(17),ec:g(18),ecPhone:g(19),uniform:g(20),fuel:String(g(21)),samsara:b(g(22)),rp:b(g(23)),notes:g(25),review:g(26),key:g(27),work:g(28),keep:String(g(29)),cont:String(g(30)),offb:String(g(31)),scheck:String(g(32))};
+  return {row,id:g(0),name:g(1),status:g(2),group:g(3),position:g(4),start:String(g(5)),via:g(6),empId:String(g(7)),login:g(8),hire:String(g(9)),term:String(g(10)),reason:g(11),rehire:b(g(12)),cdl:String(g(13)),dot:String(g(14)),daysOff:g(15),phone:g(16),email:g(17),ec:g(18),ecPhone:g(19),uniform:g(20),fuel:String(g(21)),samsara:b(g(22)),rp:b(g(23)),notes:g(25),review:g(26),key:g(27),work:g(28),keep:String(g(29)),cont:String(g(30)),offb:String(g(31)),scheck:String(g(32)),home:String(g(34)),cover:String(g(35)),tfrom:String(g(36)),tto:String(g(37))};
 }
 function parseLists(l){
   const col=c=>l.slice(1).map(r=>r[c]).filter(v=>v!==undefined&&v!=='');

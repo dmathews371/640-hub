@@ -283,7 +283,9 @@ async function syUnsched(i){const x=SY.items[i];if(!x||!x.sc)return;const a=sche
   try{await setCfg('Scheduled changes',JSON.stringify(a));x.done=true;SY.msg=`Canceled: ${x.name}`;logAdd([['People',x.name,'Canceled scheduled '+x.sc.f,'','']])}catch(e){SY.msg='Not saved: '+e.message}syRedraw();render()}
 /* runs when the hub loads: anything due today or earlier gets made on People, then comes off the list */
 let SCHED_BUSY=false;
-async function schedApply(){if(SCHED_BUSY||PREVIEW||!(isAdmin()||canTab('people')))return;const due=scheds().filter(s=>pd(s.on)&&pd(s.on)<=pd(todayStr()));if(!due.length)return;SCHED_BUSY=true;
+/* 12/23: the database now makes these itself every 5 minutes (private.sched_apply, pg_cron), so the hub no longer does it on load */
+const SCHED_IN_DB=true;
+async function schedApply(){if(SCHED_IN_DB||SCHED_BUSY||PREVIEW||!(isAdmin()||canTab('people')))return;const due=scheds().filter(s=>pd(s.on)&&pd(s.on)<=pd(todayStr()));if(!due.length)return;SCHED_BUSY=true;
   try{const done=[];for(const s of due){const p=S.people.find(x=>(x.id||x.name)===s.pid)||S.people.find(x=>x.name===s.name);if(!p){done.push(s);continue}
       const row=p.row,data=[];let txt='';
       if(s.f==='group'){txt=`Group ${p.group||'blank'} to ${s.val}`;p.group=s.val;data.push({range:`People!D${row}`,values:[[s.val]]})}

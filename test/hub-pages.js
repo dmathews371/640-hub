@@ -274,7 +274,7 @@ function mismatches0(){
 function chkChips(){const m=mismatches().length,s=S.people.filter(setupOpen).length,o=S.people.filter(offbOpen).length;
   const c=(k,l,n,hot)=>`<button class="chip ${view.pstat===k?'on':''}" data-pstat="${k}" style="${hot&&n?'border-color:var(--red)':''}">${l}<span class="n">${n}</span></button>`;
   return c('mis','Mismatches',m,1)+c('setup','Setup not done',s)+c('offb','Offboarding',o,1)}
-function pBar(extra){return `<div class="bar">${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['cont','Contingent'],['all','Everyone']].map(([k,l])=>`<button class="chip" data-pstat="${k}">${l}</button>`).join('')}${incChip()}${chkChips()}${extra||''}</div>`}
+function pBar(extra){return `<div class="bar">${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['cont','Contingent'],['all','Everyone']].map(([k,l])=>`<button class="chip" data-pstat="${k}">${l}</button>`).join('')}${travelChip()}${incChip()}${chkChips()}${extra||''}</div>`}
 function rMis(){const list=mismatches();
   return `<h1>People</h1><p class="sub">Places where People and attendance disagree. Open the person and fix whichever side is wrong. The list clears itself once they match.</p>${pBar()}
   <div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Status</th><th>Group</th><th>What doesn't match</th><th></th></tr></thead><tbody>
@@ -320,7 +320,7 @@ function offbForm(name){const p=S.people.find(x=>x.name===name&&offbApplies(x));
 function rPeople(){
   const stats={current:p=>['Active','Offered','On leave'].includes(p.status),Terminated:p=>p.status==='Terminated',review:p=>!!p.review||!!startFlag(p),cont:p=>isCont(p),all:()=>true};
   if(view.pstat==='incoming')return rIncoming();
-  if(view.pstat==='mis')return rMis();if(view.pstat==='setup')return rSetup();if(view.pstat==='offb')return rOffb();
+  if(view.pstat==='travel')return rTravel();if(view.pstat==='mis')return rMis();if(view.pstat==='setup')return rSetup();if(view.pstat==='offb')return rOffb();
   let ps=S.people.filter(stats[view.pstat]);
   if(view.q)ps=ps.filter(p=>p.name.toLowerCase().includes(view.q.toLowerCase()));
   const gf=grpFilter(ps);ps=gf.list;const gChips=gf.html,posChips='';
@@ -329,7 +329,7 @@ function rPeople(){
   const setup=p=>setupItems(p).filter(x=>x[2]).length;
   return `<h1>People</h1><p class="sub">One row per person, forever. Leaving only changes the status. A rehire goes back to Active on the same row.</p>
   <div class="bar">
-    ${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['cont','Contingent'],['all','Everyone']].map(([k,l])=>`<button class="chip ${view.pstat===k?'on':''}" data-pstat="${k}">${l}<span class="n">${n(k)}</span></button>`).join('')}${incChip()}${chkChips()}
+    ${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['cont','Contingent'],['all','Everyone']].map(([k,l])=>`<button class="chip ${view.pstat===k?'on':''}" data-pstat="${k}">${l}<span class="n">${n(k)}</span></button>`).join('')}${travelChip()}${incChip()}${chkChips()}
     <span class="spacer"></span>
     <input class="in" type="search" id="pQ" placeholder="Find a name" value="${esc(view.q)}" style="width:180px">
     ${isAdmin()?'<button class="btn ghost" data-act="syncOpen" title="Compare People with this week\'s resource sheet">Sync with resource sheet</button>':''}
@@ -356,6 +356,7 @@ function personForm(p){
       <label>Status${sel('status',L.status,p.status||'Offered')}</label>
       <label>Group${sel('group',L.group,p.group)}</label>
       <label>Position${sel('position',L.position,p.position)}</label>
+      ${travelFields(p)}
       <label>Start time${sel('start',L.start,p.start)}</label>
       <label>Hired through${sel('via',L.via,p.via)}</label>
       <label>Hire date${txt('hire',p.hire||'','date')}</label>
