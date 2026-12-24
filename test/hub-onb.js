@@ -115,11 +115,16 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-onbx
   if(t.dataset.onbt){const k=t.dataset.onbt;await onbSave(p,o=>{o._t=k});ONBV.ed='';onbRedraw(p);return}
   if(t.dataset.onbe!==undefined){const k=t.dataset.onbe;ONBV.ed=k?p.row+'|'+k:'';onbRedraw(p);return}
   if(t.dataset.onbx){const id=t.dataset.onbx,s=onbSteps(p).flatMap(g=>g.steps).find(x=>x.id===id);if(!s)return;
-    await onbSave(p,o=>{o[id]=s.st?[0,todayStr(),who,'']:[1,todayStr(),who,'']});if(typeof logAdd==='function')logAdd([['People',p.name,'Onboarding: '+s.t,s.st?'done':'',s.st?'not done':'done']]);onbRedraw(p);return}
+    await onbSave(p,o=>{o[id]=s.st?[0,todayStr(),who,'']:[1,todayStr(),who,'']});
+    /* RP login and Samsara are yes/no on People too: keep both in step so People and the to-do agree (Dave 12/24) */
+    {const col={c2:['X','rp'],d2:['W','samsara']}[id];if(col&&!PREVIEW){const v=!s.st;try{await write([{range:`People!${col[0]}${p.row}`,values:[[v?'TRUE':'FALSE']]}]);p[col[1]]=v}catch(e){toast('Onboarding saved, but People not updated: '+e.message)}}else if(col)p[col[1]]=!s.st}
+    if(typeof tdRedraw==='function')try{tdRedraw()}catch(e){}if(typeof logAdd==='function')logAdd([['People',p.name,'Onboarding: '+s.t,s.st?'done':'',s.st?'not done':'done']]);onbRedraw(p);return}
   if(t.dataset.onbs){const id=t.dataset.k,a=t.dataset.onbs,s=onbSteps(p).flatMap(g=>g.steps).find(x=>x.id===id);if(!s)return;
     const d=(document.getElementById('onbD')||{}).value,b=((document.getElementById('onbB')||{}).value||'').trim(),n=((document.getElementById('onbN')||{}).value||'').trim();
     await onbSave(p,o=>{if(a==='clr')delete o[id];else o[id]=[a==='na'?2:1,d?fromIso(d):todayStr(),b||who,n]});
-    if(typeof logAdd==='function')logAdd([['People',p.name,'Onboarding: '+s.t,s.st||'',a==='clr'?'automatic':a==='na'?'not needed':'done']]);ONBV.ed='';onbRedraw(p)}},true);
+    if(typeof logAdd==='function')logAdd([['People',p.name,'Onboarding: '+s.t,s.st||'',a==='clr'?'automatic':a==='na'?'not needed':'done']]);
+    {const col={c2:['X','rp'],d2:['W','samsara']}[id];if(col&&a==='done'&&!PREVIEW){try{await write([{range:`People!${col[0]}${p.row}`,values:[['TRUE']]}]);p[col[1]]=true}catch(e){}}}
+    ONBV.ed='';onbRedraw(p);if(typeof tdRedraw==='function')try{tdRedraw()}catch(e){}}},true);
 /* ---------- to-do: hire paperwork past day 2 (for the driver's manager, and Dave and Erik) ---------- */
 function onbTodo(mine){const cut=pd(todayStr());
   const L=S.people.filter(p=>onbNew(p)&&mine(p.name)).map(p=>({p,c:onbCount(p),due:onbDue(p)})).filter(x=>x.c.paperLeft&&x.due&&cut>x.due);
