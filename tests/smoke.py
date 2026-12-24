@@ -222,7 +222,7 @@ with sync_playwright() as p:
     pg.click('[data-tab="thd"]');pg.wait_for_timeout(300)
     if pg.locator('[data-thd="mode1"]').count():
         pg.click('[data-thd="mode1"]');pg.wait_for_timeout(300);ok(pg.evaluate("document.body.classList.contains('thdpres')"),'THD presentation mode on');pg.click('[data-thd="mode0"]')
-    pg.click('[data-tab="settings"]');pg.wait_for_timeout(300);ok(pg.locator('#sArch').count()==1,'archive card on Settings');ok(pg.locator('#sAcc .axlist').count()==1,'people with access list on Settings')
+    pg.click('[data-tab="settings"]');pg.wait_for_timeout(300);ok(pg.locator('#sArch').count()==0 and pg.locator('[data-sg=lists]').count()==1 and pg.locator('[data-sg=rules]').count()==1,'Settings: Lists and Rules tabs, no archive card (12/24)');ok(pg.locator('#sAcc .axlist').count()==1,'people with access list on Settings')
     # reasons, tally, coaching card, signed / refused, doctor-note grouping (HR 5.00)
     r=pg.evaluate("""async()=>{const t=__t,S=t.S,out={};t.setAdmin(true);
       out.g=[rsnGuess({type:'Compliance',what:'Continued use of phone while truck is in motion (lost: 1 day)'}),rsnGuess({type:'Compliance',what:'Did not anwer phone for dispatch and ignored instruction'}),

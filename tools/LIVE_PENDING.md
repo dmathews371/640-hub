@@ -25,3 +25,11 @@ because they are not in the code and have to be done on live by hand, in this or
 - Backup script (Apps Script, already live): Staff tab gets the access columns (sign-ins, pages, view only, approver/access until, own only, outside, work went to); Tasks tab gets "repeats"; new THD store / THD heads tabs.
 - Apply 09 backup_thd on live (SQL kept locally; tested on test) so the backup can read the THD call tables. Until then the backup skips them on its own.
 - After step 01 on live, run backupAll once and check the Staff tab fills.
+
+## 6. Scheduled People changes and travel drivers (test 17, 12/23)
+- Database job every 5 minutes makes scheduled People changes on their date (the hub no longer does it on load). Turn the job on live BEFORE the code goes live.
+- Travel drivers: Position Travel Driver with home market, covering, helping from/to; status follows the dates (Active while helping, Not in Dallas before/after). Add "Not in Dallas" to the Status list on live, and the four new People headers to the backup sheet.
+
+7. Settings tidy (test 20, 12/24): new Lists and Rules tabs; Email groups & vendors; Approvals & records and Integrity folded into Checks;
+   Run now / Check hiring emails on their feed rows; pay overrides show only people with an override plus an Add picker;
+   resource folder card on Checks; to-do Settings links open the right tab. No database change needed.
