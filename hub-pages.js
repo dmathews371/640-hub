@@ -224,8 +224,10 @@ function startFlag(p){const h=pd(p.hire),t=pd(todayStr());if(!h||h>t)return '';c
 /* ===== Roster checks, setup and offboarding ===== */
 const WORKED=codesOf('present'),AWAY=codesOf('away');
 const needsFuel=p=>!/helper|clerk|bopis/i.test(String(p.position||''));
-function setupItems(p){const it=[['empId','Employee ID',!!p.empId],['login','Driver login',!!p.login],['samsara','Samsara',!!p.samsara],['rp','RP login',!!p.rp],['uniform','Uniform size',!!p.uniform]];
-  if(needsFuel(p))it.push(['fuel','Fuel card',!!p.fuel]);
+/* a step ticked done (or not needed) on the person's onboarding checklist counts here too (Dave 12/24: ticking it there didn't clear the to-do) */
+function onbHas(p,id){try{const m=typeof onbData==='function'?onbData(p)[id]:null;return !!(m&&(m[0]===1||m[0]===2))}catch(e){return false}}
+function setupItems(p){const it=[['empId','Employee ID',!!p.empId||onbHas(p,'c4')],['login','Driver login',!!p.login||onbHas(p,'c1')],['samsara','Samsara',!!p.samsara||onbHas(p,'d2')],['rp','RP login',!!p.rp||onbHas(p,'c2')],['uniform','Uniform size',!!p.uniform]];
+  if(needsFuel(p))it.push(['fuel','Fuel card',!!p.fuel||onbHas(p,'d1')]);
   return p.via==='People Source'?it.filter(x=>x[0]!=='empId'):it}
 /* ===== "This is right" for People checks (audit 12/23 #4): one list in Settings "People checks ok", review-after like other People changes.
    Each entry {k,why,by,at}. Keys: "<name>|<what doesn't match>" for a mismatch, "<name>|setup:<item>" for a setup item that isn't needed. ===== */

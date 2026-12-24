@@ -49,3 +49,11 @@ because they are not in the code and have to be done on live by hand, in this or
     Nothing else from test goes to live. Live data (statuses, terminations, attendance) is never overwritten.
 12. FMLA / T-191 leave (test 25-27) - GOING LIVE TONIGHT (Dave, 12/24 11:12): backup People header AN "Leave" on live before deploy. No DB migration (stored in people.extra 'Leave').
     Rows already coded FMLA keep working (stored code stays FMLA, shown as "FMLA / T-191").
+
+## DONE on live 12/24 (v337, ~12:30 PM)
+- Items 6-12 are live: database change go_live_1224_sched_travel_fuel (5-minute job on and running), "Not in Dallas" on Lists,
+  backup People headers AI-AN, hub v337, test carry-over (47 onboarding records, 1 leave record, 15 fuel decisions).
+## Still open
+- Fuel in the Google Sheet backup: needs hub_export / hub_export_stamps to include fuel_tx, fuel_review (keyed by k, no id) AND a backup Apps Script edit for the two tabs.
+- Outlook flow to forward the Comdata "Fuel Report" email with the "640 THD |" prefix. Until then, load the file on Settings > Checks (this also fills blank fuel card last 4 on People).
+- Refresh the test database from live (no method yet).
