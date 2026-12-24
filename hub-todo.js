@@ -127,7 +127,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   if(typeof trnTodo==='function')trnTodo().forEach(x=>L.push(x));
   if(pp.length)L.push({k:'ppl',t:'People: CDL, DOT card, contingency',n:pp.length,bad:pp.some(x=>/expired/.test(x.m)),go:['tab','people','Open People'],note:'Each line clears when the date or contingency is updated on their People record.',items:pp.sort((a,b)=>a.o-b.o)});
   /* staff */
-  if(A&&ST.loaded){const y=new Date(cut);const items=[];for(let i=1;i<=7;i++){const d=new Date(cut);d.setDate(d.getDate()-i);const ds=fd(d),n=ST.staff.filter(p=>p.status==='Active'&&!stOffDay(p,ds)&&(!p.since||pd(p.since)<=d)&&!(stRow(p.name,ds)||{}).code).length;
+  if(A&&ST.loaded){const y=new Date(cut);const items=[];for(let i=1;i<=7;i++){const d=new Date(cut);d.setDate(d.getDate()-i);const ds=fd(d),n=ST.staff.filter(p=>p.status==='Active'&&(typeof stCoded!=='function'||stCoded(p))&&!stOffDay(p,ds)&&(!p.since||pd(p.since)<=d)&&!(stRow(p.name,ds)||{}).code).length;
       if(n&&d>=pd('12/13/2026'))items.push({b:ds,m:`${n} not coded`,go:['stday',ds]})}
     ST.staff.filter(p=>p.status!=='Gone').forEach(p=>{const s=stepState(p.name,ST_CTX);if(s.due.length)items.push({b:p.name,m:`${s.pts.toFixed(1)} pts · ${s.due.join(' + ')} due`,go:['stwho',p.name]})});
     if(items.length)L.push({k:'staff',t:'Staff Attendance',n:items.length,go:['tab','staff','Open Staff Attendance'],items})}
