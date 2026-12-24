@@ -178,7 +178,11 @@ let TV_SIT_AT=0;function tvSitSave(by){if(PREVIEW||!isAdmin()||Date.now()-TV_SIT
   try{const r=tvRollup(o);if(r)setCfg('Weekly rollup',JSON.stringify(r)).catch(()=>{})}catch(e){console.warn('rollup',e)}}
 /* Monday scorecard roll-up (Dave 12/24): per manager, last fiscal week. To-do lines open 3+ days (now), attendance notes still missing,
    missed check-ins nobody has decided yet. Saved with "Sitting too long"; the Monday email reads Settings "Weekly rollup". */
-function tvRollup(sit){if(typeof fiscalOf!=='function'||!S.att)return null;const d=new Date();d.setDate(d.getDate()-7);const f=fiscalWeek(fiscalOf(d).code),inW=x=>{const t=pd(x);return t&&t>=f.start&&t<=new Date(f.end.getTime()+864e5-1)};
+function tvRollup(sit){if(typeof fiscalOf!=='function'||!S.att)return null;
+  /* both last week and this week so far: the Monday email reports the week that just ended, which is "this week" until Sunday night */
+  const d=new Date();d.setDate(d.getDate()-7);const codes=[fiscalOf(d).code,fiscalOf(new Date()).code],weeks={};
+  codes.forEach(c=>{weeks[c]=tvRollupWk(sit,fiscalWeek(c))});return {at:Date.now(),code:codes[0],by:weeks[codes[0]],weeks}}
+function tvRollupWk(sit,f){const inW=x=>{const t=pd(x);return t&&t>=f.start&&t<=new Date(f.end.getTime()+864e5-1)};
   const by={},row=m=>by[m]=by[m]||{todo:0,oldest:'',days:0,notes:0,cim:0};
   const ownOf=(nm,bykey)=>{const m=mgrOf(nm);if(!(m.list.length>1&&!m.exc))return m.list;if(bykey){const ks=m.list.map(w=>[w,mgK(w)]),bk=mgK(bykey),w=mgK(typeof whoName==='function'?whoName(bykey):bykey),hit=ks.find(([n,k])=>k===w||(k&&bk.includes(k)));if(hit)return [hit[0]]}return [(m.group||'Shared')+' team']};
   Object.values(typeof mgGroups==='function'?mgGroups():{}).flat().forEach(m=>row(m));
@@ -187,7 +191,7 @@ function tvRollup(sit){if(typeof fiscalOf!=='function'||!S.att)return null;const
   if(!nOk||!cOk)Object.values(by).forEach(r=>{if(!nOk)r.notes=null;if(!cOk)r.cim=null});
   if(nOk)ncList('adm').filter(x=>inW(x.a.date)).forEach(x=>ownOf(x.a.name,x.a.by).forEach(m=>row(m).notes++));
   if(cOk)cmOpen(14).filter(x=>inW(x.date)).forEach(x=>ownOf(x.name).forEach(m=>row(m).cim++));
-  return {at:Date.now(),code:fiscalOf(d).code,by}}
+  return by}
 /* Later… / Bring it back / OK / No / Hand off */
 function tvLaterForm(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l)return;const t=new Date();t.setDate(t.getDate()+1);const d=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
   const mk=tvMe(),ap=mk===TV_TOP?'':mk===TV_SR?'Dave':'Erik',nm=l.kind==='p'?l.p.name:l.kind==='b'?l.ps.length+' '+l.x.t:l.x.t;
