@@ -57,3 +57,10 @@ because they are not in the code and have to be done on live by hand, in this or
 - Fuel in the Google Sheet backup: needs hub_export / hub_export_stamps to include fuel_tx, fuel_review (keyed by k, no id) AND a backup Apps Script edit for the two tabs.
 - Outlook flow to forward the Comdata "Fuel Report" email with the "640 THD |" prefix. Until then, load the file on Settings > Checks (this also fills blank fuel card last 4 on People).
 - Refresh the test database from live (no method yet).
+13. DONE on live 12/24 1:20 PM (backup ran: fuel_tx 287, fuel_review 16). Fuel in the backup: database change backup_fuel_tables (hub_export + hub_export_stamps read fuel_tx, fuel_review, keyed by k),
+    then Dave pastes the 4-line edit into the "640 Hub loader (Supabase)" script (fuel tabs go to the private Staff backup sheet).
+    Order on live: database change first, then the script edit (the script skips fuel until the database lists it).
+## Test refresh method (12/24)
+- Live has read-only hub_test_rows / hub_test_count (anon, need a key in private.test_tokens). Test has private.copy_live_table(key, table, page).
+- To refresh: add a key on live, clear the people/staff child tables on test, copy parents first, big tables with small pages
+  (inbox_mail page 2, thd_store page 10), reset id sequences, then REVOKE the key on live.

@@ -94,7 +94,7 @@ function onbDue(p){const h=pd(p.hire);if(!h)return null;const d=new Date(h);let 
 function onbSection(p){if(!p||!p.row)return `<p class="sub">Save the person first, then the onboarding checklist shows here.</p>`;
   const G=onbSteps(p),c=onbCount(p),t=onbType(p),due=onbDue(p),late=due&&pd(todayStr())>due&&c.paperLeft>0,ed=ONBV.ed;
   const pill=w=>`<span class="onbwho ${w==='Manager'?'m':(w==='Driver'||w==='Staff member')?'d':''}">${esc(w)}</span>`;
-  return `<div class="onbhead"><div><b>${c.done} of ${c.all} steps done</b>${onbApplies(p)?'':' <span class="sub">· not a new hire, kept for the record</span>'}</div>
+  return `${typeof trnFileBtn==='function'?trnFileBtn(p):''}<div class="onbhead"><div><b>${c.done} of ${c.all} steps done</b>${onbApplies(p)?'':' <span class="sub">· not a new hire, kept for the record</span>'}</div>
     <div class="onbtypes" role="group" aria-label="Checklist for">${Object.entries(ONB).map(([k,v])=>`<button type="button" class="chip ${k===t?'on':''}" data-onbt="${k}" data-prow="${p.row}">${esc(v.name)}</button>`).join('')}</div></div>
   <div class="onbbar"><i style="width:${Math.round(c.done/c.all*100)}%"></i></div>
   ${c.paperLeft&&t==='drv'?`<div class="onbwarn${late?' late':''}"><b>Hire paperwork not done.</b> ${c.paperLeft} of ${c.paper} steps left${due?' · due '+fd(due):''}. Make sure it's all done before ${esc(p.name.split(' ')[0])} trains in a truck.</div>`:''}

@@ -72,11 +72,11 @@ document.addEventListener('click',e=>{
     else if(a==='unlockWeek'){if(!isAdmin())return;setPaid(view.week,false).then(()=>{toast('Unlocked. Managers can edit '+view.week+' again. Exporting again re-locks it.');render()}).catch(e=>toast('Not saved: '+e.message))}
     else if(a==='exportWeek')exportWeek();
     else if(a==='copyEmail')copyEmail();
-    else if(a==='bulkRouted'){const left=attRows().rows.filter(x=>!x.code&&!notStarted(x)&&!isOffDay(x.name,x.date)&&!(isDrug(x.p)&&isCont(x.p))&&!(view.sort==='start'&&view.col&&view.col.has(String(x.p.start||''))));
-      openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>Mark ${left.length} Routed?</h2><p class="sub">Everyone still blank in this view gets Routed for ${esc(view.date)}. Fix anyone who was late or out first.</p><div style="font-size:14px;line-height:1.8">${left.map(x=>esc(x.name)).join('<br>')}</div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="doBulk">Mark ${left.length} Routed</button></div></div></div>`)}
+    else if(a==='bulkRouted'){const left=attRows().rows.filter(x=>!x.code&&!(typeof trnIs==='function'&&trnIs(x.p))&&!notStarted(x)&&!isOffDay(x.name,x.date)&&!(isDrug(x.p)&&isCont(x.p))&&!(view.sort==='start'&&view.col&&view.col.has(String(x.p.start||''))));
+      openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop><h2>Mark ${left.length} Routed?</h2><p class="sub">Everyone still blank in this view gets Routed for ${esc(view.date)}. Fix anyone who was late or out first. Trainees are left out: code them Training.</p><div style="font-size:14px;line-height:1.8">${left.map(x=>esc(x.name)).join('<br>')}</div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="doBulk">Mark ${left.length} Routed</button></div></div></div>`)}
     else if(a==='loadArch'){loadArchive()}
     else if(a==='archiveNow'){archiveNow().catch(e=>toast('Archive stopped: '+e.message))}
-    else if(a==='doBulk'){const left=attRows().rows.filter(x=>!attLocked(x.date)&&!x.code&&!notStarted(x)&&!isOffDay(x.name,x.date)&&!(isDrug(x.p)&&isCont(x.p))&&!(view.sort==='start'&&view.col&&view.col.has(String(x.p.start||'')))),by=me.split('@')[0];closeDim();
+    else if(a==='doBulk'){const left=attRows().rows.filter(x=>!attLocked(x.date)&&!x.code&&!(typeof trnIs==='function'&&trnIs(x.p))&&!notStarted(x)&&!isOffDay(x.name,x.date)&&!(isDrug(x.p)&&isCont(x.p))&&!(view.sort==='start'&&view.col&&view.col.has(String(x.p.start||'')))),by=me.split('@')[0];closeDim();
       left.forEach(x=>{const r=attBy(attKey(x));if(!r)return;r.code='Routed';r.by=by});
       write(left.map(x=>({range:`${attSheet(x)}!E${x.row}:J${x.row}`,values:[['Routed','',x.exc,x.doc,x.note,by]]}))).then(()=>toast(left.length+' marked Routed')).catch(e=>toast('Not saved: '+e.message));render()}
     else if(a==='doAddNew')addNewPerson();
