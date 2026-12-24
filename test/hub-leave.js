@@ -65,7 +65,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-lvgo
   o.cur={start,ret:ret?fd(new Date(ret+'T12:00')):'',unk:!ret,sent:sent?fd(new Date(sent+'T12:00')):'',doc:chk('lvDoc'),note,dec:isAdmin()&&val('lvDec')?val('lvDec'):'Pending',decBy:'',by:me,at:todayStr(),chk:todayStr(),orig};
   if(isAdmin()&&o.cur.dec!=='Pending'){o.cur.decBy=me;o.cur.decAt=todayStr()}
   if(!await lvWrite(p,o,'On leave','Leave started '+start)){b.disabled=false;return}
-  [...ticked,a].forEach(x=>{x.code=LV_CODE;x.exc=true;x.doc=o.cur.doc;x.min='';if(x===a||!x.note)x.note=note;saveAtt(attKey(x))});
+  [...ticked,a].forEach(x=>{x.code=LV_CODE;x.exc=true;x.doc=o.cur.doc;x.min='';x.note=(x===a||!orig[x.date])?note:note+' · was '+orig[x.date].code;saveAtt(attKey(x))});
   closeDim();toast(`${p.name} is on leave from ${start}${ticked.length?` (${ticked.length} earlier day${ticked.length>1?'s':''} changed)`:''}.`,6000);render()},true);
 
 /* ---------- 2. catch the code before the normal save (window capture runs before the page's own handlers) ---------- */
