@@ -201,7 +201,7 @@ function gdCards(){if(!isAdmin())return '';if(!FD.list&&!FD.busy&&!FD.tried){FD.
      Routes each day and the overdue rule moved to Settings › Rules. */
   const pend=(S.appr||[]).some(x=>x.status==='Pending');
   return (pend&&typeof apprCard==='function'?apprCard():'')+fdCard()+(typeof ncCard==='function'?ncCard():'')
-    +'<h2 class="sgsec">Records that don\'t add up</h2>'+dcCard()+nlCard()+ulCard()+(typeof igCard==='function'?igCard():'')+rfCard()}
+    +(typeof fuCard==='function'?fuCard():'')+'<h2 class="sgsec">Records that don\'t add up</h2>'+dcCard()+nlCard()+ulCard()+(typeof igCard==='function'?igCard():'')+rfCard()}
 /* where the weekly resource sheets are (was under Pay › Other settings) */
 function rfCard(){return `<div class="card spad" id="sFolder"><h2 class="sh">Resource sheets folder</h2><p class="sub" style="margin:0 0 10px">The Google Drive folder the Resource sheet feed reads from.</p>
   <div class="bar" style="margin:0"><input class="in" id="setFolder" value="${esc((S.cfg&&S.cfg['resource folder'])||'')}" placeholder="Google Drive folder link" style="flex:1;min-width:240px"><button class="btn red sm" data-rf="save">Save</button></div></div>`}

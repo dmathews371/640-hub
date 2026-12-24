@@ -8,7 +8,7 @@ const TV={area:'',chip:'',q:'',as:''};
 const TV_AREA={att:'att',start:'att',ci:'att',termrev:'att',t191:'att',rtw:'att',notes:'att',nodrv:'att',afmdrive:'att',afmmiss:'att',afm:'att',
   steps:'steps',sci:'steps',scip:'steps',dsrev:'steps',iss:'steps',
   ppl:'papers',hire:'papers',term:'papers',ng:'papers',res:'papers',resn:'papers',
-  equip:'equip',eqinuse:'equip',
+  equip:'equip',eqinuse:'equip',fuel4:'equip',fuel:'equip',fueldeact:'equip',
   pe:'pay',peov:'pay',pepay:'pay',psmail:'pay',appr:'pay',staff:'pay',
   tamine:'tasks',taover:'tasks',taback:'tasks'};
 const TV_AREAS=[['att','Attendance and check-in'],['steps','Write-ups and reviews'],['papers','CDL, DOT, hires, paperwork'],['equip','Equipment'],['pay','Pay and approvals'],['sys','Hub and reports']];
@@ -17,7 +17,7 @@ const TV_DUEK={termrev:'now',ci:'today',pe:'payroll',peov:'payroll',pepay:'payro
 /* the button on each line says what it does */
 const TV_BTN={ci:'Decide',termrev:'Decide',ppl:'Update',steps:'Log the step',sci:'Log it',scip:'Approve',pe:'Approve or deny',peov:'Decide',pepay:'Decide',
   att:'Code it',start:'Answer',hire:'Did they start?',t191:'Make it',rtw:'Open it',nodrv:'Handled',appr:'Review',term:'Do paperwork',iss:'Open',
-  res:'Fix it',resn:'Fix it',dsrev:'Review',notes:'Add notes',psmail:'Open the email',ng:'Done',staff:'Code it',equip:'Open',eqinuse:'Open',thd:'Open',inbox:'Check',feeds:'Check'};
+  res:'Fix it',resn:'Fix it',dsrev:'Review',notes:'Add notes',psmail:'Open the email',ng:'Done',staff:'Code it',equip:'Open',eqinuse:'Open',thd:'Open',inbox:'Check',feeds:'Check',fuel4:'Fix it',fuel:'Review',fueldeact:'Deactivate'};
 const TV_BATCH={ci:'Missed check-ins',steps:'Write-up steps due',ppl:'Drivers with CDL, DOT or contingency to update',sci:'Scorecard reviews',att:'Days not coded',start:'Did they start?'};
 const tvArea=k=>TV_AREA[k]||'sys';
 function tvDue(x,i){if(TV_DUEK[x.k])return TV_DUEK[x.k];if(x.k==='ppl')return /expired/.test(i.m)?'today':'week';

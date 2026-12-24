@@ -24,6 +24,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   {const n=typeof ncTodo==='function'?ncTodo():null;if(n)L.push(n);const r=typeof dsTodo==='function'?dsTodo():null;if(r)L.push(r)}
   /* the hub's own checks: late feeds, names, data check, sheet edits (Dave / Erik) */
   if(A&&typeof gdTodo==='function')gdTodo().forEach(x=>L.push(x));
+  if(A&&typeof fuTodo==='function')fuTodo().forEach(x=>L.push(x));
   /* steps */
   const due=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&mine(p.name)).map(p=>({p,s:stepState(p.name)})).filter(x=>x.s.due.length).sort((a,b)=>b.s.pts-a.s.pts);
   if(due.length)L.push({k:'steps',t:'Write-up steps due',n:due.length,bad:true,go:['pts','due','Open Points'],note:'Each one clears when the step is logged on their Driver Lookup page (Points, Log the step).',items:due.map(x=>({b:x.p.name,m:`${x.s.pts.toFixed(1)} pts · ${x.s.due.join(' + ')} due${x.s.behind?' · behind':''}`,go:['who',x.p.name]}))});
