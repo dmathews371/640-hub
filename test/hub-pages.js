@@ -130,7 +130,7 @@ function rAtt(){
   if(!view.col)view.col=new Set();
   const vis=rows.filter(a=>!(view.sort==='start'&&view.col.has(String(a.p.start||''))));
   const leftHere=vis.filter(a=>!a.code&&!notStarted(a)&&!isOffDay(a.name,a.date)&&!(isDrug(a.p)&&isCont(a.p))).length,notYet=vis.filter(a=>!a.code&&notStarted(a)).length;
-  const opts=['',...CODES].map(c=>`<option value="${c}">${c||'Pick a code'}</option>`).join('');
+  const opts=['',...CODES].map(c=>`<option value="${c}">${c?(typeof lvLbl==='function'?lvLbl(c):c):'Pick a code'}</option>`).join('');
   const w=dt.getDay(), pvn=pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+(nightDay(d)===d?`Shuttle rows are tonight's shift (${pvn} night). It switched over at 9 PM.`:`Shuttle rows are last night's shift (${pvn} night), coded the morning after.`)+(w===0?' Saturday night shuttles are off.':'');
   const OUTC=codesOf('excusable');
   const row=a=>{const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
@@ -366,7 +366,7 @@ function personForm(p){
   const sec=PFV.s&&PFV.s!=='onb'?PFV.s:(PFV.s==='onb'||newHire?'onb':'job');PFV.s='';
   const oc=p.row&&typeof onbCount==='function'?onbCount(p):null,att=pfAttention(p),wk=pfWeek(p);
   const days=pd(p.hire)?Math.max(0,Math.round((pd(todayStr())-pd(p.hire))/864e5))+1:0;
-  const nav=[['job','Job'],['contact','Contact'],['cards','Licenses, cards, logins'],['onb','Onboarding',oc?(oc.all-oc.done||''):''],['notes','Notes']];
+  const nav=[['job','Job'],['contact','Contact'],['cards','Licenses, cards, logins'],['onb','Onboarding',oc?(oc.all-oc.done||''):''],...(p.row&&typeof lvHas==='function'&&lvHas(p)?[['leave','Leave',p.status==='On leave'?'•':'']]:[]),['notes','Notes']];
   const pill=(t,c)=>t?`<span class="pfpill ${c||''}">${esc(t)}</span>`:'';
   return `<div class="dim pfdim"><div class="pfile pfs-${sec}" data-stop role="dialog" aria-label="${esc(p.name||'Add a person')}">
     <div class="pfhead"><div style="min-width:0"><div class="sub" style="margin:0">${esc(p.id||'New ID is given when you save')}${p.empId?' · Employee # '+esc(p.empId):''}</div>
@@ -407,6 +407,7 @@ function personForm(p){
           <label>Fuel card (last 4)${txt('fuel',p.fuel||'')}<span style="font-weight:400;font-size:12px;color:var(--mute)">Filled from the Comdata report when the name matches.</span></label>
           ${cb('samsara',p.samsara,'Samsara set up')}${cb('rp',p.rp,'RP login set up')}</div></section>
         <section data-pfsec="onb"><h3>Onboarding</h3><div id="onbBox">${typeof onbSection==='function'?onbSection(p):''}</div></section>
+        ${p.row&&typeof lvHas==='function'&&lvHas(p)?`<section data-pfsec="leave"><h3>Leave (${LV_LABEL})</h3><div id="lvBox">${lvSection(p)}</div></section>`:''}
         <section data-pfsec="notes"><h3>Notes</h3><div class="form">
           <label class="full">Notes<textarea class="in" data-pf="notes" rows="5">${esc(p.notes||'')}</textarea></label>
           <label class="full">Needs review <span style="font-weight:400;color:var(--mute)">(clear it when it's handled)</span><span style="display:flex;gap:8px"><input class="in" data-pf="review" value="${esc(p.review||'')}" style="flex:1"><button type="button" class="btn ghost" onclick="this.previousElementSibling.value=''">Clear</button></span></label></div></section>
