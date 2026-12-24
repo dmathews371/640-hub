@@ -129,7 +129,7 @@ function rAtt(){
   const out=inGroup.filter(a=>ATT_OUT.includes(a.code)).length, late=inGroup.filter(a=>a.code==='Late').length;
   if(!view.col)view.col=new Set();
   const vis=rows.filter(a=>!(view.sort==='start'&&view.col.has(String(a.p.start||''))));
-  const leftHere=vis.filter(a=>!a.code&&!notStarted(a)&&!isOffDay(a.name,a.date)&&!(isDrug(a.p)&&isCont(a.p))).length,notYet=vis.filter(a=>!a.code&&notStarted(a)).length;
+  const leftHere=vis.filter(a=>!a.code&&!(typeof trnIs==='function'&&trnIs(a.p))&&!notStarted(a)&&!isOffDay(a.name,a.date)&&!(isDrug(a.p)&&isCont(a.p))).length,notYet=vis.filter(a=>!a.code&&notStarted(a)).length;
   const opts=['',...CODES].map(c=>`<option value="${c}">${c?(typeof lvLbl==='function'?lvLbl(c):c):'Pick a code'}</option>`).join('');
   const w=dt.getDay(), pvn=pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+(nightDay(d)===d?`Shuttle rows are tonight's shift (${pvn} night). It switched over at 9 PM.`:`Shuttle rows are last night's shift (${pvn} night), coded the morning after.`)+(w===0?' Saturday night shuttles are off.':'');
   const OUTC=codesOf('excusable');
@@ -139,7 +139,7 @@ function rAtt(){
       <div class="c1"><div class="nm"><span class="lnk" data-look="${esc(a.name)}">${esc(a.name)}</span></div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?` · <b style="color:var(--red)">entered twice</b> <button class="btn ghost sm" data-keep="${attKey(a)}" title="Keep this row and remove the other one">Keep this one</button>`:''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&codesOf('drives').includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
       <div class="c3 codes">${QUICK.map(c=>`<button class="q ${a.code===c?'on '+CODECLS[c]:''}" data-q="${c}">${c==='No Call / No Show'?'NCNS':c}</button>`).join('')}
         <select class="in more ${a.code&&!QUICK.includes(a.code)?'on '+(CODECLS[a.code]||''):''}" data-f="code" aria-label="Code for ${esc(a.name)}">${(QUICK.includes(a.code)?opts:opts.replace(`value="${a.code}"`,`value="${a.code}" selected`)).replace('>Pick a code<','>More…<')}</select></div>
-      <div class="c4">${a.code==='Late'?`<input class="in" data-f="min" inputmode="numeric" placeholder="min late" value="${esc(a.min)}" style="width:84px" aria-label="Minutes late">`:''}</div>
+      <div class="c4">${a.code==='Late'?`<input class="in" data-f="min" inputmode="numeric" placeholder="min late" value="${esc(a.min)}" style="width:84px" aria-label="Minutes late">`:''}${typeof trnRowBtn==='function'?trnRowBtn(a):''}</div>
       <div class="c5 ck">${OUTC.includes(a.code)||a.exc||a.doc?`<label><input type="checkbox" data-f="exc" ${a.exc?'checked':''}>Excused</label><label><input type="checkbox" data-f="doc" ${a.doc?'checked':''}>Dr note</label>`:''}</div>
       <div class="c6"><input class="in" data-f="note" placeholder="Note" value="${esc(a.note)}" style="width:100%" aria-label="Note"><div class="by">${a.by?'By '+esc(whoName(a.by)):''}${a.code||a.note||a.min||a.exc||a.doc?` <button class="btn ghost sm" data-act="clrAtt" title="Wipe the code, minutes, excused, Dr note and note">Clear</button>`:''}</div></div>
       <div class="c7 st" data-st ${pendFor('att',a.date+'|'+a.name)?'title="Waiting for Dave or Erik to approve"':''}>${pendFor('att',a.date+'|'+a.name)?'⏳':''}</div>

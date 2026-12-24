@@ -19,6 +19,9 @@ async function pullGmail(loud){if(PREVIEW||gmPulling)return;gmPulling=true;R.bus
       msgs.push({m,subj,kind,day:dm?new Date(+dm[3],dm[1]-1,+dm[2]).getTime():0,ts:+m.internalDate})}
     const day=Math.max(...msgs.map(x=>x.day));const pick={};
     msgs.filter(x=>x.day===day).forEach(x=>{if(!pick[x.kind]||x.ts>pick[x.kind].ts)pick[x.kind]=x});
+    /* the manifest (Lane Assignments) only adds stops and relay times to the routes with the same Route ID, so the newest one is used
+       whatever date its subject says (Dave 12/24: Thursday's email for Saturday's routes still says 12/24) */
+    {const ln=msgs.filter(x=>x.kind==='lane').sort((a,b)=>b.ts-a.ts)[0];if(ln&&(!pick.lane||ln.ts>pick.lane.ts))pick.lane=ln}
     const files=[];
     for(const x of Object.values(pick)){const parts=[];(function walk(p){if(!p)return;if(p.filename&&p.body&&p.body.attachmentId)parts.push(p);(p.parts||[]).forEach(walk)})(x.m.payload);
       for(const p of parts){if(!/\.(eml|csv|png|jpe?g)$/i.test(p.filename))continue;

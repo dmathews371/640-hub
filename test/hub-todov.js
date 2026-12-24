@@ -5,7 +5,7 @@
 const TV={area:'',chip:'',q:'',as:''};
 
 /* which card each kind of line counts under */
-const TV_AREA={leave:'att',att:'att',start:'att',ci:'att',termrev:'att',t191:'att',rtw:'att',notes:'att',nodrv:'att',afmdrive:'att',afmmiss:'att',afm:'att',
+const TV_AREA={trn:'att',leave:'att',att:'att',start:'att',ci:'att',termrev:'att',t191:'att',rtw:'att',notes:'att',nodrv:'att',afmdrive:'att',afmmiss:'att',afm:'att',
   steps:'steps',sci:'steps',scip:'steps',dsrev:'steps',iss:'steps',
   ppl:'papers',onb:'papers',hire:'papers',term:'papers',ng:'papers',res:'papers',resn:'papers',
   equip:'equip',eqinuse:'equip',fuel4:'equip',fuel:'equip',fueldeact:'equip',
@@ -15,7 +15,7 @@ const TV_AREAS=[['att','Attendance and check-in'],['steps','Write-ups and review
 const TV_DUE=[['now','Due now','r'],['today','By end of shift','w'],['payroll','Before payroll',''],['week','This week',''],['later','Coming up','']];
 const TV_DUEK={termrev:'now',ci:'today',pe:'payroll',peov:'payroll',pepay:'payroll',psmail:'payroll',hire:'later',resn:'later'};
 /* the button on each line says what it does */
-const TV_BTN={leave:'Open',ci:'Decide',termrev:'Decide',ppl:'Update',steps:'Log the step',sci:'Log it',scip:'Approve',pe:'Approve or deny',peov:'Decide',pepay:'Decide',
+const TV_BTN={trn:'Review',leave:'Open',ci:'Decide',termrev:'Decide',ppl:'Update',steps:'Log the step',sci:'Log it',scip:'Approve',pe:'Approve or deny',peov:'Decide',pepay:'Decide',
   att:'Code it',start:'Answer',hire:'Did they start?',t191:'Make it',rtw:'Open it',nodrv:'Handled',appr:'Review',term:'Do paperwork',iss:'Open',
   res:'Fix it',resn:'Fix it',dsrev:'Review',notes:'Add notes',psmail:'Open the email',ng:'Done',staff:'Code it',equip:'Open',eqinuse:'Open',thd:'Open',inbox:'Check',feeds:'Check',onb:'Finish it',fuel4:'Fix it',fuel:'Review',fueldeact:'Deactivate'};
 const TV_BATCH={ci:'Missed check-ins',steps:'Write-up steps due',ppl:'Drivers with CDL, DOT or contingency to update',sci:'Scorecard reviews',att:'Days not coded',start:'Did they start?'};

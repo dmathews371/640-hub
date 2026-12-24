@@ -124,6 +124,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
       items:su.map(({p,m})=>({b:p.name,m:'Missing '+m.map(x=>x[1]).join(', ')+(p.hire?' · hired '+p.hire:''),go:['pchk',p.name+'\u0001setup:'+m[0][0]]}))})}
   if(typeof onbTodo==='function')onbTodo(mine).forEach(x=>L.push(x));
   if(typeof lvTodo==='function')lvTodo(mine).forEach(x=>L.push(x));
+  if(typeof trnTodo==='function')trnTodo().forEach(x=>L.push(x));
   if(pp.length)L.push({k:'ppl',t:'People: CDL, DOT card, contingency',n:pp.length,bad:pp.some(x=>/expired/.test(x.m)),go:['tab','people','Open People'],note:'Each line clears when the date or contingency is updated on their People record.',items:pp.sort((a,b)=>a.o-b.o)});
   /* staff */
   if(A&&ST.loaded){const y=new Date(cut);const items=[];for(let i=1;i<=7;i++){const d=new Date(cut);d.setDate(d.getDate()-i);const ds=fd(d),n=ST.staff.filter(p=>p.status==='Active'&&!stOffDay(p,ds)&&(!p.since||pd(p.since)<=d)&&!(stRow(p.name,ds)||{}).code).length;
