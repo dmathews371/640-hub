@@ -130,7 +130,17 @@ function rulesPane(){const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??''
   return (typeof rsCard==='function'?rsCard():'')+(typeof odCard==='function'?odCard():'')+`<div class="card spad" id="sAttRule"><h2 class="sh">Attendance</h2>
   <div class="sgrid"><label>Attendance due by (hour, 24h)<span><input class="in" id="setDue" inputmode="numeric" value="${esc(set('Attendance due by (hour, 24h)')||10)}"></span></label>
   <label>Points look back (days)<span><input class="in" id="setLook" inputmode="numeric" value="${esc(set('Points look back (days)')||365)}"></span></label></div>
-  <p class="sub" style="margin:6px 0 10px">Attendance not coded by this hour shows as late on Home and the to-do. Points older than the look-back drop off.</p><button class="btn red" data-act="saveRulesAtt">Save</button></div>`}
+  <p class="sub" style="margin:6px 0 10px">Attendance not coded by this hour shows as late on Home and the to-do. Points older than the look-back drop off.</p><button class="btn red" data-act="saveRulesAtt">Save</button></div>
+  <div class="card spad" id="sHol"><h2 class="sh">Holidays</h2>
+  <p class="sub" style="margin:0 0 8px">One per line: date and name, like <b>12/25/2026 Christmas</b>. That day everyone is coded Scheduled Off with a "Holiday" note, except the positions below, and the morning reports aren't marked late.</p>
+  <textarea class="in" id="setHol" rows="4" style="width:100%" placeholder="12/25/2026 Christmas">${esc(String(set('Holidays')||'').split(/;\s*/).join('\n'))}</textarea>
+  <label class="sub" style="display:block;margin-top:8px">Positions that still work on a holiday (comma between)<input class="in" id="setHolW" style="width:100%" value="${esc(set('Holiday: who works')===''&&(S.lists.raw||[]).some(r=>r[16]==='Holiday: who works')?'':(set('Holiday: who works')||'Shuttle'))}"></label>
+  <button class="btn red" data-act="saveRulesHol" style="margin-top:10px">Save holidays</button></div>`}
+async function saveRulesHol(){const raw=S.lists.raw||[];const lines=document.getElementById('setHol').value.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+  const bad=lines.find(s=>!/^\d{1,2}\/\d{1,2}\/\d{4}(\s|$)/.test(s));if(bad){toast('Start each line with the date, like 12/25/2026 Christmas: "'+bad+'"');return}
+  const vals=[['Holidays',lines.join('; ')],['Holiday: who works',document.getElementById('setHolW').value.trim()]];let free=2;const data=[];
+  vals.forEach(([k,v])=>{let i=raw.findIndex(r=>r[16]===k);let r=i<0?null:i+1;if(!r){while(raw[free-1]&&raw[free-1][16])free++;r=free++;data.push({range:`Lists!Q${r}:R${r}`,values:[[k,v]]})}else data.push({range:`Lists!R${r}`,values:[[v]]})});
+  try{await write(data);toast('Holidays saved');await loadAll()}catch(e){toast('Not saved: '+e.message)}}
 async function saveRulesAtt(){const raw=S.lists.raw||[],rowOf=k=>{const i=raw.findIndex(r=>r[16]===k);return i<0?null:i+1};
   const due=parseInt(document.getElementById('setDue').value,10),look=parseInt(document.getElementById('setLook').value,10);
   if(!(due>=0&&due<=23)){toast('Due by: an hour from 0 to 23.');return}if(!(look>=30&&look<=1095)){toast('Look back: 30 to 1095 days.');return}
@@ -161,7 +171,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(
   else if(k==='hireScan')hireScan(false);
   else if(k==='hireFolder')hireScan(true);
   else if(k==='saveSettings')saveSettings();
-  else if(k==='saveRulesAtt')saveRulesAtt();
+  else if(k==='saveRulesAtt')saveRulesAtt();else if(k==='saveRulesHol')saveRulesHol();
   else if(k==='driveGrant')grantDrive();
   else if(k==='accGrant')grantAccess();
   else if(k==='accReload')loadAccess();

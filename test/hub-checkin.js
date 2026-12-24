@@ -25,9 +25,10 @@ function ciRouted(date){const h=(R.hist||{})[date];if(!h||!h.routes)return [];co
     const turns=(typeof trAt==='function'?trAt(date,rid):[]).filter(x=>!x.note).sort((a,b)=>a.turn-b.turn),nt=Math.max(1,new Set(turns.map(x=>x.turn)).size);
     const base=p?p.name:ciFlip(r.name),who=new Map();
     for(let t=1;t<=nt;t++){const c=typeof rcFor==='function'?rcFor(date,rid,t):null,cov=c&&c.driver&&c.driver!==(c.orig||'')?c.driver:'';const n=cov||base;if(!who.has(n))who.set(n,!!cov)}
-    who.forEach((isCov,name)=>{const pp=person(name)||(isCov?null:p);if(!pp&&ciStaff(name))return;
+    /* a manager or other staff running a route (on the route file or as the cover) checks in like a driver (Dave 12/24: Alton on a relay) */
+    who.forEach((isCov,name)=>{const pp=person(name)||(isCov?null:p),st=!pp&&ciStaff(name);if(st)name=ciShow(name);
       if(pp&&!CI_GROUPS.includes(pp.group)&&!/RELAY|FDC/i.test(String(r.truck||r.route||r.id||'')))return;/* a DFS floater on an FDC route checks in like anyone else */
-      const o=out.get(name)||{name,p:pp,routes:[],cover:isCov};
+      const o=out.get(name)||{name,p:pp,routes:[],cover:isCov,staff:st};
       o.routes.push({rid,label:shortRoute(r.truck)||rid,start:r.start||'',t1:turns[0]?turns[0].trailer:'',t2:turns[1]?turns[1].trailer:''});out.set(name,o)})});
   return [...out.values()]}
 function ciLast(name,field){const L=(CI.rows||[]).filter(x=>x.name===name&&x[field]).sort((a,b)=>pd(b.date)-pd(a.date)||String(b.time).localeCompare(String(a.time)));return L[0]?L[0][field]:''}

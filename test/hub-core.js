@@ -376,7 +376,7 @@ function parseLists(l){
   const set={};l.slice(1).forEach(r=>{if(r[16])set[r[16]]=r[17]});
   const levels=l.slice(1).filter(r=>r[19]!==undefined&&r[19]!=='').map(r=>({from:+r[19],level:r[20],todo:r[21]}));
   return {status:col(0),group:col(1),position:col(2),start:col(3),via:col(4),reason:col(5),itype:col(11),action:col(12),oc:col(13),managers:col(14),codes,
-    flat:+set['Daily flat pay']||1000/6,comp:+set['Daily compliance pay']||500/6,train:+set['Daily training pay']||150,flatCap:+set['Flat pay weekly cap']||1000,compCap:+set['Compliance pay weekly cap']||500,lookback:+set['Points look back (days)']||365,due:+set['Attendance due by (hour, 24h)']||10,levels};
+    flat:+set['Daily flat pay']||1000/6,comp:+set['Daily compliance pay']||500/6,train:+set['Daily training pay']||150,flatCap:+set['Flat pay weekly cap']||1000,compCap:+set['Compliance pay weekly cap']||500,lookback:+set['Points look back (days)']||365,due:+set['Attendance due by (hour, 24h)']||10,levels,hol:String(set['Holidays']||''),holWork:String(set['Holiday: who works']??'Shuttle')};
 }
 
 /* Daily rows: every Active person gets a row for each day from the launch date (last 7 days at most).
@@ -390,13 +390,21 @@ function offOk(a,code){
   /* training before the hire paperwork is done: a reminder only (Dave 12/24) */
   if(code==='Training'&&typeof onbPaperOpen==='function'){const p=person(a.name);if(p&&onbPaperOpen(p)){const c=onbCount(p);if(!confirm(`${a.name}'s hire paperwork isn't finished (${c.paperLeft} step${c.paperLeft===1?'':'s'} left: ${c.paperNames.slice(0,3).join(', ')}). Make sure it's all done before they train in a truck.\n\nMark Training anyway?`))return false}}
   if(WORKC.includes(code)&&notStarted(a)&&!confirm(`${a.name}'s shift (${isNight(person(a.name)||{})?pd(a.date).toLocaleDateString('en-US',{weekday:'short'})+' night':a.date}) hasn't started yet. Mark ${code} anyway?`))return false;if(!WORKC.includes(code)||!isOffDay(a.name,a.date))return true;return confirm(`${a.name} is scheduled off on ${pd(a.date).toLocaleDateString('en-US',{weekday:'long'})} ${a.date}. Mark ${code} anyway?`)}
+/* Holidays (Dave 12/24): Settings › Rules lists the dates. Everyone is Scheduled Off that day except positions named in
+   "who works" (Shuttle by default: shuttles come in the night before and run the relay). Feeds due that day aren't late. */
+function holList(){return String((S.lists&&S.lists.hol)||'').split(/[;\n]+/).map(s=>{const m=s.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s*(.*)$/);return m?{d:`${+m[1]}/${+m[2]}/${m[3]}`,n:m[4].trim()||'Holiday'}:null}).filter(Boolean)}
+function holOn(d){if(!d)return null;const ds=typeof d==='string'?d.replace(/\b0(\d)/g,'$1'):fd(d);return holList().find(h=>h.d===ds)||null}
+function holWorks(p){const w=String((S.lists&&S.lists.holWork)||'').split(',').map(s=>s.trim()).filter(Boolean);return !!p&&w.some(x=>String(p.position||'').toLowerCase().includes(x.toLowerCase()))}
+function holOff(p,d){const h=holOn(d);return h&&!holWorks(p)?h:null}
 function rowFor(p,d){const off=offByRule(p,d)||offByPerson(p,d),lv=typeof lvCur==='function'?lvCur(p):null,leave=p.status==='On leave'&&(!lv||lvCovers(lv,d));
   /* on leave (Dave 12/24): filled FMLA / T-191, excused, with the leave's note, until the return date */
-  const code=off?'Scheduled Off':(leave?'FMLA':'');return {code,note:leave&&!off?((lv&&lv.note)||'On leave'):'',by:code?(leave&&!off&&lv?'Leave':'Schedule'):'',exc:!!(leave&&!off)}}
+  const code=off?'Scheduled Off':(leave?'FMLA':'');if(!code){const h=holOff(p,d);if(h)return {code:'Scheduled Off',note:'Holiday: '+h.n,by:'Schedule',exc:false}}
+  return {code,note:leave&&!off?((lv&&lv.note)||'On leave'):'',by:code?(leave&&!off&&lv?'Leave':'Schedule'):'',exc:!!(leave&&!off)}}
 async function ensureToday(){
   const days=dayList(); if(!days.length)return;
   // Rows already there but still blank on someone's day off: mark them off too
   const dset=new Set(days.map(fd)), fix=S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&(offByRule(person(a.name),pd(a.date))||offByPerson(person(a.name),pd(a.date))));
+  S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&!fix.includes(a)&&!(person(a.name).status==='On leave')&&holOff(person(a.name),pd(a.date))).forEach(a=>{a.note=a.note||('Holiday: '+holOn(a.date).n);fix.push(a)});
   if(fix.length){fix.forEach(a=>{a.code='Scheduled Off';a.by='Schedule'});
     if(!PREVIEW)await write(fix.map(a=>({range:`Attendance!E${a.row}:J${a.row}`,values:[['Scheduled Off','',a.exc,a.doc,a.note,'Schedule']]})),{log:false});}
   /* blank rows on a leave day: fill them like a new row would be (Dave 12/24) */

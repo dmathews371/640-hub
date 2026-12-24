@@ -37,7 +37,7 @@ function hmRunGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(
    the row's note / truck type ("Pro Route Recovery" = PRR, "BOPIS", "Box", "Flat"); People position only if the sheet says nothing */
 function hmRole(p,t){try{const day=R&&R.res&&R.res.map&&R.res.map[t||todayStr()];const x=day&&day.find(y=>nameMatch(y.name,p.name)&&tabGroup(y.tab)===p.group);
   if(x){const s=(x.note||'')+' '+(x.truck||'');if(/recovery|\bPRR\b/i.test(s))return 'PRR';if(/BOPIS/i.test(s))return 'BOPIS';if(/\bbox\b/i.test(s))return p.group==='ProHub'?'ProHub Box':'Box';
-    /* ProHub flat trucks: PRR (rescue) starts at 7:00, the flat routes at 5:30 — Amber this week is on PRR at 7:00 though her note says Flat */
+    /* ProHub flat trucks: PRR (rescue) starts at 7:00, the flat routes at 5:30 — a driver can be on PRR at 7:00 while the note says Flat */
     if(p.group==='ProHub'&&/flat|36ft|22ft/i.test(s))return normTime(x.val)==='7:00 AM'?'PRR':'ProHub Flat'}}catch(e){}
   return posKey(p)}
 /* ProHub helpers at work today (any worked code, Available included: they're @FDC until they ride) */

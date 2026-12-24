@@ -22,3 +22,4 @@
 12/24 11:00 AM test 26: Leave look-back also offers Other - No Pay days
 12/24 11:16 AM test 27: 
 12/24 11:17 AM test 28: --check-only
+12/24 12:32 PM test 29: holidays in Settings › Rules (Christmas), staff running a route show in check-in, clearer Save message for onboarding
