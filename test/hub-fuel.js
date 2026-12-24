@@ -14,7 +14,7 @@ const FU_MKT='4.640.11';
 const FU_UNL=/\b(UNL|UNLEADED|PRM|ETUNL|REG\b|GASOLINE|E85|MIDGRADE)/i;
 const FU_FUEL=/DIESEL|D2|ULSD|UNL|PRM|ETUNL|GASOL|MISC FUEL|\bREG\b/i,FU_DEF=/EXHAUST|\bDEF\b/i;
 const fuIsFuel=p=>FU_FUEL.test(p)&&!FU_DEF.test(p);
-const fuOn=()=>typeof DB_LIVE!=='undefined'&&DB_LIVE&&typeof DBC!=='undefined'&&isAdmin();
+const fuOn=()=>typeof DBC!=='undefined'&&!!DBC&&isAdmin(); /* the database hub, live or test */
 function fuIso(v){if(v instanceof Date)return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
   if(typeof v==='number'){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,10)}
   const s=String(v||'').trim(),m=s.match(/^(\d{4})-(\d\d)-(\d\d)/)||null;if(m)return m[1]+'-'+m[2]+'-'+m[3];const u=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
