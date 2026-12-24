@@ -103,7 +103,7 @@ function onbSection(p){if(!p||!p.row)return `<p class="sub">Save the person firs
     ${g.steps.map(s=>`<div class="onbs${s.st?' on':''}"><button type="button" class="onbx ${s.st==='na'?'na':s.st?'ok':''}" data-onbx="${s.id}" data-prow="${p.row}" aria-label="${s.st?'Mark not done':'Mark done'}: ${esc(s.t)}">${s.st==='na'?'–':s.st?'✓':''}</button>
       <div class="onbt"><b>${esc(s.t)}</b>${s.sub?`<div class="sub">${esc(s.sub)}</div>`:''}${s.auto?`<div class="onba">Auto · ${esc(s.auto)}</div>`:''}${s.note?`<div class="sub">Note: ${esc(s.note)}</div>`:''}</div>
       ${pill(s.who)}<span class="onbwhen">${s.st==='na'?'Not needed':s.hand&&s.st?esc([s.at,s.by].filter(Boolean).join(' · ')):s.st?'':'Not done'}</span>
-      <button type="button" class="lnk" data-onbe="${s.id}" data-prow="${p.row}">Edit</button></div>
+      <span class="onbab">${s.st?'':onbActBtn(p,s.id)}</span><button type="button" class="lnk" data-onbe="${s.id}" data-prow="${p.row}">Edit</button></div>
       ${ed===p.row+'|'+s.id?`<div class="onbed"><label>Done on<input type="date" class="in" id="onbD" value="${esc(isoOf(s.at||todayStr()))}"></label><label>Done by<input class="in" id="onbB" value="${esc(s.by||whoName(me)||'')}"></label><label class="w">Note<input class="in" id="onbN" value="${esc(s.note)}" placeholder="Optional"></label>
         <div class="onbeb"><button type="button" class="btn ghost sm" data-onbs="na" data-k="${s.id}" data-prow="${p.row}">Not needed</button>${s.hand?`<button type="button" class="btn ghost sm" data-onbs="clr" data-k="${s.id}" data-prow="${p.row}">Back to automatic</button>`:''}<span class="sp"></span><button type="button" class="btn ghost sm" data-onbe="" data-prow="${p.row}">Cancel</button><button type="button" class="btn red sm" data-onbs="done" data-k="${s.id}" data-prow="${p.row}">Save step</button></div></div>`:''}`).join('')}</div>`}).join('')}`}
 const ONBV={ed:''};
@@ -125,3 +125,32 @@ function onbTodo(mine){const cut=pd(todayStr());
   const L=S.people.filter(p=>onbNew(p)&&mine(p.name)).map(p=>({p,c:onbCount(p),due:onbDue(p)})).filter(x=>x.c.paperLeft&&x.due&&cut>x.due);
   return L.length?[{k:'onb',t:'Hire paperwork not done (past day 2)',n:L.length,bad:true,go:['tab','people','Open People'],note:'Clears when each paperwork step is ticked or marked Not needed on their onboarding checklist.',
     items:L.map(x=>({b:x.p.name,m:x.c.paperLeft+' left: '+x.c.paperNames.slice(0,3).join(', ')+(x.c.paperNames.length>3?'…':'')+' · hired '+(x.p.hire||''),go:['ponb',x.p.name]}))}]:[]}
+/* ---------- the email / copy buttons on each step (Dave 12/24). Addresses come from Settings › Email groups, links from Settings › Onboarding links ---------- */
+function onbAddr(re){try{for(const g of JSON.parse((S.cfg&&S.cfg['email groups'])||'[]'))for(const p of (g.people||[]))if(re.test(String(p.n||''))&&p.e)return p.e}catch(e){}return ''}
+function onbLinks(){try{const o=JSON.parse((S.cfg&&S.cfg['onboarding links'])||'{}');return {driver:o.driver||[],manager:o.manager||[]}}catch(e){return {driver:[],manager:[]}}}
+const onbFirst=p=>String(p.name||'').split(' ')[0];
+function onbMgr(p){try{const m=mgrOf(p.name,p.group);return (m.list||[]).join(', ')}catch(e){return ''}}
+const ONB_ACT={
+  b1:{t:'Email processing',to:/^processing$/i,sub:p=>p.name+' - start date',body:p=>`Hello,\n\nStart date for ${p.name}: ${p.hire||'[DATE]'}.\nPosition: ${p.position||''} · ${p.group||''}\n\nThanks,`},
+  b2:{t:'Email processing',to:/^processing$/i,sub:p=>p.name+' - supervisor for the PCF',body:p=>`Hello,\n\nThe supervisor for ${p.name}'s PCF is ${onbMgr(p)||'[MANAGER]'}.\n\nThanks,`},
+  b4:{t:'Email processing',to:/^processing$/i,sub:p=>p.name+' - BBU',body:p=>`Hello,\n\nAttached is the BBU (Bank Back Up) for ${p.name}.\n\nThanks,`},
+  p4:{t:'Email processing',to:/^processing$/i,sub:p=>p.name+' - start date',body:p=>`Hello,\n\nStart date for ${p.name} (People Source): ${p.hire||'[DATE]'}.\n\nThanks,`},
+  b7:{t:'Copy links',links:'driver',intro:p=>`${onbFirst(p)}, please finish these on a computer (not a phone):`},
+  b8:{t:'Copy links',links:'manager',intro:p=>`Manager links for ${p.name}:`},
+  c1:{t:'Email dispatch',to:/dispatch/i,sub:p=>'640 - Driver Key/LDAP Information - '+p.name,body:p=>`Good morning,\n\nCan we get ${/relay/i.test(p.position||'')?'two logins':'a login'} for the following driver?\n\nName: ${p.name}\nNumber: ${p.phone||''}\nEmail: ${p.email||''}\nDriver Type: (${p.group||''} ${p.position||''})\nAre they a travel driver? ${/travel/i.test(p.position||'')?'Y':'N'}\n\nThanks,`},
+  d1:{t:'Email Comdata',to:/fuel card|comdata/i,sub:p=>'640-Fuel Card Activation Request - '+p.name,body:p=>`Fuel Card Request\n***Picture of the fuel card attached***\n\nMarket: 640\nAction: Activate\nCard number: [from the card]\nDriver name: ${p.name}\nPIN:\nAlternative PIN:\nUnit type:\n\nThanks,`},
+  d2:{t:'Copy request',copy:p=>`Please add to Samsara:\nName: ${p.name}\nPhone: ${p.phone||''}\nEmail: ${p.email||''}\nGroup: ${p.group||''} · ${p.position||''}\nMarket: 640 Dallas`},
+  s5:{t:'Copy request',copy:p=>`New hire laptop for ${p.name}\nShip to: [ADDRESS]\nPersonal email: ${p.email||''}\nMarket: 640 Dallas`}};
+function onbActBtn(p,id){const a=ONB_ACT[id];if(!a||!p.row)return '';return `<button type="button" class="btn ghost sm onbact" data-onbact="${id}" data-prow="${p.row}">${esc(a.t)}</button>`}
+document.addEventListener('click',async e=>{const t=e.target.closest('[data-onbact]');if(!t)return;e.stopPropagation();const p=S.people.find(x=>x.row===+t.dataset.prow),a=ONB_ACT[t.dataset.onbact];if(!p||!a)return;
+  if(a.to){const to=onbAddr(a.to);mailGo('mailto:'+encodeURIComponent(to)+'?subject='+encodeURIComponent(a.sub(p))+'&body='+encodeURIComponent(a.body(p)));if(!to)toast('No address in Settings › Email groups for this one. Add it there and it fills in next time.');return}
+  let txt='';if(a.links){const L=onbLinks()[a.links];if(!L.length){toast('No links yet. Add them in Settings › Email groups & vendors › Onboarding links.');return}txt=a.intro(p)+'\n\n'+L.map(x=>x.t+'\n'+x.u).join('\n\n')}else txt=a.copy(p);
+  try{await navigator.clipboard.writeText(txt);toast('Copied. Paste it into the email or text.')}catch(er){toast('Copy didn\'t work in this browser.')}},true);
+/* ---------- Settings card: the form links managers send with a hire ---------- */
+function onbLinksCard(){if(!isAdmin())return '';const L=onbLinks(),fmt=a=>a.map(x=>x.t+' | '+x.u).join('\n');
+  return `<div class="card spad" id="sOnbLinks"><h2 class="sh">Onboarding links</h2><p class="sub" style="margin:0 0 10px">The form links processing sends with a hire. The Copy links buttons on each person's onboarding checklist use these. One per line: name | link.</p>
+  <div class="sgrid"><label class="wide">Driver links (Post Hire Packet, Post Hire Home Depot, Driver Placement)<textarea class="in" id="olDrv" rows="4" placeholder="Post Hire Document Packet | https://...">${esc(fmt(L.driver))}</textarea></label>
+  <label class="wide">Manager links (On Duty Hours, Road Test, Annual Review of Driving Record)<textarea class="in" id="olMgr" rows="4" placeholder="Record of Road Test and Certification | https://...">${esc(fmt(L.manager))}</textarea></label></div>
+  <div class="bar" style="justify-content:flex-end;margin-top:8px"><button type="button" class="btn red sm" data-olsave="1">Save links</button></div></div>`}
+document.addEventListener('click',async e=>{if(!e.target.closest('[data-olsave]'))return;const rd=id=>(document.getElementById(id).value||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const i=l.lastIndexOf('|'),u=(i<0?l:l.slice(i+1)).trim(),t=(i<0?u:l.slice(0,i)).trim();return {t,u}}).filter(x=>/^https?:\/\//i.test(x.u));
+  const v=JSON.stringify({driver:rd('olDrv'),manager:rd('olMgr')});try{await setCfg('Onboarding links',v);S.cfg['onboarding links']=v;toast('Links saved');render()}catch(x){toast('Not saved: '+x.message)}});

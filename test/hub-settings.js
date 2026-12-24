@@ -109,7 +109,7 @@ function rSettings(){
   <div data-sgp="mgr">${mgCard()+sciCard()}</div>
   <div data-sgp="lists">${sgNow()==='lists'&&typeof listsPane==='function'?listsPane():''}</div>
   <div data-sgp="rules">${sgNow()==='rules'?rulesPane():''}</div>
-  <div data-sgp="mail">${egCard()}${venCard()}</div>
+  <div data-sgp="mail">${egCard()}${venCard()}${typeof onbLinksCard==='function'?onbLinksCard():''}</div>
   <div data-sgp="chk">${sgNow()==='chk'?chkPane():''}</div>
   <div data-sgp="log">${sgNow()==='log'?logCard()+actCard():''}</div>
   <div data-sgp="pay"><div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
