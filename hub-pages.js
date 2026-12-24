@@ -506,7 +506,8 @@ function issueForm(it){
   <div class="form"><label>Date<input class="in" type="date" data-if="date" value="${isoOf(it.date||todayStr())}"></label>
   <label>Name${sel('name',names,it.name||'')}</label><label>Type${sel('type',L.itype,it.type||'Driver issue')}</label>
   <label>Reason<select class="in" data-if="reason"><option value="">Pick the reason…</option>${RSN.map(r=>`<option value="${r.k}" ${it.row&&rsnOf(it)===r.k?'selected':''}>${esc(r.l)}</option>`).join('')}</select></label><label>Action taken${sel('action',L.action,it.action||'')}</label>
-  <label class="full">What happened<input class="in" data-if="what" value="${esc(it.what||'')}"></label><label>Manager${sel('mgr',L.managers,it.mgr||'')}</label><label>Status${sel('open',L.oc,it.open||'Open')}</label>
+  <label class="full">What happened<input class="in" data-if="what" value="${esc(it.what||'')}"></label>
+  <label class="full">Why no action / why excused (needed when Action is None or Excused)<input class="in" data-if="nowhy" placeholder="e.g. Store confirmed the driver wasn't at fault"></label><label>Manager${sel('mgr',L.managers,it.mgr||'')}</label><label>Status${sel('open',L.oc,it.open||'Open')}</label>
   ${sgnSlot('')}${talkSlot('data-if="talk"')}
   ${coachSlot({name:it.name||'',nsel:'[data-if="name"]',rk:it.row?rsnOf(it):'other',rsel:'[data-if="reason"]',ssel:'[data-if="action"]',step:it.action||''})}</div>
   <div class="err" id="iErr"></div><div class="actions" id="iAct">${it.row&&isAdmin()?`<button class="btn ghost" data-idel="${it.row}" style="color:var(--red);border-color:var(--red);margin-right:auto">Delete issue</button>`:''}<button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="saveIssue" data-irow="${it.row||''}">Save</button></div></div></div>`;
@@ -609,17 +610,20 @@ function openWkc(key){const [name,d]=key.split('|'),p=person(name)||{},a=S.att.f
   <div class="form"><label>Code<select class="in" id="wkCode">${['',...CODES].map(c=>`<option ${a&&a.code===c?'selected':''}>${esc(c)}</option>`).join('')}</select></label>
   <label>Minutes late<input class="in" id="wkMin" inputmode="numeric" value="${esc(a&&a.min||'')}" placeholder="Only for Late"></label>
   <label class="cb full"><input type="checkbox" id="wkExc" ${a&&a.exc?'checked':''}> Excused</label>
+  ${a&&a.exc?'':'<label class="full">Why excused (needed if Excused is ticked)<input class="in" id="wkExcWhy" placeholder="e.g. Doctor\'s note on file, approved by Erik"></label>'}
   <label class="full">Note<input class="in" id="wkNote" value="${esc(a&&a.note||'')}"></label></div>
   <div class="wkcomp"><h3>Compliance</h3>${cs.length?cs.map(i=>`<p style="margin:0 0 6px;font-size:14px"><span class="tag bad">Taken</span> ${esc(i.what)}</p>`).join('')+'<p class="sub" style="margin:0">Already taken for this day. Edit it on Driver Issues.</p>':
   `<div class="form" style="margin-top:4px"><label class="full">Reason (leave blank to not take compliance)<select class="in" id="wkWhy">${['',...COMPWHY].map(c=>`<option>${esc(c)}</option>`).join('')}</select></label><label class="full">What happened (required if taking compliance)<input class="in" id="wkWhat"></label></div>`}</div>
   <div class="err" id="wkErr"></div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="saveWkc">Save</button></div></div></div>`);
   setTimeout(()=>{const e=document.getElementById('wkCode');e&&e.focus()},30)}
 async function saveWkc(){const w=window.__wkc;if(!w)return;const v=id=>{const e=document.getElementById(id);return e?(e.type==='checkbox'?e.checked:e.value.trim()):''};
-  const code=v('wkCode'),min=v('wkMin'),exc=!!v('wkExc'),note=v('wkNote'),why=v('wkWhy'),what=v('wkWhat'),err=document.getElementById('wkErr'),p=person(w.name)||{};
+  const code=v('wkCode'),min=v('wkMin'),exc=!!v('wkExc'),why=v('wkWhy'),what=v('wkWhat'),err=document.getElementById('wkErr'),p=person(w.name)||{};let note=v('wkNote');
   if(isDrug(p)&&isCont(p)&&codesOf('drives').includes(code))return err.textContent='Pending drug test: use Training.';
   if(code==='Late'&&!/^\d+$/.test(min))return err.textContent='Enter how many minutes late.';
   if(why&&!what)return err.textContent='Say what happened before taking compliance.';
   if(typeof ncNeed==='function'&&ncNeed(code)&&!note)return err.textContent=`A ${code} needs a note. ${NC_HINT[code]}`;
+  {const excWhy=v('wkExcWhy'),m=typeof rnWkcCheck==='function'?rnWkcCheck(w.a,code,exc,note,excWhy):'';if(m)return err.textContent=m;
+   if(exc&&!(w.a&&w.a.exc)&&excWhy){note=rnAdd(note,RN_EXC+excWhy+(rnBy()?' ('+rnBy()+')':''))}}
   const wa=w.a||null;if(WORKC.includes(code)&&(!wa||wa.code!==code)&&(isOffDay(w.name,w.d)||(wa&&notStarted(wa)))&&w.okOff!==code){w.okOff=code;return err.textContent=(wa&&notStarted(wa)?'This shift hasn\'t started yet.':'This is their scheduled day off.')+' Click Save again if they really worked.'}
   const by=(me||'').split('@')[0],data=[];let a=w.a||null,r=w.row,isNew=false;
   const changed=!a||a.code!==code||String(a.min||'')!==(code==='Late'?min:'')||!!a.exc!==exc||(a.note||'')!==note;

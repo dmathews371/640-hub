@@ -125,7 +125,10 @@ async function saveIssue(editRow){
   if(!i.reason)return document.getElementById('iErr').textContent='Pick the reason.';
   const needSgn=sgnNeeded(i.action)&&!(old&&old.action===i.action);
   if(needSgn&&!sgn)return document.getElementById('iErr').textContent='Pick whether the driver signed the write-up.';
-  const note=talk?((old&&old.note?old.note+' · ':'')+'Went over: '+talk):(old?old.note||'':'');
+  const nowhy=g('nowhy'),nwl=typeof rnIssueWhy==='function'?rnIssueWhy(i.action):'',nwNew=nwl&&!(old&&old.action===i.action);
+  if(nwNew&&nowhy.length<5)return document.getElementById('iErr').textContent=`${nwl}? Action ${i.action} needs a reason.`;
+  let note=talk?((old&&old.note?old.note+' · ':'')+'Went over: '+talk):(old?old.note||'':'');
+  if(nowhy&&nwl)note=(note?note+' · ':'')+(i.action==='None'?'No action: ':'Excused: ')+nowhy+' ('+String(me||'').split('@')[0]+')';
   let row=editRow;
   const closed=i.open==='Closed'?((old&&old.closed)||i.date):'';
   try{const data=[{range:`'Driver Issues'!D${row}:I${row}`,values:[[i.type,i.what,i.action,i.mgr,i.open,closed]]},{range:`'Driver Issues'!K${row}:L${row}`,values:[[note,i.reason]]}];

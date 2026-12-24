@@ -91,10 +91,10 @@ function taForm(){const f=TA.f||(TA.f={to:[],title:'',det:'',drv:'',...(o=>({dd:
 function taStatus(t){if(t.status==='Open'){if(taOver(t))return ['PAST DUE','r'];return t.seen?['SEEN','y']:['NOT OPENED','g']}
   return {Done:['DONE','ok'],"Can't do":["CAN'T DO",'y'],Cancelled:['CANCELLED','g'],Closed:['CLOSED','g']}[t.status]||[t.status.toUpperCase(),'g']}
 function taTrack(){const all=taByMe(),f=TA.filt,cut=new Date();cut.setHours(0,0,0,0);
-  const open=all.filter(t=>t.status==='Open'||t.status==="Can't do"),doneT=all.filter(t=>t.status==='Done'&&(taParse(t.dat)||0)>=cut);
-  const L=(f==='open'?open:f==='done'?doneT:all).slice().sort((a,b)=>{const r=t=>t.status==="Can't do"?0:taOver(t)?1:t.status==='Open'?2:3;return r(a)-r(b)||(taParse(b.at)||0)-(taParse(a.at)||0)}).slice(0,60);
+  const open=all.filter(t=>t.status==='Open'||t.status==="Can't do"),doneT=all.filter(t=>t.status==='Done'&&(taParse(t.dat)||0)>=cut),rptT=open.filter(t=>t.rpt);
+  const L=(f==='open'?open:f==='done'?doneT:f==='rpt'?rptT:all).slice().sort((a,b)=>{const r=t=>t.status==="Can't do"?0:taOver(t)?1:t.status==='Open'?2:3;return r(a)-r(b)||(taParse(b.at)||0)-(taParse(a.at)||0)}).slice(0,60);
   const fb=(k,l,n)=>`<button type="button" class="ta-pill${f===k?' on':''}" data-ta="filt" data-k="${k}">${l}${n!=null?' '+n:''}</button>`;
-  return `<div class="ta-track"><div class="ta-pills">${fb('open','Open',open.length)}${fb('done','Done today',doneT.length)}${fb('all','All',null)}</div>
+  return `<div class="ta-track"><div class="ta-pills">${fb('open','Open',open.length)}${fb('done','Done today',doneT.length)}${rptT.length?fb('rpt','Repeating',rptT.length):''}${fb('all','All',null)}</div>
   ${TA.err?`<p class="sub">Couldn't read the Tasks tab: ${esc(TA.err)}</p>`:''}${!L.length?`<p class="sub" style="padding:8px 0">${f==='open'?'Nothing open. Use + Assign a task to send one.':'Nothing here yet.'}</p>`:''}
   ${L.map(t=>{const [s,c]=taStatus(t),o=TA.open&&TA.open.id===t.id?TA.open.k:'',to=t.lbl||t.to.map(taName).join(', ');
     return `<article class="ta-card${c==='r'?' hot':''}${t.status==='Done'||t.status==='Cancelled'||t.status==='Closed'?' dim2':''}"><div class="ta-row"><b class="ta-title">${esc(t.title)}</b>${t.rpt?` <span class="sub">· repeats ${{day:"every work day",week:"weekly",month:"monthly"}[t.rpt]||t.rpt}</span>`:""}<span class="ta-badge ${c}">${s}</span></div>
@@ -104,12 +104,12 @@ function taTrack(){const all=taByMe(),f=TA.filt,cut=new Date();cut.setHours(0,0,
       ${o==='due'?`<div class="ta-in"><div class="ta-due2"><input type="date" class="in" id="taNd" value="${esc((d=>d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:taDefDue().d)(taParse(t.due)))}"><input type="time" class="in" id="taNt" aria-label="New due time" value="${esc((d=>d?`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`:'17:00')(taParse(t.due)))}"></div><div class="ta-btns"><button type="button" class="btn ghost sm" data-ta="cancelIn">Cancel</button><button type="button" class="btn dark sm" data-ta="setdue" data-id="${esc(t.id)}">Save due</button></div></div>`
        :o==='ro'?`<div class="ta-in"><label class="sub" for="taIn">What still needs to be done? ${esc(taName(t.dby)||to)} sees this when it comes back.</label><textarea id="taIn" class="in" rows="2" data-ta-draft="${esc(t.id+'ro')}">${esc(TA.draft[t.id+'ro']||'')}</textarea><div class="ta-btns"><button type="button" class="btn ghost sm" data-ta="cancelIn">Cancel</button><button type="button" class="btn red sm" data-ta="reopen" data-id="${esc(t.id)}">${t.status==="Can't do"?'Send back':'Reopen'}</button></div></div>`
        :o==='re'?`<div class="ta-in"><select class="in" id="taRe"><option value="">Give it to…</option>${taGroups().filter(g=>g.ems.length).map(g=>`<option value="${esc(g.k)}">${esc(g.n)}</option>`).join('')}${taPeople().filter(p=>p.em!==taLo(me)).map(p=>`<option value="${esc(p.em)}">${esc(p.n)}</option>`).join('')}</select><div class="ta-btns"><button type="button" class="btn ghost sm" data-ta="cancelIn">Cancel</button><button type="button" class="btn dark sm" data-ta="reassign" data-id="${esc(t.id)}">Reassign</button></div></div>`
-       :t.status==='Open'?`<div class="ta-btns"><button type="button" class="btn ghost sm" data-ta="nudge" data-id="${esc(t.id)}" title="Marks it urgent and pops it up on their screen again">Nudge</button><button type="button" class="btn ghost sm" data-ta="openIn" data-k="due" data-id="${esc(t.id)}">Change due</button><button type="button" class="btn ghost sm" data-ta="openIn" data-k="re" data-id="${esc(t.id)}">Reassign</button><button type="button" class="btn ghost sm" data-ta="cancelTask" data-id="${esc(t.id)}">Cancel task</button></div>`
+       :t.status==='Open'?`<div class="ta-btns"><button type="button" class="btn ghost sm" data-ta="nudge" data-id="${esc(t.id)}" title="Marks it urgent and pops it up on their screen again">Nudge</button>${t.rpt?`<button type="button" class="btn ghost sm" data-ta="stopRpt" data-id="${esc(t.id)}" title="This one stays open; no new one after it">Stop repeating</button>`:''}<button type="button" class="btn ghost sm" data-ta="openIn" data-k="due" data-id="${esc(t.id)}">Change due</button><button type="button" class="btn ghost sm" data-ta="openIn" data-k="re" data-id="${esc(t.id)}">Reassign</button><button type="button" class="btn ghost sm" data-ta="cancelTask" data-id="${esc(t.id)}">Cancel task</button></div>`
        :t.status==="Can't do"?`<div class="ta-btns"><button type="button" class="btn ghost sm" data-ta="openIn" data-k="re" data-id="${esc(t.id)}">Reassign</button><button type="button" class="btn ghost sm" data-ta="openIn" data-k="ro" data-id="${esc(t.id)}">Send back to ${esc(taName(t.dby))}</button><button type="button" class="btn ghost sm" data-ta="close" data-id="${esc(t.id)}">Close it</button></div>`
        :`<div class="ta-btns"><button type="button" class="btn ghost sm" data-ta="openIn" data-k="ro" data-id="${esc(t.id)}">Reopen</button></div>`}</article>`}).join('')}</div>`}
 
 /* saving */
-const TA_COLS={status:'K',seen:'L',dby:'M',dat:'N',rep:'O',why:'P',due:'I',urg:'J',to:'D',lbl:'E'};
+const TA_COLS={rpt:'Q',status:'K',seen:'L',dby:'M',dat:'N',rep:'O',why:'P',due:'I',urg:'J',to:'D',lbl:'E'};
 async function taSave(t,ch,expect){if(PREVIEW){Object.assign(t,ch);return true}
   const [cur]=await batchGet([`'Tasks'!A${t.row}:P${t.row}`]),r=(cur||[])[0]||[];
   if(String(r[0]||'')!==t.id){await taLoad();throw new Error('The Tasks tab changed. It has been reloaded, try again.')}
@@ -129,7 +129,7 @@ async function taAppend(t){if(PREVIEW)return Math.max(1,...(TA.rows||[]).map(x=>
   return appendRows("'Tasks'!A:Q",[[t.id,taTxt(t.at),t.by,t.to.join(';'),t.lbl,t.title,t.det,t.drv,taTxt(t.due),t.urg?'Yes':'','Open','','','','','',t.rpt||'']])}
 /* a repeating task that's done makes the next one (12/23 audit) */
 function taNextDue(t){const base=taParse(t.due)||new Date(),d=new Date(Math.max(+base,Date.now()-864e5));
-  if(t.rpt==='day'){do{d.setDate(d.getDate()+1)}while(d.getDay()===0)}else if(t.rpt==='week')d.setDate(d.getDate()+7);else if(t.rpt==='month')d.setMonth(d.getMonth()+1);return taStamp(d)}
+  if(t.rpt==='day'){do{d.setDate(d.getDate()+1)}while(d.getDay()===0||(typeof holOn==='function'&&holOn(d)))}else if(t.rpt==='week')d.setDate(d.getDate()+7);else if(t.rpt==='month')d.setMonth(d.getMonth()+1);return taStamp(d)}
 async function taRepeat(t){if(!t.rpt)return;const n={...t,id:'T-'+Date.now().toString(36),at:taStamp(),due:taNextDue(t),status:'Open',seen:'',dby:'',dat:'',rep:'',why:''};
   try{n.row=await taAppend(n);(TA.rows=TA.rows||[]).push(n);toast('Next one is due '+taWhen(n.due))}catch(e){toast('Next repeat not made: '+e.message)}}
 async function taMail(t){const to=t.to.map(e=>typeof workOf==='function'?workOf(e):'').filter(Boolean);
@@ -170,6 +170,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-ta]'
     await taSave(t,{to:ems,lbl:taKeyName(k),status:'Open',seen:'',dby:'',dat:'',why:'',rep:[t.rep,t.why?line(`Reassigned to ${taKeyName(k)} (${taName(t.dby)} couldn't: ${t.why})`):line('Reassigned to '+taKeyName(k))].filter(Boolean).join('\n')});TA.open=null;toast('Reassigned to '+taKeyName(k))}
   else if(a==='reopen'){const txt=String(TA.draft[t.id+'ro']||'').trim();if(!txt){b.disabled=false;return toast('Say what still needs to be done.')}
     await taSave(t,{status:'Open',seen:'',dat:'',dby:'',why:'',rep:[t.rep,line((t.status==="Can't do"?'Sent back: ':'Reopened: ')+txt)].filter(Boolean).join('\n')});delete TA.draft[t.id+'ro'];TA.open=null;toast('Back on their to-do with your note')}
+  else if(a==='stopRpt'){await taSave(t,{rpt:'',rep:[t.rep,line('Stopped repeating')].filter(Boolean).join('\n')},['Open']);toast('This is the last one. It won\'t come back.')}
   else if(a==='cancelTask'){await taSave(t,{status:'Cancelled',dby:taLo(me),dat:taStamp()},['Open']);toast('Task cancelled')}
   else if(a==='close'){await taSave(t,{status:'Closed',dat:taStamp()});toast('Closed')}
   }catch(er){toast('Not saved: '+er.message,8000)}

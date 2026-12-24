@@ -108,7 +108,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('.arow [data-q]')
   if(ncAsk(a,c)){e.stopImmediatePropagation();e.preventDefault();ncPrompt(a,c)}},true);
 document.addEventListener('focusin',e=>{const t=e.target;if(t.dataset&&t.dataset.f==='note'&&t.closest('.arow')){const a=attBy(t.closest('.arow').dataset.row);if(a)a._nb=a.note}},true);
 document.addEventListener('change',e=>{const t=e.target;if(!t.closest||!t.closest('.arow')||!t.dataset)return;const a=attBy(t.closest('.arow').dataset.row);if(!a)return;
-  if(t.dataset.f==='code'&&t.value==='Terminated'&&a.code!=='Terminated'&&!confirm(`Mark ${a.name} Terminated on ${a.date}?\n\nThis also changes them to Terminated on People and starts the offboarding steps.`)){e.stopImmediatePropagation();t.value=a.code||'';return}
+  if(t.dataset.f==='code'&&t.value==='Terminated'&&a.code!=='Terminated'){e.stopImmediatePropagation();t.value=a.code||'';rnTermPrompt(a);return}
+  if(t.dataset.f==='exc'&&t.checked&&!a.exc){e.stopImmediatePropagation();t.checked=false;rnExcPrompt(a);return}
   if(t.dataset.f==='code'&&ncAsk(a,t.value)){e.stopImmediatePropagation();const c=t.value;t.value=a.code||'';ncPrompt(a,c);return}
   if(t.dataset.f==='note'&&ncNeed(a.code)&&!String(t.value).trim()){e.stopImmediatePropagation();a.note=a._nb||a.note||'';t.value=a.note;toast(`A ${a.code} needs a note. ${NC_HINT[a.code]}`,7000)}},true);
 
@@ -172,3 +173,39 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act=
     toast('Extra row removed');discSync(a.name)}catch(er){toast('Not removed: '+er.message)}render()},true);
 /* Attendance: click "N out" / "N late" to show only those (click again for everyone) */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-attf]');if(!b)return;e.stopImmediatePropagation();view.attF=view.attF===b.dataset.attf?'':b.dataset.attf;render()},true);
+
+/* ===== Required notes (Dave 12/24) =====
+   Terminated on Attendance: what happened + the term reason, both required, in one pop-up (it replaces the old confirm).
+   Excused ticked on a day: why it's excused (who approved, doctor's note...) is required and goes on the note as "Excused: ...".
+   Driver Issues with action None (no action) or Excused: the why is required and goes on the issue note. */
+const RN_EXC='Excused: ',RN_MIN=5;
+const rnBy=()=>String(me||'').split('@')[0];
+const rnAdd=(note,txt)=>note?note+' | '+txt:txt;
+function rnTermPrompt(a){const p=person(a.name)||{},R=(S.lists&&S.lists.reason)||[];closeDim();
+  openDim(`<div class="dim" data-rnbg="1"><div class="drawer"><h2>Terminate ${esc(a.name)}?</h2><p class="sub">${esc(a.date)} · this also sets them to Terminated on People and starts the offboarding steps. A termination needs what happened and the reason.</p>
+  <div class="form"><label class="full">Term reason<select class="in" data-rn="rsn"><option value="">Pick the reason…</option>${R.map(r=>`<option ${p.reason===r?'selected':''}>${esc(r)}</option>`).join('')}</select></label>
+  <label class="full">What happened<textarea class="in" rows="3" data-rn="note" placeholder="e.g. Quit by text at 4:10 AM, said he took another job. Erik approved.">${esc(a.note||'')}</textarea></label></div>
+  <div class="err" id="rnErr"></div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-rn="term" data-k="${esc(attKey(a))}">Terminate</button></div></div></div>`);
+  setTimeout(()=>{const t=document.querySelector('[data-rn="rsn"]');if(t)t.focus()},30)}
+function rnExcPrompt(a){closeDim();
+  openDim(`<div class="dim" data-rnbg="1"><div class="drawer"><h2>Why is this excused?</h2><p class="sub">${esc(a.name)} · ${esc(a.date)} · ${esc(a.code||'')}. Excused days don't count for points, so the note has to say why and who OK'd it.</p>
+  <div class="form"><label class="full">Reason<textarea class="in" rows="3" data-rn="why" placeholder="e.g. Doctor's note for 12/22 on file, approved by Erik."></textarea></label></div>
+  <div class="err" id="rnErr"></div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-rn="exc" data-k="${esc(attKey(a))}">Mark excused</button></div></div></div>`);
+  setTimeout(()=>{const t=document.querySelector('[data-rn="why"]');if(t)t.focus()},30)}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-rn="term"],[data-rn="exc"],[data-rnbg]');if(!b)return;
+  if(b.dataset.rnbg){if(e.target===b)closeDim();return}e.stopPropagation();
+  const a=attBy(b.dataset.k),err=document.getElementById('rnErr'),v=f=>String((document.querySelector(`[data-rn="${f}"]`)||{}).value||'').trim();if(!a)return closeDim();
+  if(b.dataset.rn==='exc'){const why=v('why');if(why.length<RN_MIN)return err.textContent='Say why it\'s excused and who approved it.';
+    a.exc=true;a.note=rnAdd(a.note,RN_EXC+why+(rnBy()?' ('+rnBy()+')':''));closeDim();saveAtt(attKey(a));render();if(typeof t191Check==='function')t191Check(a);return}
+  const rsn=v('rsn'),note=v('note');if(!rsn)return err.textContent='Pick the term reason.';if(note.length<RN_MIN)return err.textContent='Say what happened.';
+  if(typeof offOk==='function'&&!offOk(a,'Terminated'))return;
+  const p=person(a.name);a.code='Terminated';a.min='';a.note=note;closeDim();saveAtt(attKey(a));
+  await termFromAtt(a);
+  if(p&&p.status==='Terminated'&&!p.reason){p.reason=rsn;try{if(!PREVIEW)await write([{range:`People!L${p.row}`,values:[[rsn]]}])}catch(er){toast('Term reason not saved: '+er.message)}}
+  render();if(typeof t191Check==='function')t191Check(a)},true);
+/* the reason was picked in the pop-up above, so don't ask again */
+if(typeof termReasonPop==='function'){const _trp=termReasonPop;termReasonPop=function(p){if(p&&p.reason)return;return _trp(p)}}
+/* the work pop-up (Points / Driver Lookup) and Driver Issues use these */
+function rnWkcCheck(a,code,exc,note,excWhy){if(code==='Terminated'&&(!a||a.code!=='Terminated')&&String(note||'').trim().length<RN_MIN)return 'A termination needs a note: what happened.';
+  if(exc&&!(a&&a.exc)&&String(excWhy||'').trim().length<RN_MIN)return 'Say why it\'s excused and who approved it.';return ''}
+function rnIssueWhy(action){return action==='None'?'Why no action':action==='Excused'?'Why excused':''}
