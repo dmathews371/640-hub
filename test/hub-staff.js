@@ -48,7 +48,9 @@ function stSample(){
 function stPts(name,asOf=new Date()){const L=S.lists;if(!L)return 0;const from=new Date(asOf);from.setDate(from.getDate()-(L.lookback||365));
   return ST.att.filter(a=>a.name===name&&!a.exc).reduce((s,a)=>{const d=pd(a.date);return d&&d>=from&&d<=asOf?s+((L.codes[a.code]||{}).pts||0):s},0)}
 const stOffDay=(p,date)=>{const d=pd(date);return !!d&&String(p.off||'').split(/[,;\s]+/).map(x=>x.slice(0,3).toLowerCase()).includes(ST_DAYS[d.getDay()].toLowerCase())};
-const stActive=()=>ST.staff.filter(p=>p.status!=='Gone'&&(!ST.role||p.role===ST.role));
+/* Dave 12/24: the Director and the Sr. Manager (Full access) aren't coded on Staff attendance */
+const stCoded=p=>p.role!=='Full access';
+const stActive=()=>ST.staff.filter(p=>p.status!=='Gone'&&stCoded(p)&&(!ST.role||p.role===ST.role));
 const stRow=(name,date)=>ST.att.find(a=>a.name===name&&a.date===date);
 const stSnap=a=>JSON.stringify([a.code||'',a.code==='Late'?String(a.min??''):'',!!a.exc,!!a.doc,a.note||''])
 
@@ -70,7 +72,7 @@ function rStaff(){
   const views=[['day','Day'],['week','Week'],['points','Points'],['issues','Issues'],['list','Staff list']];
   const roles=[['','Everyone'],['Manager','Managers'],['Clerk','Clerks']];
   const nav=`<div class="bar">${views.map(([k,l])=>`<button class="chip ${ST.v===k?'on':''}" data-st="v" data-k="${k}">${l}</button>`).join('')}<span class="sp" style="flex:1"></span>
-    ${roles.map(([k,l])=>`<button class="chip ${ST.role===k?'on':''}" data-st="role" data-k="${k}">${l}<span class="n">${ST.staff.filter(p=>p.status!=='Gone'&&(!k||p.role===k)).length}</span></button>`).join('')}
+    ${roles.map(([k,l])=>`<button class="chip ${ST.role===k?'on':''}" data-st="role" data-k="${k}">${l}<span class="n">${ST.staff.filter(p=>p.status!=='Gone'&&stCoded(p)&&(!k||p.role===k)).length}</span></button>`).join('')}
     <button class="btn ghost sm" data-st="reload">Refresh</button></div>`;
   const f={day:stDay,week:stWeek,points:stPoints,issues:stIssues,list:stList}[ST.v]||stDay;
   return head+nav+f()}
