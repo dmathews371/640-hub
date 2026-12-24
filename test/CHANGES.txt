@@ -27,3 +27,4 @@
 12/24 01:31 PM test 31: uniform size counts as set when the hire packet step is done; THD page says reports are saved in the hub database
 12/24 02:08 PM test 32: trainees: Training needs who they trained with, other codes go to Dave and Erik, Training completed changes the position and is reviewed; onboarding and leave to-do buttons open the person file; newest manifest always used
 12/24 04:01 PM test 33: test 33: required notes (terminate, excused, no action), Sitting too long by the manager who had the driver, weekly roll-up for the Monday email, repeating tasks (stop repeating, Repeating filter, skip holidays)
+12/24 04:16 PM test 34: test 34: weekly roll-up saves last week and this week
