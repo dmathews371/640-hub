@@ -226,7 +226,7 @@ const WORKED=codesOf('present'),AWAY=codesOf('away');
 const needsFuel=p=>!/helper|clerk|bopis/i.test(String(p.position||''));
 /* a step ticked done (or not needed) on the person's onboarding checklist counts here too (Dave 12/24: ticking it there didn't clear the to-do) */
 function onbHas(p,id){try{const m=typeof onbData==='function'?onbData(p)[id]:null;return !!(m&&(m[0]===1||m[0]===2))}catch(e){return false}}
-function setupItems(p){const it=[['empId','Employee ID',!!p.empId||onbHas(p,'c4')],['login','Driver login',!!p.login||onbHas(p,'c1')],['samsara','Samsara',!!p.samsara||onbHas(p,'d2')],['rp','RP login',!!p.rp||onbHas(p,'c2')],['uniform','Uniform size',!!p.uniform]];
+function setupItems(p){const it=[['empId','Employee ID',!!p.empId||onbHas(p,'c4')],['login','Driver login',!!p.login||onbHas(p,'c1')],['samsara','Samsara',!!p.samsara||onbHas(p,'d2')],['rp','RP login',!!p.rp||onbHas(p,'c2')],['uniform','Uniform size',!!p.uniform||onbHas(p,'b7')]];
   if(needsFuel(p))it.push(['fuel','Fuel card',!!p.fuel||onbHas(p,'d1')]);
   return p.via==='People Source'?it.filter(x=>x[0]!=='empId'):it}
 /* ===== "This is right" for People checks (audit 12/23 #4): one list in Settings "People checks ok", review-after like other People changes.

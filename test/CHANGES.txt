@@ -24,3 +24,4 @@
 12/24 11:17 AM test 28: --check-only
 12/24 12:32 PM test 29: holidays in Settings › Rules (Christmas), staff running a route show in check-in, clearer Save message for onboarding
 12/24 12:36 PM test 30: onboarding ticks clear the setup to-do lines and update People RP/Samsara; holidays; staff on routes in check-in
+12/24 01:31 PM test 31: uniform size counts as set when the hire packet step is done; THD page says reports are saved in the hub database
