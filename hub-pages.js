@@ -130,7 +130,7 @@ function rAtt(){
   if(!view.col)view.col=new Set();
   const vis=rows.filter(a=>!(view.sort==='start'&&view.col.has(String(a.p.start||''))));
   const leftHere=vis.filter(a=>!a.code&&!notStarted(a)&&!isOffDay(a.name,a.date)&&!(isDrug(a.p)&&isCont(a.p))).length,notYet=vis.filter(a=>!a.code&&notStarted(a)).length;
-  const opts=['',...CODES].map(c=>`<option value="${c}">${c||'Pick a code'}</option>`).join('');
+  const opts=['',...CODES].map(c=>`<option value="${c}">${c?(typeof lvLbl==='function'?lvLbl(c):c):'Pick a code'}</option>`).join('');
   const w=dt.getDay(), pvn=pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+(nightDay(d)===d?`Shuttle rows are tonight's shift (${pvn} night). It switched over at 9 PM.`:`Shuttle rows are last night's shift (${pvn} night), coded the morning after.`)+(w===0?' Saturday night shuttles are off.':'');
   const OUTC=codesOf('excusable');
   const row=a=>{const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
@@ -274,7 +274,7 @@ function mismatches0(){
 function chkChips(){const m=mismatches().length,s=S.people.filter(setupOpen).length,o=S.people.filter(offbOpen).length;
   const c=(k,l,n,hot)=>`<button class="chip ${view.pstat===k?'on':''}" data-pstat="${k}" style="${hot&&n?'border-color:var(--red)':''}">${l}<span class="n">${n}</span></button>`;
   return c('mis','Mismatches',m,1)+c('setup','Setup not done',s)+c('offb','Offboarding',o,1)}
-function pBar(extra){return `<div class="bar">${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['cont','Contingent'],['all','Everyone']].map(([k,l])=>`<button class="chip" data-pstat="${k}">${l}</button>`).join('')}${incChip()}${chkChips()}${extra||''}</div>`}
+function pBar(extra){return `<div class="bar">${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['cont','Contingent'],['all','Everyone']].map(([k,l])=>`<button class="chip" data-pstat="${k}">${l}</button>`).join('')}${travelChip()}${incChip()}${chkChips()}${extra||''}</div>`}
 function rMis(){const list=mismatches();
   return `<h1>People</h1><p class="sub">Places where People and attendance disagree. Open the person and fix whichever side is wrong. The list clears itself once they match.</p>${pBar()}
   <div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Status</th><th>Group</th><th>What doesn't match</th><th></th></tr></thead><tbody>
@@ -320,7 +320,7 @@ function offbForm(name){const p=S.people.find(x=>x.name===name&&offbApplies(x));
 function rPeople(){
   const stats={current:p=>['Active','Offered','On leave'].includes(p.status),Terminated:p=>p.status==='Terminated',review:p=>!!p.review||!!startFlag(p),cont:p=>isCont(p),all:()=>true};
   if(view.pstat==='incoming')return rIncoming();
-  if(view.pstat==='mis')return rMis();if(view.pstat==='setup')return rSetup();if(view.pstat==='offb')return rOffb();
+  if(view.pstat==='travel')return rTravel();if(view.pstat==='mis')return rMis();if(view.pstat==='setup')return rSetup();if(view.pstat==='offb')return rOffb();
   let ps=S.people.filter(stats[view.pstat]);
   if(view.q)ps=ps.filter(p=>p.name.toLowerCase().includes(view.q.toLowerCase()));
   const gf=grpFilter(ps);ps=gf.list;const gChips=gf.html,posChips='';
@@ -329,7 +329,7 @@ function rPeople(){
   const setup=p=>setupItems(p).filter(x=>x[2]).length;
   return `<h1>People</h1><p class="sub">One row per person, forever. Leaving only changes the status. A rehire goes back to Active on the same row.</p>
   <div class="bar">
-    ${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['cont','Contingent'],['all','Everyone']].map(([k,l])=>`<button class="chip ${view.pstat===k?'on':''}" data-pstat="${k}">${l}<span class="n">${n(k)}</span></button>`).join('')}${incChip()}${chkChips()}
+    ${[['current','Active and offered'],['Terminated','Terminated'],['review','Needs review'],['cont','Contingent'],['all','Everyone']].map(([k,l])=>`<button class="chip ${view.pstat===k?'on':''}" data-pstat="${k}">${l}<span class="n">${n(k)}</span></button>`).join('')}${travelChip()}${incChip()}${chkChips()}
     <span class="spacer"></span>
     <input class="in" type="search" id="pQ" placeholder="Find a name" value="${esc(view.q)}" style="width:180px">
     ${isAdmin()?'<button class="btn ghost" data-act="syncOpen" title="Compare People with this week\'s resource sheet">Sync with resource sheet</button>':''}
@@ -344,45 +344,84 @@ function rPeople(){
   </tbody></table></div>`;
 }
 
+/* ===== The person file (Dave 12/24): a full page instead of the side window. Sections on the left, what needs attention on the right.
+   Every field is the same data-pf input as before (all sections stay on the page, only one shows), so saving works the same. ===== */
+const PFV={s:''};
+function pfAttention(p){if(!p||!p.row)return [];const out=[],cut=pd(todayStr()),soon=new Date(cut);soon.setDate(soon.getDate()+60);
+  [['CDL',p.cdl],['DOT card',p.dot]].forEach(([k,v])=>{const d=pd(v);if(d&&d<cut)out.push({b:true,t:k+' expired '+v});else if(d&&d<=soon)out.push({t:k+' runs out '+v})});
+  if(typeof isCont==='function'&&isCont(p))out.push({b:true,t:'On contingency: '+p.cont+' not cleared'});
+  if(typeof onbPaperOpen==='function'&&onbPaperOpen(p)){const c=onbCount(p),due=onbDue(p);out.push({b:due&&cut>due,t:'Hire paperwork: '+c.paperLeft+' step'+(c.paperLeft===1?'':'s')+' left'+(due?' (due '+fd(due)+')':'')})}
+  if(typeof setupMissing==='function'&&['Active','Offered'].includes(p.status)){const m=setupMissing(p);if(m.length)out.push({t:'Not set up: '+m.map(x=>x[1]).join(', ')})}
+  if(String(p.review||'').trim())out.push({t:'Needs review: '+p.review});
+  return out}
+function pfWeek(p){if(!p||!p.name)return null;const from=pd(todayStr());from.setDate(from.getDate()-6);
+  const A=S.att.filter(a=>a.name===p.name&&pd(a.date)>=from),cd=c=>(S.lists.codes||{})[c]||{};
+  return {worked:A.filter(a=>cd(a.code).worked).length,late:A.filter(a=>a.code==='Late').length,out:A.filter(a=>codeIs(a.code,'out')).length,pts:typeof pointsFor==='function'?pointsFor(p.name):0}}
 function personForm(p){
   /* a value that isn't on the list (e.g. a 12:00 AM start from the resource sheet) stays selected, so saving never blanks it */
   const L=S.lists, sel=(f,list,v)=>`<select class="in" data-pf="${f}">${['',...list,...(v!==''&&v!=null&&!list.map(String).includes(String(v))?[v]:[])].map(o=>`<option ${String(o)===String(v)?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
   const txt=(f,v,t='text')=>`<input class="in" data-pf="${f}" type="${t}" value="${esc(t==='date'?isoOf(v):v)}">`;
   const cb=(f,v,l)=>`<label class="cb"><input type="checkbox" data-pf="${f}" ${v?'checked':''}>${l}</label>`;
-  return `<div class="dim" data-act="closeDim"><div class="drawer" data-stop>
-    <h2>${p.row?esc(p.name):'Add a person'}</h2><div class="sub" style="margin:0">${esc(p.id||'New ID is given when you save')}</div>
-    <div class="form">
-      <label class="full">Name${txt('name',p.name||'')}</label>
-      <label>Status${sel('status',L.status,p.status||'Offered')}</label>
-      <label>Group${sel('group',L.group,p.group)}</label>
-      <label>Position${sel('position',L.position,p.position)}</label>
-      <label>Start time${sel('start',L.start,p.start)}</label>
-      <label>Hired through${sel('via',L.via,p.via)}</label>
-      <label>Hire date${txt('hire',p.hire||'','date')}</label>
-      <label>Hired on contingency${sel('cont',['Drug test','Background','Drug test and background'],p.cont)}<span style="font-weight:400;font-size:12px;color:var(--mute)">Drug test pending = train only. Clear it when results come back.</span></label>
-      <label>Employee ID #${txt('empId',p.empId||'')}</label>
-      <label>Driver login${txt('login',p.login||'')}</label>
-      <label>CDL expires${txt('cdl',p.cdl||'','date')}</label>
-      <label>DOT card expires${txt('dot',p.dot||'','date')}</label>
-      <label>Days off (e.g. Sun)${txt('daysOff',p.daysOff||'')}</label>
-      <label>Personal phone${txt('phone',p.phone||'')}</label>
-      <label>Work phone${txt('work',p.work||'')}</label>
-      <label class="full">Email${txt('email',p.email||'','email')}</label>
-      <label>Emergency contact${txt('ec',p.ec||'')}</label>
-      <label>Emergency phone${txt('ecPhone',p.ecPhone||'')}</label>
-      <label>Uniform size${txt('uniform',p.uniform||'')}</label>
-      <label>Fuel card (last 4)${txt('fuel',p.fuel||'')}</label>
-      ${cb('samsara',p.samsara,'Samsara set up')}${cb('rp',p.rp,'RP login set up')}
-      <label>Term date${txt('term',p.term||'','date')}</label>
-      <label>Term reason${sel('reason',L.reason,p.reason)}</label>
-      ${cb('rehire',p.rehire,'OK to rehire')}
-      <label class="full">Notes<textarea class="in" data-pf="notes" rows="3">${esc(p.notes||'')}</textarea></label>
-      <label class="full">Needs review <span style="font-weight:400;color:var(--mute)">(clear it when it's handled)</span><span style="display:flex;gap:8px"><input class="in" data-pf="review" value="${esc(p.review||'')}" style="flex:1"><button type="button" class="btn ghost" onclick="this.previousElementSibling.value=''">Clear</button></span></label>
-    </div>
+  const newHire=typeof onbApplies==='function'&&onbApplies(p)&&p.row;
+  const sec=PFV.s&&PFV.s!=='onb'?PFV.s:(PFV.s==='onb'||newHire?'onb':'job');PFV.s='';
+  const oc=p.row&&typeof onbCount==='function'?onbCount(p):null,att=pfAttention(p),wk=pfWeek(p);
+  const days=pd(p.hire)?Math.max(0,Math.round((pd(todayStr())-pd(p.hire))/864e5))+1:0;
+  const nav=[['job','Job'],['contact','Contact'],['cards','Licenses, cards, logins'],['onb','Onboarding',oc?(oc.all-oc.done||''):''],...(p.row&&typeof lvHas==='function'&&lvHas(p)?[['leave','Leave',p.status==='On leave'?'•':'']]:[]),['notes','Notes']];
+  const pill=(t,c)=>t?`<span class="pfpill ${c||''}">${esc(t)}</span>`:'';
+  return `<div class="dim pfdim"><div class="pfile pfs-${sec}" data-stop role="dialog" aria-label="${esc(p.name||'Add a person')}">
+    <div class="pfhead"><div style="min-width:0"><div class="sub" style="margin:0">${esc(p.id||'New ID is given when you save')}${p.empId?' · Employee # '+esc(p.empId):''}</div>
+      <h2>${p.row?esc(p.name):'Add a person'}</h2>
+      <div class="pfpills">${pill(p.status,p.status==='Active'?'ok':p.status==='Terminated'?'bad':'')}${pill(p.group)}${pill(p.position)}${pill(p.start)}${pill(p.via)}${days&&p.status!=='Terminated'?pill('Started '+p.hire+' · day '+days,'gold'):''}</div></div>
+      <div class="pfact">${p.row?`<button type="button" class="btn ghost" data-pflook="${esc(p.name)}">Driver Lookup</button>`:''}<button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="savePerson" data-prow="${p.row||''}">Save changes</button></div></div>
     <div class="err" id="pErr"></div>
-    <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="savePerson" data-prow="${p.row||''}">Save</button></div>
+    <div class="pfbody">
+      <nav class="pfnav" aria-label="Sections">${nav.map(([k,t,n])=>`<button type="button" data-pfs="${k}" class="${k===sec?'on':''}"><span>${t}</span><span class="pfn">${n||''}</span></button>`).join('')}</nav>
+      <div class="pfmain">
+        <section data-pfsec="job"><h3>Job</h3><div class="form">
+          <label class="full">Name${txt('name',p.name||'')}</label>
+          <label>Status${sel('status',L.status,p.status||'Offered')}</label>
+          <label>Group${sel('group',L.group,p.group)}</label>
+          <label>Position${sel('position',L.position,p.position)}</label>
+          ${travelFields(p)}
+          <label>Start time${sel('start',L.start,p.start)}</label>
+          <label>Days off (e.g. Sun)${txt('daysOff',p.daysOff||'')}</label>
+          <label>Hired through${sel('via',L.via,p.via)}</label>
+          <label>Hire date${txt('hire',p.hire||'','date')}</label>
+          <label>Hired on contingency${sel('cont',['Drug test','Background','Drug test and background'],p.cont)}<span style="font-weight:400;font-size:12px;color:var(--mute)">Drug test pending = train only. Clear it when results come back.</span></label>
+          <label>Employee ID #${txt('empId',p.empId||'')}</label></div>
+          <h3>Leaving</h3><div class="form">
+          <label>Term date${txt('term',p.term||'','date')}</label>
+          <label>Term reason${sel('reason',L.reason,p.reason)}</label>
+          ${cb('rehire',p.rehire,'OK to rehire')}</div></section>
+        <section data-pfsec="contact"><h3>Contact</h3><div class="form">
+          <label>Personal phone${txt('phone',p.phone||'')}</label>
+          <label>Work phone${txt('work',p.work||'')}</label>
+          <label class="full">Email${txt('email',p.email||'','email')}</label>
+          <label>Emergency contact${txt('ec',p.ec||'')}</label>
+          <label>Emergency phone${txt('ecPhone',p.ecPhone||'')}</label>
+          <label>Shirt size <span style="font-weight:400;color:var(--mute)">(from the hire packet)</span>${txt('uniform',p.uniform||'')}</label></div></section>
+        <section data-pfsec="cards"><h3>Licenses, cards and logins</h3><div class="form">
+          <label>CDL expires${txt('cdl',p.cdl||'','date')}</label>
+          <label>DOT card expires${txt('dot',p.dot||'','date')}</label>
+          <label>Driver login (LDAP)${txt('login',p.login||'')}</label>
+          <label>Fuel card (last 4)${txt('fuel',p.fuel||'')}<span style="font-weight:400;font-size:12px;color:var(--mute)">Filled from the Comdata report when the name matches.</span></label>
+          ${cb('samsara',p.samsara,'Samsara set up')}${cb('rp',p.rp,'RP login set up')}</div></section>
+        <section data-pfsec="onb"><h3>Onboarding</h3><div id="onbBox">${typeof onbSection==='function'?onbSection(p):''}</div></section>
+        ${p.row&&typeof lvHas==='function'&&lvHas(p)?`<section data-pfsec="leave"><h3>Leave (${LV_LABEL})</h3><div id="lvBox">${lvSection(p)}</div></section>`:''}
+        <section data-pfsec="notes"><h3>Notes</h3><div class="form">
+          <label class="full">Notes<textarea class="in" data-pf="notes" rows="5">${esc(p.notes||'')}</textarea></label>
+          <label class="full">Needs review <span style="font-weight:400;color:var(--mute)">(clear it when it's handled)</span><span style="display:flex;gap:8px"><input class="in" data-pf="review" value="${esc(p.review||'')}" style="flex:1"><button type="button" class="btn ghost" onclick="this.previousElementSibling.value=''">Clear</button></span></label></div></section>
+      </div>
+      <aside class="pfrail">
+        <div class="pfbox ${att.some(x=>x.b)?'bad':''}"><h4>Needs attention</h4>${att.length?`<ul>${att.map(x=>`<li${x.b?' class="b"':''}>${esc(x.t)}</li>`).join('')}</ul>`:`<p class="sub" style="margin:0">${p.row?'Nothing right now.':'Save to see checks.'}</p>`}</div>
+        ${wk?`<div class="pfbox"><h4>Last 7 days</h4><div class="pfstat"><div><b>${wk.worked}</b>days worked</div><div><b>${wk.late}</b>late</div><div><b>${wk.out}</b>out</div><div><b>${wk.pts}</b>points</div></div></div>`:''}
+        <p class="sub" style="margin:0">Changes save when you click Save changes. Onboarding steps save as you tick them.</p>
+      </aside>
+    </div>
   </div></div>`;
 }
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pfs]');if(b){const f=b.closest('.pfile');if(!f)return;f.className=f.className.replace(/\bpfs-\w+/,'pfs-'+b.dataset.pfs);f.querySelectorAll('[data-pfs]').forEach(x=>x.classList.toggle('on',x===b));f.querySelector('.pfmain').scrollTop=0;return}
+  const l=e.target.closest('[data-pflook]');if(l){closeDim();view.who=l.dataset.pflook;view.tab='lookup';render()}});
 
 function rLookup(){
   const names=S.people.slice().sort((a,b)=>a.name.localeCompare(b.name));

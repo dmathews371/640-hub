@@ -875,7 +875,7 @@ if (typeof module !== 'undefined') module.exports = {
 };
 
 </script>
-<script src="hub-pick.js?v=2026-12-22-336"></script>
+<script src="hub-pick.js?v=2026-12-22-337"></script>
 <script>
 
 /* ---------- settings ---------- */
@@ -1163,7 +1163,7 @@ function checks() {
     if (!s) add('err', 'Section 5: write what happened — the facts and dates. Payroll asks for this on every term.', 'summary');
     else if (s.split(/\s+/).length < 5) add('warn', 'Section 5: "What happened" is very short. Give the facts and the dates.', 'summary');
     if (/^Other/.test(r) && s.split(/\s+/).length < 8) add('warn', 'Section 5: "Other" is checked. Explain the reason fully in What happened.', 'summary');
-    if (ldw && eff && ldw !== eff) add('warn', 'Effective date (' + fmtDate(eff) + ') doesn\'t match last day worked (' + fmtDate(ldw) + '). Payroll sent Zuniga\'s back for this — they want them to match.', 'effectiveDate');
+    if (ldw && eff && ldw !== eff) add('warn', 'Effective date (' + fmtDate(eff) + ') doesn\'t match last day worked (' + fmtDate(ldw) + '). Payroll sent one back for this — they want them to match.', 'effectiveDate');
     if (r === 'Quit/Walk Off' && /(never|did not|didn't|didnt|not)\s+(return|report|come back|show)|no call|ncns/i.test(s))
       add('warn', 'Comments say the driver stopped showing up, but the reason is Quit/Walk Off. If he never called and just didn\'t come back, the reason is <b>No Call/No Show</b>.', 'summary');
     if (PCF_REASONS[r] && PCF_REASONS[r][1] === 'Discharge' && /\b(quit|resign|walked off|turned in (his|her) badge)\b/i.test(s))

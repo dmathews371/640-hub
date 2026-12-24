@@ -200,6 +200,8 @@ nav.tabs button .ct.g{background:#5A5A5A}
 .note{background:#FBFAF7;border:1px solid #eee;border-radius:6px;padding:8px 10px;font-size:12px;color:#555}
 .sgtabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:2px solid var(--line,#ddd);margin:4px 0 14px}.sgtabs>button{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:8px 14px;font:inherit;font-weight:600;color:#666;cursor:pointer}.sgtabs>button.on{color:var(--ink);border-color:var(--gold)}.sgtabs .n{background:var(--red);color:#fff;border-radius:9px;padding:0 6px;font-size:11px}
 .sgwrap>[data-sgp]{display:none}.sg-access>[data-sgp=access],.sg-appr>[data-sgp=appr],.sg-inbox>[data-sgp=inbox],.sg-rep>[data-sgp=rep],.sg-pay>[data-sgp=pay],.sg-log>[data-sgp=log],.sg-act>[data-sgp=act],.sg-eg>[data-sgp=eg],.sg-mgr>[data-sgp=mgr],.sg-chk>[data-sgp=chk],.sg-int>[data-sgp=int],.sg-mail>[data-sgp=eg],.sg-mail>[data-sgp=inbox],.sg-mail>[data-sgp=rep],.sg-log>[data-sgp=act]{display:block}.sgdesc{margin:-6px 0 14px}.fyd{margin-top:16px}.fyd>summary{cursor:pointer;font-weight:600;padding:10px 2px;color:#555}.fyd[open]>summary{margin-bottom:8px}
+.sg-lists>[data-sgp=lists],.sg-rules>[data-sgp=rules],.sg-mail>[data-sgp=mail]{display:block}
+.lsrow{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px dashed #EEE9E2}.lsrow .lsv{flex:1 1 220px;max-width:340px}.lsrow .lsv[readonly]{background:#F6F4F0;color:#555}.lsrow .lsn{flex:1;margin:0;font-size:12.5px}.lsrow.ret .lsv{text-decoration:line-through;opacity:.55}.lsrow .lsx{width:62px}.lsadd{display:flex;gap:8px;margin-top:8px}.lsadd .lsnew{max-width:340px}.sgsec{font:700 15px 'Space Grotesk',sans-serif;margin:22px 0 8px;color:#555}
 .verTag{font-size:12px;color:#6b6b6b;margin-right:14px;padding:2px 8px;border:1px solid #e2e0da;border-radius:999px;white-space:nowrap;cursor:default}.verTag.old{border-color:#C8102E;color:#C8102E;cursor:pointer;font-weight:600}.egpills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.egpills button{border:1px solid #ccc;background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}.egpills button.on{background:#2B2B2B;color:#fff;border-color:#2B2B2B}.egpills .n{opacity:.65;margin-left:4px}.matab td,.matab th{text-align:center;white-space:nowrap}.matab td:first-child,.matab th:first-child{text-align:left;white-space:normal}.ma0{color:var(--mute)}.maadm td{opacity:.65}
 .lgf{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.lgf .in{width:auto;min-width:150px}.lgf #lgQ{flex:1;min-width:200px}
 .lgpg{font-size:11px;padding:1px 6px;border-radius:4px;background:#f1f1f1;color:#555;white-space:nowrap}.lgwas{color:#888;text-decoration:line-through}a.lgrec{color:inherit;text-decoration:underline dotted}
@@ -267,6 +269,37 @@ nav.tabs button .ct.g{background:#5A5A5A}
 @media (max-width:760px){.hm-grid3{grid-template-columns:minmax(0,1fr)}.hm-trio{grid-template-columns:repeat(3,minmax(0,1fr))}.hm-grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.hm-top h1{font-size:26px}}
 .equpz{display:flex;flex-direction:column;align-items:center;gap:4px;padding:26px 12px;border:2px dashed var(--line,#c9ced6);border-radius:10px;cursor:pointer;text-align:center}
 .equpz.on,.equpz:hover{border-color:var(--red,#c8102e);background:rgba(200,16,46,.05)}
+
+.pfdim{justify-content:center;align-items:center;padding:2vh 2vw}.pfile{background:#F4F2EE;border-radius:14px;width:min(1280px,100%);height:96vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.pfhead{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;background:#fff;border-top:4px solid var(--gold);padding:14px 20px;border-bottom:1px solid var(--line)}.pfhead h2{font:700 26px 'Space Grotesk',sans-serif;margin:2px 0 6px}
+.pfpills{display:flex;flex-wrap:wrap;gap:6px}.pfpill{background:#EFEDE8;border-radius:99px;padding:3px 10px;font-size:12.5px;font-weight:600}.pfpill.ok{background:#E3F1E6;color:#1E5B2C}.pfpill.bad{background:#FDE7EA;color:#8E0B21}.pfpill.gold{background:#FFF3CC;color:#6E4E00}
+.pfact{display:flex;gap:8px;flex-wrap:wrap}.pfile>.err{margin:0 20px}
+.pfbody{flex:1;min-height:0;display:flex;gap:16px;padding:16px 20px}.pfnav{flex:0 0 200px;background:#2B2B2B;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:4px;align-self:flex-start}
+.pfnav button{display:flex;justify-content:space-between;align-items:center;gap:8px;border:0;background:transparent;color:#EDEAE4;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px;border-radius:8px;min-height:44px;cursor:pointer}.pfnav button.on{background:var(--gold);color:#2B2B2B}.pfn:empty{display:none}.pfn{background:var(--red);color:#fff;border-radius:99px;font-size:11.5px;padding:1px 7px}.pfnav button.on .pfn{background:#2B2B2B;color:var(--gold)}
+.pfmain{flex:1;min-width:0;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px}.pfmain>section{display:none}.pfile.pfs-job [data-pfsec=job],.pfile.pfs-contact [data-pfsec=contact],.pfile.pfs-cards [data-pfsec=cards],.pfile.pfs-onb [data-pfsec=onb],.pfile.pfs-leave [data-pfsec=leave],.pfile.pfs-notes [data-pfsec=notes]{display:block}
+.pfmain .form{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}@media(max-width:1100px){.pfmain .form{grid-template-columns:1fr 1fr}}@media(max-width:600px){.pfmain .form{grid-template-columns:1fr}}
+.pfmain h3{font:700 17px 'Space Grotesk',sans-serif;margin:4px 0 12px}.pfmain .form+h3{margin-top:22px}
+.pfrail{flex:0 0 250px;display:flex;flex-direction:column;gap:12px;overflow:auto}.pfbox{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}.pfbox.bad{border-left:4px solid var(--red)}.pfbox h4{margin:0 0 8px;font-size:14px}.pfbox ul{margin:0;padding-left:18px;font-size:13.5px;display:flex;flex-direction:column;gap:6px}.pfbox li.b{color:var(--red);font-weight:600}
+.pfstat{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12.5px}.pfstat b{display:block;font-size:20px}
+@media(max-width:900px){.pfbody{flex-direction:column;overflow:auto}.pfnav{flex:none;flex-direction:row;flex-wrap:wrap;align-self:stretch}.pfrail{flex:none}.pfmain{overflow:visible}}
+.lvd{max-width:820px;width:100%}.lvd h3{font-size:15px;margin:16px 0 6px}.lvlist{border:1px solid var(--line);border-radius:10px;overflow:hidden}.lvlist.scroll{overflow-y:auto;max-height:330px}
+.lvrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid #F1EEE8;font-size:14px}.lvrow.off{background:#F7F5F1}.lvrow input{width:20px;height:20px;accent-color:#C8102E}.lvsp{width:20px}
+.lvrow b{width:88px}.lvc{font-size:12.5px;font-weight:700;padding:3px 9px;border-radius:6px;background:#FDE7EA;color:#8E0B21}.lvc.off{background:#EFECE6;color:#55524C}.lvn{flex:1 1 200px;font-size:13px;color:#6B675F}
+.lvgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.lvf{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:#55524C}
+.lvsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0}.lvsum>div{background:#FDE7EA;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}.lvsum b{font-size:17px;color:#8E0B21}.lvsum span{font-size:12.5px;color:#55524C}.lvsum .dk{background:#2B2B2B}.lvsum .dk b{color:#FFB81C}.lvsum .dk span{color:#EDEAE4}
+.lvtick{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;font-size:13px;color:#55524C;margin-bottom:6px}
+.lvcard{display:flex;flex-direction:column;gap:12px}.lvtop{display:flex;gap:8px;flex-wrap:wrap}.lvstrip{display:flex;flex-wrap:wrap;gap:4px}.lvday{font-size:12px;font-weight:700;padding:6px 8px;border-radius:6px;min-width:40px;text-align:center}
+.lvday.lv{background:#C8102E;color:#fff}.lvday.off{background:#EFECE6;color:#6B675F}.lvday.ok{background:#E3F1E6;color:#1E5B2C}.lvday.bad{background:#FDE7EA;color:#8E0B21}.lvday.ret{background:#E3F1E6;color:#1E5B2C;border:1px solid #1E7A3A}
+.lvpast{font-size:13.5px;padding:8px 0;border-bottom:1px solid #EFECE6}
+@media(max-width:640px){.lvgrid,.lvsum{grid-template-columns:1fr}}
+.onbhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center}.onbtypes{display:flex;gap:6px;flex-wrap:wrap}.onbbar{height:9px;background:#EFECE6;border-radius:99px;margin:10px 0;overflow:hidden}.onbbar i{display:block;height:100%;background:#1E7A3A}
+.onbwarn{background:#FFF3CC;border:1px solid #F0D58A;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-top:8px}.onbwarn.late{background:#FDE7EA;border-color:#F3B5BF;color:#6E0818}
+.onbg{margin-top:16px}.onbgh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:2px solid #2B2B2B;padding-bottom:5px}.onbgh h3{margin:0;font-size:15px}
+.onbs{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #EFECE6}.onbt{flex:1 1 240px;min-width:0;font-size:14px}.onbt .sub{margin:2px 0 0;font-size:12.5px}.onbs.on .onbt b{color:#6B675F}
+.onba{font-size:12px;color:#1D4579;font-weight:600;margin-top:2px}.onbx{width:30px;height:30px;min-width:30px;border-radius:7px;border:2px solid #A9A398;background:#fff;color:#fff;font-weight:700;cursor:pointer}.onbx.ok{background:#1E7A3A;border-color:#1E7A3A}.onbx.na{background:#EFECE6;color:#55524C}
+.onbwho{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;width:92px;text-align:center;background:#F1EEE8;color:#55524C}.onbwho.m{background:#FDE7EA;color:#8E0B21}.onbwho.d{background:#E6EEF9;color:#1D4579}.onbwhen{font-size:12.5px;color:#55524C;width:130px}
+.onbab{width:128px;display:flex;justify-content:flex-end}.onbact{width:128px}
+.onbed{display:grid;grid-template-columns:1fr 1fr 2fr;gap:10px;background:#F8F6F2;border-radius:10px;padding:12px;margin:0 0 8px}.onbed label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600}.onbeb{grid-column:1/-1;display:flex;gap:8px;align-items:center}
 </style>
 </head>
 <body>
@@ -556,63 +589,68 @@ td.nt{font-size:13px;color:#444}
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script>
-const VERSION = 'v2026-12-22-336';
+const VERSION = 'v2026-12-22-337';
 </script>
 <script>/* if a hub file fails to download (GitHub publishing), reload once instead of showing a broken page */
 addEventListener('error',e=>{const t=e.target;if(!t||t.tagName!=='SCRIPT'||!/hub-/.test(t.src||''))return;let n=0;try{n=+sessionStorage.getItem('hubRetry')||0}catch(x){}if(n<2){try{sessionStorage.setItem('hubRetry',String(n+1))}catch(x){}setTimeout(()=>location.reload(),2500)}},true);
 addEventListener('load',()=>setTimeout(()=>{try{sessionStorage.removeItem('hubRetry')}catch(x){}},30000));</script>
-<script src="hub-core.js?v=2026-12-22-336"></script>
-<script src="hub-pages.js?v=2026-12-22-336"></script>
-<script src="hub-log.js?v=2026-12-22-336"></script>
-<script src="hub-fiscal.js?v=2026-12-22-336"></script>
-<script src="hub-forms.js?v=2026-12-22-336"></script>
-<script src="hub-absent.js?v=2026-12-22-336"></script>
-<script src="hub-pick.js?v=2026-12-22-336"></script>
-<script src="hub-follow.js?v=2026-12-22-336"></script>
-<script src="hub-reports.js?v=2026-12-22-336"></script>
-<script src="hub-saving.js?v=2026-12-22-336"></script>
-<script src="hub-hireparse.js?v=2026-12-22-336"></script>
-<script src="hub-settings.js?v=2026-12-22-336"></script>
-<script src="hub-inbox.js?v=2026-12-22-336"></script>
-<script src="hub-thd.js?v=2026-12-22-336"></script>
-<script src="hub-plan.js?v=2026-12-22-336"></script>
-<script src="hub-routes.js?v=2026-12-22-336"></script>
-<script src="hub-staff.js?v=2026-12-22-336"></script>
-<script src="hub-steps.js?v=2026-12-22-336"></script>
-<script src="hub-trailers.js?v=2026-12-22-336"></script>
-<script src="hub-newstart.js?v=2026-12-22-336"></script>
-<script src="hub-hirestart.js?v=2026-12-22-336"></script>
-<script src="hub-notes.js?v=2026-12-22-336"></script>
-<script src="hub-guard.js?v=2026-12-22-336"></script>
-<script src="hub-checks.js?v=2026-12-22-336"></script>
-<script src="hub-integrity.js?v=2026-12-22-336"></script>
-<script src="hub-home.js?v=2026-12-22-336"></script>
-<script src="hub-tasks.js?v=2026-12-22-336"></script>
-<script src="hub-cimiss.js?v=2026-12-22-336"></script>
-<script src="hub-rpupd.js?v=2026-12-22-336"></script>
-<script src="hub-afm.js?v=2026-12-22-336"></script>
-<script src="hub-hirestat.js?v=2026-12-22-336"></script>
-<script src="hub-checkin.js?v=2026-12-22-336"></script>
-<script src="hub-equip.js?v=2026-12-22-336"></script>
-<script src="hub-repairs.js?v=2026-12-22-336"></script>
-<script src="hub-equipv.js?v=2026-12-22-336"></script>
-<script src="hub-access.js?v=2026-12-22-336"></script>
-<script src="hub-todo.js?v=2026-12-22-336"></script>
-<script src="hub-psmail.js?v=2026-12-22-336"></script>
-<script src="hub-prem.js?v=2026-12-22-336"></script>
-<script src="hub-isdel.js?v=2026-12-22-336"></script>
-<script src="hub-mgr.js?v=2026-12-22-336"></script>
-<script src="hub-staffdir.js?v=2026-12-22-336"></script>
-<script src="hub-scis.js?v=2026-12-22-336"></script>
-<script src="hub-coach.js?v=2026-12-22-336"></script>
-<script src="hub-polfmt.js?v=2026-12-22-336"></script>
-<script src="hub-policy.js?v=2026-12-22-336"></script>
-<script src="hub-dmet.js?v=2026-12-22-336"></script>
-<script src="hub-dscore.js?v=2026-12-22-336"></script>
-<script src="hub-score.js?v=2026-12-22-336"></script>
-<script src="hub-events.js?v=2026-12-22-336"></script>
-<script src="hub-todov.js?v=2026-12-22-336"></script>
-<script src="hub-driver.js?v=2026-12-22-336"></script>
-<script src="hub-start.js?v=2026-12-22-336"></script>
+<script src="hub-core.js?v=2026-12-22-337"></script>
+<script src="hub-pages.js?v=2026-12-22-337"></script>
+<script src="hub-log.js?v=2026-12-22-337"></script>
+<script src="hub-fiscal.js?v=2026-12-22-337"></script>
+<script src="hub-forms.js?v=2026-12-22-337"></script>
+<script src="hub-absent.js?v=2026-12-22-337"></script>
+<script src="hub-pick.js?v=2026-12-22-337"></script>
+<script src="hub-follow.js?v=2026-12-22-337"></script>
+<script src="hub-reports.js?v=2026-12-22-337"></script>
+<script src="hub-saving.js?v=2026-12-22-337"></script>
+<script src="hub-hireparse.js?v=2026-12-22-337"></script>
+<script src="hub-settings.js?v=2026-12-22-337"></script>
+<script src="hub-inbox.js?v=2026-12-22-337"></script>
+<script src="hub-thd.js?v=2026-12-22-337"></script>
+<script src="hub-plan.js?v=2026-12-22-337"></script>
+<script src="hub-routes.js?v=2026-12-22-337"></script>
+<script src="hub-staff.js?v=2026-12-22-337"></script>
+<script src="hub-steps.js?v=2026-12-22-337"></script>
+<script src="hub-trailers.js?v=2026-12-22-337"></script>
+<script src="hub-newstart.js?v=2026-12-22-337"></script>
+<script src="hub-hirestart.js?v=2026-12-22-337"></script>
+<script src="hub-notes.js?v=2026-12-22-337"></script>
+<script src="hub-guard.js?v=2026-12-22-337"></script>
+<script src="hub-checks.js?v=2026-12-22-337"></script>
+<script src="hub-integrity.js?v=2026-12-22-337"></script>
+<script src="hub-home.js?v=2026-12-22-337"></script>
+<script src="hub-tasks.js?v=2026-12-22-337"></script>
+<script src="hub-cimiss.js?v=2026-12-22-337"></script>
+<script src="hub-rpupd.js?v=2026-12-22-337"></script>
+<script src="hub-afm.js?v=2026-12-22-337"></script>
+<script src="hub-hirestat.js?v=2026-12-22-337"></script>
+<script src="hub-checkin.js?v=2026-12-22-337"></script>
+<script src="hub-equip.js?v=2026-12-22-337"></script>
+<script src="hub-repairs.js?v=2026-12-22-337"></script>
+<script src="hub-equipv.js?v=2026-12-22-337"></script>
+<script src="hub-access.js?v=2026-12-22-337"></script>
+<script src="hub-todo.js?v=2026-12-22-337"></script>
+<script src="hub-psmail.js?v=2026-12-22-337"></script>
+<script src="hub-prem.js?v=2026-12-22-337"></script>
+<script src="hub-isdel.js?v=2026-12-22-337"></script>
+<script src="hub-mgr.js?v=2026-12-22-337"></script>
+<script src="hub-staffdir.js?v=2026-12-22-337"></script>
+<script src="hub-scis.js?v=2026-12-22-337"></script>
+<script src="hub-coach.js?v=2026-12-22-337"></script>
+<script src="hub-polfmt.js?v=2026-12-22-337"></script>
+<script src="hub-policy.js?v=2026-12-22-337"></script>
+<script src="hub-dmet.js?v=2026-12-22-337"></script>
+<script src="hub-dscore.js?v=2026-12-22-337"></script>
+<script src="hub-score.js?v=2026-12-22-337"></script>
+<script src="hub-events.js?v=2026-12-22-337"></script>
+<script src="hub-todov.js?v=2026-12-22-337"></script>
+<script src="hub-driver.js?v=2026-12-22-337"></script>
+<script src="hub-travel.js?v=2026-12-22-337"></script>
+<script src="hub-lists.js?v=2026-12-22-337"></script>
+<script src="hub-fuel.js?v=2026-12-22-337"></script>
+<script src="hub-onb.js?v=2026-12-22-337"></script>
+<script src="hub-leave.js?v=2026-12-22-337"></script>
+<script src="hub-start.js?v=2026-12-22-337"></script>
 </body>
 </html>

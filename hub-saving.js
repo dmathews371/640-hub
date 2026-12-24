@@ -75,10 +75,12 @@ let SP_BUSY=false;
 async function savePerson(rowNum){if(SP_BUSY)return;SP_BUSY=true;try{return await savePerson0(rowNum)}finally{SP_BUSY=false}}
 async function savePerson0(rowNum){
   const g=f=>{const e=document.querySelector(`[data-pf="${f}"]`);return e.type==='checkbox'?e.checked:e.type==='date'?fromIso(e.value):e.value.trim()};
-  const p={name:g('name'),status:g('status'),group:g('group'),position:g('position'),start:g('start'),via:g('via'),hire:g('hire'),empId:g('empId'),login:g('login'),cdl:g('cdl'),dot:g('dot'),daysOff:g('daysOff'),phone:g('phone'),work:g('work'),email:g('email'),ec:g('ec'),ecPhone:g('ecPhone'),uniform:g('uniform'),fuel:g('fuel'),samsara:g('samsara'),rp:g('rp'),term:g('term'),reason:g('reason'),rehire:g('rehire'),notes:g('notes'),review:g('review'),cont:g('cont')};
+  const p={name:g('name'),status:g('status'),group:g('group'),position:g('position'),start:g('start'),via:g('via'),hire:g('hire'),empId:g('empId'),login:g('login'),cdl:g('cdl'),dot:g('dot'),daysOff:g('daysOff'),phone:g('phone'),work:g('work'),email:g('email'),ec:g('ec'),ecPhone:g('ecPhone'),uniform:g('uniform'),fuel:g('fuel'),samsara:g('samsara'),rp:g('rp'),term:g('term'),reason:g('reason'),rehire:g('rehire'),notes:g('notes'),review:g('review'),cont:g('cont'),home:g('home'),cover:g('cover'),tfrom:g('tfrom'),tto:g('tto')};
+  if(!isTravel(p)){p.home='';p.cover='';p.tfrom='';p.tto=''}
   const err=document.getElementById('pErr');
   if(!p.name||!p.status||!p.group)return err.textContent='Name, status and group are required.';
   if(p.status==='Terminated'&&(!p.term||!p.reason))return err.textContent='A termination needs a term date and a term reason.';
+  {const te=travelCheck(p);if(te)return err.textContent=te}
   if(p.fuel&&!/^\d{4}$/.test(p.fuel))return err.textContent='Fuel card: last 4 digits only.';
   /* phone, email and employee ID belong to one person (Dave 12/22): if someone else already has it, the manager has to confirm */
   {const was=rowNum?S.people.find(x=>x.row===rowNum):null,dg=v=>String(v||'').replace(/\D/g,'').slice(-10),lc=v=>String(v||'').trim().toLowerCase(),
@@ -89,6 +91,7 @@ async function savePerson0(rowNum){
     if(hits.length&&!confirm(hits.join('\n')+'\n\nA personal phone, email or employee ID should belong to one person. If this is the same person, don\'t add them twice: open their existing row instead.\n\nSave anyway?'))return err.textContent='Not saved. '+hits.join(' ');}
   if(!rowNum&&S.people.some(x=>x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='That name is already on People. Open their row instead (a rehire keeps the same row).';
   const ex0=rowNum?S.people.find(x=>x.row===rowNum):null;let renamed='';
+  if(typeof travelKeep==='function')travelKeep(ex0,p);
   if(typeof pchGate==='function'&&!pchGate(ex0,p))return;   /* big changes say what they affect and need a reason (12/23) */
   if(ex0&&p.name!==ex0.name){if(S.people.some(x=>x!==ex0&&x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='Someone else on People already has that name.';
     if(isAdmin()){try{const n=await renameEverywhere(ex0.name,p.name);renamed=` Name changed everywhere (${n} places).`}catch(e){return err.textContent='Name not changed: '+e.message}}
@@ -97,7 +100,7 @@ async function savePerson0(rowNum){
   let row=rowNum, existing=S.people.find(x=>x.row===rowNum);
   let id=existing?existing.id:'P-'+String(Math.max(0,...S.people.map(x=>+String(x.id).replace(/\D/g,'')||0))+1).padStart(4,'0');
   const left=[id,p.name,p.status,p.group,p.position,p.start,p.via,p.empId?"'"+p.empId:'',p.login,p.hire,p.term,p.reason,p.rehire,p.cdl,p.dot,p.daysOff,p.phone];
-  const mk=row=>[{range:`People!A${row}:X${row}`,values:[[...left,p.email,p.ec,p.ecPhone,p.uniform,p.fuel?"'"+p.fuel:'',p.samsara,p.rp]]},{range:`People!Z${row}:AA${row}`,values:[[p.notes,p.review]]},{range:`People!AC${row}`,values:[[p.work]]},{range:`People!AE${row}`,values:[[p.cont]]}];
+  const mk=row=>[{range:`People!A${row}:X${row}`,values:[[...left,p.email,p.ec,p.ecPhone,p.uniform,p.fuel?"'"+p.fuel:'',p.samsara,p.rp]]},{range:`People!Z${row}:AA${row}`,values:[[p.notes,p.review]]},{range:`People!AC${row}`,values:[[p.work]]},{range:`People!AE${row}`,values:[[p.cont]]},{range:`People!AI${row}:AL${row}`,values:[[p.home,p.cover,p.tfrom,p.tto]]}];
   const why=typeof pchReasonText==='function'?pchReasonText():'';
   try{let data;if(!row){const first=mk(0)[0].values[0];if(PREVIEW)row=Math.max(1,...S.people.map(x=>x.row))+1;else row=await appendRows('People!A:X',[first]);
       data=mk(row).slice(1);data.push({range:`People!AB${row}`,values:[[crypto.randomUUID()]]})}else data=mk(row);

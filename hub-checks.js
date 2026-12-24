@@ -87,16 +87,19 @@ function fdSkip(){const h=fdJson('hiring read'),done=new Set(fdSkipDone());
 async function fdSkipClear(key){const L=fdSkipDone().filter(k=>Date.now()-Date.parse(k.split('|')[0])<30*864e5);if(!L.includes(key))L.push(key);
   await setCfg('Hiring skip done',JSON.stringify(L));toast('Marked handled');render();if(document.getElementById('tdBox'))tdRedraw()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fdskip]');if(!b)return;e.preventDefault();e.stopPropagation();b.disabled=true;fdSkipClear(b.dataset.fdskip).catch(x=>{b.disabled=false;toast(x.message)})},true);
+/* run / check buttons on their feed row (Settings tidy 12/24: the Email fetch and Hiring emails cards were the same feeds twice) */
+function fdBtns(k){if(k==='ibs')return '<div style="margin-top:4px"><button class="btn ghost sm" data-ib="run" title="Runs on its own every 5 minutes. Use this if something just came in.">Run now</button></div>';
+  if(k==='hmail')return `<div style="margin-top:4px"><button class="btn ghost sm" data-act="hireScan" title="Reads this month's and last month's EmailLog and updates Incoming hires">Check hiring emails</button>${window.showDirectoryPicker?' <button class="lnk sm" data-act="hireFolder">change folder</button>':''} <span id="hireMsg" class="sub" style="margin:0"></span></div>`;return ''}
 function fdCard(){const l=FD.list,sk=fdSkip();
   return `<div class="card spad" id="sFeeds"><h2 class="sh">Automatic feeds</h2><p class="sub" style="margin:0 0 10px">Every email and script the hub reads on its own, and when each last came in. Late ones also go on your to-do.${FD.db?` Database: <b style="${FD.db>=DB_WARN?'color:var(--red)':''}">${Math.round(FD.db/1048576)} MB of 500 MB</b> (free plan; your to-do warns at 400 MB).`:''}</p>
-  ${!l?'<p class="sub">Checking…</p>':`<table class="tbl"><thead><tr><th>Feed</th><th>Expected</th><th>Last one</th><th></th></tr></thead><tbody>${l.map(f=>`<tr><td><b>${esc(f.n)}</b>${f.subj?`<div class="sub" style="margin:0">${esc(String(f.subj).slice(0,70))}</div>`:''}</td><td>${esc(f.when||'')}</td><td>${f.last?esc(fdWhen(f.last))+' <span class="sub">('+fdAgo(f.last)+')</span>':'<span class="sub">—</span>'}</td><td>${f.late?`<b style="color:var(--red)">${esc(f.why||'Late')}</b>${FD_MARK.has(f.k)?`<div style="margin-top:4px"><button class="btn ghost sm" data-fdmk="${esc(f.k)}">Not sent / by hand</button></div>`:''}`:f.handled?`<span class="sub"><b>${f.handled.how==='by hand'?'Loaded by hand':'Not sent today'}</b> · ${esc(f.handled.by)}, ${esc(String(f.handled.at).replace(/:\d\d (AM|PM)/,' $1'))}${f.handled.why?' · '+esc(f.handled.why):''}</span> <button class="lnk sm" data-fdun="${esc(f.k)}">undo</button>`:'<span class="ok">OK</span>'}</td></tr>`).join('')}</tbody></table>`}
+  ${!l?'<p class="sub">Checking…</p>':`<table class="tbl"><thead><tr><th>Feed</th><th>Expected</th><th>Last one</th><th></th></tr></thead><tbody>${l.map(f=>`<tr><td><b>${esc(f.n)}</b>${f.subj?`<div class="sub" style="margin:0">${esc(String(f.subj).slice(0,70))}</div>`:''}</td><td>${esc(f.when||'')}</td><td>${f.last?esc(fdWhen(f.last))+' <span class="sub">('+fdAgo(f.last)+')</span>':'<span class="sub">—</span>'}</td><td>${f.late?`<b style="color:var(--red)">${esc(f.why||'Late')}</b>${FD_MARK.has(f.k)?`<div style="margin-top:4px"><button class="btn ghost sm" data-fdmk="${esc(f.k)}">Not sent / by hand</button></div>`:''}`:f.handled?`<span class="sub"><b>${f.handled.how==='by hand'?'Loaded by hand':'Not sent today'}</b> · ${esc(f.handled.by)}, ${esc(String(f.handled.at).replace(/:\d\d (AM|PM)/,' $1'))}${f.handled.why?' · '+esc(f.handled.why):''}</span> <button class="lnk sm" data-fdun="${esc(f.k)}">undo</button>`:'<span class="ok">OK</span>'}${fdBtns(f.k)}</td></tr>`).join('')}</tbody></table>`}
   ${sk.length?`<h3 style="margin:14px 0 6px">Hiring emails the reader couldn't understand (${sk.length})</h3><p class="sub" style="margin:0 0 6px">These came in but didn't update Incoming. Check each by hand (add or update them on Incoming hires), then click Handled.</p><ul style="margin:0;padding-left:18px">${sk.slice().reverse().map(x=>`<li style="margin-bottom:4px">${esc(fdWhen(Date.parse(x.t)))} · ${esc(x.s)} <button class="btn ghost sm" data-fdskip="${esc(fdSkipKey(x))}">Handled</button></li>`).join('')}</ul>`:''}
   ${FD.odd.length?`<h3 style="margin:14px 0 6px">Emails nothing reads (last 3 days)</h3><p class="sub" style="margin:0 0 6px">They reached the hub inbox but no page uses them. Fine if they're not needed.</p><ul style="margin:0;padding-left:18px">${FD.odd.map(m=>`<li>${esc(fdWhen(m.ts))} · ${esc(m.subj)}</li>`).join('')}</ul>`:''}
   <button class="btn ghost" data-fd="1" style="margin-top:10px">Check again</button></div>`}
 
 /* ---------- 2. names that don't match ---------- */
 const NL={miss:new Map()};
-/* "SATTERWHITE, YAHUDAH" (THD reports) and "Yahudah Satterwhite" are the same key */
+/* "LAST, FIRST" (THD reports) and "First Last" are the same key */
 function nlKey(n){let s=String(n||'');const m=s.match(/^\s*([^,]+),\s*(.+)$/);if(m)s=m[2]+' '+m[1];return s.toLowerCase().replace(/[^a-z' -]/g,' ').replace(/\s+/g,' ').trim()}
 function nlLinks(){try{return JSON.parse((S.cfg&&S.cfg['name links'])||'{}')}catch(e){return {}}}
 const NL_NOT=/^(flat|relay|shuttle|open|unassigned|pool|tbd|none|n a|vacant|extra|spare|helper|driver|yard|shop|penske|loves)\b/;
@@ -194,7 +197,16 @@ function seCard(){const l=seList(7);
 /* ---------- Settings tab + to-do ---------- */
 function gdCards(){if(!isAdmin())return '';if(!FD.list&&!FD.busy&&!FD.tried){FD.tried=1;fdRefresh().then(()=>{if(view.tab==='settings'&&FD.list)render()})}if(!S.log&&typeof loadLog==='function'&&!SE_LD.on){SE_LD.on=1;loadLog().then(()=>{if(view.tab==='settings')render()}).catch(()=>{})}
   if(!UL.rows&&!UL.busy&&!UL.tried){UL.tried=1;ulLoad().then(()=>{if(view.tab==='settings'&&UL.rows)render()})}
-  return fdCard()+nlCard()+dcCard()+ulCard()+rsCard()+odCard()}
+  /* Settings tidy 12/24: feeds first, then the attendance notes check, then everything about records that don't add up together.
+     Routes each day and the overdue rule moved to Settings › Rules. */
+  const pend=(S.appr||[]).some(x=>x.status==='Pending');
+  return (pend&&typeof apprCard==='function'?apprCard():'')+fdCard()+(typeof ncCard==='function'?ncCard():'')
+    +(typeof fuCard==='function'?fuCard():'')+'<h2 class="sgsec">Records that don\'t add up</h2>'+dcCard()+nlCard()+ulCard()+(typeof igCard==='function'?igCard():'')+rfCard()}
+/* where the weekly resource sheets are (was under Pay › Other settings) */
+function rfCard(){return `<div class="card spad" id="sFolder"><h2 class="sh">Resource sheets folder</h2><p class="sub" style="margin:0 0 10px">The Google Drive folder the Resource sheet feed reads from.</p>
+  <div class="bar" style="margin:0"><input class="in" id="setFolder" value="${esc((S.cfg&&S.cfg['resource folder'])||'')}" placeholder="Google Drive folder link" style="flex:1;min-width:240px"><button class="btn red sm" data-rf="save">Save</button></div></div>`}
+document.addEventListener('click',async e=>{if(!e.target.closest('[data-rf]'))return;const v=document.getElementById('setFolder').value.trim(),old=(S.cfg&&S.cfg['resource folder'])||'';
+  if(v===old){toast('Nothing changed.');return}try{await write([{range:'Settings!B3',values:[[v]]}]);S.cfg['resource folder']=v;logAdd([['Settings','Resource folder','Resource sheets folder',old,v]]);toast('Saved.')}catch(x){toast('Not saved: '+x.message)}});
 /* ---------- records that name someone the database couldn't link to a person (12/23: every record carries the person's ID) ---------- */
 const UL={rows:null,busy:false,at:0};
 async function ulLoad(){if(PREVIEW||typeof DBC==='undefined'){UL.rows=UL.rows||[];return}if(!isAdmin()||UL.busy)return;UL.busy=true;try{const {data,error}=await DBC.rpc('hub_unlinked');if(!error)UL.rows=Array.isArray(data)?data:[];UL.at=Date.now()}catch(e){}finally{UL.busy=false}}

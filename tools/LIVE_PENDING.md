@@ -33,3 +33,19 @@ because they are not in the code and have to be done on live by hand, in this or
 7. Settings tidy (test 20, 12/24): new Lists and Rules tabs; Email groups & vendors; Approvals & records and Integrity folded into Checks;
    Run now / Check hiring emails on their feed rows; pay overrides show only people with an override plus an Add picker;
    resource folder card on Checks; to-do Settings links open the right tab. No database change needed.
+
+8. Fuel cards (test 21, 12/24): hub-fuel.js reads the Comdata fuel report (file on Settings › Checks, or the hub inbox once an
+   Outlook flow forwards "Fuel Report" emails with the 640 THD prefix). Needs the database step (fuel_tx, fuel_review) first, on test then live.
+   Fills blank last 4 on People; mismatches, flagged purchases and cards to deactivate go on Dave's and Erik's to-do.
+
+9. Person file + onboarding (test 23, 12/24): personForm is now a full page (sections + Needs attention). Onboarding checklist
+   (hub-onb.js) saved in People column AM "x:Onboarding" (JSON). Live: add backup People header AM "Onboarding" before deploy.
+   To-do "Hire paperwork not done (past day 2)" and the Training warning start with hires from 12/24/2026 (ONB_FROM).
+10. Onboarding backfill (12/24): after the code is live, run /home/claude/qa/pending/12_onboarding_backfill.sql on live
+    (47 hires since 7/15; steps from the email logs, and hire paperwork done for anyone who worked before 12/20). Key is extra 'Onboarding'.
+11. Carry test work to live (12/24): at go-live, re-export from TEST and run on LIVE, instead of 12_onboarding_backfill.sql alone:
+    - people extra 'Onboarding' for every person that has it on test, written on live only where live's is blank, matched by name.
+    - fuel_review decisions (15 as of 6:55 AM), matched by row key, insert-if-missing.
+    Nothing else from test goes to live. Live data (statuses, terminations, attendance) is never overwritten.
+12. FMLA / T-191 leave (test 25-27) - GOING LIVE TONIGHT (Dave, 12/24 11:12): backup People header AN "Leave" on live before deploy. No DB migration (stored in people.extra 'Leave').
+    Rows already coded FMLA keep working (stored code stays FMLA, shown as "FMLA / T-191").

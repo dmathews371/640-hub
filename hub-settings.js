@@ -84,9 +84,12 @@ function hireCard(){return `<div class="card spad"><h2 class="sh">Hiring emails<
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn red" data-act="hireScan">Check hiring emails</button>${window.showDirectoryPicker?'<button class="btn ghost" data-act="hireFolder">Change folder</button>':''}<span id="hireMsg" class="sub" style="margin:0"></span></div></div>`}
 /* 6 tabs instead of 9: related cards share a tab. Old saved tab keys map to their new home. */
 const SG_TABS=[['access','People & access','The one place for every manager, clerk and admin: sign-ins, role, title, groups, pages and work email.'],['mgr','Managers','Who manages each group (set on People & access), driver exceptions, scorecard issues and the manager to-do.'],
-  ['mail','Email & vendors','Email groups, the email fetch and hiring emails, and repair vendors.'],['appr','Approvals & records','Changes waiting on you or Erik, and the attendance archive.'],
-  ['pay','Pay','Pay by position, driver overrides, other settings, and the fiscal calendar.'],['log','History','Every change made in the hub, and what each manager has been doing.'],['chk','Checks','Feeds that are late, names that don\'t match, the data check, and edits made straight in the sheet.'],['int','Integrity','Records that don\'t add up (the same person twice, rows entered twice, blank rows outside someone\'s dates) and the fix for each.']];
-const SG_OLD={eg:'mail',inbox:'mail',rep:'mail',act:'log'};
+  ['lists','Lists','The drop-down lists: statuses, groups, positions, start times, term reasons, issue types and actions, and what each attendance code does.'],
+  ['rules','Rules','Routes we run each day, when something is overdue, when attendance is due, and how far back points count.'],
+  ['pay','Pay','Pay by position, people with their own rate, training pay, and the fiscal calendar.'],['mail','Email groups & vendors','Who each hub email goes to, and the repair vendors.'],
+  ['chk','Checks','Feeds and when they last came in, the attendance notes check, records that don\'t add up, names that don\'t match, and edits made straight in the sheet.'],['log','History','Every change made in the hub, and what each manager has been doing.']];
+/* Settings tidy 12/24: Approvals & records and Integrity folded into Checks; old saved tab keys map to their new home. */
+const SG_OLD={eg:'mail',inbox:'chk',rep:'mail',act:'log',appr:'chk',int:'chk'};
 function sgNow(){const k=SG_OLD[view.sg]||view.sg;return SG_TABS.some(x=>x[0]===k)?k:'access'}
 function rSettings(){
   if(!isAdmin())return '<h1>Settings</h1><p class="sub">Only Dave and Erik can open settings.</p>';
@@ -96,34 +99,46 @@ function rSettings(){
   const active=S.people.filter(p=>p.status==='Active').map(p=>p.name).sort();
   const sel=(opts,v,cls)=>`<select class="in ${cls}">${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
   const rateRow=r=>`<tr class="srow"><td>${sel(r.pos?pos:['',...pos],r.pos,'s-pos')}</td><td><span class="cur">$</span><input class="in s-base" inputmode="decimal" value="${esc(r.base)}"></td><td><span class="cur">$</span><input class="in s-comp" inputmode="decimal" value="${esc(r.comp)}"></td><td class="pday">${money((+r.base||0)/6)} / ${money((+r.comp||0)/6)}</td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
-  const ovRow=o=>`<tr class="orow"><td>${sel(['',...active],o.name,'o-name')}</td><td><span class="cur">$</span><input class="in o-base" inputmode="decimal" value="${esc(o.base)}"></td><td><span class="cur">$</span><input class="in o-comp" inputmode="decimal" value="${esc(o.comp)}"></td><td><input class="in o-note" value="${esc(o.note||'')}" placeholder="Why"></td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
+  const ovRow=o=>`<tr class="orow"><td><b>${esc(o.name)}</b><input type="hidden" class="o-name" value="${esc(o.name)}"></td><td><span class="cur">$</span><input class="in o-base" inputmode="decimal" value="${esc(o.base)}"></td><td><span class="cur">$</span><input class="in o-comp" inputmode="decimal" value="${esc(o.comp)}"></td><td><input class="in o-note" value="${esc(o.note||'')}" placeholder="Why"></td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`;
   const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??'';
   return `<h1>Settings</h1><p class="sub">Only you and Erik see this page. Pay changes apply to Weekly Pay and the export as soon as you save.</p>
-  <div class="sgtabs">${SG_TABS.map(([k,t,d])=>{const n=k==='appr'?(S.appr||[]).filter(x=>x.status==='Pending').length:0;return `<button type="button" class="${sgNow()===k?'on':''}" data-sg="${k}" title="${esc(d)}">${t}${n?` <span class="n">${n}</span>`:''}</button>`}).join('')}</div>
+  <div class="sgtabs">${SG_TABS.map(([k,t,d])=>{const n=k==='chk'?(S.appr||[]).filter(x=>x.status==='Pending').length:0;return `<button type="button" class="${sgNow()===k?'on':''}" data-sg="${k}" title="${esc(d)}">${t}${n?` <span class="n">${n}</span>`:''}</button>`}).join('')}</div>
   <p class="sub sgdesc">${esc((SG_TABS.find(x=>x[0]===sgNow())||[])[2]||'')}</p>
   <div class="sgwrap sg-${sgNow()}">
-  <div data-sgp="inbox">${inboxCard()}
-  <div id="sHire">${hireCard()}</div></div>
-  <div data-sgp="access"><div id="sAcc">${peopleCard()}</div></div><div data-sgp="eg">${isAdmin()?egCard():''}</div><div data-sgp="mgr">${isAdmin()?mgCard()+sciCard():''}</div>
-  <div data-sgp="rep">${venCard()}</div>
-  <div data-sgp="appr">${apprCard()}${typeof ncCard==='function'?ncCard():''}<div class="card spad" id="sArch"><h2 class="sh">Attendance archive</h2><p class="sub" style="margin:0 0 10px">The hub loads the last ${ARCH_DAYS} days first so it opens fast. Older days move to the Attendance Archive tab. They still count for pay, points and Driver Lookup, and can still be edited (closed days go through approval). Run this about once a week.</p><button class="btn ghost" data-act="archiveNow">Archive days older than ${fd(archCut())}</button></div>
-  </div><div data-sgp="log">${sgNow()==='log'?logCard():''}</div><div data-sgp="int">${sgNow()==='int'&&typeof igCard==='function'?igCard():''}</div><div data-sgp="chk">${sgNow()==='chk'&&typeof gdCards==='function'?gdCards():''}</div><div data-sgp="act">${sgNow()==='log'?actCard():''}</div><div data-sgp="pay"><div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
+  <div data-sgp="access"><div id="sAcc">${peopleCard()}</div></div>
+  <div data-sgp="mgr">${mgCard()+sciCard()}</div>
+  <div data-sgp="lists">${sgNow()==='lists'&&typeof listsPane==='function'?listsPane():''}</div>
+  <div data-sgp="rules">${sgNow()==='rules'?rulesPane():''}</div>
+  <div data-sgp="mail">${egCard()}${venCard()}${typeof onbLinksCard==='function'?onbLinksCard():''}</div>
+  <div data-sgp="chk">${sgNow()==='chk'?chkPane():''}</div>
+  <div data-sgp="log">${sgNow()==='log'?logCard()+actCard():''}</div>
+  <div data-sgp="pay"><div class="card spad" id="sPay"><h2 class="sh">Pay by position</h2><p class="sub" style="margin:0 0 10px">Weekly amounts, paid by the day over 6 days. Anyone whose position isn't listed gets Default.</p>
     <table class="t stab" id="rateTab"><thead><tr><th>Position</th><th>Weekly base</th><th>Weekly compliance</th><th>Per day</th><th></th></tr></thead><tbody>${rates.map(rateRow).join('')}</tbody></table>
     <button class="btn ghost sm" data-act="addRate">Add a position</button></div>
-  <div class="card spad" id="sOv"><h2 class="sh">Driver pay override</h2><p class="sub" style="margin:0 0 10px">A different rate for one person. It replaces their position rate until you remove it.</p>
-    <table class="t stab" id="ovTab"><thead><tr><th>Name</th><th>Weekly base</th><th>Weekly compliance</th><th>Note</th><th></th></tr></thead><tbody>${ov.map(ovRow).join('')||''}</tbody></table>
-    <button class="btn ghost sm" data-act="addOv">Add a driver</button></div>
-  <div class="card spad" id="sOther"><h2 class="sh">Other settings</h2>
-    <div class="sgrid">
-      <label>Training pay per day<span><span class="cur">$</span><input class="in" id="setTrain" inputmode="decimal" value="${esc(num(set('Daily training pay'))||150)}"></span></label>
-      <label>Attendance due by (hour, 24h)<span><input class="in" id="setDue" inputmode="numeric" value="${esc(set('Attendance due by (hour, 24h)')||10)}"></span></label>
-      <label>Points look back (days)<span><input class="in" id="setLook" inputmode="numeric" value="${esc(set('Points look back (days)')||365)}"></span></label>
-      <label class="wide">Resource sheets folder<span><input class="in" id="setFolder" value="${esc((S.cfg&&S.cfg['resource folder'])||'')}" placeholder="Google Drive folder link"></span></label>
-    </div></div>
-  <div class="bar" style="justify-content:flex-end"><button class="btn red" data-act="saveSettings">Save settings</button></div>
-  <details class="fyd"${FYC.open?' open':''}><summary>Fiscal calendar (THD weeks): only needed if THD changes the year's start</summary>${fyCard()}</details></div></div>
-  <template id="tplRate">${rateRow({pos:'',base:'',comp:''})}</template><template id="tplOv">${ovRow({name:'',base:'',comp:'',note:''})}</template>`;
+  <div class="card spad" id="sOv"><h2 class="sh">People with their own rate</h2><p class="sub" style="margin:0 0 10px">A different rate for one person. It replaces their position rate until you remove it.</p>
+    <table class="t stab" id="ovTab"><thead><tr><th>Name</th><th>Weekly base</th><th>Weekly compliance</th><th>Note</th><th></th></tr></thead><tbody>${ov.map(ovRow).join('')}</tbody></table>
+    ${ov.length?'':'<p class="sub" id="ovNone" style="margin:4px 0 8px">Nobody has their own rate. Everyone is paid by position.</p>'}
+    <div class="bar" style="margin:6px 0 0"><select class="in" id="ovPick" style="width:auto;min-width:220px"><option value="">Add a person…</option>${active.filter(n=>!ov.some(o=>o.name===n)).map(n=>`<option>${esc(n)}</option>`).join('')}</select></div></div>
+  <div class="card spad" id="sOther"><h2 class="sh">Training pay</h2>
+    <div class="sgrid"><label>Training pay per day<span><span class="cur">$</span><input class="in" id="setTrain" inputmode="decimal" value="${esc(num(set('Daily training pay'))||150)}"></span></label></div></div>
+  <div class="bar" style="justify-content:flex-end"><button class="btn red" data-act="saveSettings">Save pay</button></div>
+  ${sgNow()==='pay'?`<details class="fyd"${FYC.open?' open':''}><summary>Fiscal calendar (THD weeks): only needed if THD changes the year's start</summary>${fyCard()}</details>`:''}</div></div>
+  <template id="tplRate">${rateRow({pos:'',base:'',comp:''})}</template>`;
 }
+/* Settings › Rules (12/24): routes each day, the overdue rule, attendance due-by and points look-back in one place */
+function rulesPane(){const set=k=>(S.lists.raw||[]).find(r=>r[16]===k)?.[17]??'';
+  return (typeof rsCard==='function'?rsCard():'')+(typeof odCard==='function'?odCard():'')+`<div class="card spad" id="sAttRule"><h2 class="sh">Attendance</h2>
+  <div class="sgrid"><label>Attendance due by (hour, 24h)<span><input class="in" id="setDue" inputmode="numeric" value="${esc(set('Attendance due by (hour, 24h)')||10)}"></span></label>
+  <label>Points look back (days)<span><input class="in" id="setLook" inputmode="numeric" value="${esc(set('Points look back (days)')||365)}"></span></label></div>
+  <p class="sub" style="margin:6px 0 10px">Attendance not coded by this hour shows as late on Home and the to-do. Points older than the look-back drop off.</p><button class="btn red" data-act="saveRulesAtt">Save</button></div>`}
+async function saveRulesAtt(){const raw=S.lists.raw||[],rowOf=k=>{const i=raw.findIndex(r=>r[16]===k);return i<0?null:i+1};
+  const due=parseInt(document.getElementById('setDue').value,10),look=parseInt(document.getElementById('setLook').value,10);
+  if(!(due>=0&&due<=23)){toast('Due by: an hour from 0 to 23.');return}if(!(look>=30&&look<=1095)){toast('Look back: 30 to 1095 days.');return}
+  const data=[];[['Attendance due by (hour, 24h)',due],['Points look back (days)',look]].forEach(([k,v])=>{const r=rowOf(k);if(r)data.push({range:`Lists!R${r}`,values:[[v]]})});
+  try{await write(data);toast('Saved');await loadAll()}catch(e){toast('Not saved: '+e.message)}}
+document.addEventListener('change',e=>{if(e.target.id!=='ovPick'||!e.target.value)return;const n=e.target.value;
+  document.querySelector('#ovTab tbody').insertAdjacentHTML('beforeend',`<tr class="orow"><td><b>${esc(n)}</b><input type="hidden" class="o-name" value="${esc(n)}"></td><td><span class="cur">$</span><input class="in o-base" inputmode="decimal"></td><td><span class="cur">$</span><input class="in o-comp" inputmode="decimal"></td><td><input class="in o-note" placeholder="Why"></td><td><button class="xbtn" data-act="srowDel" title="Remove">×</button></td></tr>`);
+  [...e.target.options].find(o=>o.value===n)?.remove();e.target.value='';const z=document.getElementById('ovNone');if(z)z.remove()});
 async function saveSettings(){
   const rates=[...document.querySelectorAll('#rateTab .srow')].map(r=>[r.querySelector('.s-pos').value,num(r.querySelector('.s-base').value),num(r.querySelector('.s-comp').value)]).filter(r=>r[0]);
   const ov=[...document.querySelectorAll('#ovTab .orow')].map(r=>[r.querySelector('.o-name').value,num(r.querySelector('.o-base').value),num(r.querySelector('.o-comp').value),r.querySelector('.o-note').value.trim()]).filter(r=>r[0]);
@@ -132,12 +147,12 @@ async function saveSettings(){
   if(!rates.some(r=>r[0]==='Default')){toast('Keep a Default row so everyone has a rate.');return}
   const pad=(rows,n,w)=>rows.concat(Array.from({length:n-rows.length},()=>Array(w).fill('')));
   const raw=S.lists.raw||[],rowOf=k=>{const i=raw.findIndex(r=>r[16]===k);return i<0?null:i+1};
-  const data=[{range:'Settings!D2:F60',values:pad(rates,59,3)},{range:'Settings!H2:K300',values:pad(ov,299,4)},{range:'Settings!B3',values:[[document.getElementById('setFolder').value.trim()]]}];
-  [['Daily training pay','setTrain'],['Attendance due by (hour, 24h)','setDue'],['Points look back (days)','setLook']].forEach(([k,id])=>{const r=rowOf(k);if(r)data.push({range:`Lists!R${r}`,values:[[document.getElementById(id).value.trim()]]})});
+  const data=[{range:'Settings!D2:F60',values:pad(rates,59,3)},{range:'Settings!H2:K300',values:pad(ov,299,4)}];
+  [['Daily training pay','setTrain']].forEach(([k,id])=>{const r=rowOf(k);if(r)data.push({range:`Lists!R${r}`,values:[[document.getElementById(id).value.trim()]]})});
   try{await write(data);toast('Settings saved');R.res=null;R.resState='';await loadAll()}catch(e){toast('Not saved: '+e.message)}
 }
 document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act;
-  if(k==='addRate'||k==='addOv'){const t=document.getElementById(k==='addRate'?'tplRate':'tplOv');document.querySelector(k==='addRate'?'#rateTab tbody':'#ovTab tbody').insertAdjacentHTML('beforeend',t.innerHTML)}
+  if(k==='addRate'){document.querySelector('#rateTab tbody').insertAdjacentHTML('beforeend',document.getElementById('tplRate').innerHTML)}
   else if(k==='srowDel')a.closest('tr').remove();
   else if(k==='toggleLeft'){view.left=!view.left;render()}
   else if(k==='weekSummary')weekSummary();
@@ -146,6 +161,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(
   else if(k==='hireScan')hireScan(false);
   else if(k==='hireFolder')hireScan(true);
   else if(k==='saveSettings')saveSettings();
+  else if(k==='saveRulesAtt')saveRulesAtt();
   else if(k==='driveGrant')grantDrive();
   else if(k==='accGrant')grantAccess();
   else if(k==='accReload')loadAccess();
@@ -283,7 +299,9 @@ async function syUnsched(i){const x=SY.items[i];if(!x||!x.sc)return;const a=sche
   try{await setCfg('Scheduled changes',JSON.stringify(a));x.done=true;SY.msg=`Canceled: ${x.name}`;logAdd([['People',x.name,'Canceled scheduled '+x.sc.f,'','']])}catch(e){SY.msg='Not saved: '+e.message}syRedraw();render()}
 /* runs when the hub loads: anything due today or earlier gets made on People, then comes off the list */
 let SCHED_BUSY=false;
-async function schedApply(){if(SCHED_BUSY||PREVIEW||!(isAdmin()||canTab('people')))return;const due=scheds().filter(s=>pd(s.on)&&pd(s.on)<=pd(todayStr()));if(!due.length)return;SCHED_BUSY=true;
+/* 12/23: the database now makes these itself every 5 minutes (private.sched_apply, pg_cron), so the hub no longer does it on load */
+const SCHED_IN_DB=true;
+async function schedApply(){if(SCHED_IN_DB||SCHED_BUSY||PREVIEW||!(isAdmin()||canTab('people')))return;const due=scheds().filter(s=>pd(s.on)&&pd(s.on)<=pd(todayStr()));if(!due.length)return;SCHED_BUSY=true;
   try{const done=[];for(const s of due){const p=S.people.find(x=>(x.id||x.name)===s.pid)||S.people.find(x=>x.name===s.name);if(!p){done.push(s);continue}
       const row=p.row,data=[];let txt='';
       if(s.f==='group'){txt=`Group ${p.group||'blank'} to ${s.val}`;p.group=s.val;data.push({range:`People!D${row}`,values:[[s.val]]})}
@@ -349,5 +367,7 @@ async function shareRoutes(){if(PREVIEW||!R.routes.length)return;
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(!b)return;e.stopPropagation();view.sg=b.dataset.sg;try{localStorage.setItem('hubSg',view.sg)}catch(x){}render();window.scrollTo(0,0)},true);
 try{view.sg=localStorage.getItem('hubSg')||''}catch(e){}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-tab="settings"]');if(t&&view.tab!=='settings'&&(S.appr||[]).some(x=>x.status==='Pending'))view.sg='appr'},true);
+
 document.addEventListener('toggle',e=>{if(e.target.matches&&e.target.matches('details.fyd'))FYC.open=e.target.open},true);
+
+function chkPane(){return typeof gdCards==='function'?gdCards():''}

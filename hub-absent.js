@@ -23,7 +23,7 @@ function t191Runs(name){
     if(a.code==='Terminated'){end();return}if(T191_SKIP.includes(a.code||''))return;if(t191Out(a))run.push(a);else end(t191Worked(a)?a:null)});end();
   return out}
 const t191Iss=(name,from,re)=>S.issues.some(i=>i.name===name&&/t-?\s?191/i.test(i.what+' '+i.action+' '+(i.note||''))&&(!re||re.test(i.what+' '+(i.note||'')))&&pd(i.date)&&pd(i.date)>=from);
-const t191Done=(name,r)=>t191Iss(name,pd(r.days[0].date));
+const t191Done=(name,r)=>t191Iss(name,pd(r.days[0].date))||(typeof lvSentFor==='function'&&lvSentFor(name,r));
 const rtwDone=(name,r)=>t191Iss(name,pd(r.back.date),/return to work/i);
 function t191Lists(){const cut=new Date();cut.setHours(0,0,0,0);cut.setDate(cut.getDate()-30);const due=[],rtw=[];
   S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&t191Emp(p.name)).forEach(p=>t191Runs(p.name).forEach(r=>{

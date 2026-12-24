@@ -349,7 +349,7 @@ const ldGap=ms=>typeof DBC!=='undefined'?30:ms;
 async function loadAll(){
   banner('Loading…');
   try{
-    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AG','Attendance!A3:J',"'Driver Issues'!A2:M",'Lists!A1:V30','Settings!A2:B','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:P500','Approvals!A2:K3000']);
+    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AN','Attendance!A3:J',"'Driver Issues'!A2:M",'Lists!A1:V30','Settings!A2:B','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:P500','Approvals!A2:K3000']);
     S.appr=(ap||[]).map((r,ix)=>({row:ix+2,id:r[0]||'',type:r[1]||'',key:r[2]||'',from:jp(r[3]),to:jp(r[4]),by:r[5]||'',at:String(r[6]||''),status:r[7]||'',dby:r[8]||'',dat:String(r[9]||''),note:r[10]||''})).filter(x=>x.id);S.archLoaded=false;S.archBusy=false;
     S.inc=(inc||[]).map((r,ix)=>({_raw:r,row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||''),ds:String(r[13]||''),conf:String(r[14]||''),hs:String(r[15]||'')})).filter(x=>x.name);
     takeSharedRoutes(rt);
@@ -368,7 +368,7 @@ async function loadAll(){
 }
 function rowToPerson(r,row){
   const g=k=>r[k]??'';
-  return {row,id:g(0),name:g(1),status:g(2),group:g(3),position:g(4),start:String(g(5)),via:g(6),empId:String(g(7)),login:g(8),hire:String(g(9)),term:String(g(10)),reason:g(11),rehire:b(g(12)),cdl:String(g(13)),dot:String(g(14)),daysOff:g(15),phone:g(16),email:g(17),ec:g(18),ecPhone:g(19),uniform:g(20),fuel:String(g(21)),samsara:b(g(22)),rp:b(g(23)),notes:g(25),review:g(26),key:g(27),work:g(28),keep:String(g(29)),cont:String(g(30)),offb:String(g(31)),scheck:String(g(32))};
+  return {row,id:g(0),name:g(1),status:g(2),group:g(3),position:g(4),start:String(g(5)),via:g(6),empId:String(g(7)),login:g(8),hire:String(g(9)),term:String(g(10)),reason:g(11),rehire:b(g(12)),cdl:String(g(13)),dot:String(g(14)),daysOff:g(15),phone:g(16),email:g(17),ec:g(18),ecPhone:g(19),uniform:g(20),fuel:String(g(21)),samsara:b(g(22)),rp:b(g(23)),notes:g(25),review:g(26),key:g(27),work:g(28),keep:String(g(29)),cont:String(g(30)),offb:String(g(31)),scheck:String(g(32)),home:String(g(34)),cover:String(g(35)),tfrom:String(g(36)),tto:String(g(37)),onb:String(g(38)),leave:String(g(39))};
 }
 function parseLists(l){
   const col=c=>l.slice(1).map(r=>r[c]).filter(v=>v!==undefined&&v!=='');
@@ -386,28 +386,36 @@ const WORKC=codesOf('present');
 function isOffDay(name,date){const p=person(name),d=pd(date);return !!(p&&d&&(offByRule(p,d)||offByPerson(p,d)))}
 function shiftStart(name,date){const p=person(name)||{},d=pd(date);if(!d)return null;const m=mins(p.start);if(!(m<9999))return null;const x=new Date(d);if(m<180)x.setDate(x.getDate()+1);x.setMinutes(m);return x}
 function notStarted(a){const s=shiftStart(a.name,a.date);return !!s&&Date.now()<s.getTime()-3600e3}
-function offOk(a,code){if(WORKC.includes(code)&&notStarted(a)&&!confirm(`${a.name}'s shift (${isNight(person(a.name)||{})?pd(a.date).toLocaleDateString('en-US',{weekday:'short'})+' night':a.date}) hasn't started yet. Mark ${code} anyway?`))return false;if(!WORKC.includes(code)||!isOffDay(a.name,a.date))return true;return confirm(`${a.name} is scheduled off on ${pd(a.date).toLocaleDateString('en-US',{weekday:'long'})} ${a.date}. Mark ${code} anyway?`)}
-function rowFor(p,d){const off=offByRule(p,d)||offByPerson(p,d),leave=p.status==='On leave';
-  const code=off?'Scheduled Off':(leave?'FMLA':'');return {code,note:leave&&!off?'On leave':'',by:code?'Schedule':''}}
+function offOk(a,code){
+  /* training before the hire paperwork is done: a reminder only (Dave 12/24) */
+  if(code==='Training'&&typeof onbPaperOpen==='function'){const p=person(a.name);if(p&&onbPaperOpen(p)){const c=onbCount(p);if(!confirm(`${a.name}'s hire paperwork isn't finished (${c.paperLeft} step${c.paperLeft===1?'':'s'} left: ${c.paperNames.slice(0,3).join(', ')}). Make sure it's all done before they train in a truck.\n\nMark Training anyway?`))return false}}
+  if(WORKC.includes(code)&&notStarted(a)&&!confirm(`${a.name}'s shift (${isNight(person(a.name)||{})?pd(a.date).toLocaleDateString('en-US',{weekday:'short'})+' night':a.date}) hasn't started yet. Mark ${code} anyway?`))return false;if(!WORKC.includes(code)||!isOffDay(a.name,a.date))return true;return confirm(`${a.name} is scheduled off on ${pd(a.date).toLocaleDateString('en-US',{weekday:'long'})} ${a.date}. Mark ${code} anyway?`)}
+function rowFor(p,d){const off=offByRule(p,d)||offByPerson(p,d),lv=typeof lvCur==='function'?lvCur(p):null,leave=p.status==='On leave'&&(!lv||lvCovers(lv,d));
+  /* on leave (Dave 12/24): filled FMLA / T-191, excused, with the leave's note, until the return date */
+  const code=off?'Scheduled Off':(leave?'FMLA':'');return {code,note:leave&&!off?((lv&&lv.note)||'On leave'):'',by:code?(leave&&!off&&lv?'Leave':'Schedule'):'',exc:!!(leave&&!off)}}
 async function ensureToday(){
   const days=dayList(); if(!days.length)return;
   // Rows already there but still blank on someone's day off: mark them off too
   const dset=new Set(days.map(fd)), fix=S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&(offByRule(person(a.name),pd(a.date))||offByPerson(person(a.name),pd(a.date))));
   if(fix.length){fix.forEach(a=>{a.code='Scheduled Off';a.by='Schedule'});
     if(!PREVIEW)await write(fix.map(a=>({range:`Attendance!E${a.row}:J${a.row}`,values:[['Scheduled Off','',a.exc,a.doc,a.note,'Schedule']]})),{log:false});}
+  /* blank rows on a leave day: fill them like a new row would be (Dave 12/24) */
+  if(typeof lvCur==='function'){const lf=S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&lvCovers(lvCur(person(a.name)),pd(a.date))&&!isOffDay(a.name,a.date));
+    if(lf.length){lf.forEach(a=>{const c=lvCur(person(a.name));a.code='FMLA';a.exc=true;a.note=c.note||'On leave';a.by='Leave'});
+      if(!PREVIEW)await write(lf.map(a=>({range:`Attendance!E${a.row}:J${a.row}`,values:[['FMLA','',true,a.doc,a.note,'Leave']]})),{log:false});}}
   const act=S.people.filter(p=>p.status==='Active'||p.status==='On leave');
   /* no rows for days before someone's hire date (Dave 12/22: new hires were getting rows for the days before they started) */
   const before=(p,d)=>{const h=pd(p.hire);return !!h&&d<h};
   const missing=have=>{const add=[];days.forEach(d=>{const ds=fd(d);act.forEach(p=>{if(!before(p,d)&&!have.has(ds+'|'+p.name))add.push([d,p])})});return add};
-  if(PREVIEW){let r=Math.max(2,...S.att.map(a=>a.row));missing(new Set(S.att.map(a=>a.date+'|'+a.name))).forEach(([d,p])=>{const x=rowFor(p,d);S.att.push({row:++r,date:fd(d),name:p.name,code:x.code,min:'',exc:false,doc:false,note:x.note,by:x.by})});return}
+  if(PREVIEW){let r=Math.max(2,...S.att.map(a=>a.row));missing(new Set(S.att.map(a=>a.date+'|'+a.name))).forEach(([d,p])=>{const x=rowFor(p,d);S.att.push({row:++r,date:fd(d),name:p.name,code:x.code,min:'',exc:!!x.exc,doc:false,note:x.note,by:x.by})});return}
   if(!missing(new Set(S.att.map(a=>a.date+'|'+a.name))).length)return;
   const [fresh]=await batchGet(['Attendance!A3:B']); // re-read right before adding, in case someone else just did it
   const add=missing(new Set(fresh.map(r=>String(r[0])+'|'+r[1]))); if(!add.length)return loadAll();
   const r0=await appendRows('Attendance!A3:B',add.map(([d,p])=>[fd(d),p.name]),{log:false});
   const data=[];
   add.forEach(([d,p],i)=>{const r=r0+i,x=rowFor(p,d),ds=fd(d);
-    data.push({range:`Attendance!E${r}:J${r}`,values:[[x.code,'',false,false,x.note,x.by]]});
-    S.att.push({row:r,date:ds,name:p.name,code:x.code,min:'',exc:false,doc:false,note:x.note,by:x.by})});
+    data.push({range:`Attendance!E${r}:J${r}`,values:[[x.code,'',!!x.exc,false,x.note,x.by]]});
+    S.att.push({row:r,date:ds,name:p.name,code:x.code,min:'',exc:!!x.exc,doc:false,note:x.note,by:x.by})});
   await write(data,{log:false});
   /* two people opening the hub at the same moment can both add the same day: keep the first copy, clear the rest */
   try{const [chk]=await batchGet(['Attendance!A3:B']);const seen=new Set(),dup=[];chk.forEach((rw,i)=>{if(!rw[1])return;const k=String(rw[0])+'|'+rw[1];if(seen.has(k)){if(i+3>=r0)dup.push(i+3)}else seen.add(k)});

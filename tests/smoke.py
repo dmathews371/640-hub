@@ -293,7 +293,7 @@ with sync_playwright() as p:
     r=pg.evaluate("""async()=>{const t=__t;t.setAdmin(true);closeDim();const out={},m=String(me||'dave@x.com').toLowerCase(),past=new Date(Date.now()-3600e3),soon=new Date(Date.now()+3600e3);
       TA.rows=[{row:2,id:'T-a',at:taStamp(),by:'erik@x.com',to:[m],lbl:'Dave',title:'Code the box drivers',det:'',drv:'',due:taStamp(soon),urg:true,status:'Open',seen:'',dby:'',dat:'',rep:'',why:''},
         {row:3,id:'T-b',at:taStamp(),by:m,to:['mitch@x.com'],lbl:'Mitchell',title:'Fix truck key',det:'',drv:'',due:taStamp(past),urg:false,status:'Open',seen:'',dby:'',dat:'',rep:'',why:''},
-        {row:4,id:'T-c',at:taStamp(),by:m,to:['al@x.com'],lbl:'Alesha',title:'Take him off',det:'',drv:'',due:'',urg:false,status:"Can't do",seen:'',dby:'al@x.com',dat:'',rep:'',why:'not mine'}];
+        {row:4,id:'T-c',at:taStamp(),by:m,to:['al@x.com'],lbl:'Manager A',title:'Take him off',det:'',drv:'',due:'',urg:false,status:"Can't do",seen:'',dby:'al@x.com',dat:'',rep:'',why:'not mine'}];
       const k=tdSections().map(x=>x.k);out.secs=['tamine','taover','taback'].filter(x=>!k.includes(x));
       TD.tab='mine';tdOpen();const box=document.getElementById('tdBox');out.mine=!!box.querySelector('.ta-mine .ta-card')&&/Assigned to you/.test(box.innerText)&&!!box.querySelector('.ta-tabs');
       out.seen=!!TA.rows[0].seen;
