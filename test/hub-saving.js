@@ -91,6 +91,7 @@ async function savePerson0(rowNum){
     if(hits.length&&!confirm(hits.join('\n')+'\n\nA personal phone, email or employee ID should belong to one person. If this is the same person, don\'t add them twice: open their existing row instead.\n\nSave anyway?'))return err.textContent='Not saved. '+hits.join(' ');}
   if(!rowNum&&S.people.some(x=>x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='That name is already on People. Open their row instead (a rehire keeps the same row).';
   const ex0=rowNum?S.people.find(x=>x.row===rowNum):null;let renamed='';
+  if(typeof travelKeep==='function')travelKeep(ex0,p);
   if(typeof pchGate==='function'&&!pchGate(ex0,p))return;   /* big changes say what they affect and need a reason (12/23) */
   if(ex0&&p.name!==ex0.name){if(S.people.some(x=>x!==ex0&&x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='Someone else on People already has that name.';
     if(isAdmin()){try{const n=await renameEverywhere(ex0.name,p.name);renamed=` Name changed everywhere (${n} places).`}catch(e){return err.textContent='Name not changed: '+e.message}}

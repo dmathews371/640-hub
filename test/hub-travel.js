@@ -38,3 +38,8 @@ function rTravel(){const L=travelList(),ord={here:0,coming:1,done:2},lbl={here:'
   ${L.map(p=>{const w=travelWhen(p);return `<tr class="click" data-person="${p.row}"><td><b>${esc(p.name)}</b></td><td>${esc(p.home||'')}</td><td>${esc(p.cover||'')}</td><td>${dd(p.tfrom)}</td><td>${dd(p.tto)}</td>
     <td><span class="pill" style="${w==='here'?'background:var(--grn,#DDF3E4)':''}">${lbl[w]}</span></td><td>${esc(p.status)}</td></tr>`}).join('')}</tbody></table></div>`
   :`<div class="card spad"><p class="sub" style="margin:0">No travel drivers yet. Add one with <b>Add a person</b>, pick Position <b>${TRAVEL_POS}</b>, and fill in the home market and dates.</p></div>`}`}
+/* new dates typed over a visit that already started: write the old visit to the notes first (the database does the same when a visit ends) */
+function travelLine(x){return 'Helped Dallas '+(x.tfrom||'')+'–'+(x.tto||'open')+(x.home?', from '+x.home:'')+(x.cover?', covering '+x.cover:'')}
+function travelKeep(ex,p){if(!ex||!isTravel(ex)||!ex.tfrom)return;const f=pd(ex.tfrom);if(!f||f>pd(todayStr()))return;
+  if(ex.tfrom===p.tfrom&&(ex.tto||'')===(p.tto||''))return;const line=travelLine(ex);if(String(p.notes||'').includes(line))return;
+  p.notes=(p.notes?p.notes+'\n':'')+line}
