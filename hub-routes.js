@@ -1,7 +1,7 @@
 /* names */
 const NSUF=new Set(['jr','sr','ii','iii','iv']);
 function ntoks(s){s=String(s||'');if(s.includes(',')){const i=s.indexOf(',');s=s.slice(i+1)+' '+s.slice(0,i)}return s.toLowerCase().replace(/[^a-z\s]/g,'').split(/\s+/).filter(t=>t&&!NSUF.has(t))}
-function lev(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)):j}return d[a.length][b.length]}
+/* lev() lives in hub-pages.js (one copy, 12/23) */
 function close(a,b){if(a===b)return true;const m=Math.min(a.length,b.length);if(m>=3&&(a.startsWith(b)||b.startsWith(a)))return true;if(m<4)return false;return lev(a,b)<=(m>=7&&a.slice(0,4)===b.slice(0,4)?3:m>=7?2:1)}
 function nameMatch(a,b){const A=ntoks(a),B=ntoks(b);const [s,l]=A.length<=B.length?[A,B]:[B,A];return s.length>=2&&s.every(t=>l.some(u=>close(t,u)))}
 function normKey(k){return String(k||'').toUpperCase().replace(/\s+/g,'').replace(/(TURN)?\d$/,'').replace(/TURN$/,'')}
@@ -168,7 +168,7 @@ function dayBar(){const days=routeDays();if(!days.length)return '';const i=days.
   ${R.pin?`<span class="tag warn">Looking back at ${esc(lbl(R.date))}</span><button class="btn ghost sm" data-rday="${esc(days[0])}">Back to latest</button>`:''}
   <span class="sub" style="margin:0 0 0 auto">Every night is kept, starting 12/14.</span></div>`}
 function routeChips(){const act=S.people.filter(p=>p.status==='Active'&&fvOk(p)&&fpOk(p)),c=g=>act.filter(p=>p.group===g).length;
-  return `<div class="bar">${['FDC','ProHub','DFS'].map(g=>`<button class="chip ${view.rg===g?'on':''}" data-rg="${g}">${g}<span class="n">${c(g)}</span></button>`).join('')}
+  return `<div class="bar">${groupsAll().map(g=>`<button class="chip ${view.rg===g?'on':''}" data-rg="${g}">${g}<span class="n">${c(g)}</span></button>`).join('')}
     <span class="sub" style="margin:0 0 0 6px">${view.rg==='FDC'?'Tonight\'s routes checked against People, attendance and the resource sheet.':'What the resource sheet has for '+esc(view.rg)+' on '+esc(rDate())+', checked against People and attendance.'}</span></div>`}
 function rPosRow(list){const g=view.rg;if(!POSORDER[g])return '';const c={};list.forEach(p=>{if(!p)return;const k=posKey(p)||'No position';c[k]=(c[k]||0)+1});
   const keys=[...POSORDER[g].filter(k=>c[k]||g==='ProHub'||k.startsWith('ADL')),...Object.keys(c).filter(k=>!POSORDER[g].includes(k)).sort()];
@@ -187,8 +187,8 @@ function resView(g){
     if(!rs)flags.push(['warn','Not on resource sheet']);
     else if(/Term/i.test(val))flags.push(['bad','Terminated on resource sheet, Active on People']);
     else if(rt&&p.start&&mins(rt)!==mins(p.start))flags.push(['warn',`People says ${p.start}`]);
-    if(a&&rs&&!rt&&['Routed','Available','Training'].includes(a.code))flags.push(['warn',`${a.code} in Attendance, ${val||'blank'} on resource sheet`]);
-    if(a&&a.code&&rt&&['Call Out','No Call / No Show','Sick','Vacation','Terminated'].includes(a.code))flags.push(['bad',`Attendance: ${a.code}`]);
+    if(a&&rs&&!rt&&codesOf('present').includes(a.code))flags.push(['warn',`${a.code} in Attendance, ${val||'blank'} on resource sheet`]);
+    if(a&&a.code&&rt&&codesOf('out','away','gone').includes(a.code))flags.push(['bad',`Attendance: ${a.code}`]);
     rows.push({p,name:p.name,res:rs?(normTime(val)||val||'blank'):'Not listed',note:rs?rs.note:'',rt,att:a&&a.code||'',flags})});
   day.filter(x=>!used.has(x)).forEach(x=>{const p=byName(x.name),fl=[];
     if(!p)fl.push(['bad','Not on People']);else if(p.status!=='Active')fl.push([normTime(x.val)?'bad':'warn',`${p.status} on People`]);else fl.push(['warn',`${p.group} on People`]);{const b=resBoth(x.name,date);if(b)fl.push(['warn',b])}

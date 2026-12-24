@@ -23,9 +23,9 @@ function navCount(k){try{
   if(k==='att'){const n=attTodo();return n?{n,t:n+' still need a code today'}:null}
   if(k==='routes'&&R.routes&&R.routes.length&&typeof rcCheck==='function'){const ck=routeCheck(),M=rcLoadMap(),n=ck.drivers.filter(x=>rcCheck(x).includes('tag bad')).length+ck.notRouted.filter(x=>rcDouble(x.p.name,M)).length;return n?{n,t:n+' to fix: call-outs with no cover or double routed'}:null}
   if(k==='checkin'&&CI.rows&&R.hist&&R.hist[todayStr()]){const done=new Set(ciToday().map(x=>x.name)),n=ciRouted(todayStr()).filter(x=>!done.has(x.name)).length;return n?{n,g:new Date().getHours()<17?1:0,t:n+' routed drivers not checked in yet'}:null}
-  if(k==='repairs'&&CI.defs){const n=CI.defs.filter(x=>x.status==='Open'&&x.vendor).length;return n?{n,t:n+' repairs waiting to be emailed'}:null}
-  if(k==='equip'&&(T.trk||CI.defs)){let W;try{W=eqWork(!isAdmin())}catch(e){return null}const n=W.out.length+W.hot.length+W.send.length;return n?{n,t:`${W.out.length?W.out.length+' went out while down, ':''}${W.hot.length} down 3+ days, ${W.send.length} repairs to send`}:null}
-  if(k==='issues'){const pe=typeof peMine==='function'?peMine().length:0,pa=isAdmin()&&typeof peOpen==='function'?peOpen().filter(i=>i.action===PE_PEND).length:0,sc=typeof sciMine==='function'?sciMine().length:0,sp=isAdmin()&&typeof sciOpen==='function'?sciOpen().filter(i=>i.action===SCI_PEND).length:0;if(pe||pa||sc||sp)return {n:pe+pa+sc+sp,t:[pe?pe+' premium earl'+(pe>1?'ies':'y')+' for you to decide':'',pa?pa+' excuse'+(pa>1?'s':'')+' to approve':'',sc?sc+' scorecard review'+(sc>1?'s':''):'',sp?sp+' step change'+(sp>1?'s':'')+' to approve':''].filter(Boolean).join(' · ')};const n=(S.issues||[]).filter(i=>i.open==='Open'&&pOk(i.name)).length;return n?{n,g:1,t:n+' open issues'}:null}
+  if(k==='repairs'&&CI.defs){const n=rpToSend(false).length;return n?{n,t:n+' repair'+(n>1?'s':'')+' waiting to be emailed'}:null}
+  if(k==='equip'&&(T.trk||CI.defs)){let W;try{W=eqWork(!isAdmin())}catch(e){return null}const n=W.out.length+W.hot.length+W.send.length;return n?{n,t:`${W.out.length?W.out.length+' went out while down, ':''}${W.hot.length} down ${overN()}+ days, ${W.send.length} repairs to send`}:null}
+  if(k==='issues'){const pe=typeof peMine==='function'?peMine().length:0,pa=(typeof isApprover==='function'?isApprover():isAdmin())&&typeof peOpen==='function'?peOpen().filter(i=>i.action===PE_PEND).length:0,sc=typeof sciMine==='function'?sciMine().length:0,sp=(typeof isApprover==='function'?isApprover():isAdmin())&&typeof sciOpen==='function'?sciOpen().filter(i=>i.action===SCI_PEND).length:0;if(pe||pa||sc||sp)return {n:pe+pa+sc+sp,t:[pe?pe+' premium earl'+(pe>1?'ies':'y')+' for you to decide':'',pa?pa+' excuse'+(pa>1?'s':'')+' to approve':'',sc?sc+' scorecard review'+(sc>1?'s':''):'',sp?sp+' step change'+(sp>1?'s':'')+' to approve':''].filter(Boolean).join(' · ')};const n=(S.issues||[]).filter(i=>i.open==='Open'&&pOk(i.name)).length;return n?{n,g:1,t:n+' open issues'}:null}
   if(k==='settings'&&isAdmin()){const n=(S.appr||[]).filter(x=>x.status==='Pending').length;return n?{n,t:'Waiting for your approval'}:null}}catch(e){}return null}
 /* pages that share one sidebar item and switch with tabs at the top of the page (old page rights still decide who sees each tab) */
 const PMERGE=[['Drivers',[['people','Roster'],['dscall','Scorecards'],['lookup','Driver file'],['forms','Forms']]],['Discipline',[['points','Points'],['issues','Issues log']]],['Equipment',[['equip','Equipment'],['repairs','Repairs']]]];
@@ -91,7 +91,7 @@ function prevDay(d){const x=pd(d);if(!x)return d;x.setDate(x.getDate()-1);return
 /* Shuttle night for a page date: from 9 PM on today it is tonight's shift; otherwise the night that just ran */
 function nightDay(d){return d===todayStr()&&new Date().getHours()>=21?d:prevDay(d)}
 const attDateFor=(name,d)=>{const p=person(name);return p&&isNight(p)?nightDay(d):d};
-const ATT_OUT=['Call Out','Sick','No Call / No Show'];
+const ATT_OUT=codesOf('out');
 /* FDC shift buttons on Attendance (Dave 12/22): Shuttle, 4:30, 5:30, Relay, Other. FDC only; all on each time the page opens. */
 const ATT_SETS=[['shuttle','Shuttle'],['430','4:30'],['530','5:30'],['relay','Relay'],['other','Other']];
 function attSet(p){if(/relay/i.test(p.position||''))return 'relay';if(isNight(p))return 'shuttle';const m=mins(p.start);return m===270?'430':m===330?'530':'other'}
@@ -132,11 +132,11 @@ function rAtt(){
   const leftHere=vis.filter(a=>!a.code&&!notStarted(a)&&!isOffDay(a.name,a.date)&&!(isDrug(a.p)&&isCont(a.p))).length,notYet=vis.filter(a=>!a.code&&notStarted(a)).length;
   const opts=['',...CODES].map(c=>`<option value="${c}">${c||'Pick a code'}</option>`).join('');
   const w=dt.getDay(), pvn=pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+(nightDay(d)===d?`Shuttle rows are tonight's shift (${pvn} night). It switched over at 9 PM.`:`Shuttle rows are last night's shift (${pvn} night), coded the morning after.`)+(w===0?' Saturday night shuttles are off.':'');
-  const OUTC=['Late','Call Out','No Call / No Show','Sick','Appointment','Vacation','FMLA'];
+  const OUTC=codesOf('excusable');
   const row=a=>{const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
     return `<div class="arow ${cls} g-${esc(a.p.group||'x')}" data-row="${attKey(a)}">
       ${isNight(a.p)?`<div class="c0s sh">Shuttle<small>${esc(pd(a.date).toLocaleDateString('en-US',{weekday:'short'}))} night ${esc(String(a.date).replace(/\/\d{4}$/,''))}</small></div>`:`<div class="c0s">${esc(a.p.start||'—')}</div>`}<div class="c0p">${esc(POSLABEL[posKey(a.p)]||posKey(a.p)||'—')}</div>
-      <div class="c1"><div class="nm"><span class="lnk" data-look="${esc(a.name)}">${esc(a.name)}</span></div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?` · <b style="color:var(--red)">entered twice</b> <button class="btn ghost sm" data-keep="${attKey(a)}" title="Keep this row and remove the other one">Keep this one</button>`:''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&['Routed','Available','Late'].includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
+      <div class="c1"><div class="nm"><span class="lnk" data-look="${esc(a.name)}">${esc(a.name)}</span></div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?` · <b style="color:var(--red)">entered twice</b> <button class="btn ghost sm" data-keep="${attKey(a)}" title="Keep this row and remove the other one">Keep this one</button>`:''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&codesOf('drives').includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
       <div class="c3 codes">${QUICK.map(c=>`<button class="q ${a.code===c?'on '+CODECLS[c]:''}" data-q="${c}">${c==='No Call / No Show'?'NCNS':c}</button>`).join('')}
         <select class="in more ${a.code&&!QUICK.includes(a.code)?'on '+(CODECLS[a.code]||''):''}" data-f="code" aria-label="Code for ${esc(a.name)}">${(QUICK.includes(a.code)?opts:opts.replace(`value="${a.code}"`,`value="${a.code}" selected`)).replace('>Pick a code<','>More…<')}</select></div>
       <div class="c4">${a.code==='Late'?`<input class="in" data-f="min" inputmode="numeric" placeholder="min late" value="${esc(a.min)}" style="width:84px" aria-label="Minutes late">`:''}</div>
@@ -148,7 +148,7 @@ function rAtt(){
   if(!rows.length)list='<div class="empty">Nobody here for this view.</div>';
   else if(view.sort!=='start')list=rows.map(row).join('');
   else{const grp={};rows.forEach(a=>{const k=String(a.p.start||'');(grp[k]=grp[k]||[]).push(a)});
-    list=Object.keys(grp).sort((x,y)=>mins(x)-mins(y)).map(k=>{const g=grp[k],night=g.some(a=>isNight(a.p)),inN=g.filter(a=>['Routed','Late','Training'].includes(a.code)).length,todo=g.filter(a=>!a.code).length,open=!view.col.has(k);
+    list=Object.keys(grp).sort((x,y)=>mins(x)-mins(y)).map(k=>{const g=grp[k],night=g.some(a=>isNight(a.p)),inN=g.filter(a=>codeIs(a.code,'onroute')||codeIs(a.code,'train')).length,todo=g.filter(a=>!a.code).length,open=!view.col.has(k);
       const lbl=night?`Shuttle · ${pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'short'})} night ${esc(nightDay(d).replace(/\/\d{4}$/,''))}`:(k||'No start time');
       return `<button class="asec" data-sec="${esc(k)}" aria-expanded="${open}"><span class="t">${esc(lbl)}</span><span class="c">${inN} of ${g.length} in</span>${todo?`<span class="stodo">${todo} need a code</span>`:'<span class="done">Done</span>'}<span class="chev">▾</span></button>${open?g.map(row).join(''):''}`}).join('')}
   if(dt<archCut()&&!S.archLoaded)loadArchive();
@@ -190,7 +190,8 @@ const incSetBy=x=>String(x.dec||'').startsWith('Set to ');
 const incClosed=x=>(!!x.dec&&!incBack(x)&&!incSetBy(x))||incStartedRemoved(x);
 function incOpen(){return (S.inc||[]).filter(x=>!incClosed(x))}
 function mdyIso(s){const m=String(s||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?`${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`:String(s||'').slice(0,10)}
-function incReady(){return incOpen().filter(x=>INC_READY.includes(x.status)&&!incOnPeople(x))}
+/* hires coming: one list for the Incoming chip, the to-do, Home and the hiring check (hsList: paperwork out, or a start date set or confirmed). 12/23 audit: chip said 2, to-do said 3 */
+function incReady(){if(typeof hsList==='function')return hsList().map(o=>o.x);return incOpen().filter(x=>(INC_READY.includes(x.status)||x.conf)&&!incOnPeople(x))}
 function incChip(){const n=incReady().length;return `<button class="chip ${view.pstat==='incoming'?'on':''}" data-pstat="incoming" style="${n?'border-color:var(--red)':''}">Incoming hires<span class="n">${n}</span></button>`}
 function rIncoming(){
   const f=view.inc||'ready',open=incOpen();
@@ -221,12 +222,20 @@ function startFlag(p){const h=pd(p.hire),t=pd(todayStr());if(!h||h>t)return '';c
   if(p.status==='Offered')return 'Hire date passed, still Offered';
   if(p.status==='Active'&&h<t&&!S.att.some(a=>a.name===p.name&&a.date===fd(h)))return 'No attendance on start day ('+fd(h)+')';return ''}
 /* ===== Roster checks, setup and offboarding ===== */
-const WORKED=['Routed','Available','Late','Training'],AWAY=['Scheduled Off','Vacation','FMLA','Appointment'];
+const WORKED=codesOf('present'),AWAY=codesOf('away');
 const needsFuel=p=>!/helper|clerk|bopis/i.test(String(p.position||''));
 function setupItems(p){const it=[['empId','Employee ID',!!p.empId],['login','Driver login',!!p.login],['samsara','Samsara',!!p.samsara],['rp','RP login',!!p.rp],['uniform','Uniform size',!!p.uniform]];
   if(needsFuel(p))it.push(['fuel','Fuel card',!!p.fuel]);
   return p.via==='People Source'?it.filter(x=>x[0]!=='empId'):it}
-const setupMissing=p=>setupItems(p).filter(x=>!x[2]);
+/* ===== "This is right" for People checks (audit 12/23 #4): one list in Settings "People checks ok", review-after like other People changes.
+   Each entry {k,why,by,at}. Keys: "<name>|<what doesn't match>" for a mismatch, "<name>|setup:<item>" for a setup item that isn't needed. ===== */
+function pcList(){try{const L=JSON.parse((S.cfg&&S.cfg['people checks ok'])||'[]');return Array.isArray(L)?L:[]}catch(e){return []}}
+function pcOk(k){return pcList().some(o=>o.k===k)}
+async function pcSave(L){const v=JSON.stringify(L.slice(-800));await setCfg('People checks ok',v);S.cfg['people checks ok']=v}
+async function pcKeep(name,what,why,label){const k=name+'|'+what;if(pcOk(k))return;await pcSave([...pcList(),{k,why,by:whoName(me)||me,at:new Date().toLocaleString('en-US')}]);
+  if(typeof logAdd==='function')logAdd([['People',name,label||'This is right','',why]])}
+async function pcUndo(k){const o=pcList().find(x=>x.k===k);await pcSave(pcList().filter(x=>x.k!==k));if(o&&typeof logAdd==='function'){const [n,...w]=k.split('|');logAdd([['People',n,'Back on the list: '+w.join('|'),o.why||'','']])}}
+const setupMissing=p=>setupItems(p).filter(x=>!x[2]&&!pcOk(p.name+'|setup:'+x[0]));
 const SETUP_DAYS=60;
 const setupOpen=p=>{if(!['Active','Offered'].includes(p.status)||!setupMissing(p).length)return false;const h=pd(p.hire);return p.status==='Offered'||!h||(pd(todayStr())-h)/864e5<=SETUP_DAYS};
 const OFFB=[['fuel','Fuel card turned off'],['samsara','Removed from Samsara'],['rp','RP login removed'],['gear','Uniform and equipment back'],['pcf','Term paperwork (PCF) sent']];
@@ -239,7 +248,9 @@ const offbNa=p=>offbRaw(p).filter(x=>/:na$/.test(x)).map(x=>x.replace(/:na$/,'')
 const offbSt=(p,k)=>offbNa(p).includes(k)?'na':offbDone(p).includes(k)?'done':'';
 function offbApplies(p){const t=pd(p.term);return p.status==='Terminated'&&t&&t>=pd(OFFB_FROM)}
 const offbOpen=p=>offbApplies(p)&&offbItems(p).some(([k])=>!offbDone(p).includes(k));
-function mismatches(){
+function mismatches(){return mismatches0().map(x=>({...x,why:x.why.filter(w=>!pcOk(x.p.name+'|'+w))})).filter(x=>x.why.length)}
+function mismatchesKept(){return mismatches0().flatMap(x=>x.why.filter(w=>pcOk(x.p.name+'|'+w)).map(w=>({p:x.p,w,o:pcList().find(o=>o.k===x.p.name+'|'+w)})))}
+function mismatches0(){
   const out=[],t=pd(todayStr()),wk=new Date(t);wk.setDate(wk.getDate()-6);
   const by={};S.att.forEach(a=>{(by[a.name]=by[a.name]||[]).push(a)});
   const seen={};S.people.forEach(p=>{const k=p.name.trim().toLowerCase();seen[k]=(seen[k]||0)+1});
@@ -267,16 +278,18 @@ function pBar(extra){return `<div class="bar">${[['current','Active and offered'
 function rMis(){const list=mismatches();
   return `<h1>People</h1><p class="sub">Places where People and attendance disagree. Open the person and fix whichever side is wrong. The list clears itself once they match.</p>${pBar()}
   <div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Status</th><th>Group</th><th>What doesn't match</th><th></th></tr></thead><tbody>
-  ${list.map(x=>`<tr><td><b>${esc(x.p.name)}</b></td><td>${esc(x.p.status)}</td><td><span class="pill ${esc(x.p.group)}">${esc(x.p.group)}</span></td><td>${x.why.map(w=>`<div style="color:var(--red2);font-weight:600">${esc(w)}</div>`).join('')}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-person="${x.p.row}">Open</button> <button class="btn ghost sm" data-look="${esc(x.p.name)}">Attendance</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Everything matches.</td></tr>'}
-  </tbody></table></div>`}
+  ${list.map(x=>`<tr><td><b>${esc(x.p.name)}</b></td><td>${esc(x.p.status)}</td><td><span class="pill ${esc(x.p.group)}">${esc(x.p.group)}</span></td><td>${x.why.map(w=>`<div style="color:var(--red2);font-weight:600">${esc(w)} <button class="btn ghost sm" data-pck="${esc(x.p.name)}" data-w="${esc(w)}" style="margin-left:6px">This is right</button></div>`).join('')}</td><td style="white-space:nowrap"><button class="btn ghost sm" data-person="${x.p.row}">Open</button> <button class="btn ghost sm" data-look="${esc(x.p.name)}">Attendance</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Everything matches.</td></tr>'}
+  </tbody></table></div>${pcKeptCard(mismatchesKept().map(x=>({k:x.p.name+'|'+x.w,n:x.p.name,w:x.w,o:x.o})),'Marked right')}`}
+function pcKeptCard(L,t){if(!L.length)return '';return `<details class="card spad" style="margin-top:12px"><summary><b>${esc(t)} (${L.length})</b> <span class="sub">someone said these are right; they're off the list</span></summary>
+  <div class="scroll"><table class="t"><thead><tr><th>Name</th><th>What</th><th>Why it's right</th><th>By</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.w)}</td><td>${esc(x.o&&x.o.why||'')}</td><td class="sub">${esc(x.o?x.o.by+' · '+x.o.at:'')}</td><td><button class="btn ghost sm" data-pcu="${esc(x.k)}">Undo</button></td></tr>`).join('')}</tbody></table></div></details>`}
 function rSetup(){const t=pd(todayStr()),list=S.people.filter(setupOpen).map(p=>({p,days:pd(p.hire)?Math.round((t-pd(p.hire))/864e5):null})).sort((a,b)=>(b.days??-1)-(a.days??-1)||a.p.name.localeCompare(b.p.name));
   const cols=[['empId','Employee ID'],['login','Driver login'],['samsara','Samsara'],['rp','RP login'],['uniform','Uniform'],['fuel','Fuel card']];
   return `<h1>People</h1><p class="sub">People hired in the last ${SETUP_DAYS} days (and anyone still Offered) who are missing setup. Open the person to fill it in. Fuel card isn't needed for helpers, clerks or BOPIS, and Employee ID isn't needed for People Source.</p>${pBar()}
   <div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Group</th><th>Position</th><th>Hire date</th><th>Days since</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>
   ${list.map(({p,days})=>{const it=Object.fromEntries(setupItems(p).map(x=>[x[0],x[2]]));
     return `<tr><td><b>${esc(p.name)}</b>${p.status!=='Active'?` <span class="tag warn">${esc(p.status)}</span>`:''}</td><td><span class="pill ${esc(p.group)}">${esc(p.group)}</span></td><td>${esc(p.position)}</td><td>${esc(p.hire)}</td><td style="${days>7?'color:var(--red2);font-weight:600':''}">${days??''}</td>
-    ${cols.map(([k])=>`<td>${!(k in it)?'<span style="color:var(--mute)">n/a</span>':it[k]?'<span class="tag ok">Done</span>':'<span class="tag bad">Missing</span>'}</td>`).join('')}<td><button class="btn ghost sm" data-person="${p.row}">Open</button></td></tr>`}).join('')||`<tr><td colspan="${cols.length+6}" class="empty">Everyone's setup is done.</td></tr>`}
-  </tbody></table></div>`}
+    ${cols.map(([k])=>`<td>${!(k in it)?'<span style="color:var(--mute)">n/a</span>':it[k]?'<span class="tag ok">Done</span>':pcOk(p.name+'|setup:'+k)?'<span class="tag">Not needed</span>':`<span class="tag bad">Missing</span><br><button class="lnk sm" data-pck="${esc(p.name)}" data-w="setup:${k}">not needed</button>`}</td>`).join('')}<td><button class="btn ghost sm" data-person="${p.row}">Open</button></td></tr>`}).join('')||`<tr><td colspan="${cols.length+6}" class="empty">Everyone's setup is done.</td></tr>`}
+  </tbody></table></div>${pcKeptCard(pcList().filter(o=>/\|setup:/.test(o.k)).map(o=>{const [n,w]=o.k.split('|');return {k:o.k,n,w:((cols.find(c=>'setup:'+c[0]===w)||[])[1]||w.replace('setup:',''))+' not needed',o}}),'Marked not needed')}`}
 function rOffb(){const show=view.offb==='all'?S.people.filter(offbApplies):S.people.filter(offbOpen);
   const list=show.slice().sort((a,b)=>pd(b.term)-pd(a.term)),t=pd(todayStr());
   return `<h1>People</h1><p class="sub">Everyone terminated since ${OFFB_FROM}. Mark each step Done, or Not needed when it doesn't apply (no fuel card, no Samsara account). It saves right away. Fuel card only shows for people who had one or drive.</p>${pBar()}
@@ -377,7 +390,7 @@ function rLookup(){
   const p=person(view.who)||{}, pts=pointsFor(view.who), lv=levelFor(pts);
   const from=new Date();from.setDate(from.getDate()-S.lists.lookback);
   const mine=S.att.filter(a=>a.name===view.who),adm=isAdmin();
-  const ex=mine.filter(a=>a.code&&!['Routed','Available','Scheduled Off','Training'].includes(a.code)&&pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date));
+  const ex=mine.filter(a=>a.code&&!codeIs(a.code,'normal')&&pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date));
   const iss=S.issues.filter(i=>i.name===view.who).sort((a,b)=>pd(b.date)-pd(a.date));
   const days=pd(p.hire)?Math.round(((pd(p.term)||new Date())-pd(p.hire))/864e5):'';
   const c=k=>ex.filter(a=>a.code===k).length;
@@ -481,7 +494,7 @@ function payFilter(base){
   let list=base;if(view.pg)list=list.filter(p=>p.group===view.pg);const gL=list;
   list=list.filter(fvOk);const vL=list;
   list=list.filter(fpOk);
-  let html=`<div class="pips" role="group" aria-label="Group"><span class="pl">Group</span>${['FDC','ProHub','DFS'].map(g=>`<button class="pip ${!view.pg||view.pg===g?'on':''}" data-pg="${g}" aria-pressed="${view.pg===g}"><i></i>${g}<span class="n">${base.filter(p=>p.group===g).length}</span></button>`).join('')}${view.pg?'<button class="pipall" data-pg="*">All groups</button>':''}</div>`;
+  let html=`<div class="pips" role="group" aria-label="Group"><span class="pl">Group</span>${groupsAll().map(g=>`<button class="pip ${!view.pg||view.pg===g?'on':''}" data-pg="${g}" aria-pressed="${view.pg===g}"><i></i>${g}<span class="n">${base.filter(p=>p.group===g).length}</span></button>`).join('')}${view.pg?'<button class="pipall" data-pg="*">All groups</button>':''}</div>`;
   const vc={};gL.forEach(p=>{const k=p.via||'Not set';vc[k]=(vc[k]||0)+1});const vk=['Estes','People Source','Other contractor',...Object.keys(vc).filter(k=>!['Estes','People Source','Other contractor'].includes(k)).sort()].filter(k=>vc[k]||view.pvia===k);
   html+=`<div class="pips" role="group" aria-label="Hired through"><span class="pl">Hired through</span>${vk.map(k=>`<button class="pip ${!view.pvia||view.pvia===k?'on':''}" data-pvia="${esc(k)}" aria-pressed="${view.pvia===k}"><i></i>${esc(k)}<span class="n">${vc[k]||0}</span></button>`).join('')}${view.pvia?'<button class="pipall" data-pvia="*">All</button>':''}</div>`;
   const c={};vL.forEach(p=>{const k=posKey(p)||'No position';c[k]=(c[k]||0)+1});const ord=view.pg?(POSORDER[view.pg]||[]):[...new Set(Object.values(POSORDER).flat())];
@@ -562,7 +575,7 @@ function openWkc(key){const [name,d]=key.split('|'),p=person(name)||{},a=S.att.f
   setTimeout(()=>{const e=document.getElementById('wkCode');e&&e.focus()},30)}
 async function saveWkc(){const w=window.__wkc;if(!w)return;const v=id=>{const e=document.getElementById(id);return e?(e.type==='checkbox'?e.checked:e.value.trim()):''};
   const code=v('wkCode'),min=v('wkMin'),exc=!!v('wkExc'),note=v('wkNote'),why=v('wkWhy'),what=v('wkWhat'),err=document.getElementById('wkErr'),p=person(w.name)||{};
-  if(isDrug(p)&&isCont(p)&&['Routed','Available','Late'].includes(code))return err.textContent='Pending drug test: use Training.';
+  if(isDrug(p)&&isCont(p)&&codesOf('drives').includes(code))return err.textContent='Pending drug test: use Training.';
   if(code==='Late'&&!/^\d+$/.test(min))return err.textContent='Enter how many minutes late.';
   if(why&&!what)return err.textContent='Say what happened before taking compliance.';
   if(typeof ncNeed==='function'&&ncNeed(code)&&!note)return err.textContent=`A ${code} needs a note. ${NC_HINT[code]}`;
@@ -588,12 +601,12 @@ async function saveWkc(){const w=window.__wkc;if(!w)return;const v=id=>{const e=
 const WKSHORT={'No Call / No Show':'NCNS','Scheduled Off':'Off'};
 function wkCls(a){if(!a)return 'k-none';const c=a.code;if(!c)return notStarted(a)?'k-none':'k-blank';if(['Routed','Available'].includes(c))return 'k-ok';if(c==='Training')return 'k-tr';if(c==='Late')return 'k-late';if(['Call Out','No Call / No Show','Terminated'].includes(c))return 'k-bad';if(c==='Sick')return 'k-sick';return 'k-off'}
 function weekRows(rows){const end=pd(view.week),start=new Date(end);start.setDate(start.getDate()-6);const days=[];for(let i=0;i<7;i++){const d=new Date(start);d.setDate(d.getDate()+i);days.push(fd(d))}
-  const order=['FDC','ProHub','DFS'];
+  const order=groupsAll();
   const out=rows.slice().sort((x,y)=>((order.indexOf(x.group)+9)%9)-((order.indexOf(y.group)+9)%9)||x.name.localeCompare(y.name)).map(r=>{const by=days.map(d=>S.att.find(a=>a.name===r.name&&a.date===d)||null);const n=c=>by.filter(a=>a&&a.code===c).length;
     return {...r,by,late:n('Late'),co:n('Call Out'),nc:n('No Call / No Show')}});
   return {days,rows:out}}
 function rWeek(rows){const {days,rows:wr}=weekRows(rows);const sum=k=>wr.reduce((s,r)=>s+(r[k]||0),0);
-  const perDay=days.map((d,i)=>wr.filter(r=>r.by[i]&&['Routed','Available','Late'].includes(r.by[i].code)).length);
+  const perDay=days.map((d,i)=>wr.filter(r=>r.by[i]&&codesOf('drives').includes(r.by[i].code)).length);
   return `<div class="card scroll tall wk"><table class="t wk sticky"><thead><tr><th>Name</th><th>Group</th><th>Position</th><th>Hired through</th>${days.map(d=>`<th class="d">${pd(d).toLocaleDateString('en-US',{weekday:'short'})}<small>${d.replace(/\/\d{4}$/,'')}</small></th>`).join('')}<th class="tl">Days worked</th><th>Training days</th><th>Compliance lost</th><th>Late</th><th>Call outs</th><th>NCNS</th><th>Blank</th></tr></thead><tbody>
   ${wr.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td><span class="pill ${esc(r.group)}">${esc(r.group||'')}</span></td><td>${esc(r.position)}</td><td>${esc(r.via||'')}</td>${r.by.map((a,di)=>{const hc=compOn(r.name,days[di]).length,ow=a&&WORKC.includes(a.code)&&isOffDay(r.name,days[di]);return `<td class="c ${wkCls(a)}${hc?' hc':''}${ow?' ow':''}" tabindex="0" role="button" data-wkc="${esc(r.name)}|${days[di]}" title="${esc([a?a.code||'Blank':'Not on the schedule',a&&a.note,hc?'Compliance taken':'',ow?'Coded as worked on a scheduled day off - check this':''].filter(Boolean).join(' - '))}. Click to change.">${a?esc(WKSHORT[a.code]||a.code||(notStarted(a)?'Not yet':'Blank')):'–'}</td>`}).join('')}<td class="n tl"><b>${r.worked}</b></td><td class="n">${r.train}</td><td class="n">${r.lost}</td><td class="n">${r.late||''}</td><td class="n">${r.co||''}</td><td class="n">${r.nc||''}</td><td class="n" style="color:var(--red);font-weight:700">${r.blank||''}</td></tr>`).join('')}</tbody>
   <tfoot><tr><td>Worked each day</td><td></td><td></td><td></td>${perDay.map(n=>`<td class="n">${n}</td>`).join('')}<td class="n tl">${sum('worked')}</td><td class="n">${sum('train')}</td><td class="n">${sum('lost')}</td><td class="n">${sum('late')}</td><td class="n">${sum('co')}</td><td class="n">${sum('nc')}</td><td class="n">${sum('blank')}</td></tr></tfoot></table></div>
@@ -623,3 +636,17 @@ function rPay(){
 /* keep scroll place when the page redraws (lists inside keep theirs too) */
 {const _r=render;render=function(){const y=window.scrollY,inner=[...document.querySelectorAll('.axlist,.pkside,.tdbody')].map(e=>[e.className,e.scrollTop]);_r.apply(this,arguments);if(y)window.scrollTo(0,y);inner.forEach(([c,t])=>{const e=document.getElementsByClassName(c.split(' ')[0])[0];if(e&&t)e.scrollTop=t})}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pblank]');if(!b)return;e.stopPropagation();if(b.dataset.pblank==='1'){view.pblank=true;view.ptab='week'}else view.pblank=false;render();if(view.pblank)window.scrollTo(0,0)},true);
+/* the "This is right" / "not needed" pop-up: says what it is, asks why, or opens the record to fix it instead */
+function pcForm(name,what){const p=byName(name),setup=/^setup:/.test(what),lbl=setup?((setupItems(p||{}).find(x=>'setup:'+x[0]===what)||[])[1]||what.replace('setup:',''))+' not needed':what;
+  openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" style="max-width:480px"><h2>${esc(name)}</h2>${setup&&p?`<p class="sub" style="margin:4px 0 4px">Missing setup. Tick what isn't needed for them:</p>${setupMissing(p).map(x=>`<label class="axcb"><input type="checkbox" data-pcitem="setup:${x[0]}" ${'setup:'+x[0]===what?'checked':''}> ${esc(x[1])}</label>`).join('')}`:`<p style="margin:4px 0 10px"><b>${esc(what)}</b></p>`}
+  <p class="sub" style="margin:0 0 6px">Fix it on their record, or say why it's right as it is. "This is right" takes it off the list; it's saved in History and can be undone on People.</p>
+  <label class="sub" for="pcWhy">${setup?'Why it isn\'t needed':'Why this is right'}</label><textarea class="in" id="pcWhy" rows="2" style="width:100%" placeholder="${setup?'e.g. rides with another driver, no login needed':'e.g. term date is right, the attendance row is a covered day'}"></textarea>
+  <div class="actions">${p?`<button class="btn ghost" data-person="${p.row}" data-act="closeDim">Open their record</button>`:''}<button class="btn red" data-pcsave="${esc(name)}" data-w="${esc(what)}">${setup?'Not needed':'This is right'}</button><button class="btn ghost" data-act="closeDim">Cancel</button></div></div></div>`);
+  setTimeout(()=>{const t=document.getElementById('pcWhy');if(t)t.focus()},50)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pck],[data-pcsave],[data-pcu]');if(!b)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.pck){pcForm(b.dataset.pck,b.dataset.w);return}
+  if(b.dataset.pcu){pcUndo(b.dataset.pcu).then(()=>{toast('Back on the list');render()}).catch(er=>toast('Not saved: '+er.message));return}
+  const why=(document.getElementById('pcWhy')||{}).value||'';if(why.trim().length<4){toast('Say why in a few words');return}
+  const name=b.dataset.pcsave,w=b.dataset.w,setup=/^setup:/.test(w),ws=setup?[...document.querySelectorAll('[data-pcitem]:checked')].map(c=>c.dataset.pcitem):[w];
+  if(!ws.length){toast('Tick at least one');return}b.disabled=true;
+  (async()=>{for(const x of ws)await pcKeep(name,x,why.trim(),setup?'Setup not needed: '+x.replace('setup:',''):'This is right: '+x)})().then(()=>{closeDim();toast('Taken off the list');render();if(typeof tdRedraw==='function')tdRedraw()}).catch(er=>{b.disabled=false;toast('Not saved: '+er.message)})},true);

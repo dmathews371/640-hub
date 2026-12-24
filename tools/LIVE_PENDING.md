@@ -20,3 +20,8 @@ because they are not in the code and have to be done on live by hand, in this or
 - Apply 06 person IDs on live (SQL kept locally): ID columns, one link trigger per table, rename follows the ID (People and Staff), Checks list of unlinked records.
 - Backfill IDs with History logging off (app.loading), then check: attendance / issues / check-ins / misses / defects / trailers / route changes / tasks / nightly check all linked except names not on People; show Dave the unlinked list.
 - Test a rename on live inside a transaction that is rolled back, before the code goes out.
+
+## 5. Backup carries the new data (12/23)
+- Backup script (Apps Script, already live): Staff tab gets the access columns (sign-ins, pages, view only, approver/access until, own only, outside, work went to); Tasks tab gets "repeats"; new THD store / THD heads tabs.
+- Apply 09 backup_thd on live (SQL kept locally; tested on test) so the backup can read the THD call tables. Until then the backup skips them on its own.
+- After step 01 on live, run backupAll once and check the Staff tab fills.

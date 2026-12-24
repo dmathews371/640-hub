@@ -325,7 +325,7 @@ with sync_playwright() as p:
       CM.rows=[];closeDim();cmForm(td,'Sample Driver B');CM.f.fault='Driver';CM.f.step='Coaching';CM.f.why='Left without checking in';const n0=S.issues.length;await cmSave();
       out.cmIssue=S.issues.length===n0+1&&S.issues[S.issues.length-1].type==='Check-in'&&!!cmDone(td,'Sample Driver B');
       /* our fault as a manager goes to approvals, then approval marks it done */
-      t.setAdmin(false);closeDim();cmForm(td,'Sample Driver C');CM.f.fault='Ours';CM.f.who='Person Name';CM.f.why='Nobody at the window';await cmSave();
+      t.setAdmin(false);closeDim();cmForm(td,'Sample Driver C');CM.f.fault='Ours';CM.f.who='Sample Manager One';CM.f.why='Nobody at the window';await cmSave();
       const ap=(S.appr||[]).find(a=>a.type==='ciours'&&a.status==='Pending');out.cmAppr=!!ap&&cmDone(td,'Sample Driver C').status==='Pending';
       t.setAdmin(true);await decideAppr(ap.id,true);out.cmApproved=cmDone(td,'Sample Driver C').status==='Done';
       closeDim();CI.defs=CI.defs.filter(y=>y.id!=='D-x');CI.rows=CI.rows.filter(y=>y.id!=='R-now');return out}""")

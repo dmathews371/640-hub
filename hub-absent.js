@@ -6,7 +6,7 @@
    3+ out days in a row = a T-191 is due. The first day worked after that run = the return to work (Section C) is due.
    Each one counts as done once an Issues log entry for the driver mentions T-191 (and "return to work" for Section C),
    dated on or after the first day out / the day back. Making the T-191 in Forms logs that entry by itself. */
-const T191_OUT=['Call Out','No Call / No Show','Sick'],T191_SKIP=['Scheduled Off',''],T191_SEEN=new Set();
+const T191_OUT=codesOf('out'),T191_SKIP=['Scheduled Off',''],T191_SEEN=new Set();
 const t191Emp=n=>{const p=person(n);return !!p&&!/people source|contractor/i.test(p.via||'')};
 const t191Out=a=>a.code==='FMLA'||(T191_OUT.includes(a.code)&&!a.exc);
 const t191Worked=a=>!!(((S.lists&&S.lists.codes)||{})[a.code]||{}).worked;

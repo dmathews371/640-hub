@@ -67,7 +67,7 @@ function eqData(){const F=EQ.fleet||[],by=Object.fromEntries(F.map(x=>[x.unit,x]
   return {F,U,by,dfs,going,fvl,nf,idle,other,rep,fix:fix+rep.length,fixedToday,grpOf}}
 /* whose unit: the Fleetio driver's group on People; no driver = FDC pool */
 /* fleet count (Dave 12/22): every kind of unit, how many, whose, and how many are down */
-function eqFleetCount(F,D){const cats=['Tractors','Straight trucks','Box trucks','Trailers','Pup','Moffetts','Cars','Other'],cols=[['FDC','FDC'],['DFS','DFS'],['ProHub','ProHub'],['pool','No driver'],['Other','Not in People']];
+function eqFleetCount(F,D){const cats=['Tractors','Straight trucks','Box trucks','Trailers','Pup','Moffetts','Cars','Other'],cols=[...groupsAll().map(g=>[g,g]),['pool','No driver'],['Other','Not in People']];
   const rows=cats.map(c=>{const L=F.filter(x=>eqCat(x.type)===c);if(!L.length)return null;const by={};L.forEach(x=>{const g=eqGrp(x,D);by[g]=(by[g]||0)+1});
     return {c,n:L.length,by,down:L.filter(x=>eqDown(x.status)).length,rent:L.filter(x=>/rental/i.test(x.own)).length}}).filter(Boolean);
   const tot=k=>rows.reduce((a,r)=>a+(k==='n'?r.n:k==='down'?r.down:k==='rent'?r.rent:(r.by[k]||0)),0),z=n=>n?n:'<span class="sub">0</span>';
@@ -126,7 +126,7 @@ function rEquipOld(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){
     ${all.length?(q?`<p class="sub" style="margin:0 0 8px">Searching every kind of equipment for "${esc(EQ.q)}": the Fleetio driver, or the last person who used it.</p>`:'')+tbl(['Unit','Status','Year / make','Home','Fleetio driver','Last used'],all.map(x=>{const L=D.U[x.unit]||[];return `<tr><td>${U_(x.unit)}${q?`<div class="sub" style="margin:0">${esc(eqKind(x.type))}</div>`:''}${/rental/i.test(x.own)?' <span class="tag warn">Rental</span>':''}</td><td><span class="tag ${eqDown(x.status)?'bad':/spare|unseated/i.test(x.status)?'':'ok'}">${esc(x.status)}</span></td><td>${esc(x.ymm)}</td><td class="sub" style="margin:0">${esc(x.loc)}</td><td>${x.op?`${P_(x.op)} ${eqGTag(eqGrp(x,D))}`:'<span class="sub" style="margin:0">FDC pool</span>'}</td><td>${L[0]?`${esc(L[0].date)} · ${P_(L[0].name||'')}`:''}</td></tr>`})):'<p class="sub">Nothing matches.</p>'}</div>`}
   return out+(EQ.unit?eqPanel(EQ.unit,D):'')}
 /* one unit's story: Fleetio, the tracker, who used it, defects, notes */
-function eqPanel(u,D){const x=D.by[u],L=[];
+function eqPanel(u,D){const x=D.by[u],L=[],P_=n=>n?`<button type="button" class="lnk" data-eqq="${esc(n)}" title="Show everything with ${esc(n)}">${esc(n)}</button>`:'';   /* 12/23 audit: P_ was only defined in the list view, so a unit with a Fleetio driver couldn't open */
   (D.U[u]||[]).forEach(y=>L.push({d:y.date,t:y.src==='THD'?'THD check-in sheet':'Hub check-in',w:y.name||''}));
   (CI.defs||[]).filter(y=>y.unit===u).forEach(y=>L.push({d:y.date,t:'Defect at check-in',w:`${y.sev} · ${y.what}${y.name?' ('+y.name+')':''}`,bad:y.sev==='Out of service'}));
   (EQ.notes||[]).filter(y=>y.unit===u).forEach(y=>L.push({d:y.date,t:'Marked: '+y.action,w:[y.note,y.by].filter(Boolean).join(' · ')}));
@@ -246,7 +246,7 @@ function eqWork(mine){const ok=u=>!mine||eqMine(String(u||'').toUpperCase());let
     G('idle','Rentals nobody is using','We pay rent on these every day.','Send it back, or put it on a route.',
       D.idle.filter(z=>/rental/i.test(z.x.own)).map(z=>({u:z.x.unit,label:'Rental '+eqKind(z.x.type).toLowerCase()+' '+z.x.unit,t:z.last?`Last used ${md(z.last.date)}${nm(z.last.name)}. Nothing in the last ${EQ_DAYS} days.`:`No check-ins on record in the last ${EQ_DAYS} days.`})))}
   const rec=recG.flatMap(g=>g.items);
-  const hot=down.filter(r=>r.days>=3),pastEtc=down.filter(r=>r.late).length;
+  const hot=down.filter(r=>r.days>=overN()),pastEtc=down.filter(r=>r.late).length;
   return {D,out,down,hot,pastEtc,send,swaps,rec,recG}}
 
 function rEquip(){if(!PREVIEW&&CI.rows&&!CI.rl&&Date.now()-(CI.at||0)>60000){CI.rl=1;ciLoad(true).finally(()=>{CI.rl=0;if(view.tab==='equip')render()})}

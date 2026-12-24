@@ -5,7 +5,45 @@ const SCOPES = 'https://www.googleapis.com/auth/spreadsheets openid email';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID;
 const PREVIEW = !CLIENT_ID;
 
-const CODES = ['Routed','Available','Training','Late','Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Other - Pay','Other - No Pay','Terminated'];
+/* ===== Attendance codes: what each code MEANS, in one place (audit 12/23: the rules were typed into 8 places).
+   Pay (worked day, compliance, training pay, points) comes from the Lists tab, so Dave can change pay without code.
+   Everything else reads these kinds through codesOf() / codeIs(). Change a code's kinds here and every page follows.
+   ontime   on time, nothing to explain           present  at work that day (incl. Training)
+   drives   can be on a truck (not Training)      onroute  on a route that day (Routed, Late)
+   late     late                                    out      unplanned absence (T-191 counts these)
+   away     planned time off                        off      a normal day off
+   gone     terminated                              train    training day
+   note     needs a note: SOP, anything but on time / day off (Dave 12/23)   excusable  Excused / Dr note boxes show
+   problem  attendance problem on reports           normal   not an exception on the driver file          ===== */
+const CODE_KIND={
+  'Routed':['ontime','present','drives','onroute','normal'],
+  'Available':['ontime','present','drives','normal'],
+  'Training':['present','train','normal','note'],
+  'Late':['present','drives','onroute','late','note','excusable','problem'],
+  'Call Out':['out','note','excusable','problem'],
+  'No Call / No Show':['out','note','excusable','problem'],
+  'Sick':['out','excusable','note'],
+  'Vacation':['away','excusable','note'],
+  'Appointment':['away','excusable','note'],
+  'Scheduled Off':['away','off','normal'],
+  'FMLA':['away','excusable','note'],
+  'Other - Pay':['note'],
+  'Other - No Pay':['note'],
+  'Terminated':['gone']};
+const CODES=Object.keys(CODE_KIND);
+/* ===== Groups: the list and its order come from the Lists tab (Group column), so a new group is added there.
+   What each group does is here (audit 12/23: groups were typed into 9 places):
+   checkin   drivers check in at the FDC        thdplan    on THD's weekly plan file        routefile  on the nightly route file ===== */
+const GROUP_KIND={FDC:['checkin','thdplan','routefile'],DFS:['thdplan','routefile'],ProHub:['checkin']};
+function groupsAll(){const L=((typeof S!=='undefined'&&S.lists&&S.lists.group)||[]).filter(Boolean);return L.length?L:Object.keys(GROUP_KIND)}
+function groupsOf(k){return groupsAll().filter(g=>(GROUP_KIND[g]||[]).includes(k))}
+const grpIs=(g,k)=>!!(GROUP_KIND[g]||[]).includes(k);
+/* ===== "Overdue after" and "Goes to Dave after" (audit 12/23: 3 days was typed in 6 places). Settings › Checks.
+   Used by: stuck applicants, stuck hires, premium earlies, scorecard reviews, equipment down, Sitting too long. ===== */
+function overN(){const v=parseInt((typeof S!=='undefined'&&S.cfg&&S.cfg['overdue after'])||'',10);return v>0?v:3}
+function topN(){const v=parseInt((typeof S!=='undefined'&&S.cfg&&S.cfg['goes to dave after'])||'',10);return v>overN()?v:Math.max(5,overN()+1)}
+function codesOf(...k){return CODES.filter(c=>k.some(x=>CODE_KIND[c].includes(x)))}
+const codeIs=(c,k)=>!!(CODE_KIND[c]||[]).includes(k);
 const TABS = [['home','Home'],['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['checkin','Check-in'],['equip','Equipment'],['repairs','Repairs'],['forms','Forms'],['thd','THD FDC Call'],['score','Scorecard'],['dscall','Driver Scorecards'],['plan','Weekly Plan'],['staff','Staff Attendance'],['policy','Policies'],['settings','Settings']];
 
 let token = null, me = '', S = {people:[], att:[], issues:[], lists:null}, view = {tab:'home', show:'All', sort:'start', date:todayStr(), q:'', pstat:'current', istat:'Open', who:'', week:thisSat(),off:new Set(),pos:'',rg:'FDC',rpos:'',pg:'',ppos:'',pvia:'',ptab:'pay',left:false};
@@ -30,7 +68,8 @@ function fd(d){return d?(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear():''}
 function todayStr(){return fd(new Date())}
 function thisSat(){const d=new Date();d.setDate(d.getDate()+(6-d.getDay()));return fd(d)}
 function lastSat(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+1)%7));return fd(d)}
-function isoOf(s){const d=pd(s);return d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):''}
+/* any date (12/23/2026, 2026-12-23 or a Date) as 2026-12-23; '' when it isn't one */
+function isoOf(s){const m=String(s??'').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;const d=pd(s);return d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):''}
 function fromIso(v){const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);return m?(+m[2])+'/'+(+m[3])+'/'+m[1]:''}
 function mins(t){const m=String(t||'').match(/(\d+):(\d+)\s*(AM|PM)/i);if(!m)return 9999;let h=+m[1]%12;if(m[3].toUpperCase()==='PM')h+=12;return h*60+ +m[2]}
 function isNight(p){const m=mins(p&&p.start);return m<180||(m>=1080&&m<9999)}
@@ -213,7 +252,13 @@ async function applyAtt(name,date,to,by){let a=S.att.find(x=>x.name===name&&x.da
     await write([{range:`'Driver Issues'!D${ir}:I${ir}`,values:[['Compliance',wtxt,'','','Closed',date]]}]);S.issues.push({row:ir,date,name,type:'Compliance',what:wtxt,action:'',mgr:'',open:'Closed',closed:date})}
   if(a.code==='Terminated'&&was!=='Terminated')await termFromAtt(a,true);if(typeof discSync==='function')discSync(a.name);return a}
 /* rename a person everywhere their name is stored */
-async function renameEverywhere(from,to){if(PREVIEW){S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;return 0}
+/* Database: every record carries the person's ID, and a name change on People updates the name on all of them in the same save
+   (attendance, issues, check-ins, misses, defects, trailers, route changes, tasks, nightly check, incoming, approvals, to-do history, Settings lists).
+   So the hub saves the People name once and reloads (12/23, audit 2 #2). The old cell-by-cell rename below is only for the sheet hub. */
+async function renameEverywhere(from,to){if(!PREVIEW&&typeof DBC!=='undefined'){const p=person(from);if(!p)throw new Error(from+' is not on People');
+    const n=S.att.filter(a=>a.name===from).length+S.issues.filter(i=>i.name===from).length+((typeof CI!=='undefined'&&CI.rows)||[]).filter(x=>x.name===from).length;
+    await write([{range:`People!B${p.row}`,values:[[to]]}]);renameLocal(from,to);setTimeout(()=>{if(typeof loadAll==='function')loadAll()},2500);return n}
+  if(PREVIEW){S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;return 0}
   const [pc,ac,arc,ic,nc,oc,cic,rce,rcf,cmc,dfj,tkh]=await batchGet(['People!B2:B','Attendance!B3:B',"'Attendance Archive'!B3:B","'Driver Issues'!B2:B",'Incoming!B2:B','Settings!H2:H300',
     "'Check-ins'!F2:F","'Route changes'!E2:E","'Route changes'!F2:F","'Check-in misses'!C2:C",'Defects!J2:J','Tasks!H2:H']);
   const data=[],hit=(col,start,sh,c)=>(col||[]).forEach((r,i)=>{if(String(r[0]||'')===from)data.push({range:`${sh}!${c}${i+start}`,values:[[to]]})});
@@ -222,11 +267,13 @@ async function renameEverywhere(from,to){if(PREVIEW){S.att.forEach(a=>{if(a.name
   if(data.length)await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
   const when=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
   try{await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:[[when,me||'','People',to,'Name (changed everywhere: '+data.length+' cells)',from,to]]})})}catch(e){}
-  S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});S.inc&&S.inc.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;
+  renameLocal(from,to);return data.length}
+/* the names on this page follow at once (the database or the sheet has already been changed) */
+function renameLocal(from,to){S.att.forEach(a=>{if(a.name===from)a.name=to});S.issues.forEach(i=>{if(i.name===from)i.name=to});S.inc&&S.inc.forEach(i=>{if(i.name===from)i.name=to});const p=person(from);if(p)p.name=to;
   if(typeof CI!=='undefined'&&CI.rows)CI.rows.forEach(x=>{if(x.name===from)x.name=to});if(typeof RC!=='undefined'){RC.rows.forEach(x=>{if(x.orig===from)x.orig=to;if(x.driver===from)x.driver=to});RC.ver++}
   if(typeof CM!=='undefined'&&CM.rows)CM.rows.forEach(x=>{if(x.name===from)x.name=to});if(typeof CI!=='undefined'&&CI.defs)CI.defs.forEach(x=>{if(x.name===from)x.name=to});
-  const lo=from.toLowerCase();if(S.overrides&&S.overrides[lo]){S.overrides[to.toLowerCase()]={...S.overrides[lo],name:to};delete S.overrides[lo]}if(view.who===from)view.who=to;return data.length}
-async function decideAppr(id,ok){const x=(S.appr||[]).find(y=>y.id===id);if(!x||x.status!=='Pending'||!isAdmin())return;const by=(x.by||'').split('@')[0];
+  const lo=from.toLowerCase();if(S.overrides&&S.overrides[lo]){S.overrides[to.toLowerCase()]={...S.overrides[lo],name:to};delete S.overrides[lo]}if(view.who===from)view.who=to}
+async function decideAppr(id,ok){const x=(S.appr||[]).find(y=>y.id===id);if(!x||x.status!=='Pending'||!(typeof isApprover==='function'?isApprover():isAdmin()))return;if(!isAdmin()&&String(x.by||'').toLowerCase()===String(me||'').toLowerCase()){toast('Someone else has to approve your own request');return}const by=(x.by||'').split('@')[0];
   try{if(ok){if(x.type==='att'){const [d,...n]=x.key.split('|'),ch=apprStale(x);if(ch)throw new Error(`${n.join('|')}'s ${d} changed since this was asked (now ${ch}). Reject it, and have them ask again if it still needs changing.`);await applyAtt(n.join('|'),d,x.to,by+' (ok by '+String(me).split('@')[0]+')')}
       else if(x.type==='nostart'){const t=x.to||{},p=person(t.name);if(!p)throw new Error(t.name+' is not on People');await scGone(p,t.note||'',by)}
       else if(x.type==='step'){const t=x.to||{},s=stepState(t.name);if(s.last&&pd(t.date)<pd(s.last.date))throw new Error('a later step is already on record for '+t.name);for(const st of (t.steps||[]))await addStep('drv',t.name,t.date,st,t.what,t.mgr,'Entered after the fact by '+by+', approved by '+String(me).split('@')[0])}
@@ -244,7 +291,7 @@ function apprText(x){if(/^ci(step|ours)$/.test(x.type)&&typeof cmApprText==='fun
   const [d,...n]=x.key.split('|'),f=x.from||{},t=x.to||{},c=o=>(o.code||'blank')+(o.code==='Late'&&o.min?` (${o.min} min)`:'')+(o.exc?', excused':'')+(o.doc?', Dr note':'');
   const st=apprStale(x);
   return `${st?`<span class="tag bad">Changed since asked: now ${esc(st)}</span> `:''}<b>${esc(n.join('|'))}</b> · ${esc(d)}: ${esc(c(f))} → <b>${esc(c(t))}</b>${(t.note||'')!==(f.note||'')?`<br><span class="sub" style="margin:0">Note: ${esc(t.note||'(blank)')}</span>`:''}${t.why?`<br><span class="sub" style="margin:0">Take compliance: ${esc(t.why)}, ${esc(t.what)}</span>`:''}`}
-function apprCard(){const L=(S.appr||[]).filter(x=>x.status==='Pending');if(!isAdmin())return '';if(!L.length)return view.tab==='settings'?'<div class="card spad"><h2 class="sh">Approvals</h2><p class="sub" style="margin:0">Nothing waiting on you or Erik.</p></div>':'';
+function apprCard(){const L=(S.appr||[]).filter(x=>x.status==='Pending'&&(isAdmin()||String(x.by||'').toLowerCase()!==String(me||'').toLowerCase()));if(!(typeof isApprover==='function'?isApprover():isAdmin()))return '';if(!L.length)return view.tab==='settings'?'<div class="card spad"><h2 class="sh">Approvals</h2><p class="sub" style="margin:0">Nothing waiting on you or Erik.</p></div>':'';
   return `<div class="card spad" style="border-left:5px solid var(--gold)"><h2 class="sh">Waiting for your approval <span class="pill">${L.length}</span></h2><p class="sub" style="margin:0 0 8px">Changes to closed days and name changes. Nothing changes until you approve.</p>
   <div class="scroll"><table class="t"><thead><tr><th>Change</th><th>Asked by</th><th>When</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td>${apprText(x)}</td><td>${esc(String(x.by).split('@')[0])}</td><td style="white-space:nowrap">${esc(x.at)}</td><td style="white-space:nowrap;text-align:right"><button class="btn red sm" data-appr="${esc(x.id)}" data-ok="1">Approve</button> <button class="btn ghost sm" data-appr="${esc(x.id)}" data-ok="0">Reject</button></td></tr>`).join('')}</tbody></table></div></div>`}
 /* ===== Attendance archive: older than 90 days lives on its own tab ===== */
@@ -335,7 +382,7 @@ function parseLists(l){
 /* Daily rows: every Active person gets a row for each day from the launch date (last 7 days at most).
    Day shift is off on Sunday; shuttles / night shift are off on Saturday (their row is the night that starts on that date). */
 function dayList(){const out=[],t=pd(todayStr()),l=pd(LAUNCH);for(let i=6;i>=0;i--){const d=new Date(t);d.setDate(d.getDate()-i);if(d>=l)out.push(d)}return out}
-const WORKC=['Routed','Available','Late','Training'];
+const WORKC=codesOf('present');
 function isOffDay(name,date){const p=person(name),d=pd(date);return !!(p&&d&&(offByRule(p,d)||offByPerson(p,d)))}
 function shiftStart(name,date){const p=person(name)||{},d=pd(date);if(!d)return null;const m=mins(p.start);if(!(m<9999))return null;const x=new Date(d);if(m<180)x.setDate(x.getDate()+1);x.setMinutes(m);return x}
 function notStarted(a){const s=shiftStart(a.name,a.date);return !!s&&Date.now()<s.getTime()-3600e3}

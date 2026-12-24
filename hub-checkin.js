@@ -4,7 +4,7 @@
          'Defects' A Defect, B Record, C Date, D Unit type, E Unit, F Severity, G What's wrong, H Photo, I Reported by, J Driver, K Status, L Loves tracker, M Closed by, N Closed at
    Prefill: route and trailer from dispatch + THD's check-in sheet (after Change covers/swaps); tractor, moffett and box unit from the driver's last check-in. */
 const CI={rows:null,defs:null,busy:false,q:'',f:null};
-const CI_GROUPS=['FDC','ProHub'];
+const CI_GROUPS={includes:g=>grpIs(g,'checkin')}   /* groups that check in: GROUP_KIND in hub-core */;
 const ciTagSpot=t=>t==='Trailer'?'on the glad hand':t==='Moffett'?'on the steering wheel':'on the driver side door handle';
 const CI_SEV=['Cosmetic','Needs repair','Out of service'];
 const CI_UNITS=['Tractor','Trailer','Moffett','Box truck','Straight truck'];
@@ -38,7 +38,7 @@ function ciToday(){const d=todayStr();return (CI.rows||[]).filter(x=>x.date===d)
 function ciStart(){const h=(CI.rows||[]).filter(x=>x.src==='Hub').map(x=>pd(x.date)).filter(Boolean);return h.length?new Date(Math.min(...h)):null}
 function ciMissing(date){if(!CI.rows)return [];const d=pd(date),now=new Date(),st=ciStart();if(!d||!st||d<st)return [];const today=pd(todayStr());if(d>today||(+d===+today&&now.getHours()<17))return [];
   /* 12/23 review: someone coded off that day (called out, sick, off…) isn't a missed check-in; Routing shows "Called out, no cover entered" for them */
-  const done=new Set(CI.rows.filter(x=>x.date===date).map(x=>x.name)),OFF=['Call Out','No Call / No Show','Sick','Vacation','Scheduled Off','FMLA','Appointment','Terminated'];
+  const done=new Set(CI.rows.filter(x=>x.date===date).map(x=>x.name)),OFF=codesOf('out','away','gone');
   return ciRouted(date).filter(x=>{if(done.has(x.name))return false;const a=S.att.find(y=>y.name===x.name&&y.date===date);return !(a&&OFF.includes(a.code))})}
 function rCheckin(){if(!CI.rows){ciLoad().then(()=>{if(view.tab==='checkin')render()});return '<h1>Check-in</h1><p class="sub">Loading…</p>'}
   if(typeof rpLovesSync==='function')rpLovesSync();
@@ -51,7 +51,7 @@ function rCheckin(){if(!CI.rows){ciLoad().then(()=>{if(view.tab==='checkin')rend
   const others=q?S.people.filter(p=>p.status==='Active'&&CI_GROUPS.includes(p.group)&&!doneN.has(p.name)&&!routed.some(x=>x.name===p.name)&&p.name.toLowerCase().includes(q)).slice(0,6):[];
   const card=(x)=>`<button class="cid" data-ci="open" data-n="${esc(x.name)}"><span><b>${esc(ciShow(x.name))}</b><span class="sub">${x.routes.map(r=>`${esc(r.label)}${r.t1?' · Trailer '+esc(r.t1):''}${r.t2?' · T2 '+esc(r.t2):''}`).join(' / ')}${x.cover?' · covering':''}</span></span><span class="tag warn">Out</span></button>`;
   const had=(CI.rows||[]).some(x=>x.src==='Old app'),old=isAdmin()&&!(CI.rows||[]).some(x=>x.src==='Hub'&&pd(x.date)<pd(todayStr()));
-  const rpN=(CI.defs||[]).filter(x=>x.status==='Open'&&x.vendor).length;
+  const rpN=typeof rpToSend==='function'?rpToSend(false).length:0;
   return `<div class="bar" style="margin:0"><h1 style="margin:0;flex:1">Check-in</h1><button class="btn ${rpN?'red':'ghost'} sm" data-rp="open">Repairs to send${rpN?' ('+rpN+')':''}</button></div><p class="sub">${esc(new Date().toLocaleDateString('en-US',{weekday:'long',month:'numeric',day:'numeric'}))} · FDC and ProHub · DFS doesn't check in</p>
   ${CI.err?`<div class="card" style="border-left:4px solid var(--red);padding:10px 14px">Couldn't load check-ins: ${esc(CI.err)}</div>`:''}
   ${old?`<div class="card" style="padding:10px 14px;display:flex;gap:10px;align-items:center"><span class="sub" style="margin:0;flex:1">${had?'Old check-ins are in. If anyone still checked drivers in on the old app today, bring those over too (nothing gets doubled).':'Bring the old check-in app\'s records (since 11/19) into the hub so driver and moffett history doesn\'t start empty.'} Only you and Erik see this, and it goes away after the first full day on the hub.</span><button class="btn ghost sm" data-ci="import">${CI.imp?esc(CI.imp):had?'Bring over newer ones':'Bring over old check-ins'}</button></div>`:''}

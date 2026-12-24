@@ -24,6 +24,25 @@ const FD_DEF=[
   {k:'wpl',n:'Weekly FLAT plan (THD)',re:/FLAT Operational Plan/i,maxH:8*24,when:'every week'},
   {k:'h1',n:'Half-year plan or truck change (THD)',re:/\b[12] ?H\b.*(plan|change)/i,info:1,when:'when THD sends one'}];
 const FD={list:null,at:0,busy:false,odd:[]};
+/* ===== a late email feed can be marked "Not sent today" or "Loaded by hand" (audit 12/23 #5). Settings "Feeds handled": [{k,how,why,by,at,until}].
+   It clears the feed until it's next due; script problems (backup, email fetch) can't be marked, they need fixing. ===== */
+const FD_MARK=new Set([...FD_DEF.filter(f=>!f.info).map(f=>f.k),'hmail','res']);
+function fdOkList(){try{const L=JSON.parse((S.cfg&&S.cfg['feeds handled'])||'[]');return Array.isArray(L)?L:[]}catch(e){return []}}
+function fdOkFor(k){const n=Date.now();return fdOkList().find(o=>o.k===k&&+o.until>n)||null}
+function fdUntil(k){const f=FD_DEF.find(x=>x.k===k),d=new Date();if(f&&f.due){d.setHours(23,59,59,999);return +d}if(f&&f.maxH)return Date.now()+f.maxH*3600000;return Date.now()+3*864e5}
+async function fdOkSave(L){const v=JSON.stringify(L.filter(o=>+o.until>Date.now()-7*864e5).slice(-200));await setCfg('Feeds handled',v);S.cfg['feeds handled']=v}
+function fdOkForm(k){const f=(FD.list||[]).find(x=>x.k===k)||{n:k};
+  openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" style="max-width:460px"><h2>${esc(f.n)}</h2><p class="sub" style="margin:2px 0 10px">${esc(f.why||'Late')}</p>
+  <label class="axcb"><input type="radio" name="fdHow" value="not sent" checked> Not sent today (THD skipped it, a holiday)</label><label class="axcb"><input type="radio" name="fdHow" value="by hand"> Loaded by hand (I got it another way)</label>
+  <label class="sub" for="fdWhy" style="display:block;margin-top:8px">Note</label><textarea class="in" id="fdWhy" rows="2" style="width:100%" placeholder="e.g. THD closed for Christmas"></textarea>
+  <p class="sub" style="margin:6px 0 0">Clears it until it's next due. If the email comes in after all, the hub reads it as usual.</p>
+  <div class="actions"><button class="btn red" data-fdok="${esc(k)}">Save</button><button class="btn ghost" data-act="closeDim">Cancel</button></div></div></div>`);setTimeout(()=>{const t=document.getElementById('fdWhy');if(t)t.focus()},50)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fdok],[data-fdmk],[data-fdun]');if(!b)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.fdmk){fdOkForm(b.dataset.fdmk);return}
+  if(b.dataset.fdun){const k=b.dataset.fdun,o=fdOkFor(k);fdOkSave(fdOkList().filter(x=>!(x.k===k&&+x.until>Date.now()))).then(()=>{if(typeof logAdd==='function')logAdd([['Settings','Feeds handled',k,o?o.how+': '+(o.why||''):'','Undone']]);FD.list=null;return fdRefresh()}).then(()=>{toast('Back to late');render()}).catch(er=>toast('Not saved: '+er.message));return}
+  const k=b.dataset.fdok,how=(document.querySelector('input[name=fdHow]:checked')||{}).value||'not sent',why=((document.getElementById('fdWhy')||{}).value||'').trim();if(why.length<3){toast('Add a short note');return}b.disabled=true;
+  const o={k,how,why,by:whoName(me)||me,at:new Date().toLocaleString('en-US'),until:fdUntil(k)};
+  fdOkSave([...fdOkList().filter(x=>x.k!==k),o]).then(()=>{if(typeof logAdd==='function')logAdd([['Settings','Feeds handled',k,'',(how==='by hand'?'Loaded by hand: ':'Not sent today: ')+why]]);FD.list=null;closeDim();return fdRefresh()}).then(()=>{toast('Marked: '+(how==='by hand'?'loaded by hand':'not sent today'));render();if(typeof tdRedraw==='function')tdRedraw()}).catch(er=>{b.disabled=false;toast('Not saved: '+er.message)})},true);
 const fdAgo=ts=>{if(!ts)return 'never';const m=Math.round((Date.now()-ts)/60000);return m<60?m+' min ago':m<48*60?Math.round(m/60)+' hr ago':Math.round(m/1440)+' days ago'};
 const fdWhen=ts=>ts?new Date(ts).toLocaleString('en-US',{weekday:'short',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):'never';
 function fdJson(k){try{return JSON.parse((S.cfg&&S.cfg[k])||'null')}catch(e){return null}}
@@ -56,6 +75,7 @@ async function fdRefresh(){if(FD.busy||!isAdmin())return;if(PREVIEW){FD.list=FD.
     /* Fleetio and the resource sheet (only once those pages have loaded this session) */
     if(typeof EQ!=='undefined'&&(EQ.fleet||EQ.err))out.push({k:'eq',n:'Fleetio vehicle list',last:EQ.at,when:'daily',late:!!EQ.err||(EQ.at&&Date.now()-EQ.at>3*864e5),why:EQ.err||(EQ.at&&Date.now()-EQ.at>3*864e5?'Last one came '+fdAgo(EQ.at):'')});
     if(typeof R!=='undefined'&&R.resState==='err')out.push({k:'res',n:'Resource sheet',late:true,why:R.resMsg||'Could not read it'});
+    out.forEach(f=>{const o=FD_MARK.has(f.k)&&fdOkFor(f.k);if(o){f.handled=o;if(f.late){f.late=false;f.wasLate=f.why}}});
     FD.list=out;FD.at=Date.now()}
   catch(e){console.warn('feeds',e)}finally{FD.busy=false}}
 /* hiring emails the reader skipped. Gone from the list once someone marks them handled (Settings "Hiring skip done"),
@@ -69,7 +89,7 @@ async function fdSkipClear(key){const L=fdSkipDone().filter(k=>Date.now()-Date.p
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fdskip]');if(!b)return;e.preventDefault();e.stopPropagation();b.disabled=true;fdSkipClear(b.dataset.fdskip).catch(x=>{b.disabled=false;toast(x.message)})},true);
 function fdCard(){const l=FD.list,sk=fdSkip();
   return `<div class="card spad" id="sFeeds"><h2 class="sh">Automatic feeds</h2><p class="sub" style="margin:0 0 10px">Every email and script the hub reads on its own, and when each last came in. Late ones also go on your to-do.${FD.db?` Database: <b style="${FD.db>=DB_WARN?'color:var(--red)':''}">${Math.round(FD.db/1048576)} MB of 500 MB</b> (free plan; your to-do warns at 400 MB).`:''}</p>
-  ${!l?'<p class="sub">Checking…</p>':`<table class="tbl"><thead><tr><th>Feed</th><th>Expected</th><th>Last one</th><th></th></tr></thead><tbody>${l.map(f=>`<tr><td><b>${esc(f.n)}</b>${f.subj?`<div class="sub" style="margin:0">${esc(String(f.subj).slice(0,70))}</div>`:''}</td><td>${esc(f.when||'')}</td><td>${f.last?esc(fdWhen(f.last))+' <span class="sub">('+fdAgo(f.last)+')</span>':'<span class="sub">—</span>'}</td><td>${f.late?`<b style="color:var(--red)">${esc(f.why||'Late')}</b>`:'<span class="ok">OK</span>'}</td></tr>`).join('')}</tbody></table>`}
+  ${!l?'<p class="sub">Checking…</p>':`<table class="tbl"><thead><tr><th>Feed</th><th>Expected</th><th>Last one</th><th></th></tr></thead><tbody>${l.map(f=>`<tr><td><b>${esc(f.n)}</b>${f.subj?`<div class="sub" style="margin:0">${esc(String(f.subj).slice(0,70))}</div>`:''}</td><td>${esc(f.when||'')}</td><td>${f.last?esc(fdWhen(f.last))+' <span class="sub">('+fdAgo(f.last)+')</span>':'<span class="sub">—</span>'}</td><td>${f.late?`<b style="color:var(--red)">${esc(f.why||'Late')}</b>${FD_MARK.has(f.k)?`<div style="margin-top:4px"><button class="btn ghost sm" data-fdmk="${esc(f.k)}">Not sent / by hand</button></div>`:''}`:f.handled?`<span class="sub"><b>${f.handled.how==='by hand'?'Loaded by hand':'Not sent today'}</b> · ${esc(f.handled.by)}, ${esc(String(f.handled.at).replace(/:\d\d (AM|PM)/,' $1'))}${f.handled.why?' · '+esc(f.handled.why):''}</span> <button class="lnk sm" data-fdun="${esc(f.k)}">undo</button>`:'<span class="ok">OK</span>'}</td></tr>`).join('')}</tbody></table>`}
   ${sk.length?`<h3 style="margin:14px 0 6px">Hiring emails the reader couldn't understand (${sk.length})</h3><p class="sub" style="margin:0 0 6px">These came in but didn't update Incoming. Check each by hand (add or update them on Incoming hires), then click Handled.</p><ul style="margin:0;padding-left:18px">${sk.slice().reverse().map(x=>`<li style="margin-bottom:4px">${esc(fdWhen(Date.parse(x.t)))} · ${esc(x.s)} <button class="btn ghost sm" data-fdskip="${esc(fdSkipKey(x))}">Handled</button></li>`).join('')}</ul>`:''}
   ${FD.odd.length?`<h3 style="margin:14px 0 6px">Emails nothing reads (last 3 days)</h3><p class="sub" style="margin:0 0 6px">They reached the hub inbox but no page uses them. Fine if they're not needed.</p><ul style="margin:0;padding-left:18px">${FD.odd.map(m=>`<li>${esc(fdWhen(m.ts))} · ${esc(m.subj)}</li>`).join('')}</ul>`:''}
   <button class="btn ghost" data-fd="1" style="margin-top:10px">Check again</button></div>`}
@@ -92,8 +112,8 @@ function nlScan(){try{
   if(typeof EQ!=='undefined')(EQ.fleet||[]).forEach(z=>{const n=z.op||z.driver||'';if(n)byName(n,'Fleetio')});
   if(typeof DM!=='undefined'&&DM.rows){const wk=DM.rows.slice(-200);wk.forEach(r=>{const n=r.name||r.driver||'';if(n)byName(n,'THD report')})}}catch(e){}}
 /* managers and office staff aren't on People, so they aren't a mismatch */
-const NL_MGRS=['Person Name','Person Name','Person Name','Person Name','Person Name'];
-function nlStaff(n){const l=[...NL_MGRS,...((S.lists&&S.lists.managers)||[]),...(typeof mgGroups==='function'?Object.values(mgGroups()).flat():[]),...((typeof ST!=='undefined'&&ST.staff)||[]).map(x=>x.name)];return l.some(m=>m&&nameMatch(String(m),n))}
+const NL_MGRS=[];   /* 12/23: staff names come from Settings › People & access (stfActive) */
+function nlStaff(n){const l=[...NL_MGRS,...(typeof stfActive==='function'?stfActive().map(r=>r.name):[]),...((S.lists&&S.lists.managers)||[]),...(typeof mgGroups==='function'?Object.values(mgGroups()).flat():[]),...((typeof ST!=='undefined'&&ST.staff)||[]).map(x=>x.name)];return l.some(m=>m&&nameMatch(String(m),n))}
 function nlList(){nlScan();const L=nlLinks();return [...NL.miss.entries()].filter(([k,o])=>o.src.size&&!L[k]&&!byName0(o.n)&&!nlStaff(o.n)).map(([k,o])=>({k,...o})).sort((a,b)=>b.c-a.c)}
 function nlCard(){const l=nlList(),L=nlLinks(),linked=Object.entries(L);
   const opts=S.people.filter(p=>p.status!=='Removed').map(p=>p.name).sort();
@@ -173,7 +193,21 @@ function seCard(){const l=seList(7);
 
 /* ---------- Settings tab + to-do ---------- */
 function gdCards(){if(!isAdmin())return '';if(!FD.list&&!FD.busy&&!FD.tried){FD.tried=1;fdRefresh().then(()=>{if(view.tab==='settings'&&FD.list)render()})}if(!S.log&&typeof loadLog==='function'&&!SE_LD.on){SE_LD.on=1;loadLog().then(()=>{if(view.tab==='settings')render()}).catch(()=>{})}
-  return fdCard()+nlCard()+dcCard()+rsCard()}
+  if(!UL.rows&&!UL.busy&&!UL.tried){UL.tried=1;ulLoad().then(()=>{if(view.tab==='settings'&&UL.rows)render()})}
+  return fdCard()+nlCard()+dcCard()+ulCard()+rsCard()+odCard()}
+/* ---------- records that name someone the database couldn't link to a person (12/23: every record carries the person's ID) ---------- */
+const UL={rows:null,busy:false,at:0};
+async function ulLoad(){if(PREVIEW||typeof DBC==='undefined'){UL.rows=UL.rows||[];return}if(!isAdmin()||UL.busy)return;UL.busy=true;try{const {data,error}=await DBC.rpc('hub_unlinked');if(!error)UL.rows=Array.isArray(data)?data:[];UL.at=Date.now()}catch(e){}finally{UL.busy=false}}
+function ulCard(){const L=UL.rows;return `<div class="card spad" id="sUnl"><h2 class="sh">Records not linked to a person</h2><p class="sub" style="margin:0 0 10px">Every record that names a driver carries that person's ID, so a name change on People follows them everywhere. These name someone who isn't on People (a typo, or not added yet). Managers on Staff aren't listed.</p>
+  ${!L?'<p class="sub">Checking…</p>':!L.length?'<p class="ok" style="margin:0">Every record is linked to a person.</p>':`<table class="tbl"><thead><tr><th>Name on the record</th><th>Where</th><th>Records</th><th></th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.t)}</td><td>${x.n}</td><td><button class="btn ghost sm" data-look="${esc(x.name)}">Look up</button></td></tr>`).join('')}</tbody></table><p class="sub" style="margin:8px 0 0">Fix the name on the record, or add the person to People. Either way it links by itself.</p>`}</div>`}
+/* ---------- 6. when something counts as overdue (one place for the whole hub, 12/23) ---------- */
+function odCard(){return `<div class="card spad" id="sOver"><h2 class="sh">When something is overdue</h2><p class="sub" style="margin:0 0 10px">Used for stuck applicants and hires, premium earlies, scorecard reviews, equipment down, and Sitting too long on the To-do.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end"><label class="sub" style="display:flex;flex-direction:column;margin:0">Overdue after (days)<input class="in" id="odN" inputmode="numeric" value="${overN()}" style="width:80px"></label>
+  <label class="sub" style="display:flex;flex-direction:column;margin:0">Goes to Dave after (days)<input class="in" id="odT" inputmode="numeric" value="${topN()}" style="width:80px"></label><button class="btn red" data-od="save">Save</button></div>
+  <p class="sub" style="margin:8px 0 0">Overdue lines go on Erik's list at the first number and on yours at the second. T-191s (3 days out in a row) follow company policy and aren't changed here.</p></div>`}
+document.addEventListener('click',async e=>{if(!e.target.closest('[data-od]'))return;const n=parseInt(document.getElementById('odN').value,10),t=parseInt(document.getElementById('odT').value,10);
+  if(!(n>=1&&n<=30)||!(t>n&&t<=60)){toast('Overdue after: 1 to 30 days. Goes to Dave after: more than that.');return}
+  try{const was=overN()+' / '+topN();if(n===overN()&&t===topN()){toast('Nothing changed.');return}await setCfg('Overdue after',String(n));S.cfg['overdue after']=String(n);await setCfg('Goes to Dave after',String(t));S.cfg['goes to dave after']=String(t);logAdd([['Settings','Overdue rule','Overdue after / goes to Dave',was,n+' / '+t]]);toast('Saved.');render()}catch(x){toast('Not saved: '+x.message)}});
 /* ---------- 5. route slots: how many routes of each kind run a day (Home checks routed against these) ---------- */
 function rsCard(){const sl=typeof hmSlots==='function'?hmSlots():{};
   return `<div class="card spad" id="sSlots"><h2 class="sh">Routes we run each day</h2><p class="sub" style="margin:0 0 10px">Home checks who's coded Routed against these. FDC and DFS are checked against the route file instead (or THD's plan when there's no file).</p>
@@ -187,8 +221,10 @@ const DB_WARN=400*1048576;
 function gdTodo(){if(!isAdmin())return [];const L=[];
   if(FD.db&&FD.db>=DB_WARN)L.push({k:'dbsize',t:'Database almost full',n:1,bad:true,go:['chk','sFeeds','Open Checks'],note:'Free plan limit is 500 MB. Clears when it drops back under 400 MB: clear older data, or move to the paid plan.',items:[{b:Math.round(FD.db/1048576)+' MB of 500 MB',m:'Tell Claude: the hub database is over 400 MB',go:['chk','sFeeds']}]});
   const fl=(FD.list||[]).filter(f=>f.late),sk=fdSkip().filter(x=>Date.now()-Date.parse(x.t)<2*864e5);
-  if(fl.length||sk.length)L.push({k:'feeds',t:'Automatic feeds late or not read',n:fl.length+sk.length,bad:true,go:['chk','sFeeds','Open Checks'],note:'Late feeds clear by themselves when the email or script comes in. Hiring emails clear when you tap them and mark handled.',
-    items:[...fl.map(f=>({b:f.n,m:f.why||'Late',go:['chk','sFeeds']})),...sk.map(x=>({b:'Hiring email not read',m:x.s+' · tap to mark handled',go:['fdskip',fdSkipKey(x)]}))]});
+  if(fl.length||sk.length)L.push({k:'feeds',t:'Automatic feeds late or not read',n:fl.length+sk.length,bad:true,go:['chk','sFeeds','Open Checks'],note:'Late feeds clear by themselves when the email or script comes in, or when you mark one Not sent today or Loaded by hand. Hiring emails clear when you tap them and mark handled.',
+    items:[...fl.map(f=>({b:f.n,m:(f.why||'Late')+(FD_MARK.has(f.k)?' · tap if it wasn\'t sent or you loaded it by hand':''),go:FD_MARK.has(f.k)?['fdok',f.k]:['chk','sFeeds']})),...sk.map(x=>({b:'Hiring email not read',m:x.s+' · tap to mark handled',go:['fdskip',fdSkipKey(x)]}))]});
+  if(UL.rows&&UL.rows.length)L.push({k:'unl',t:'Records not linked to a person',n:UL.rows.length,bad:true,go:['chk','sUnl','Open Checks'],note:'A record names someone who isn\'t on People. Fix the name or add the person; it links by itself.',items:UL.rows.slice(0,15).map(x=>({b:x.name,m:x.n+' on '+x.t,go:['chk','sUnl']}))});
+  else if(!UL.rows&&!UL.busy&&!UL.tried&&!PREVIEW){UL.tried=1;ulLoad().then(()=>{if(UL.rows&&UL.rows.length&&typeof tdRedraw==='function')tdRedraw()})}
   const nl=nlList();if(nl.length)L.push({k:'names',t:'Names that don\'t match People',n:nl.length,bad:false,go:['chk','sNames','Open Checks'],note:'Clears when you pick who each name is on Checks, or mark it Not ours.',items:nl.slice(0,15).map(x=>({b:x.n,m:'Seen on '+([...x.src].join(', ')||'a report'),go:['chk','sNames']}))});
   const dc=dcList().filter(x=>!/^(CDL|DOT medical card) /.test(x.t));if(dc.length){const g=dcGroups(dc);L.push({k:'dc',t:'Data check: records that don\'t line up',n:dc.length,bad:true,go:['chk','sData','Open Checks'],note:'Each one clears when the record is fixed, or when you click This is right next to it on Checks (the record is correct).',items:Object.entries(g).map(([t,x])=>({b:t,m:x.slice(0,6).map(i=>i.b).join(', ')+(x.length>6?` +${x.length-6} more`:''),go:['chk','sData']}))})}
   /* "Edits made in the Google Sheet" is gone (Dave 12/22): the sheet is a locked backup now, nobody edits it */

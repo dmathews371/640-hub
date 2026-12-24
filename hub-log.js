@@ -5,7 +5,7 @@ const LH={page:'',rng:'7',n:50};                                   // Driver Loo
 function logWhen(x){const d=new Date(String(x.when||'').replace(',',''));return isNaN(d)?null:d}
 /* every hub page that saves changes, in sidebar order, and the log sheets each one writes */
 const LG_PAGES=[['Attendance',/^Attendance/],['Check-in',/^Check-ins$/],['Routing',/^Route(s| changes)$/],['Weekly Plan',/^Weekly Plan$/],['People',/^(People|Incoming)$/],['Driver Issues',/^Driver Issues$/],
-  ['Equipment',/^(Loves tracker|Equipment notes)$/],['Repairs',/^Repairs$/],['Forms',/^Forms$/],['THD FDC Call',/^THD Notes$/],['Staff Attendance',/^(Staff|Issues)$/],['Approvals',/^Approvals$/],['Settings',/^(Settings|Hub access|Lists)$/]];
+  ['Equipment',/^(Loves tracker|Equipment notes)$/],['Repairs',/^Repairs$/],['Forms',/^Forms$/],['THD FDC Call',/^THD Notes$/],['Staff Attendance',/^(Staff|Issues)$/],['Approvals',/^Approvals$/],['Settings',/^(Settings|Hub access|Lists|People & access)$/]];
 function logPage(s){s=String(s||'');const m=LG_PAGES.find(([,re])=>re.test(s));return m?m[0]:s}
 function logWho(w){const s=String(w||'');if(/^Claude/.test(s))return s;return whoName(s)||s.split('@')[0]}
 /* managers see the day-to-day; Dave and Erik see everything */
@@ -114,7 +114,7 @@ function actCard(){
   if(logNeedLoad(LG))return `<div class="card spad"><h2 class="sh">Manager activity</h2><p class="sub">${LG.err?'Could not load the change log: '+esc(LG.err):'Loading…'}</p></div>`;
   const R=maStats(),c=v=>v?`<b>${v}</b>`:'<span class="ma0">0</span>',rngTxt=(LG_RNG.find(x=>x[0]===MA.rng)||[])[1]||'';
   const lag=h=>h==null?'<span class="ma0">-</span>':h<1?'under 1 hr':h<24?Math.round(h)+' hrs':(Math.round(h/24*10)/10)+' days';
-  const row=s=>`<tr class="${s.adm?'maadm':''}"><td><b>${esc(maName(s.em))}</b>${MA.edit===s.em?`<div style="margin-top:4px;display:flex;gap:4px"><input class="in" id="maNm" value="${esc(maNames()[s.em]||'')}" placeholder="Name" style="width:140px"><button class="btn sm" data-ma="savename" data-em="${esc(s.em)}">Save</button></div>`:` <button class="btn ghost sm" data-ma="name" data-em="${esc(s.em)}" title="Set the name">✎</button>`}<div class="sub" style="margin:0;font-size:11px">${esc(s.em)}</div>${!s.n?'<span class="tag bad">Nothing '+(MA.rng==='all'?'yet':esc(rngTxt.toLowerCase()))+'</span>':''}</td>
+  const row=s=>`<tr class="${s.adm?'maadm':''}"><td><b>${esc(maName(s.em))}</b>${MA.edit===s.em?`<div style="margin-top:4px;display:flex;gap:4px"><input class="in" id="maNm" value="${esc(maNames()[s.em]||'')}" placeholder="Name" style="width:140px"><button class="btn sm" data-ma="savename" data-em="${esc(s.em)}">Save</button></div>`:''}<div class="sub" style="margin:0;font-size:11px">${esc(s.em)}</div>${!s.n?'<span class="tag bad">Nothing '+(MA.rng==='all'?'yet':esc(rngTxt.toLowerCase()))+'</span>':''}</td>
     <td>${c(s.nd)}</td><td class="nt">${esc(s.hr)||'<span class="ma0">-</span>'}</td><td>${c(s.codes)}</td><td>${lag(s.lagM)}</td><td>${c(s.notes)}</td><td>${c(s.iss)}</td><td>${c(s.forms)}</td><td>${c(s.rep.size)}</td><td>${c(s.ci)}</td><td>${c(s.routes.size)}</td><td>${c(s.people.size)}</td><td>${c(s.eq)}</td>
     <td class="nt">${s.last?esc(s.last.toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})):'<span class="ma0">never</span>'}</td></tr>`;
   return `<details class="card spad lgcard" data-lgcard="act" ${LG_OPEN.__act===false?'':'open'}><summary class="bar" style="margin:0 0 8px"><h2 class="sh" style="margin:0;flex:1">Manager activity</h2>

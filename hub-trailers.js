@@ -111,7 +111,7 @@ function trOn(date,rid){if(!TR.rows||!rid)return '';const L=trAt(date,rid).slice
     +[...new Set(L.filter(x=>x.cover).map(x=>(two&&x.chg.turn!=='Both'?'T'+x.turn+' ':'')+'Covered by '+x.name))].map(t=>` <span class="tag warn${tip(last)}">${esc(t)}</span>`).join('')
     +(last&&!L.some(x=>x.cover)?` <span class="tag${tip(last)}">Changed</span>`:'')}
 /* ---- Change box (any manager): who ran the route, and the trailer actually used ---- */
-const RC_OUT=['Call Out','No Call / No Show','Sick'];
+const RC_OUT=codesOf('out');
 const RC_WHY=['Flat tire','Lights','Brakes','Air leak','PM due','Damage','Other'];
 function rcCovered(date,rid){const L=trAt(date,rid).filter(x=>!x.note);if(L.length)return L.every(x=>x.cover);const c=rcFor(date,rid,1);return !!(c&&c.driver&&c.driver!==c.orig)}
 /* Routing "Check" column: called out and nobody entered as covering */

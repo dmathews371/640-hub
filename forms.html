@@ -875,7 +875,7 @@ if (typeof module !== 'undefined') module.exports = {
 };
 
 </script>
-<script src="hub-pick.js?v=2026-12-22-334"></script>
+<script src="hub-pick.js?v=2026-12-22-335"></script>
 <script>
 
 /* ---------- settings ---------- */
@@ -1131,13 +1131,17 @@ function checks() {
   else if (/^\d{4}[A-Za-z]/.test(d.current.department) || /Dpot/i.test(d.current.department)) add('err', 'Department "' + esc(d.current.department) + '" looks mistyped. Use the format "7640 - OTHER-Dallas TX".', 'cur_department');
   if (mk === '640' && /77011/.test(d.current.department)) add('err', 'Department uses ZIP 77011 — that\'s the Houston ZIP. Confirm the Dallas department code with payroll.', 'cur_department');
   if (m && !m.verified && d.current.department === m.department) add('warn', 'The ' + mk + ' department code hasn\'t been confirmed with payroll yet. Confirm it once, then tick Verified in Settings.', 'cur_department');
+  /* names are checked by fingerprint, so no one's name is written in this public file (12/23) */
+  function fpOf(s){var x=5381,t=String(s||'').toLowerCase().trim();for(var i=0;i<t.length;i++)x=((x*33)^t.charCodeAt(i))>>>0;return x.toString(36)}
+  function fpHas(txt,set){var w=String(txt||'').toLowerCase().replace(/[^a-z' ]/g,' ').split(/\s+/).filter(Boolean);for(var i=0;i<w.length;i++){if(set.indexOf(fpOf(w[i]))>=0)return true;if(i+1<w.length&&set.indexOf(fpOf(w[i]+' '+w[i+1]))>=0)return true}return false}
+  var FP_DIR=['1q32dtu'],FP_MGR=['hye3tg','2txz0v','yiz9ky','slbx67','yiiby1'];
   if (!d.current.supervisor) add('err', 'Supervisor is blank. Use the driver\'s direct manager, with their employee #.', 'cur_supervisor');
   else {
-    if (/person name/i.test(d.current.supervisor)) add('err', 'Supervisor is Person Name. Use the driver\'s direct manager, not the director.', 'cur_supervisor');
+    if (fpHas(d.current.supervisor, FP_DIR)) add('err', 'Supervisor is the director. Use the driver\'s direct manager.', 'cur_supervisor');
     if (!/\d{4,}/.test(d.current.supervisor)) add('warn', 'Supervisor has no employee # — the form asks for name <b>and</b> employee #. Add it once in Settings.', 'cur_supervisor');
   }
   // values that look like they landed one row off
-  if (/^(full|part)[\s-]*time$/i.test(d.current.supervisor) || /^(hourly|salary)$/i.test(d.current.status) || /^(full|part)[\s-]*time$/i.test(d.current.payType) || /mathews|finch|bell|turner|spencer/i.test(d.current.department))
+  if (/^(full|part)[\s-]*time$/i.test(d.current.supervisor) || /^(hourly|salary)$/i.test(d.current.status) || /^(full|part)[\s-]*time$/i.test(d.current.payType) || fpHas(d.current.department, FP_MGR))
     add('err', 'Section 2 values are in the wrong rows (status showing in Supervisor, pay type in Status, etc.). Check each row against its label.', 'cur_supervisor');
   if (!d.current.location) add('err', 'Section 2: Location is blank.', 'cur_location');
   if (!d.current.status) add('err', 'Section 2: Status is blank.', 'cur_status');

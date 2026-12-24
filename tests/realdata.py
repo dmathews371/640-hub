@@ -1,3 +1,4 @@
+import json
 """Real-data check, run on every deploy: opens every page as Dave and as a manager on a local copy of the live database
 (/home/claude/qa/dbx/db.json, never in this repo). Nothing reaches Supabase or Google. Fails on any page error."""
 import sys, os, socket, subprocess, time
@@ -15,7 +16,7 @@ TABS = ['home','att','people','lookup','issues','points','pay','routes','checkin
 bad = []
 with sync_playwright() as p:
     b = p.chromium.launch()
-    for who in ['admin.signin@example.com', 'manager1.signin@example.com']:
+    for who in json.load(open('/home/claude/qa/who.json')):   # real sign-ins live outside the repo
         pg, errs, S = dbx.open_live(b, who)
         pg.evaluate(f"(()=>{{token='x';me='{who}';renderWho();loadAll()}})()")
         for i in range(300):

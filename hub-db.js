@@ -47,7 +47,8 @@ function dbRange(range){const m=String(range).match(/^(.*?)!([A-Z]+)?(\d+)?(?::(
   let c2,r2;if(hasEnd){c2=m[4]?colNum(m[4]):99;r2=m[5]?+m[5]:null}else{c2=c1;r2=r1}
   return {sheet,c1,r1,c2,r2}}
 const usd=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${+m[2]}/${+m[3]}/${m[1]}`:''};
-function isoOf(v){const s=String(v??'').trim().replace(/^'/,'');if(!s)return null;let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+/* the database's own date reader: null for empty, undefined for text that isn't a date (kept raw). Named apart from the hub's isoOf (12/23: it used to replace it everywhere) */
+function dbIso(v){const s=String(v??'').trim().replace(/^'/,'');if(!s)return null;let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
   m=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return `${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`}return undefined}
 function cellOut(spec,rec){if(!spec)return '';
   if(spec==='=setup'){if(!rec.name)return '';const n=(rec.employee_no?1:0)+(rec.driver_login?1:0)+(b(rec.samsara_setup)?1:0)+(b(rec.rp_login_setup)?1:0)+(rec.uniform_size?1:0);return n+' of 5'}
@@ -58,7 +59,7 @@ function cellIn(spec,v,rec,set,extra){if(!spec||spec.startsWith('='))return;
   const s=v===null||v===undefined?'':String(v).replace(/^'/,'');
   if(spec.startsWith('x:')){const k=spec.slice(2);if(s===''&&!(k in extra))return;extra[k]=s;return}
   const [f,k]=spec.split(':');
-  if(k==='d'){const d=isoOf(s);if(d===undefined){set[f]=null;extra['raw '+f]=s}else{set[f]=d;delete extra['raw '+f]}return}
+  if(k==='d'){const d=dbIso(s);if(d===undefined){set[f]=null;extra['raw '+f]=s}else{set[f]=d;delete extra['raw '+f]}return}
   if(k==='b'){set[f]=s===''?null:(v===true||/^(true|yes|y|x)$/i.test(s));return}
   if(k==='i'){const n=parseInt(s,10);set[f]=isNaN(n)?null:n;return}
   if(k==='n'){const n=parseFloat(s);set[f]=isNaN(n)?null:n;return}
@@ -70,6 +71,8 @@ function dbLabel(tab,rec){const n=rec.name||rec.driver||rec.applicant||rec.unit|
 async function dbAll(q){const out=[];for(let from=0;;from+=1000){const {data,error}=await q().range(from,from+999);if(error)throw new Error(error.message);out.push(...data);if(data.length<1000)break}return out}
 async function dbLoadTab(tab){const T=DBT[tab];
   let rows=await dbAll(()=>DBC.from(T.t).select('*').is('removed_at',null).order('sheet_row',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true}).order('id'));
+  /* no roster page (Check-in, Routing, Equipment only): the database gives names, groups and status, not phones, emergency contacts, notes or term reasons */
+  if(T.t==='people'){DB.lite=false;if(!rows.length){try{const {data}=await DBC.rpc('hub_people_lite');if(Array.isArray(data)&&data.length){rows=data;DB.lite=true}}catch(e){}}}
   if(T.t==='attendance')rows=rows.filter(r=>!!(r.extra&&r.extra.archived)===T.arch);
   DB.rows[tab]=rows.map((rec,i)=>({h:T.start+i,id:rec.id,version:rec.version,rec}));DB.ix[tab]=null;DB.at[tab]=Date.now();return DB.rows[tab]}
 /* row lookups go through an index so big tabs (Trailers 7,000+ rows) don't freeze the page */
@@ -92,7 +95,7 @@ async function dbRead(range){const R=dbRange(range);
   for(let i=0;i<out.length;i++)if(!out[i])out[i]=[];return out}
 async function dbReadLog(R){let {data,error}=await DBC.from('change_log').select('*').order('at',{ascending:false}).limit(5000);if(error)throw new Error(error.message);data=(data||[]).reverse();
   const fmt=x=>x==null?'':/^\d{4}-\d{2}-\d{2}$/.test(String(x))?usd(String(x)):String(x);   /* dates read like the sheet: 12/21/2026 */
-  const tabOf=t=>(Object.keys(DBT).find(k=>DBT[k].t===t&&!DBT[k].arch)||t).replace(/^S\|/,'Staff '),out=[];
+  const tabOf=t=>t==='staff'||t==='app_users'?'People & access':(Object.keys(DBT).find(k=>DBT[k].t===t&&!DBT[k].arch)||t).replace(/^S\|/,'Staff '),out=[];
   /* column names from the live sheet's header row, and names for records this page hasn't loaded */
   DB.heads=DB.heads||{};const tabs=[...new Set((data||[]).map(e=>tabOf(e.tbl)).filter(t=>DBT[t]&&!DB.heads[t]))];
   if(tabs.length){try{const got=await _batchGet(tabs.map(t=>`'${t}'!${DBT[t].start-1}:${DBT[t].start-1}`));tabs.forEach((t,i)=>DB.heads[t]=((got[i]||[])[0]||[]).map(String))}catch(e){}}
@@ -118,17 +121,19 @@ async function dbWrite(data){const byRow={};
     const set={},extra={...(hit.rec.extra||{})};w.cells.forEach(c=>c.vals.forEach((v,j)=>cellIn(T.cols[c.c1-1+j],v,hit.rec,set,extra)));
     if(JSON.stringify(extra)!==JSON.stringify(hit.rec.extra||{}))set.extra=extra;
     if(!Object.keys(set).length)continue;
+    if((T.t==='people'&&DB.lite)||(typeof stfCanEditTbl==='function'&&!stfCanEditTbl(T.t)))throw new Error(stfNoEdit(w.tab));
     const {data:got,error}=await DBC.from(T.t).update(set).eq('id',hit.id).eq('version',hit.version).select();
     if(error)throw new Error(dbErr(error,w.tab));
     if(!got||!got.length){setTimeout(()=>loadAll(),300);throw new Error(`${dbLabel(w.tab,hit.rec)} was changed by someone else since this page loaded, so nothing was overwritten. The page is refreshing; enter your change again.`)}
     hit.rec=got[0];hit.version=got[0].version}}
 async function dbAppend(range,rows){const R=dbRange(range),T=DBT[R.sheet];
   const recs=rows.map(vals=>{const set={},extra=T.arch?{archived:true}:{};vals.forEach((v,j)=>cellIn(T.cols[R.c1-1+j],v,{},set,extra));set.extra=extra;return set});
+  if((T.t==='people'&&DB.lite)||(typeof stfCanEditTbl==='function'&&!stfCanEditTbl(T.t)))throw new Error(stfNoEdit(R.sheet));
   if(!DB.rows[R.sheet])await dbLoadTab(R.sheet);const list=DB.rows[R.sheet];let h=list.length?Math.max(...list.map(x=>x.h))+1:T.start;
   recs.forEach((r,i)=>r.sheet_row=null);
   const {data:got,error}=await DBC.from(T.t).insert(recs).select();if(error)throw new Error(dbErr(error,R.sheet));
   const h0=h;(got||[]).forEach(rec=>{list.push({h:h++,id:rec.id,version:rec.version,rec})});return h0}
-function dbErr(e,tab){const m=String(e.message||e);if(/attendance_one_per_day/.test(m))return 'That driver already has an attendance row for that day.';
+function dbErr(e,tab){const m=String(e.message||e);if(/row-level security|permission denied/i.test(m))return typeof stfNoEdit==='function'?stfNoEdit(tab):'You can look at '+tab+' but not change it. Ask Dave or Erik.';if(/attendance_one_per_day/.test(m))return 'That driver already has an attendance row for that day.';
   if(/people_code_unique/.test(m))return 'Someone else on People already has that ID.';if(/fuel_card/.test(m))return 'Fuel card: last 4 digits only.';
   if(/row-level security|permission denied/i.test(m))return 'Your login isn\'t allowed to save this in the database. Ask Dave or Erik.';return tab+': '+m}
 function dbBlocked(what){const k=what;if(!DB.warned[k]){DB.warned[k]=1;toast(`Test hub: ${what} still lives in the Google Sheet, so it isn't saved from here.`)}console.warn('[test hub] blocked save:',what)}

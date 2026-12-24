@@ -39,7 +39,7 @@ function scForm(name){const x=scList().find(y=>y.p.name===name);if(!x)return toa
     <label class="cb full"><input type="radio" name="scw" value="moved" checked> Start date changed</label>
     <label>New start date<input class="in" type="date" data-scf="date" min="${isoOf(todayStr())}"></label><label></label>
     <label class="cb full"><input type="radio" name="scw" value="unknown"> Don't know the new date yet (ask again tomorrow)</label>
-    <label class="cb full"><input type="radio" name="scw" value="gone"> Not coming${isAdmin()?'':' (goes to Dave or Erik to approve)'}</label>
+    <label class="cb full"><input type="radio" name="scw" value="gone"> Not coming${(typeof isApprover==='function'?isApprover():isAdmin())?'':' (goes to Dave or Erik to approve)'}</label>
     <label class="full">Note<input class="in" data-scf="note" placeholder="What you heard, from who"></label></div>
     <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-sc="notyet" data-k="${esc(p.name)}">Save</button></div></div>
   <div class="err" id="scErr"></div><div id="scMail"></div></div></div>`)}
@@ -72,8 +72,8 @@ async function scNotYet(name){const x=scList().find(y=>y.p.name===name),err=docu
     else if(w==='unknown'){const nx=scNextDay(today);sc.roll=nx;sc.n=(+sc.n||0)+1;sc.hist.push(`${today}: start not confirmed, ask again ${nx} (${who})${note?' ('+note+')':''}`);
       const ex=[];if(p.status==='Active'){ex.push({range:`People!C${p.row}`,values:[['Offered']]});p.status='Offered'}
       await scWrite(p,sc,ex);scMail(`${name} did not start on ${x.start}. We don't have a new start date yet. Can you confirm when ${name.split(' ')[0]} will start?${note?' '+note:''}`)}
-    else if(w==='gone'){if(isAdmin())await scGone(p,note,who);else await askAppr('nostart',name,{status:p.status,start:x.start},{name,note,start:x.start});
-      scMail(`${name} is not coming. Please stop onboarding.${note?' '+note:''}`);if(!isAdmin())toast('Sent to Dave and Erik to approve')}
+    else if(w==='gone'){if((typeof isApprover==='function'?isApprover():isAdmin()))await scGone(p,note,who);else await askAppr('nostart',name,{status:p.status,start:x.start},{name,note,start:x.start});
+      scMail(`${name} is not coming. Please stop onboarding.${note?' '+note:''}`);if(!(typeof isApprover==='function'?isApprover():isAdmin()))toast('Sent to Dave and Erik to approve')}
     else return err.textContent='Pick one.';
     render()}catch(e){err.textContent='Not saved: '+e.message}}
 /* Not coming: status Never started, term reason Never started, Incoming marked Not coming */
