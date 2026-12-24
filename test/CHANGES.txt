@@ -13,3 +13,4 @@
 12/23 07:04 PM test 16: Same as live v336: to-do keeps your place; Not a driver button
 12/23 07:26 PM test 17: Travel drivers on People (home market, covering, dates; status follows the dates: Active while helping, Not in Dallas before and after); scheduled People changes made by the database every 5 minutes, not on hub load
 12/23 07:42 PM test 18: Travel drivers: each visit is written to their notes when it ends, or when new dates replace an old visit
+12/24 03:45 AM test 20: 
