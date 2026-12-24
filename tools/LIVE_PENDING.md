@@ -53,10 +53,11 @@ because they are not in the code and have to be done on live by hand, in this or
 ## DONE on live 12/24 (v337, ~12:30 PM)
 - Items 6-12 are live: database change go_live_1224_sched_travel_fuel (5-minute job on and running), "Not in Dallas" on Lists,
   backup People headers AI-AN, hub v337, test carry-over (47 onboarding records, 1 leave record, 15 fuel decisions).
-## Still open
-- Fuel in the Google Sheet backup: needs hub_export / hub_export_stamps to include fuel_tx, fuel_review (keyed by k, no id) AND a backup Apps Script edit for the two tabs.
-- Outlook flow to forward the Comdata "Fuel Report" email with the "640 THD |" prefix. Until then, load the file on Settings > Checks (this also fills blank fuel card last 4 on People).
-- Refresh the test database from live (no method yet).
+## Still open (12/24 after v339)
+- Nothing waiting on test. Fuel backup, fuel report flow (first run Monday) and the test refresh are done.
+- Not approved yet: claims reminder to-do (THDClaims emails), fair "Sitting too long".
+- On hold: corporate file fixes, "Only ones left" note, leave for office staff. Shelf: DVIR vs check-in vs Fleetio.
+- Not built: recurring tasks, required notes on terminations/excused/no-action, Monday scorecard roll-up.
 13. DONE on live 12/24 1:20 PM (backup ran: fuel_tx 287, fuel_review 16). Fuel in the backup: database change backup_fuel_tables (hub_export + hub_export_stamps read fuel_tx, fuel_review, keyed by k),
     then Dave pastes the 4-line edit into the "640 Hub loader (Supabase)" script (fuel tabs go to the private Staff backup sheet).
     Order on live: database change first, then the script edit (the script skips fuel until the database lists it).
