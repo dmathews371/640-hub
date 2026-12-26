@@ -68,7 +68,12 @@ function cellIn(spec,v,rec,set,extra){if(!spec||spec.startsWith('='))return;
 function dbLabel(tab,rec){const n=rec.name||rec.driver||rec.applicant||rec.unit||rec.code||rec.record||rec.inc_key||rec.note_key||'';
   const d=rec.work_date||rec.issue_date||rec.checkin_date||rec.route_date||rec.change_date||rec.note_date||rec.defect_date||'';return d&&tab!=='People'?`${n} (${usd(d)})`:n}
 
-async function dbAll(q){const out=[];for(let from=0;;from+=1000){const {data,error}=await q().range(from,from+999);if(error)throw new Error(error.message);out.push(...data);if(data.length<1000)break}return out}
+/* 12/26 audit: a database login that ran out while the computer slept (401 "JWT expired") gets one fresh login and one retry; any read that still fails marks this load as incomplete */
+const dbAuthErr=e=>/jwt|expired|401|invalid claim|not authenticated/i.test(String((e&&(e.message||e.code))||e));
+async function dbRelog(){try{if(!DB.relog)DB.relog=DBC.auth.refreshSession().finally(()=>setTimeout(()=>DB.relog=null,5000));const {data}=await DB.relog;if(data&&data.session){DB_SESSION=data.session;return true}}catch(e){}return false}
+async function dbAll(q){const out=[];for(let from=0;;from+=1000){let {data,error}=await q().range(from,from+999);
+  if(error&&dbAuthErr(error)&&await dbRelog())({data,error}=await q().range(from,from+999));
+  if(error){DB.failAt=Date.now();DB.failMsg=error.message;throw new Error(error.message)}out.push(...data);if(data.length<1000)break}return out}
 async function dbLoadTab(tab){const T=DBT[tab];
   let rows=await dbAll(()=>DBC.from(T.t).select('*').is('removed_at',null).order('sheet_row',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true}).order('id'));
   /* no roster page (Check-in, Routing, Equipment only): the database gives names, groups and status, not phones, emergency contacts, notes or term reasons */
@@ -122,7 +127,7 @@ async function dbWrite(data){const byRow={};
     if(JSON.stringify(extra)!==JSON.stringify(hit.rec.extra||{}))set.extra=extra;
     if(!Object.keys(set).length)continue;
     if((T.t==='people'&&DB.lite)||(typeof stfCanEditTbl==='function'&&!stfCanEditTbl(T.t)))throw new Error(stfNoEdit(w.tab));
-    const {data:got,error}=await DBC.from(T.t).update(set).eq('id',hit.id).eq('version',hit.version).select();
+    let {data:got,error}=await DBC.from(T.t).update(set).eq('id',hit.id).eq('version',hit.version).select();if(error&&dbAuthErr(error)&&await dbRelog())({data:got,error}=await DBC.from(T.t).update(set).eq('id',hit.id).eq('version',hit.version).select());
     if(error)throw new Error(dbErr(error,w.tab));
     if(!got||!got.length){setTimeout(()=>loadAll(),300);throw new Error(`${dbLabel(w.tab,hit.rec)} was changed by someone else since this page loaded, so nothing was overwritten. The page is refreshing; enter your change again.`)}
     hit.rec=got[0];hit.version=got[0].version}}
@@ -131,9 +136,11 @@ async function dbAppend(range,rows){const R=dbRange(range),T=DBT[R.sheet];
   if((T.t==='people'&&DB.lite)||(typeof stfCanEditTbl==='function'&&!stfCanEditTbl(T.t)))throw new Error(stfNoEdit(R.sheet));
   if(!DB.rows[R.sheet])await dbLoadTab(R.sheet);const list=DB.rows[R.sheet];let h=list.length?Math.max(...list.map(x=>x.h))+1:T.start;
   recs.forEach((r,i)=>r.sheet_row=null);
+  /* 12/26 audit: attendance rows keep the group and start time the driver had that day (they came in blank after the move), so old days don't shift when someone changes groups */
+  if(T.t==='attendance'&&typeof person==='function')recs.forEach(r=>{const p=r.name&&person(r.name);if(p){if(!r.grp&&p.group)r.grp=p.group;if(!r.start_time&&p.start)r.start_time=String(p.start)}});
   const {data:got,error}=await DBC.from(T.t).insert(recs).select();if(error)throw new Error(dbErr(error,R.sheet));
   const h0=h;(got||[]).forEach(rec=>{list.push({h:h++,id:rec.id,version:rec.version,rec})});return h0}
-function dbErr(e,tab){const m=String(e.message||e);if(/row-level security|permission denied/i.test(m))return typeof stfNoEdit==='function'?stfNoEdit(tab):'You can look at '+tab+' but not change it. Ask Dave or Erik.';if(/attendance_one_per_day/.test(m))return 'That driver already has an attendance row for that day.';
+function dbErr(e,tab){const m=String(e.message||e);if(dbAuthErr(e))return 'Your database sign-in ran out (computer asleep?). Refresh the page and save again.';if(/row-level security|permission denied/i.test(m))return typeof stfNoEdit==='function'?stfNoEdit(tab):'You can look at '+tab+' but not change it. Ask Dave or Erik.';if(/attendance_one_per_day/.test(m))return 'That driver already has an attendance row for that day.';
   if(/people_code_unique/.test(m))return 'Someone else on People already has that ID.';if(/fuel_card/.test(m))return 'Fuel card: last 4 digits only.';
   if(/row-level security|permission denied/i.test(m))return 'Your login isn\'t allowed to save this in the database. Ask Dave or Erik.';return tab+': '+m}
 function dbBlocked(what){const k=what;if(!DB.warned[k]){DB.warned[k]=1;toast(`Test hub: ${what} still lives in the Google Sheet, so it isn't saved from here.`)}console.warn('[test hub] blocked save:',what)}
@@ -151,7 +158,7 @@ async function gridRead(range){const R=dbRange(range),rows=await gridRows(R),out
   for(let i=0;i<out.length;i++)if(!out[i])out[i]=[];return out}
 async function gridWrite(list){const byTab={};
   list.forEach(({range,values})=>{const R=dbRange(range);(values||[]).forEach((vals,i)=>{const c={};(vals||[]).forEach((v,j)=>{c[dbCol(R.c1-1+j)]=gridIn(v)});(byTab[R.sheet]=byTab[R.sheet]||[]).push({r:R.r1+i,c})})});
-  for(const [tab,rows] of Object.entries(byTab)){delete DB.grid[tab];const {error}=await DBC.rpc('hub_grid_put',{p_tab:tab,p_rows:rows});if(error)throw new Error(tab+': '+error.message)}}
+  for(const [tab,rows] of Object.entries(byTab)){delete DB.grid[tab];let {error}=await DBC.rpc('hub_grid_put',{p_tab:tab,p_rows:rows});if(error&&dbAuthErr(error)&&await dbRelog())({error}=await DBC.rpc('hub_grid_put',{p_tab:tab,p_rows:rows}));if(error)throw new Error(dbAuthErr(error)?dbErr(error,tab):tab+': '+error.message)}}
 async function gridAppend(range,rows){const R=dbRange(range);delete DB.grid[R.sheet];
   const {data,error}=await DBC.rpc('hub_grid_append',{p_tab:R.sheet,p_rows:rows.map(vals=>{const c={};(vals||[]).forEach((v,j)=>{c[dbCol(R.c1-1+j)]=gridIn(v)});return c})});
   if(error)throw new Error(R.sheet+': '+error.message);return data}
@@ -266,9 +273,9 @@ document.addEventListener('DOMContentLoaded',()=>{if(!DB_LIVE)dbBar();DBC.auth.g
    every loader is finished, so counts (to-do, badges) show their final number instead of climbing. */
 const DB_TTL=20000;
 const dbHot=tab=>!!DB.rows[tab]&&Date.now()-(DB.at[tab]||0)<DB_TTL;
-async function gridAll(tab){const out=[];for(let from=0;;from+=1000){const {data,error}=await DBC.from('sheet_grid').select('r,cells').eq('tab',tab).order('r').range(from,from+999);if(error)throw new Error(error.message);out.push(...data);if(data.length<1000)break}
+async function gridAll(tab){const out=[];for(let from=0;;from+=1000){const {data,error}=await DBC.from('sheet_grid').select('r,cells').eq('tab',tab).order('r').range(from,from+999);if(error){DB.failAt=Date.now();throw new Error(error.message)}out.push(...data);if(data.length<1000)break}
   DB.grid[tab]=out;DB.gat[tab]=Date.now();return out}
-async function dbPrefetch(){await Promise.all([...Object.keys(DBT).map(t=>dbLoadTab(t).catch(()=>{})),...[...GRID].map(g=>gridAll(g).catch(()=>{}))])}
+async function dbPrefetch(){let bad=0;await Promise.all([...Object.keys(DBT).map(t=>dbLoadTab(t).catch(()=>{bad++})),...[...GRID].map(g=>gridAll(g).catch(()=>{bad++}))]);if(!bad)DB.failAt=0;else DB.failAt=DB.failAt||Date.now()}
 let DB_PEND=0,DB_SETTLED=false;
 for(const f of ['batchGet','api','write','appendRows','gfetch']){const o=window[f];if(typeof o!=='function')continue;window[f]=async function(...a){DB_PEND++;try{return await o.apply(this,a)}finally{DB_PEND--}}}
 async function dbSettle(cap=12000){const t0=Date.now();let calm=0;while(Date.now()-t0<cap){await new Promise(r=>setTimeout(r,100));calm=DB_PEND===0?calm+100:0;if(calm>=600)return}}

@@ -152,12 +152,14 @@ async function rpMark(vn,id,how){const L=rpPicked(vn,id);if(!L.length)return toa
     if(typeof eqFleetAsk==='function')eqFleetAsk([...new Set(L.map(x=>x.type+'|'+x.unit))].map(k=>k.split('|')),'Out of Service')}
   catch(e){toast('Not saved: '+e.message)}RP.busy='';render()}
 async function rpFixed(id,auto){if(!auto&&!rpMgr())return toast('Only managers can mark repairs fixed');const x=(CI.defs||[]).find(y=>y.id===id);if(!x)return;
-  const by=auto?'Loves tracker':String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+  let warned=0;const by=auto?'Loves tracker':String(me||'').split('@')[0],at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
   try{await defWrite(id,{K:'Fixed',M:by,N:at});logAdd([['Repairs',x.type+' '+x.unit,'Fixed',x.status,auto?'Fixed (off the Loves tracker)':'Fixed']]);x.status='Fixed';x.closedBy=by;x.closedAt=at;if(!auto&&typeof eqFleetAsk==='function')setTimeout(()=>eqFleetAsk([[x.type,x.unit]],'Active'),400);
     /* Loves: a hub "Fixed" also checks the unit off the tracker (the tracker script then archives it) */
     if(!auto&&x.vendor===LOVES&&!PREVIEW){try{const f=await trkFresh(),cc=f.h.findIndex(h=>/^estes (check-?off|review)/i.test(h))+1,hit=f.rows.filter(r=>String(r.o['Unit #']).toUpperCase()===x.unit&&!r.o['Date Returned to Service']);
-      if(cc&&hit.length){await trkPut(hit.map(r=>({range:`'Repair Tracker'!${colL(cc)}${r.row}`,values:[['Yes']]})));setTimeout(()=>thdTracker().catch(()=>{}),70000)}}catch(e){toast('Fixed here, but the Loves tracker didn\'t update: '+e.message,8000)}}
-    if(!auto)toast(`${x.unit} marked fixed${x.vendor===LOVES?' and checked off on the Loves tracker':''}`)}catch(e){toast('Not saved: '+e.message)}render()}
+      const ok=hit.filter(r=>/ready for pickup|returned to service/i.test(String(r.o['Repair Status']||'')));   /* 12/26 audit: same rule as Check-Off (Dave 12/23), only a repair Loves has finished */
+      if(hit.length>ok.length)warned=1,toast(`Fixed here. Loves still shows ${hit.find(r=>!ok.includes(r)).o['Repair Status']||'no status'} on the tracker, so it wasn't checked off there.`,8000);
+      if(cc&&ok.length){await trkPut(ok.map(r=>({range:`'Repair Tracker'!${colL(cc)}${r.row}`,values:[['Yes']]})));setTimeout(()=>thdTracker().catch(()=>{}),70000)}}catch(e){toast('Fixed here, but the Loves tracker didn\'t update: '+e.message,8000)}}
+    if(!auto&&!warned)toast(`${x.unit} marked fixed${x.vendor===LOVES?' and checked off on the Loves tracker':''}`)}catch(e){toast('Not saved: '+e.message)}render()}
 /* the other way: a Loves unit the hub added that's no longer on the tracker (checked off and archived) is fixed */
 function rpLovesSync(){if(!rpMgr()||!T.trk||T.trkErr||!T.trk.length||!CI.defs||RP.syncAt===T.trkAt)return;RP.syncAt=T.trkAt;
   const on=new Set(T.trk.map(o=>String(o['Unit #']||'').toUpperCase()).filter(Boolean));
