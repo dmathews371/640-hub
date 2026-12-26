@@ -34,48 +34,81 @@ function weekSummary(){
   w.document.open();w.document.write(html);w.document.close();
 }
 
-/* ===== Copy for attendance email ===== */
+/* ===== Copy for attendance email (Dave 12/26: plan vs working first, then what doesn't match the resource sheet) ===== */
+/* THD's planned trucks for a group and day, from the newest Operational Plan saved on Weekly Plan: weekdays = routes in RP (else sellable), Saturday = Saturday trucks */
+function thdTrucks(g,d){if(typeof PL==='undefined'||!PL.rows||!PL.rows.length||!/^(FDC|DFS)$/.test(g))return null;const dt=pd(d);if(!dt||dt.getDay()===0)return null;
+  const mon=fd(plMonday(dt)),L=PL.rows.filter(r=>fd(pd(r.mon))===mon&&String(r.type).toUpperCase()===g&&/ESTES/i.test(r.carrier));if(!L.length)return null;
+  const top=L.sort((x,y)=>(+y.fw||0)-(+x.fw||0)||((pd(y.got)||0)-(pd(x.got)||0)))[0],n=dt.getDay()===6?plNum(top.satTrucks):(plNum(top.routes)||plNum(top.sellable));return n?{n,fw:top.plan||''}:null}
+const resTurn2=x=>!!normTime(x.val)&&/\b2\s*-?\s*turns?\b/i.test(x.note||'')&&!/train/i.test(x.note||'');
 async function copyEmail(){
   if(!PREVIEW&&!R.res&&R.resState!=='loading'){toast('Getting the resource sheet…');try{await loadRes()}catch(e){}}
+  let RS=R.res;if(!RS||!RS.map||!RS.map[view.date]){const db=await resFromDb(view.date);if(db)RS=db}
+  if(typeof PL!=='undefined'&&!PL.rows&&typeof planLoad==='function'){try{await planLoad()}catch(e){}}
   const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p)&&!(typeof attSetOff==='function'&&attSetOff(a))&&a.code!=='Scheduled Off');
-  const nowD=new Date(), now=nowD.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
-  const isToday=view.date===todayStr(), nowM=nowD.getHours()*60+nowD.getMinutes();
-  const HERE=codesOf('onroute'), IN=codesOf('present');   /* 12/23: Late drivers are at work, not "out" */
+  const nowD=new Date(), now=nowD.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}), isToday=view.date===todayStr(), nowM=nowD.getHours()*60+nowD.getMinutes();
+  const HERE=codesOf('onroute'), IN=codesOf('present');
   const isTr=a=>a.code==='Training'||(/trainee/i.test(a.p.position||'')&&codeIs(a.code,'ontime'));
-  const plan=sc=>{if(!sc.n){const pp=R.res&&R.res.plan&&R.res.plan[view.date],v=pp&&pp[sc.g]&&pp[sc.g][normTime(sc.start)];if(v)return v}
-    const d=sc.n?nightDay(view.date):view.date,day=R.res&&R.res.map[d];if(!day)return null;const n=day.filter(x=>tabGroup(x.tab)===sc.g&&(()=>{const t=normTime(x.val);if(!t)return false;return sc.n?isNight({start:t}):mins(t)===mins(sc.start)})()).length;return n||null};let noRes=false;
-  const multi=view.show==='All', gOrd=groupsAll();
-  const secs={};base.forEach(a=>{const n=isNight(a.p),k=(multi?(a.p.group||''):'')+'|'+(n?'night':String(a.p.start||''));
-    (secs[k]=secs[k]||{g:a.p.group||'',n,start:a.p.start||'',rows:[]}).rows.push(a)});
-  const list=Object.values(secs).sort((x,y)=>(multi?((gOrd.indexOf(x.g)+9)%9)-((gOrd.indexOf(y.g)+9)%9):0)||(y.n-x.n)||(mins(x.start)-mins(y.start)));
-  const wd=pd(nightDay(view.date)).toLocaleDateString('en-US',{weekday:'short'});
-  const td='padding:5px 10px;border:1px solid #D5D1CA;font:13px Calibri,Arial,sans-serif;';
-  const th=td+'background:#FFB81C;color:#2B2B2B;font-weight:bold;border-bottom:2px solid #2B2B2B;text-align:left;';
-  const thg=td+'background:#DCEFE0;color:#2B2B2B;font-weight:bold;border-bottom:2px solid #2B2B2B;text-align:left;';
-  const col={Late:'#FFB81C','Call Out':'#C8102E','No Call / No Show':'#C8102E',Sick:'#F6C9CF'};
-  const grpName=g=>multi?g:(view.show+(view.fp.length?' '+view.fp.map(k=>POSLABEL[k]||k).join('/'):''));
-  let html='',text='',tot={in:0,of:0,out:0};
-  list.forEach(sc=>{
-    const started=sc.n||!isToday||mins(sc.start)<=nowM, coded=sc.rows.filter(a=>a.code);
-    if(!started&&!coded.length)return;
-    const rows=started?sc.rows:coded;
-    const here=sc.rows.filter(a=>HERE.includes(a.code)&&!isTr(a)).length, av=sc.rows.filter(a=>a.code==='Available'||isTr(a)), nTr=av.filter(isTr).length;
-    const out=rows.filter(a=>!IN.includes(a.code)&&!isTr(a)).sort((x,y)=>x.name.localeCompare(y.name));
-    tot.out+=out.length;tot.blank=(tot.blank||0)+out.filter(a=>!a.code).length;
-    const pl=plan(sc);if(pl==null)noRes=true;const need=pl==null?sc.rows.filter(a=>a.code!=='Available'&&!isTr(a)).length:pl;
-    const head=`${grpName(sc.g)} ${here} of ${need} @ ${sc.n?'Shuttle ('+wd+' night)':sc.start}${av.length?' – '+av.length+' available'+(nTr?' ('+nTr+' trainee'+(nTr>1?'s':'')+')':''):''}`;
-    html+=`<p style="font-size:15px;margin:14px 0 6px"><b>${esc(head)}</b></p>`+(started?'':'<p style="font-size:12px;color:#6B6B6B;margin:0 0 6px">Start time not here yet. Showing only what is already coded.</p>');
-    html+=out.length?`<table style="border-collapse:collapse"><tr><th style="${th}">Position</th><th style="${th}">Name</th><th style="${th}">Code</th><th style="${th}">Excused</th><th style="${th}">Note</th></tr>${out.map((a,i)=>{const c=a.code||'No code yet',bg=col[a.code]||(a.code?'#E6E4E0':'#FBE3E6'),fg=(a.code==='Call Out'||a.code==='No Call / No Show')?'#fff':'#2B2B2B',note=[a.code==='Late'&&a.min?a.min+' min late':'',a.note].filter(Boolean).join(' - ');
-      return `<tr style="background:${i%2?'#F7F5F1':'#fff'}"><td style="${td}">${esc(POSLABEL[posKey(a.p)]||posKey(a.p))}</td><td style="${td}"><b>${esc(a.name)}</b></td><td style="${td}background:${bg};color:${fg};font-weight:bold;">${esc(c)}</td><td style="${td}">${a.exc?'Yes':a.code?'No':''}${a.doc?' (Dr note)':''}</td><td style="${td}">${esc(note)}</td></tr>`}).join('')}</table>`
-      :(started?'<p style="color:#1E6B33;margin:0 0 4px">Everyone is in.</p>':'');
-    if(av.length)html+=`<p style="font-size:13px;margin:8px 0 4px"><b>Available</b></p><table style="border-collapse:collapse"><tr><th style="${thg}">Position</th><th style="${thg}">Name</th><th style="${thg}">Note</th></tr>${av.sort((x,y)=>x.name.localeCompare(y.name)).map((a,i)=>`<tr style="background:${i%2?'#F7F5F1':'#fff'}"><td style="${td}">${esc(POSLABEL[posKey(a.p)]||posKey(a.p))}</td><td style="${td}"><b>${esc(a.name)}</b></td><td style="${td}">${esc([isTr(a)?'Trainee':'',a.note].filter(Boolean).join(' - '))}</td></tr>`).join('')}</table>`;
-    text+='\n'+head+'\n'+out.map(a=>`${POSLABEL[posKey(a.p)]||posKey(a.p)}\t${a.name}\t${a.code||'No code yet'}\t${a.exc?'Excused':''}\t${a.note||''}`).join('\n')+(av.length?'\nAvailable\n'+av.map(a=>`${POSLABEL[posKey(a.p)]||posKey(a.p)}\t${a.name}\t${[isTr(a)?'Trainee':'',a.note].filter(Boolean).join(' - ')}`).join('\n'):'')+'\n';
-  });
+  const multi=view.show==='All', gOrd=groupsAll(), wd=pd(nightDay(view.date)).toLocaleDateString('en-US',{weekday:'short'});
+  const dayOf=a=>isNight(a.p)?nightDay(view.date):view.date, resOf=a=>{const day=RS&&RS.map&&RS.map[dayOf(a)];if(!day)return null;return day.find(x=>tabGroup(x.tab)===(a.p.group||'')&&nameMatch(x.name,a.name))||day.find(x=>nameMatch(x.name,a.name))||'none'};
+  const stLabel=a=>isNight(a.p)?'Shuttle':(a.p.start||'');
+  const F='font:13px Calibri,Arial,sans-serif;color:#2B2B2B;';const td=F+'padding:5px 9px;border-bottom:1px solid #E6E2DB;vertical-align:top;';
+  const th=F+'padding:5px 9px;background:#FFB81C;font-weight:bold;text-align:left;border-bottom:2px solid #2B2B2B;';
+  const tbl=(h,rows)=>`<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 4px">${'<tr>'+h.map(x=>`<th style="${th}">${esc(x)}</th>`).join('')+'</tr>'}${rows.map(r=>'<tr>'+r.map((c,i)=>`<td style="${td}${i===0?'font-weight:bold;':''}">${c}</td>`).join('')+'</tr>').join('')}</table>`;
+  const h2=(t,red)=>`<p style="${F}font-size:15px;font-weight:bold;margin:14px 0 6px;${red?'color:#C8102E;':''}">${esc(t)}</p>`;
+  let html='',text='',noRes=false,blank=0;
+  const groups=multi?[...new Set(base.map(a=>a.p.group||''))].sort((x,y)=>((gOrd.indexOf(x)+9)%9)-((gOrd.indexOf(y)+9)%9)):[view.show];
+  groups.forEach(g=>{const G=base.filter(a=>(a.p.group||'')===g);if(!G.length)return;
+    const secs={};G.forEach(a=>{const n=isNight(a.p),k=n?'night':String(a.p.start||'');(secs[k]=secs[k]||{n,start:a.p.start||'',rows:[]}).rows.push(a)});
+    const list=Object.values(secs).sort((x,y)=>(y.n-x.n)||(mins(x.start)-mins(y.start)));
+    const resDay=d=>((RS&&RS.map&&RS.map[d])||[]).filter(x=>tabGroup(x.tab)===g);
+    const plan=sc=>{if(!RS)return null;if(!sc.n){const pp=RS.plan&&RS.plan[view.date],v=pp&&pp[g]&&pp[g][normTime(sc.start)];if(v)return v}
+      const d=sc.n?nightDay(view.date):view.date,day=resDay(d);if(!day.length)return null;const n=day.filter(x=>{const t=normTime(x.val);if(!t)return false;return sc.n?isNight({start:t}):!isNight({start:t})&&mins(t)===mins(sc.start)}).length;return n||null};
+    const sum=[];let overall=[];
+    list.forEach(sc=>{const started=sc.n||!isToday||mins(sc.start)<=nowM,lab=sc.n?'Shuttle ('+wd+' night)':sc.start,pl=plan(sc);if(pl==null)noRes=true;
+      const work=sc.rows.filter(a=>HERE.includes(a.code)&&!isTr(a)).length,out=sc.rows.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).length,nb=sc.rows.filter(a=>!a.code).length;
+      if(started)blank+=nb;
+      let vs,col;if(!started){vs='Starts at '+sc.start+(out?' · '+out+' coded out so far':'');col='#5F5B55'}else if(pl==null){vs='No plan on the resource sheet';col='#5F5B55'}
+      else{const dlt=work-pl;vs=dlt===0?'OK':dlt>0?dlt+' over':(-dlt)+' short';col=dlt===0?'#1E6B36':dlt>0?'#9A4A00':'#C8102E';if(dlt)overall.push(lab.replace(/ \(.*/,'')+' is '+vs)}
+      if(started&&nb)vs+=' · '+nb+' not coded';
+      sum.push([esc(lab),pl==null?'–':pl,started?`<b>${work}</b>`:'–',out||0,`<span style="color:${col};font-weight:bold">${esc(vs)}</span>`])});
+    /* THD's plan vs the resource sheet for the day (drivers + relays running 2 turns) */
+    const dd=resDay(view.date).filter(x=>normTime(x.val)&&!isNight({start:normTime(x.val)})),dbl=dd.filter(resTurn2),thd=thdTrucks(g,view.date);
+    let thdLine='';if(thd&&dd.length){const tot=dd.length+dbl.length,df=tot-thd.n;thdLine=`THD plan: <b>${thd.n}</b> trucks · resource sheet: ${dd.length} drivers + ${dbl.length} double routes = <b>${tot}</b> · <b style="color:${df?'#C8102E':'#1E6B36'}">${df===0?'matches THD':df>0?df+' more than THD':(-df)+' short of THD'}</b>`}
+    else if(thd)thdLine=`THD plan: <b>${thd.n}</b> trucks`;
+    /* doesn't match the resource sheet */
+    const mm=[],seenM=new Set();G.forEach(a=>{const r=resOf(a);if(!r)return;const works=HERE.includes(a.code)||a.code==='Available'||isTr(a),att=(a.code||'No code yet')+' '+stLabel(a);
+      let say='';if(r==='none'){if(works)say='Not on the sheet'}
+      else{const t=normTime(r.val),off=!t,v=String(r.val||'').trim();
+        /* Extra on the sheet is meant to fill in; In Training matches a Training code */
+        if(off&&works&&!/^extra$/i.test(v)&&!(/train/i.test(v)&&isTr(a)))say=v||'Blank';else if(t&&a.code&&!IN.includes(a.code)&&!isTr(a))say='Working '+(isNight({start:t})?'shuttle':t);
+        else if(t&&works&&!isNight(a.p)&&!isNight({start:t})&&mins(t)!==mins(a.p.start))say='Working '+t;
+        if(say&&r.note&&/swap|move|switch|chang/i.test(r.note))say+=' · '+String(r.note).slice(0,80);else if(!say&&r.note&&/swap|move|switch/i.test(r.note)&&works)say='Note: '+String(r.note).slice(0,80)}
+      if(say&&!seenM.has(a.name)){seenM.add(a.name);mm.push([esc(a.name),esc(say),esc(att+(a.note?' · '+String(a.note).slice(0,70):''))])}});
+    const outR=G.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).sort((x,y)=>x.name.localeCompare(y.name)).map(a=>[esc(a.name),esc(stLabel(a)),esc(a.code+(a.exc?' (excused)':'')+(a.doc?' (Dr note)':'')),esc(a.note||'')]);
+    const late=G.filter(a=>a.code==='Late').map(a=>[esc(a.name),esc(stLabel(a)),a.min?esc(a.min+' min'):'',esc(a.note||'')]);
+    const covR=/\b(for|in place of|instead of|covering|covered)\b/i,cov=G.filter(a=>(HERE.includes(a.code)||a.code==='Available')&&!isTr(a)&&covR.test(a.note||'')).map(a=>[esc(a.name),esc(stLabel(a)),esc(a.note||'')]);
+    const tr=G.filter(isTr).map(a=>[esc(a.name),esc(stLabel(a)),esc(a.note||'')]);
+    const ex=G.filter(a=>a.code==='Available'&&!isTr(a)&&!seenM.has(a.name)&&!covR.test(a.note||'')).map(a=>[esc(a.name),esc(stLabel(a)),esc(a.note||'')]);
+    const gl=multi?g:(g+(view.fp.length?' '+view.fp.map(k=>POSLABEL[k]||k).join('/'):''));
+    html+=`<p style="${F}font-size:18px;font-weight:bold;margin:${html?'22px':'4px'} 0 8px">${esc(gl)} · ${esc(pd(view.date).toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))}</p>`;
+    if(thdLine)html+=`<p style="${F}margin:0 0 8px">${thdLine}</p>`;
+    html+=tbl(['Start','Plan','Working','Out','Vs plan'],sum);
+    const ans=overall.length?overall.join(', ')+'.':'Everything that has started is on plan.';
+    html+=`<p style="${F}font-size:14px;background:#FFF4D6;border:1px solid #F0C75E;padding:8px 10px;margin:8px 0"><b>Running the plan: ${esc(ans)}</b>${mm.length?'<br>'+mm.length+' '+(mm.length>1?'people don\'t':'person doesn\'t')+' match the resource sheet (below). Fix the sheet or the attendance.':''}</p>`;
+    if(mm.length)html+=h2("Doesn't match the resource sheet",true)+tbl(['Name','Resource sheet says','Attendance says'],mm);
+    if(outR.length)html+=h2('Out')+tbl(['Name','Start','Code','Note'],outR);
+    if(late.length)html+=h2('Late')+tbl(['Name','Start','Minutes','Note'],late);
+    if(cov.length)html+=h2('Covering')+tbl(['Name','Start','Note'],cov);
+    if(tr.length)html+=h2('Trainees')+tbl(['Trainee','Start','Trainer · today'],tr);
+    if(ex.length)html+=h2('Extras (available)')+tbl(['Name','Start','Note'],ex);
+    const T=(t,rows)=>rows.length?'\n'+t+'\n'+rows.map(r=>r.map(c=>String(c).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>')).join(' | ')).join('\n'):'';
+    text+=`\n${gl}${thdLine?'\n'+thdLine.replace(/<[^>]+>/g,''):''}\nRunning the plan: ${ans}`+T('Start | Plan | Working | Out | Vs plan',sum)+T("Doesn't match the resource sheet",mm)+T('Out',outR)+T('Late',late)+T('Covering',cov)+T('Trainees',tr)+T('Extras',ex)+'\n'});
   const top=`${multi?'640':view.show} attendance · copied ${now} ${pd(view.date).toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'})}`;
-  html=`<div style="font:14px Calibri,Arial,sans-serif;color:#2B2B2B"><p style="font-size:13px;color:#6B6B6B;margin:0 0 4px">${esc(top)}${noRes?' · resource sheet not found, counts are from attendance':''}</p>${html||'<p>No one scheduled yet for this view.</p>'}</div>`;
-  text=top+'\n'+text;
+  const src=RS&&RS.title?'Plan from '+RS.title:'';
+  html=`<div style="${F}font-size:14px">${html||'<p>No one scheduled yet for this view.</p>'}<p style="${F}font-size:12px;color:#5F5B55;margin:14px 0 0">${esc([src,top].filter(Boolean).join(' · '))}${noRes?' · no resource sheet found for some start times':''}</p></div>`;
+  text=top+'\n'+text+(src?'\n'+src:'');
   window.__mail={html,text};
-  const warn=[tot.blank?`${tot.blank} ${tot.blank>1?'people still have':'person still has'} no code`:'',noRes?'Resource sheet not found, so the "of" numbers are from attendance':''].filter(Boolean);
+  const warn=[blank?`${blank} ${blank>1?'people still have':'person still has'} no code`:'',noRes?'No resource sheet plan for some start times, so they show no plan':''].filter(Boolean);
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" aria-label="Check the email before copying"><h2>Check before you copy</h2><p class="sub" style="margin:0 0 10px">This is exactly what pastes into Outlook.</p>
   ${warn.length?`<div class="mwarn">${warn.map(w=>'<div>'+esc(w)+'</div>').join('')}</div>`:''}
   <div class="mprev">${html}</div>
