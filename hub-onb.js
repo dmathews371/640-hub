@@ -107,7 +107,9 @@ function onbSection(p){if(!p||!p.row)return `<p class="sub">Save the person firs
       ${ed===p.row+'|'+s.id?`<div class="onbed"><label>Done on<input type="date" class="in" id="onbD" value="${esc(isoOf(s.at||todayStr()))}"></label><label>Done by<input class="in" id="onbB" value="${esc(s.by||whoName(me)||'')}"></label><label class="w">Note<input class="in" id="onbN" value="${esc(s.note)}" placeholder="Optional"></label>
         <div class="onbeb"><button type="button" class="btn ghost sm" data-onbs="na" data-k="${s.id}" data-prow="${p.row}">Not needed</button>${s.hand?`<button type="button" class="btn ghost sm" data-onbs="clr" data-k="${s.id}" data-prow="${p.row}">Back to automatic</button>`:''}<span class="sp"></span><button type="button" class="btn ghost sm" data-onbe="" data-prow="${p.row}">Cancel</button><button type="button" class="btn red sm" data-onbs="done" data-k="${s.id}" data-prow="${p.row}">Save step</button></div></div>`:''}`).join('')}</div>`}).join('')}`}
 const ONBV={ed:''};
-async function onbSave(p,fn){const o=onbData(p);fn(o);const v=JSON.stringify(o);if(PREVIEW){p.onb=v;return true}
+/* 12/26 audit: re-read the person's saved checklist first, so two people ticking at once don't undo each other */
+async function pFresh(p){if(PREVIEW||typeof dbFreshRow!=='function'||!p||!p.row)return;try{const r=await dbFreshRow('People',p.row);if(r&&String(r[1]||'')===String(p.name||''))Object.assign(p,rowToPerson(r,p.row),{_raw:r})}catch(e){}}
+async function onbSave(p,fn){await pFresh(p);const o=onbData(p);fn(o);const v=JSON.stringify(o);if(PREVIEW){p.onb=v;return true}
   try{await write([{range:`People!AM${p.row}`,values:[[v]]}],{log:false});p.onb=v;return true}catch(e){toast('Not saved: '+e.message);return false}}
 function onbRedraw(p){const box=document.getElementById('onbBox');if(box)box.innerHTML=onbSection(p);const b=document.querySelector('[data-pfs="onb"] .pfn');if(b){const c=onbCount(p);b.textContent=c.all-c.done?String(c.all-c.done):''}}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-onbx],[data-onbe],[data-onbs],[data-onbt]');if(!t)return;e.stopPropagation();
@@ -123,7 +125,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-onbx
     const d=(document.getElementById('onbD')||{}).value,b=((document.getElementById('onbB')||{}).value||'').trim(),n=((document.getElementById('onbN')||{}).value||'').trim();
     await onbSave(p,o=>{if(a==='clr')delete o[id];else o[id]=[a==='na'?2:1,d?fromIso(d):todayStr(),b||who,n]});
     if(typeof logAdd==='function')logAdd([['People',p.name,'Onboarding: '+s.t,s.st||'',a==='clr'?'automatic':a==='na'?'not needed':'done']]);
-    {const col={c2:['X','rp'],d2:['W','samsara']}[id];if(col&&a==='done'&&!PREVIEW){try{await write([{range:`People!${col[0]}${p.row}`,values:[['TRUE']]}]);p[col[1]]=true}catch(e){}}}
+    {const col={c2:['X','rp'],d2:['W','samsara']}[id];if(col&&a==='done'&&!PREVIEW){try{await write([{range:`People!${col[0]}${p.row}`,values:[['TRUE']]}]);p[col[1]]=true}catch(e){toast('Onboarding saved, but People not updated: '+e.message)}}}
     ONBV.ed='';onbRedraw(p);if(typeof tdRedraw==='function')try{tdRedraw()}catch(e){}}},true);
 /* ---------- to-do: hire paperwork past day 2 (for the driver's manager, and Dave and Erik) ---------- */
 function onbTodo(mine){const cut=pd(todayStr());

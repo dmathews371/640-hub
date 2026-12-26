@@ -79,7 +79,13 @@ async function dbLoadTab(tab){const T=DBT[tab];
   /* no roster page (Check-in, Routing, Equipment only): the database gives names, groups and status, not phones, emergency contacts, notes or term reasons */
   if(T.t==='people'){DB.lite=false;if(!rows.length){try{const {data}=await DBC.rpc('hub_people_lite');if(Array.isArray(data)&&data.length){rows=data;DB.lite=true}}catch(e){}}}
   if(T.t==='attendance')rows=rows.filter(r=>!!(r.extra&&r.extra.archived)===T.arch);
-  DB.rows[tab]=rows.map((rec,i)=>({h:T.start+i,id:rec.id,version:rec.version,rec}));DB.ix[tab]=null;DB.at[tab]=Date.now();return DB.rows[tab]}
+  /* 12/26 audit: a record keeps the row number it got the first time this page saw it. Numbering by position meant
+     a record hidden by someone else (merged duplicate, deleted issue) moved every later record up one, and an open
+     page saved onto the neighbour. New records go on the end; a hidden record leaves a gap (a save to it is refused). */
+  const prev=DB.rows[tab],had=new Map((prev||[]).map(x=>[x.id,x.h]));let next=prev&&prev.length?Math.max(...prev.map(x=>x.h))+1:T.start;
+  DB.rows[tab]=rows.map((rec,i)=>{let h=had.get(rec.id);if(h==null)h=prev?next++:T.start+i;return {h,id:rec.id,version:rec.version,rec}}).sort((a,b)=>a.h-b.h);DB.ix[tab]=null;DB.at[tab]=Date.now();return DB.rows[tab]}
+/* the newest copy of one record, read straight from the database (forms use it so a field you didn't touch keeps what's saved now) */
+async function dbFreshRow(tab,h){const T=DBT[tab];if(!T)return null;const hit=dbHit(tab,h);if(!hit)return null;await dbFresh(tab,[hit]);const row=[];for(let c=1;c<=T.cols.length;c++)row.push(cellOut(T.cols[c-1],hit.rec));return row}
 /* row lookups go through an index so big tabs (Trailers 7,000+ rows) don't freeze the page */
 DB.ix=DB.ix||{};
 function dbHit(tab,h){const L=DB.rows[tab]||[];let m=DB.ix[tab];if(!m||m.n!==L.length){m=new Map(L.map(x=>[x.h,x]));m.n=L.length;DB.ix[tab]=m}return m.get(h)}

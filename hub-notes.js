@@ -17,7 +17,7 @@ const ncNeed=c=>NC_CODES.includes(c);
 const NC_OLD=['Late','Call Out','No Call / No Show'],NC_NEW_FROM=pd('12/23/2026');
 const ncDue=a=>ncNeed(a.code)&&(NC_OLD.includes(a.code)||(pd(a.date)&&pd(a.date)>=NC_NEW_FROM));
 /* ask for the note when it's blank, or when the code is changing (the old note was written for the old code) */
-const ncAsk=(a,c)=>ncNeed(c)&&a.code!==c&&(!String(a.note||'').trim()||!!a.code);
+const ncAsk=(a,c)=>ncNeed(c)&&a.code!==c&&(!String(a.note||'').trim()||!!a.code||(c==='Late'&&!String(a.min||'').trim()));
 const ncKey=a=>a.date+'|'+a.name;
 function ncOkSet(){try{return new Set(JSON.parse((S.cfg&&S.cfg['notes ok'])||'[]'))}catch(e){return new Set()}}
 
@@ -98,7 +98,7 @@ function ncPrompt(a,code){closeDim();openDim(`<div class="dim" data-ncpbg="1"><d
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ncp="save"],[data-ncpbg]');if(!b)return;
   if(b.dataset.ncpbg){if(e.target===b)closeDim();return}e.stopPropagation();
   const a=attBy(b.dataset.k),code=b.dataset.code,err=document.getElementById('ncpErr'),v=f=>String((document.querySelector(`[data-ncp="${f}"]`)||{}).value||'').trim();if(!a)return closeDim();
-  const note=v('note'),min=v('min');if(!note)return err.textContent='Type the note.';if(code==='Late'&&min&&!/^\d+$/.test(min))return err.textContent='Minutes late is a number.';
+  const note=v('note'),min=v('min');if(!note)return err.textContent='Type the note.';if(code==='Late'&&!/^\d+$/.test(min))return err.textContent=min?'Minutes late is a number.':'Add how many minutes late.';   /* 12/26 audit: minutes now required on Late */
   const why=ncWhy({...a,code,note});if(why&&b.dataset.sure!=='1'){b.dataset.sure='1';return err.textContent=why+'. Add it, or click Save again to keep it as typed.'}
   if(a.code!==code&&!offOk(a,code))return;
   a.code=code;a.note=note;a.min=code==='Late'?min:'';closeDim();saveAtt(attKey(a));render();if(typeof t191Check==='function')t191Check(a)},true);

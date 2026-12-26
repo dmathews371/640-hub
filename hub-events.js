@@ -25,7 +25,10 @@ document.addEventListener('click',e=>{
   if(t.dataset.rpos!==undefined){const k=t.dataset.rpos;view.rpos=(k==='*'||view.rpos===k)?'':k;render();return}
   if(t.dataset.pos!==undefined){const k=t.dataset.pos;view.pos=(k==='*'||view.pos===k)?'':k;render();return}
   if(t.dataset.pip!==undefined){const k=t.dataset.pip;if(k==='*')view.off.clear();else view.off.has(k)?view.off.delete(k):view.off.add(k);render()}
-  else if(t.dataset.q){const row=t.closest('.arow'),a=attBy(row.dataset.row);if(a.code!==t.dataset.q&&!offOk(a,t.dataset.q))return;if(a.code===t.dataset.q)return;a.code=t.dataset.q;if(a.code!=='Late')a.min='';saveAtt(attKey(a));render()}
+  else if(t.dataset.q){const row=t.closest('.arow'),a=attBy(row.dataset.row);if(a.code!==t.dataset.q&&!offOk(a,t.dataset.q))return;if(a.code===t.dataset.q)return;const was=a.code;a.code=t.dataset.q;if(a.code!=='Late')a.min='';
+    /* 12/26 audit: Late (or another out code) back to Routed / Available: its note no longer fits, so it's cleared and shown once */
+    if(was&&a.note&&['Routed','Available'].includes(a.code)&&!['Routed','Available','Scheduled Off'].includes(was)){toast(`${a.name}: ${was} note cleared ("${String(a.note).slice(0,80)}"). Type a new note if one is needed.`,7000);a.note=''}
+    saveAtt(attKey(a));render()}
   else if(t.dataset.tab){if(view._fgOnce&&t.dataset.tab!=='att'){view.fg=view._fgOnce.fg;view._fgOnce=null}view.tab=t.dataset.tab;view.q='';render();window.scrollTo(0,0)}
   else if(t.dataset.show){view.show=t.dataset.show;view.off.clear();view.pos='';render()}
   else if(t.dataset.sort){view.sort=t.dataset.sort;render()}

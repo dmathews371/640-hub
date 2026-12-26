@@ -313,7 +313,7 @@ let SCHED_BUSY=false;
 const SCHED_IN_DB=true;
 async function schedApply(){if(SCHED_IN_DB||SCHED_BUSY||PREVIEW||!(isAdmin()||canTab('people')))return;const due=scheds().filter(s=>pd(s.on)&&pd(s.on)<=pd(todayStr()));if(!due.length)return;SCHED_BUSY=true;
   try{const done=[];for(const s of due){const p=S.people.find(x=>(x.id||x.name)===s.pid)||S.people.find(x=>x.name===s.name);if(!p){done.push(s);continue}
-      const row=p.row,data=[];let txt='';
+      const row=p.row,data=[];let txt='';if(typeof pFresh==='function')await pFresh(p);
       if(s.f==='group'){txt=`Group ${p.group||'blank'} to ${s.val}`;p.group=s.val;data.push({range:`People!D${row}`,values:[[s.val]]})}
       else if(s.f==='start'){txt=`Start ${p.start||'blank'} to ${s.val}`;p.start=s.val;data.push({range:`People!F${row}`,values:[[s.val]]})}
       else if(s.f==='active'){txt=`Status ${p.status} to Active`;p.status='Active';data.push({range:`People!C${row}`,values:[['Active']]})}
@@ -327,7 +327,7 @@ const syBy=()=>(me||'').split('@')[0]||'hub';
 function syNote(p,txt){return (p.notes?p.notes+'\n':'')+`${todayStr()} ${syBy()}: ${txt} (resource sheet sync)`}
 async function syUse(i,quiet){
   const x=SY.items[i];if(!x||x.done)return;
-  if(SY.next){try{await schedAdd(x);x.done=true;SY.msg=`${x.p.name}: ${x.what.toLowerCase()} changes ${schedDay()}`}catch(e){SY.msg='Not saved: '+e.message}if(!quiet){syRedraw();render()}return}const p=x.p,row=p.row,data=[];let txt='';
+  if(SY.next){try{await schedAdd(x);x.done=true;SY.msg=`${x.p.name}: ${x.what.toLowerCase()} changes ${schedDay()}`}catch(e){SY.msg='Not saved: '+e.message}if(!quiet){syRedraw();render()}return}const p=x.p,row=p.row,data=[];let txt='';if(typeof pFresh==='function')await pFresh(p);
   if(x.f==='group'){txt=`Group ${p.group||'blank'} to ${x.r.group}`;p.group=x.r.group;data.push({range:`People!D${row}`,values:[[p.group]]})}
   else if(x.f==='start'){txt=`Start ${p.start||'blank'} to ${x.r.start}`;p.start=x.r.start;data.push({range:`People!F${row}`,values:[[p.start]]})}
   else if(x.f==='term'){txt=`Status Active to Terminated, last day ${x.r.term}`;p.status='Terminated';p.term=x.r.term;p.reason=p.reason||'Other';data.push({range:`People!C${row}`,values:[['Terminated']]},{range:`People!K${row}:L${row}`,values:[[p.term,p.reason]]})}

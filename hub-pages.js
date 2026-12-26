@@ -303,7 +303,7 @@ function rOffb(){const show=view.offb==='all'?S.people.filter(offbApplies):S.peo
     <td><button class="btn ghost sm" data-person="${p.row}">Open</button></td></tr>`}).join('')||`<tr><td colspan="${OFFB.length+5}" class="empty">Nothing open.</td></tr>`}
   </tbody></table></div>`}
 function offbSel(p,k){const v=offbSt(p,k);return `<select class="in sm" data-offbs="${p.row}" data-k="${k}" style="min-width:110px;${v?'':'border-color:var(--red)'}"><option value="" ${v?'':'selected'}>Not done</option><option value="done" ${v==='done'?'selected':''}>Done</option><option value="na" ${v==='na'?'selected':''}>Not needed</option></select>`}
-async function offbSet(row,k,st){const p=S.people.find(x=>x.row===row);if(!p)return;
+async function offbSet(row,k,st){const p=S.people.find(x=>x.row===row);if(!p)return;if(typeof pFresh==='function')await pFresh(p);
   const m=new Map(offbRaw(p).map(x=>[x.replace(/:na$/,''),x]));if(st==='done')m.set(k,k);else if(st==='na')m.set(k,k+':na');else m.delete(k);
   p.offb=OFFB.map(x=>x[0]).filter(x=>m.has(x)).map(x=>m.get(x)).join(',');
   const data=[{range:`People!AF${row}`,values:[[p.offb]]}];
