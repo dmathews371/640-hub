@@ -59,6 +59,8 @@ function rpPicked0(vn,id){const ids=id?String(id).split(','):null;return (CI.def
 function rpPicked(vn,id){const L=rpPicked0(vn,id),out=[...L];L.forEach(x=>rpSibs(x).forEach(y=>{if(y.vendor===vn&&!out.includes(y))out.push(y)}));return out}
 function rpBody(vn,id){return rpMail(vn,rpUniq(rpPicked(vn,id)).map(rpDefRow)).text}
 /* ---- the email itself: THD wants their serial (last 6 of the VIN), OOS date, a short description and a carrier contact ---- */
+/* no Fleetio list loaded = no VINs: don't build the email (12/26: managers' emails went out with no VIN) */
+function rpFleetReady(){if(typeof EQ==='undefined'||EQ.fleet)return true;if(!EQ.busy)eqLoad(true).then(()=>render());toast(EQ.err&&EQ.err!=='none'?'The Fleetio report didn\'t load ('+EQ.err+'), so VINs would be missing. Email not made.':'Loading the Fleetio report for VINs. Tap again in a few seconds.');return false}
 const rpFleet=u=>typeof EQ!=='undefined'&&EQ.fleet&&EQ.fleet.find(x=>x.unit===String(u).toUpperCase())||null;
 const rpSN=(u,type)=>{const f=rpFleet(u);if(f&&f.vin)return f.vin.replace(/[^A-Z0-9]/g,'').slice(-6);return /trailer/i.test(type||'')&&/^\d{6}$/.test(String(u))?String(u):''};
 /* Fleetio's "Ownership Custom" column: Home Depot, Penske, Ryder, Estes Leasing */
@@ -109,11 +111,11 @@ function rpRich(R,intro,follow,poc,acct){const F="font-family:Arial,sans-serif;m
     const last=follow?'Your last status':'Red tagged';
     const many=new Set(R.map(r=>r.loc||RP_FDC)).size>1,tire=R.some(r=>r.tire);
     return top+`<table cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse"><tr>${['THD serial','Full VIN','Unit',...(many?['Location']:[]),'Problem',...(tire?['Tire size']:[]),'Out of service',last].map(th).join('')}</tr>`+
-      R.map(r=>`<tr>${td(sp('<b>'+e(r.sn||r.unit)+'</b>',';font-size:12pt;font-weight:bold')+(r.sn&&r.sn!==r.unit?'<br>'+sp('Estes '+e(r.unit),';font-size:9pt;color:#666666'):''))}${td(r.vin?mono(r.vin):sp('Not in Fleetio',';font-size:10pt;color:#666666'))}${td(sp(e(r.ymm?r.ymm+' '+kindName(r).toLowerCase():kindName(r)),';font-size:10pt')+(r.plate?'<br>'+sp('Plate '+e(r.plate),';font-size:9pt;color:#666666'):'')+(r.owner?'<br>'+sp('Owner '+e(r.owner),';font-size:9pt;color:#666666'):''))}${many?td(sp(e(r.loc||RP_FDC),';font-size:10pt')):''}${td(sp('<b>'+e(r.prob)+'</b>',';font-size:10pt;font-weight:bold')+'<br>'+sp(e(r.desc),';font-size:10pt'))}${tire?td(sp(e(r.tire||''),';font-size:10pt')):''}${td(oosCell(r))}${td(sp(e(follow?(r.stat||'None yet'):(r.tag||'n/a')),';font-size:10pt'))}</tr>`).join('')+`</table>`+foot}
-  const r=R[0],rows=[['Full VIN',r.vin?mono(r.vin):sp('Not in Fleetio',';color:#666666')],['Unit',sp(e([r.ymm?r.ymm+' '+kindName(r).toLowerCase():kindName(r),r.plate?'plate '+r.plate:'',r.sn!==r.unit?'Estes unit '+r.unit:''].filter(Boolean).join('  ·  ')))],
+      R.map(r=>`<tr>${td(sp('<b>'+e(r.sn||r.unit)+'</b>',';font-size:12pt;font-weight:bold')+(r.sn&&r.sn!==r.unit?'<br>'+sp('Estes '+e(r.unit),';font-size:9pt;color:#666666'):''))}${td(r.vin?mono(r.vin):sp('Not in Fleetio',';font-size:10pt;color:#666666'))}${td(sp('<b>'+e(kindName(r)+' '+r.unit)+'</b>',';font-size:10pt;font-weight:bold')+(r.ymm?'<br>'+sp(e(r.ymm),';font-size:9pt;color:#666666'):'')+(r.plate?'<br>'+sp('Plate '+e(r.plate),';font-size:9pt;color:#666666'):'')+(r.owner?'<br>'+sp('Owner '+e(r.owner),';font-size:9pt;color:#666666'):''))}${many?td(sp(e(r.loc||RP_FDC),';font-size:10pt')):''}${td(sp('<b>'+e(r.prob)+'</b>',';font-size:10pt;font-weight:bold')+'<br>'+sp(e(r.desc),';font-size:10pt'))}${tire?td(sp(e(r.tire||''),';font-size:10pt')):''}${td(oosCell(r))}${td(sp(e(follow?(r.stat||'None yet'):(r.tag||'n/a')),';font-size:10pt'))}</tr>`).join('')+`</table>`+foot}
+  const r=R[0],rows=[['Full VIN',r.vin?mono(r.vin):sp('Not in Fleetio',';color:#666666')],['Unit',sp('<b>'+e(kindName(r)+' '+r.unit)+'</b>'+(r.ymm||r.plate?e('  ·  '+[r.ymm,r.plate?'plate '+r.plate:''].filter(Boolean).join('  ·  ')):''))],
     ...(r.owner?[['Owner',sp(e(r.owner))]]:[]),['Problem',sp('<b>'+e(r.prob)+'</b>: '+e(r.desc))],...(r.tire?[['Tire size',sp('<b>'+e(r.tire)+'</b>')]]:[]),['Out of service',r.isOos?sp('Since '+e(r.date)+(r.days!==''?' ('+r.days+' day'+(r.days===1?'':'s')+')':'')):sp('No, still running ('+e(r.oos.replace(/^No, /,''))+')')],
     ...(follow?[['Your last status',sp(e(r.stat||'None yet'))]]:[['Red tagged',sp(e(r.tag||'n/a'))]]),['Location',sp(e(r.loc||RP_FDC))],...(r.by?[['Reported by',sp(e(r.by))]]:[])];
-  return top+`<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #D0CCC4"><tr><td colspan="2" bgcolor="#FFE3A3" style="background:#FFE3A3;padding:9px 12px;border-bottom:2px solid #FFB81C">${sp('<b>'+kindName(r)+' &nbsp;'+e(r.sn||r.unit)+'</b>',';font-size:13pt;font-weight:bold')} &nbsp;${sp('THD serial (last 6 of VIN)',';font-size:9.5pt;color:#555555')}${r.isOos?' &nbsp;'+pill('OUT OF SERVICE'):''}</td></tr>`+
+  return top+`<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;border:1px solid #D0CCC4"><tr><td colspan="2" bgcolor="#FFE3A3" style="background:#FFE3A3;padding:9px 12px;border-bottom:2px solid #FFB81C">${sp('<b>'+kindName(r)+' &nbsp;'+e(r.sn||r.unit)+'</b>',';font-size:13pt;font-weight:bold')}${r.sn?' &nbsp;'+sp('THD serial (last 6 of VIN)',';font-size:9.5pt;color:#555555'):''}${r.isOos?' &nbsp;'+pill('OUT OF SERVICE'):''}</td></tr>`+
     rows.map(([k,v])=>`<tr><td width="130" bgcolor="#F7F5F0" style="background:#F7F5F0;padding:6px 12px;border-top:1px solid #EEEAE2">${sp(k,';font-size:9.5pt;color:#666666')}</td><td style="padding:6px 12px;border-top:1px solid #EEEAE2">${v}</td></tr>`).join('')+`</table>`+foot}
 /* a draft email file: opens in Outlook as a new, unsent email with To, CC, subject and the formatted body */
 function rpDraft(v,m,subj){const b64=str=>btoa(unescape(encodeURIComponent(str))).replace(/.{76}/g,'$&\r\n');
@@ -162,7 +164,7 @@ function rpLovesSync(){if(!rpMgr()||!T.trk||T.trkErr||!T.trk.length||!CI.defs||R
   (CI.defs||[]).filter(x=>x.vendor===LOVES&&x.status!=='Fixed'&&/^Added/.test(x.loves||'')&&!on.has(x.unit)).forEach(x=>rpFixed(x.id,true))}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rp]');if(!b)return;e.stopPropagation();const a=b.dataset.rp,vn=b.dataset.v;
   if(a==='back'){CI.view='';render()}else if(a==='open'){CI.view='repairs';CI.f=null;render();window.scrollTo(0,0)}
-  else if(a==='mail'||a==='copy'){const v=venByName(vn),id=b.dataset.id;if(!v)return;const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');
+  else if(a==='mail'||a==='copy'){const v=venByName(vn),id=b.dataset.id;if(!v)return;const L=rpPicked(vn,id);if(!L.length)return toast('Check at least one');if(!rpFleetReady())return;
     
     const U=rpUniq(L),subj=`${v.subject||'Estes 640 Dallas | Repair'}${U.length===1?' | '+U[0].type+' '+(rpSN(U[0].unit,U[0].type)||U[0].unit):' | '+U.length+' units'} | ${todayStr()}`;
     rpSend(v,rpMail(vn,U.map(rpDefRow)),subj,a==='copy',b.dataset.mode);if(a==='mail')rpAutoSent(L)}
@@ -270,7 +272,7 @@ async function rpTrkMark(k){const L=rpTrkPicked(k);if(!L.length)return toast('Ch
   catch(e){toast('Not saved: '+e.message)}RP.busy='';render()}
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.rptk){RP.tsel=RP.tsel||{};RP.tsel[t.dataset.rptk]=t.checked}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rp="tmail"],[data-rp="tcopy"],[data-rp="tsent"]');if(!b)return;e.stopPropagation();const a=b.dataset.rp,k=b.dataset.k||'';
-  if(a==='tsent')return rpTrkMark(k);const L=rpTrkPicked(k);if(!L.length)return toast('Check at least one');const v=venLoves();
+  if(a==='tsent')return rpTrkMark(k);const L=rpTrkPicked(k);if(!L.length)return toast('Check at least one');if(!rpFleetReady())return;const v=venLoves();
   const subj=`${v.subject||'Estes 640 Dallas | Trailer repair'} | Follow-up${L.length===1?' | '+(rpSN(L[0]['Unit #'],'Trailer')||L[0]['Unit #']):' | '+L.length+' units'} | ${todayStr()}`;
   rpSend(v,rpMail(LOVES,L.map(rpTrkRow),true),subj,a==='tcopy',b.dataset.mode)},true);
 
