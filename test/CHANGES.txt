@@ -40,3 +40,4 @@
 12/26 08:53 AM test 44: 
 12/26 09:27 AM test 45: test 45: save audit fixes (People form keeps onboarding ticks, to-do bookkeeping version-checked and paused after failed reads, sign-in refresh retry, Loves check-off rule on Fixed, attendance rows keep group)
 12/26 11:34 AM test 47: test 46: full-audit fixes - records keep their row number (no wrong-record saves), forms keep fields you didn't touch (Driver Issues, People re-read, onboarding/offboarding/terminate/scheduled changes read fresh), one-step creates (issue, person, attendance row), check-in duplicate guard, Late needs minutes, Late to Routed clears the note, test saves Settings like live, import repeats skipped, silent saves now show errors
+12/26 12:21 PM test 48: test 48: a failed check-ins read waits a minute before retrying (it retried twice a second all night when the sign-in ran out)
