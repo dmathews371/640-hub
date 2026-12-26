@@ -84,27 +84,36 @@ async function ocrRoutes(imgs){
 
 async function loadRes(){
   R.resState='loading';let id;
+  {const db=await resFromDb(R.date);if(db){R.res=db;R.resState='ok';R.resMsg='';return}}
   try{id=await pickResourceFile()}catch(e){R.res=null;R.resState='err';R.resMsg=e.message;return}
   if(!id){R.res=null;return}
   try{R.res=await fetchRes(id);R.resState='ok';R.resMsg=''}catch(e){R.res=null;R.resState='err';R.resMsg=e.message}
 }
 /* next week's sheet, for the to-do (so problems get worked before the week starts) */
 async function loadResNext(){const t=new Date(),rd=pd(R.date),base=rd&&rd>t?rd:t,d=new Date(base);d.setHours(12);do{d.setDate(d.getDate()+1)}while(d.getDay()!==1);let id;
+  {const db=await resFromDb(fd(d));if(db){R.resNext=db;R.resNextMsg='';return}}
   try{id=await pickResourceFile(fd(d),true)}catch(e){R.resNext=null;R.resNextMsg=e.message;return}
   if(!id){R.resNext=null;R.resNextMsg='No resource sheet for the week of '+fd(d)+' in the folder yet.';return}
   try{R.resNext=await fetchRes(id);R.resNextMsg='';if(R.res&&R.resNext.title===R.res.title){R.resNext=null;R.resNextMsg='Next week\'s sheet isn\'t in the folder yet.'}}catch(e){R.resNext=null;R.resNextMsg=e.message}}
-async function fetchRes(id){const map={},plan={};let dates=[],title='';
+async function fetchRes(id){
 const meta=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=properties.title,sheets.properties.title`).then(r=>{if(!r.ok)throw new Error(r.status===403||r.status===404?'Your Google account can\'t open that resource sheet. Ask its owner to share it with you.':r.status===401?'Sign-in expired. Click Sign in, then try again.':'Resource sheet error '+r.status);return r.json()});
-    title=meta.properties.title;const tabs=meta.sheets.map(s=>s.properties.title).filter(t=>/^640 /.test(t));
+    const title=meta.properties.title,tabs=meta.sheets.map(s=>s.properties.title).filter(t=>/^640 /.test(t));
     const q=tabs.map(t=>'ranges='+encodeURIComponent(`'${t}'!A1:N200`)).join('&');
     const vr=(await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values:batchGet?${q}`).then(r=>r.json())).valueRanges||[];
-    vr.forEach((v,ti)=>{const rows=v.values||[];const hi=rows.findIndex(r=>String(r[0]).trim()==='Driver Name');if(hi<0)return;const ds=rows[hi].slice(4,10);dates=ds;
-      rows.slice(0,hi).forEach(r=>{const t=normTime(r[3]);if(!t)return;ds.forEach((d,j)=>{const k=fd(pd(d)),n=parseInt(r[4+j],10);if(!k||isNaN(n))return;const g=tabGroup(tabs[ti]);((plan[k]=plan[k]||{})[g]=plan[k][g]||{})[t]=n})});
+    const T={};tabs.forEach((t,i)=>T[t]=(vr[i]&&vr[i].values)||[]);return resParse(title,T)}
+/* one resource sheet (640 tabs, values as shown) -> {title,map,dates,plan}. Used for the Drive copy and the copy the inbox script saves in the database (Dave 12/26) */
+function resParse(title,T){const map={},plan={};let dates=[];const tabs=Object.keys(T).filter(t=>/^640 /.test(t));
+    tabs.forEach(tab=>{const rows=T[tab]||[];const hi=rows.findIndex(r=>String(r[0]).trim()==='Driver Name');if(hi<0)return;const ds=rows[hi].slice(4,10);dates=ds;
+      rows.slice(0,hi).forEach(r=>{const t=normTime(r[3]);if(!t)return;ds.forEach((d,j)=>{const k=fd(pd(d)),n=parseInt(r[4+j],10);if(!k||isNaN(n))return;const g=tabGroup(tab);((plan[k]=plan[k]||{})[g]=plan[k][g]||{})[t]=n})});
       /* a driver row: "Last, First" — or a typo like "Last. First" / "Last First" with a carrier filled in (section labels have none) */
       rows.slice(hi+1).forEach(r=>{let nm=String(r[0]||'').trim();if(!nm)return;
         if(!nm.includes(',')){if(!String(r[1]||'').trim()||nm.split(/\s+/).length<2)return;nm=nm.includes('.')?nm.replace(/\.\s*/,', '):nm}
-        ds.forEach((d,j)=>{const k=fd(pd(d));if(!k)return;(map[k]=map[k]||[]).push({name:nm,tab:tabs[ti],val:String(r[4+j]||'').trim(),note:r[12]||'',truck:String(r[3]||'').trim()})})})});
+        ds.forEach((d,j)=>{const k=fd(pd(d));if(!k)return;(map[k]=map[k]||[]).push({name:nm,tab:tab,val:String(r[4+j]||'').trim(),note:r[12]||'',truck:String(r[3]||'').trim()})})})});
   return {title,map,dates,plan}}
+/* the copy the inbox script saves each morning and when the sheet changes: every manager gets the plan without Drive access */
+async function resFromDb(when){if(PREVIEW||typeof DBC==='undefined')return null;const d=fd(pd(when)||new Date());
+  try{const {data,error}=await DBC.from('resource_sheets').select('title,week_from,week_to,tabs,fetched_at').lte('week_from',isoOf(d)).gte('week_to',isoOf(d)).order('fetched_at',{ascending:false}).limit(1);
+    if(error||!data||!data.length)return null;const r=resParse(data[0].title,data[0].tabs||{});r.saved=data[0].fetched_at;return r}catch(e){return null}}
 /* listed on more than one resource sheet tab (FDC, DFS, ProHub) the same day: '' or 'On both resource sheets: FDC 5:30 AM · DFS Off' */
 function resBoth(name,date){const day=R.res&&R.res.map[date];if(!day)return '';const hit=day.filter(x=>nameMatch(x.name,name)),g={};hit.forEach(x=>{const k=tabGroup(x.tab);if(!g[k])g[k]=normTime(x.val)||x.val||'blank'});
   const ks=Object.keys(g);return ks.length>1?'On both resource sheets: '+ks.map(k=>k+' '+g[k]).join(' · '):''}
