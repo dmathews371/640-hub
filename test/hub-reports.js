@@ -40,10 +40,23 @@ function thdTrucks(g,d){if(typeof PL==='undefined'||!PL.rows||!PL.rows.length||!
   const mon=fd(plMonday(dt)),L=PL.rows.filter(r=>fd(pd(r.mon))===mon&&String(r.type).toUpperCase()===g&&/ESTES/i.test(r.carrier));if(!L.length)return null;
   const top=L.sort((x,y)=>(+y.fw||0)-(+x.fw||0)||((pd(y.got)||0)-(pd(x.got)||0)))[0],n=dt.getDay()===6?plNum(top.satTrucks):(plNum(top.routes)||plNum(top.sellable));return n?{n,fw:top.plan||''}:null}
 const resTurn2=x=>!!normTime(x.val)&&/\b2\s*-?\s*turns?\b/i.test(x.note||'')&&!/train/i.test(x.note||'');
-async function copyEmail(){
+/* Dave 12/26: the pop-up opens on buttons (All / FDC / DFS / ProHub) so the right attendance goes out whatever the page is filtered to.
+   More buttons can be listed in Settings › "Attendance email buttons" (e.g. ["All","FDC","DFS","ProHub"]). */
+function aeBtns(){try{const j=JSON.parse((S.cfg&&S.cfg['attendance email buttons'])||'null');if(Array.isArray(j)&&j.length)return j.map(String)}catch(e){}return ['All','FDC','DFS','ProHub']}
+function aeBar(cur){return `<div role="group" aria-label="Which attendance" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px">${aeBtns().map(g=>`<button class="btn ${g===cur?'red':'ghost'}" data-aeg="${esc(g)}" aria-pressed="${g===cur}" style="min-width:88px">${esc(g)}</button>`).join('')}</div>`}
+function aePick(){closeDim();openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" aria-label="Which attendance to copy"><h2>Which attendance?</h2><p class="sub" style="margin:0 0 12px">Pick the one to copy for the email.</p>${aeBar('')}<div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button></div></div></div>`)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-aeg],[data-aeall]');if(!b)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.aeg)copyEmail({g:b.dataset.aeg,all:false});else copyEmail({g:b.dataset.g,all:true})},true);
+async function copyEmail(opt){
+  if(!opt)return aePick();
   if(!PREVIEW&&!R.res&&R.resState!=='loading'){toast('Getting the resource sheet…');try{await loadRes()}catch(e){}}
   let RS=R.res;if(!RS||!RS.map||!RS.map[view.date]){const db=await resFromDb(view.date);if(db)RS=db}
   if(typeof PL!=='undefined'&&!PL.rows&&typeof planLoad==='function'){try{await planLoad()}catch(e){}}
+  /* the button decides the group; the page's shift/start/position filters still apply unless "Use everyone" (positions only when the group matches the page) */
+  const SV={show:view.show,off:view.off,fp:view.fp,fdcOff:view.fdcOff};
+  view.show=opt.g;if(opt.all||opt.g!==SV.show)view.fp=[];if(opt.all){view.off=new Set();view.fdcOff=new Set()}
+  const fNote=[view.off.size?'start times hidden: '+[...view.off].join(', '):'',view.fp.length?'positions: '+view.fp.map(k=>POSLABEL[k]||k).join(', '):'',(opt.g==='All'||opt.g==='FDC')&&view.fdcOff&&view.fdcOff.size?'FDC shifts hidden: '+[...view.fdcOff].map(k=>({shuttle:'Shuttle',430:'4:30',530:'5:30',relay:'Relay',other:'Other'})[k]||k).join(', '):''].filter(Boolean).join(' · ');
+  try{
   const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p)&&!(typeof attSetOff==='function'&&attSetOff(a))&&a.code!=='Scheduled Off');
   const nowD=new Date(), now=nowD.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}), isToday=view.date===todayStr(), nowM=nowD.getHours()*60+nowD.getMinutes();
   const HERE=codesOf('onroute'), IN=codesOf('present');
@@ -127,11 +140,13 @@ async function copyEmail(){
   html=`<div style="${F}font-size:14px">${html||'<p>No one scheduled yet for this view.</p>'}<p style="${F}font-size:12px;color:#5F5B55;margin:14px 0 0">${esc([src,top].filter(Boolean).join(' · '))}${noRes?' · no resource sheet found for some start times':''}</p></div>`;
   text=top+'\n'+text+(src?'\n'+src:'');
   window.__mail={html,text};
+  const bar=aeBar(opt.g)+(fNote?`<div class="mwarn" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span>Using the page filters (${esc(fNote)}).</span><button class="btn ghost" data-aeall="1" data-g="${esc(opt.g)}">Use everyone</button></div>`:'');
   const warn=[blank?`${blank} ${blank>1?'people still have':'person still has'} no code`:'',noRes?'No resource sheet plan for some start times, so they show no plan':''].filter(Boolean);
-  openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" aria-label="Check the email before copying"><h2>Check before you copy</h2><p class="sub" style="margin:0 0 10px">This is exactly what pastes into Outlook.</p>
-  ${warn.length?`<div class="mwarn">${warn.map(w=>'<div>'+esc(w)+'</div>').join('')}</div>`:''}
+  closeDim();openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" aria-label="Check the email before copying"><h2>Check before you copy</h2><p class="sub" style="margin:0 0 10px">This is exactly what pastes into Outlook.</p>
+  ${bar}${warn.length?`<div class="mwarn">${warn.map(w=>'<div>'+esc(w)+'</div>').join('')}</div>`:''}
   <div class="mprev">${html}</div>
   <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-act="doCopyMail">Copy for email</button></div></div></div>`);
+  }finally{Object.assign(view,SV)}
 }
 
 /* ===== Export (styled Excel) ===== */
