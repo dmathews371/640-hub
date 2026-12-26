@@ -68,17 +68,18 @@ async function copyEmail(){
       const d=n?nightDay(view.date):view.date,day=resDay(d);if(!day.length)return null;const c=day.filter(x=>{const t=normTime(x.val);if(!t)return false;return n?isNight({start:t}):!isNight({start:t})&&mins(t)===mins(st)}).length;return c||null};
     /* FDC "Other" people who start with a shift (e.g. a floater at 6:00 with the relays) go in that shift's block, so each start time is counted once against the plan */
     const setStart={};G.forEach(a=>{const k=attSet(a.p);if(k!=='other'&&k!=='shuttle'&&!setStart[String(a.p.start||'')])setStart[String(a.p.start||'')]=k});
-    const secs={};G.forEach(a=>{const n=isNight(a.p);let k=g==='FDC'?attSet(a.p):(n?'night':String(a.p.start||''));if(g==='FDC'&&k==='other'&&setStart[String(a.p.start||'')])k=setStart[String(a.p.start||'')];(secs[k]=secs[k]||{k,n,rows:[]}).rows.push(a)});
-    const list=Object.values(secs).sort((x,y)=>g==='FDC'?ATTO.indexOf(x.k)-ATTO.indexOf(y.k):(y.n-x.n)||(mins(x.rows[0].p.start)-mins(y.rows[0].p.start)));
+    const secs={};G.forEach(a=>{const n=isNight(a.p);let k=g==='FDC'?attSet(a.p):/helper/i.test(posKey(a.p))?'helpers':(n?'night':String(a.p.start||''));if(g==='FDC'&&k==='other'&&setStart[String(a.p.start||'')])k=setStart[String(a.p.start||'')];(secs[k]=secs[k]||{k,n,rows:[]}).rows.push(a)});
+    const list=Object.values(secs).sort((x,y)=>g==='FDC'?ATTO.indexOf(x.k)-ATTO.indexOf(y.k):((x.k==='helpers')-(y.k==='helpers'))||(y.n-x.n)||(mins(x.rows[0].p.start)-mins(y.rows[0].p.start)));
     const sum=[],overall=[],blocks=[];let tsum='';
     list.forEach(sc=>{const R0=sc.rows,starts=[...new Set(R0.map(a=>isNight(a.p)?'night':String(a.p.start||'')))];
-      const lab=sc.k==='shuttle'||sc.k==='night'?'Shuttle ('+wd+' night)':g==='FDC'?(sc.k==='relay'&&starts.length===1&&starts[0]?'Relay ('+starts[0]+')':ATTL[sc.k]):(R0[0].p.start||'No start time');
+      const lab=sc.k==='shuttle'||sc.k==='night'?'Shuttle ('+wd+' night)':g==='FDC'?(sc.k==='relay'&&starts.length===1&&starts[0]?'Relay ('+starts[0]+')':ATTL[sc.k]):sc.k==='helpers'?'Helpers':(R0[0].p.start||'No start time');
       const started=starts.some(st=>st==='night'||!isToday||mins(st)<=nowM);
-      let pl=null;starts.forEach(st=>{const v=planAt(st==='night'?'':st,st==='night');if(v!=null)pl=(pl||0)+v});if(pl==null)noRes=true;
+      let pl=null;if(sc.k==='helpers'){const sl=typeof hmSlots==='function'&&(hmSlots()||{})[g];const hk=sl&&Object.keys(sl).find(x=>/helper/i.test(x));if(hk)pl=+sl[hk]||null}  /* helpers aren't timed on the resource sheet: Route slots in Settings */
+      else starts.forEach(st=>{const v=planAt(st==='night'?'':st,st==='night');if(v!=null)pl=(pl||0)+v});if(pl==null)noRes=true;
       const work=R0.filter(a=>HERE.includes(a.code)&&!isTr(a)).length,outN=R0.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).length,nb=R0.filter(a=>!a.code).length;
       if(started)blank+=nb;
       let vs,col;if(!started){vs='Starts at '+starts.join(', ')+(outN?' · '+outN+' coded out so far':'');col='#5F5B55'}else if(pl==null){vs='No plan on the resource sheet';col='#5F5B55'}
-      else if(nb&&work<pl){vs=nb+' not coded yet';col='#C8102E';overall.push(lab.replace(/ \(.*/,'')+' has '+nb+' not coded yet')}  /* not "short" until everyone is coded */
+      else if(nb&&work<pl){vs=nb+' not coded yet';col='#C8102E';overall.push(lab.replace(/ \(.*/,'')+(sc.k==='helpers'?' have ':' has ')+nb+' not coded yet')}  /* not "short" until everyone is coded */
       else{const dlt=work-pl;vs=dlt===0?'OK':dlt>0?dlt+' over':(-dlt)+' short';col=dlt===0?'#1E6B36':dlt>0?'#9A4A00':'#C8102E';if(dlt)overall.push(lab.replace(/ \(.*/,'')+' is '+vs);if(started&&nb)vs+=' · '+nb+' not coded'}
       sum.push([esc(lab),pl==null?'–':pl,started?`<b>${work}</b>`:'–',outN||0,`<span style="color:${col};font-weight:bold">${esc(vs)}</span>`]);
       /* this shift's own lists */
@@ -109,6 +110,10 @@ async function copyEmail(){
     const dd=resDay(view.date).filter(x=>normTime(x.val)&&!isNight({start:normTime(x.val)})),dbl=dd.filter(resTurn2),thd=filtered?null:thdTrucks(g,view.date);
     let thdLine='';if(thd&&dd.length){const tot=dd.length+dbl.length,df=tot-thd.n;thdLine=`THD plan: <b>${thd.n}</b> trucks · resource sheet: ${dd.length} drivers + ${dbl.length} double routes = <b>${tot}</b> · <b style="color:${df?'#C8102E':'#1E6B36'}">${df===0?'matches THD':df>0?df+' more than THD':(-df)+' short of THD'}</b>`}
     else if(thd)thdLine=`THD plan: <b>${thd.n}</b> trucks`;
+    /* ProHub has no THD line: its route slots from Settings (Flat, Box, PRR, BOPIS, Helper) vs who is working each (Dave 12/26) */
+    if(!thdLine&&typeof hmSlots==='function'){const sl=(hmSlots()||{})[g];if(sl&&Object.keys(sl).length){const ks=Object.keys(sl).filter(k=>!view.fp.length||view.fp.includes(k));
+      const parts=ks.map(k=>{const n=+sl[k]||0,w=G.filter(a=>posKey(a.p)===k&&HERE.includes(a.code)&&!isTr(a)).length,c=w===n?'#1E6B36':w>n?'#9A4A00':'#C8102E';return `${esc(POSLABEL[k]||k)} <b style="color:${c}">${w} of ${n}</b>`});
+      if(parts.length)thdLine='Route slots (Settings): '+parts.join(' · ')}}
     const gl=multi?g:(g+(view.fp.length?' '+view.fp.map(k=>POSLABEL[k]||k).join('/'):'')+(g==='FDC'&&view.fdcOff&&view.fdcOff.size?' · '+ATTO.filter(k=>!view.fdcOff.has(k)).map(k=>ATTL[k].replace(' AM','')).join(', '):''));
     const ans=overall.length?overall.join(', ')+'.':'Everything that has started is on plan.';
     html+=`<p style="${F}font-size:18px;font-weight:bold;margin:${html?'26px':'4px'} 0 8px;padding-bottom:4px;border-bottom:3px solid #FFB81C">${esc(gl)} · ${esc(pd(view.date).toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))}</p>`;
