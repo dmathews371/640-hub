@@ -46,7 +46,7 @@ async function inboxRunNow(){const v=String(Date.now());await setCfg('Inbox run 
 /* 12/23 audit: in database mode one call finds the row by name (or the next free one) inside the database, so two new settings saved
    at the same time can't land on the same row. Settings changes are logged to History by the database. */
 async function setCfg(key,val){if(PREVIEW){S.cfg[key.toLowerCase()]=val;return}
-  if(typeof DB_LIVE!=='undefined'&&DB_LIVE&&typeof DBC!=='undefined'){const {error}=await DBC.rpc('hub_cfg_set',{p_key:key,p_val:String(val??'')});if(error)throw new Error(error.message);
+  if(typeof DBC!=='undefined'&&typeof DB_LIVE!=='undefined'){const {error}=await DBC.rpc('hub_cfg_set',{p_key:key,p_val:String(val??'')});if(error)throw new Error(error.message);
     if(typeof DB!=='undefined'&&DB.grid)delete DB.grid.Settings;S.cfg[key.toLowerCase()]=String(val??'');return}
   const [rows]=await batchGet(['Settings!A2:B']);
   let ix=(rows||[]).findIndex(r=>String(r[0]||'').trim().toLowerCase()===key.toLowerCase());if(ix<0){ix=(rows||[]).findIndex(r=>!String(r[0]||'').trim());if(ix<0)ix=(rows||[]).length;}

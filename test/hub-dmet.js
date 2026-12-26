@@ -92,7 +92,7 @@ async function dmIngest(force){if(PREVIEW||DM.busy||!isAdmin()||!mailOn()||typeo
     for(const id of await list('subject:"Driver Level Metrics" newer_than:12d')){if(S2.has(id))continue;
       const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();const e=await gmAttach(m);if(!e||!e.files||!e.files.length)continue;
       const f=e.files.find(x=>/Driver_Level|Driver Level/i.test(x.name))||e.files[0];const sh=await sheetsOf(f.bytes);const r=dmParseGrids(sh,'Dallas');
-      const mg=dmMerge(dmTag(r.weeks,dmFileDate(f.name))),nw=mg.add;const ns=r.stops.filter(s=>!haveS.has(s[0]+'|'+s[1]+'|'+s[2]));
+      const mg=dmMerge(dmTag(r.weeks,dmFileDate(f.name))),nw=mg.add;const ns=r.stops.filter((s,i,A)=>!haveS.has(s[0]+'|'+s[1]+'|'+s[2])&&A.findIndex(t=>JSON.stringify(t)===JSON.stringify(s))===i);   /* 12/26 audit: the same line twice in one file goes in once */
       if(nw.length){await appendRows("'Driver Metrics'!A:F",nw.map(w=>[w[0],w[1],w[2],w[3],w[4],nowS]),{log:false});nw.forEach(w=>{haveW.add(w[0]+'|'+w[1]+'|'+dmKey(w[2]));let d={};try{d=JSON.parse(w[4])}catch(e){}DM.rows.push({row:0,wk:w[0],ch:w[1],key:dmKey(w[2]),name:w[3],d})});addW+=nw.length}
       if(mg.upd.length){await write(mg.upd.map(([row,w])=>({range:`'Driver Metrics'!A${row}:F${row}`,values:[[w[0],w[1],w[2],w[3],w[4],nowS]]})));mg.upd.forEach(([row,w])=>{const x=DM.rows.find(y=>y.row===row);if(x)try{x.d=JSON.parse(w[4])}catch(e){}});addW+=mg.upd.length}
       if(ns.length){await appendRows("'Driver Stops'!A:L",ns.map(s=>[fromIso(s[0]),...s.slice(1),nowS]),{log:false});ns.forEach(s=>haveS.add(s[0]+'|'+s[1]+'|'+s[2]));addS+=ns.length}
@@ -106,6 +106,7 @@ async function dmIngest(force){if(PREVIEW||DM.busy||!isAdmin()||!mailOn()||typeo
       if(xf){const sh=await sheetsOf(xf.bytes),g=Object.values(sh)[0]||[];rows=dvirParseGrid(g)}
       if(!rows&&e.html)rows=dvirParseHtml(e.html);if(!rows)continue;
       const vals=rows.length?rows.filter(x=>!haveR.has(dvK(fd(day),x.driver,x.veh,x.type,x.start))).map(x=>[fd(day),x.driver,x.veh,x.type,x.start,'email']):(haveD.has(iso)?[]:[[fd(day),'(none missed)','','','','email']]);
+      for(let i=vals.length-1;i>=0;i--)if(vals.findIndex(v=>dvK(v[0],v[1],v[2],v[3],v[4])===dvK(vals[i][0],vals[i][1],vals[i][2],vals[i][3],vals[i][4]))!==i)vals.splice(i,1);
       if(vals.length){await appendRows('DVIR!A:F',vals,{log:false});vals.forEach(v=>haveR.add(dvK(v[0],v[1],v[2],v[3],v[4])));addD+=vals.filter(v=>v[2]).length}haveD.add(iso);S2.add(id)}
     try{localStorage.setItem('dmLast',String(Date.now()));localStorage.setItem('dmSeen',JSON.stringify([...S2].slice(-400)))}catch(e){}
     if(addW||addS||addD){await dmLoad(true);if(view.tab==='lookup')render()}DM.err=''}

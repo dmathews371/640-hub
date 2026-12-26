@@ -170,7 +170,7 @@ function rcForm(rid){if(!TR.rows){trLoad().then(()=>rcForm(rid));return}
    (skipped on a closed day: that needs an approval and the route change itself is what counts). */
 async function rcAttNote(name,date,add,drop){const a=S.att.find(x=>x.name===name&&x.date===date);if(!a||(typeof attLocked==='function'&&attLocked(date)))return;
   let n=String(a.note||'');if(drop)n=n.split(' · ').filter(x=>x.trim()&&!x.includes(drop)).join(' · ');if(add&&!n.includes(add))n=[n.trim(),add].filter(Boolean).join(' · ');
-  if(n===String(a.note||''))return;a.note=n;try{if(!PREVIEW)await write([{range:`${attSheet(a)}!I${a.row}`,values:[[n]]}])}catch(e){}}
+  if(n===String(a.note||''))return;a.note=n;try{if(!PREVIEW)await write([{range:`${attSheet(a)}!I${a.row}`,values:[[n]]}])}catch(e){toast(`${a.name}'s attendance note not saved: `+e.message)}}
 /* a cover saved from Home writes the same Route changes row the Routing form does */
 async function rcAddCover(date,orig,driver,note){if(!R.routes||!R.routes.length||R.date!==date)return 0;let ck;try{ck=routeCheck()}catch(e){return 0}
   const d=ck.drivers.find(x=>x.name===orig);if(!d)return 0;const at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}),by=String(me||'').split('@')[0]||'preview',p=person(driver);let n=0;

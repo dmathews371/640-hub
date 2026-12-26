@@ -124,7 +124,7 @@ async function ciSave(){const f=CI.f,err=document.getElementById('ciErr');if(!f|
   CI.busy=true;render();
   /* someone else may have checked this driver in since the page loaded: look at the sheet, not the page */
   if(!PREVIEW&&!f.edit){try{await ciLoad(true);const dup=CI.rows.find(x=>x.date===f.date&&x.name===f.name);
-    if(dup){CI.busy=false;render();const er=document.getElementById('ciErr');if(er)er.textContent=`${f.name} was already checked in at ${dup.time} by ${dup.by}. Go back and tap them under Checked in to change it.`;return}}catch(e){}}
+    if(dup){CI.busy=false;render();const er=document.getElementById('ciErr');if(er)er.textContent=`${f.name} was already checked in at ${dup.time} by ${dup.by}. Go back and tap them under Checked in to change it.`;return}}catch(e){CI.busy=false;render();const er=document.getElementById('ciErr');if(er)er.textContent='Couldn\'t check whether '+f.name+' is already checked in ('+e.message+'). Nothing was saved. Try again.';return}}
   const old=f.edit?(CI.rows||[]).find(x=>x.id===f.edit):null;
   if(f.edit&&!old){CI.busy=false;render();const er=document.getElementById('ciErr');if(er)er.textContent='That check-in is gone from the sheet. Refresh the page.';return}
   const now=new Date(),d=f.date,id=f.edit||'CI-'+(([m,dd,y])=>y+m.padStart(2,'0')+dd.padStart(2,'0'))(d.split('/'))+'-'+Math.random().toString(16).slice(2,8).toUpperCase();

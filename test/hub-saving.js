@@ -27,7 +27,7 @@ function saveAtt(key){
   },500);
 }
 /* Marking someone Terminated in attendance also closes them out on People, so they drop off future days */
-async function termFromAtt(a,quiet){const p=person(a.name);if(!p||attLocked(a.date))return;
+async function termFromAtt(a,quiet){const p=person(a.name);if(!p||attLocked(a.date))return;if(typeof pFresh==='function')await pFresh(p);
   const first=p.status!=='Terminated';if(first&&!quiet)a._pt={status:p.status,term:p.term||'',reason:p.reason||'',notes:p.notes||''};p.status='Terminated';if(!p.term||first)p.term=a.date;   /* the reason comes from the term reason list (pop-up below), not the attendance note (12/23 audit) */
   const by=(me||'').split('@')[0],stamp=`Terminated in Attendance ${a.date}${by?' by '+by:''}${a.note?': '+a.note:''}`;
   if(first)p.notes=p.notes?p.notes+' | '+stamp:stamp;
@@ -57,7 +57,7 @@ async function addNewPerson0(){
   if(S.people.some(x=>x.name.toLowerCase()===name.toLowerCase()))return err.textContent='That name is already on People. Pick them from the list above.';
   const id='P-'+String(Math.max(0,...S.people.map(x=>+String(x.id).replace(/\D/g,'')||0))+1).padStart(4,'0'), hire=todayStr();
   let row=PREVIEW?Math.max(1,...S.people.map(x=>x.row))+1:0;
-  try{ if(!PREVIEW){row=await appendRows('People!A:J',[[id,name,'Active',group,position,start,via,'','',hire]]);await write([{range:`People!AA${row}:AB${row}`,values:[['New hire added from Attendance - finish their info',crypto.randomUUID()]]}])} }
+  try{ if(!PREVIEW){row=await appendRows('People!A:AB',[[id,name,'Active',group,position,start,via,'','',hire,...Array(16).fill(''),'New hire added from Attendance - finish their info',crypto.randomUUID()]])} }
   catch(e){return err.textContent='Not saved: '+e.message}
   S.people.push({row,id,name,status:'Active',group,position,start,via,hire,review:'New hire added from Attendance - finish their info'});
   closeDim(); await addAttRow(name);
@@ -66,7 +66,7 @@ async function addAttRow(name){
   const d=attDateFor(name,view.date);if(attLocked(d)){await askAppr('att',d+'|'+name,{code:''},{code:'',note:'Add to this day'});toast('That day is closed. Adding them went to Dave or Erik for approval.');render();return}
   let r;
   if(PREVIEW)r=Math.max(2,...S.att.map(a=>a.row))+1;
-  else{r=await appendRows('Attendance!A3:B',[[d,name]]);await write([{range:`Attendance!J${r}`,values:[[me.split('@')[0]]]}],{log:false});}
+  else{r=await appendRows('Attendance!A3:J',[[d,name,'','','','','','','',me.split('@')[0]]]);}
   S.att.push({row:r,date:d,name,code:'',min:'',exc:false,doc:false,note:'',by:me});
   toast(name+' added'); render();
 }
@@ -76,7 +76,9 @@ async function savePerson(rowNum){if(SP_BUSY)return;SP_BUSY=true;try{return awai
 async function savePerson0(rowNum){
   /* 12/26 audit: a box left as it was when the form opened keeps what People has now. Onboarding ticks (Samsara, RP) save
      the moment they're clicked, and the form's old unchecked boxes used to save FALSE over them a few seconds later. */
-  const ex=rowNum?S.people.find(x=>x.row===rowNum):null;
+  let ex=rowNum?S.people.find(x=>x.row===rowNum):null;
+  /* 12/26 audit: compare with what's saved right now (someone may have changed this person since the form opened) */
+  if(ex&&!PREVIEW&&typeof dbFreshRow==='function'){try{const fr=await dbFreshRow('People',rowNum);if(fr)ex={...ex,...rowToPerson(fr,rowNum)}}catch(e){}}
   const untouched=e=>e.type==='checkbox'?e.checked===e.defaultChecked:e.tagName==='SELECT'?[...e.options].every(o=>o.selected===o.defaultSelected):e.value===e.defaultValue;
   const g=f=>{const e=document.querySelector(`[data-pf="${f}"]`);if(ex&&f in ex&&untouched(e))return e.type==='checkbox'?!!ex[f]:ex[f]??'';return e.type==='checkbox'?e.checked:e.type==='date'?fromIso(e.value):e.value.trim()};
   const p={name:g('name'),status:g('status'),group:g('group'),position:g('position'),start:g('start'),via:g('via'),hire:g('hire'),empId:g('empId'),login:g('login'),cdl:g('cdl'),dot:g('dot'),daysOff:g('daysOff'),phone:g('phone'),work:g('work'),email:g('email'),ec:g('ec'),ecPhone:g('ecPhone'),uniform:g('uniform'),fuel:g('fuel'),samsara:g('samsara'),rp:g('rp'),term:g('term'),reason:g('reason'),rehire:g('rehire'),notes:g('notes'),review:g('review'),cont:g('cont'),home:g('home'),cover:g('cover'),tfrom:g('tfrom'),tto:g('tto')};
@@ -106,10 +108,11 @@ async function savePerson0(rowNum){
   const left=[id,p.name,p.status,p.group,p.position,p.start,p.via,p.empId?"'"+p.empId:'',p.login,p.hire,p.term,p.reason,p.rehire,p.cdl,p.dot,p.daysOff,p.phone];
   const mk=row=>[{range:`People!A${row}:X${row}`,values:[[...left,p.email,p.ec,p.ecPhone,p.uniform,p.fuel?"'"+p.fuel:'',p.samsara,p.rp]]},{range:`People!Z${row}:AA${row}`,values:[[p.notes,p.review]]},{range:`People!AC${row}`,values:[[p.work]]},{range:`People!AE${row}`,values:[[p.cont]]},{range:`People!AI${row}:AL${row}`,values:[[p.home,p.cover,p.tfrom,p.tto]]}];
   const why=typeof pchReasonText==='function'?pchReasonText():'';
-  try{let data;if(!row){const first=mk(0)[0].values[0];if(PREVIEW)row=Math.max(1,...S.people.map(x=>x.row))+1;else row=await appendRows('People!A:X',[first]);
-      data=mk(row).slice(1);data.push({range:`People!AB${row}`,values:[[crypto.randomUUID()]]})}else data=mk(row);
-    if(why)data.push({range:`People!AH${row}`,values:[[`${why} · ${new Date().toLocaleDateString('en-US')}`]]});
-    await write(data)}catch(e){return err.textContent='Not saved: '+e.message}
+  const whyTxt=why?`${why} · ${new Date().toLocaleDateString('en-US')}`:'';
+  try{if(!row){const first=mk(0)[0].values[0];
+      /* 12/26 audit: a new person goes in as one save, A through AL (it used to be a second save for the rest) */
+      if(PREVIEW)row=Math.max(1,...S.people.map(x=>x.row))+1;else row=await appendRows('People!A:AL',[[...first,'',p.notes,p.review,crypto.randomUUID(),p.work,'',p.cont,'','',whyTxt,p.home,p.cover,p.tfrom,p.tto]])}
+    else{const data=mk(row);if(whyTxt)data.push({range:`People!AH${row}`,values:[[whyTxt]]});await write(data)}}catch(e){return err.textContent='Not saved: '+e.message}
   if(typeof PCH!=='undefined')PCH.at=0;
   const wasT=!!existing&&existing.status==='Terminated';
   const np={...(existing||{}),...p,row,id}; if(existing)Object.assign(existing,np);else S.people.push(np);
@@ -118,11 +121,15 @@ async function savePerson0(rowNum){
   if(p.status==='Terminated'&&!wasT)termCheck(S.people.find(x=>x.row===row));
 }
 async function saveIssue(editRow){
-  const g=f=>{const e=document.querySelector(`[data-if="${f}"]`);return e.type==='date'?fromIso(e.value):e.value.trim()};
+  /* 12/26 audit: a field left as it was when the form opened keeps what's saved now. The form used to save every field,
+     so a close or note someone else made while it was open was undone with no warning. */
+  let cur=null;if(editRow&&!PREVIEW&&typeof dbFreshRow==='function'){try{const r=await dbFreshRow('Driver Issues',editRow);if(r)cur={date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||''),note:String(r[10]||''),reason:String(r[11]||'')}}catch(e){}}
+  const untouched=e=>e.tagName==='SELECT'?[...e.options].every(o=>o.selected===o.defaultSelected):e.value===e.defaultValue;
+  const g=f=>{const e=document.querySelector(`[data-if="${f}"]`);if(cur&&f in cur&&untouched(e)&&String(cur[f]).trim()!=='')return cur[f];return e.type==='date'?fromIso(e.value):e.value.trim()};
   const i={date:g('date'),name:g('name'),type:g('type'),what:g('what'),action:g('action'),mgr:g('mgr'),open:g('open'),reason:g('reason')};
   const talk=g('talk'),sgn=sgnVal(document.querySelector('.drawer'));
   if(!i.date||!i.name||!i.type||!i.what)return document.getElementById('iErr').textContent='Date, name, type and what happened are required.';
-  const old=editRow?S.issues.find(x=>x.row===editRow):null;
+  let old=editRow?S.issues.find(x=>x.row===editRow):null;if(old&&cur)old=Object.assign(old,{note:cur.note,closed:cur.closed});
   if(!old){const same=S.issues.find(x=>normK(x.name)===normK(i.name)&&x.date===i.date&&x.type===i.type&&(x.action||'')===(i.action||'')&&normK(x.what)===normK(i.what));
     if(same)return document.getElementById('iErr').textContent=`This is already logged for ${i.name} on ${i.date}. Open that one to change it.`}
   if(!isAdmin()&&i.type==='Attendance'&&STEPS.includes(i.action)&&!(old&&old.type==='Attendance'&&old.action===i.action&&old.date===i.date))return document.getElementById('iErr').textContent='Attendance steps are logged from Points or Driver Lookup (Log it), so they stay in order.';
@@ -136,9 +143,9 @@ async function saveIssue(editRow){
   let row=editRow;
   const closed=i.open==='Closed'?((old&&old.closed)||i.date):'';
   try{const data=[{range:`'Driver Issues'!D${row}:I${row}`,values:[[i.type,i.what,i.action,i.mgr,i.open,closed]]},{range:`'Driver Issues'!K${row}:L${row}`,values:[[note,i.reason]]}];
-    if(!row){row=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:B",[[i.date,i.name]]);data[0].range=`'Driver Issues'!D${row}:I${row}`;data[1].range=`'Driver Issues'!K${row}:L${row}`}
-    else data.unshift({range:`'Driver Issues'!A${row}:B${row}`,values:[[i.date,i.name]]});
-    await write(data)}catch(e){return document.getElementById('iErr').textContent='Not saved: '+e.message}
+    /* 12/26 audit: a new issue goes in as one save (it used to be two: a failed second save left a name and date only) */
+    if(!row){row=PREVIEW?Math.max(1,...S.issues.map(x=>x.row))+1:await appendRows("'Driver Issues'!A:L",[[i.date,i.name,'',i.type,i.what,i.action,i.mgr,i.open,closed,'',note,i.reason]])}
+    else{data.unshift({range:`'Driver Issues'!A${row}:B${row}`,values:[[i.date,i.name]]});await write(data)}}catch(e){return document.getElementById('iErr').textContent='Not saved: '+e.message}
   if(old)Object.assign(old,i,{closed,note}); else S.issues.push({...i,row,closed,note,signed:''});
   try{if(needSgn)await sgnAfter(row,i.name,i.action,sgn)}catch(e){toast('Saved, but signed / refused not saved: '+e.message)}
   closeDim(); toast(old?'Saved':'Logged'); render();
