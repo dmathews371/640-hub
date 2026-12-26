@@ -72,7 +72,7 @@ async function copyEmail(opt){
   let html='',text='',noRes=false,blank=0;
   const groups=multi?[...new Set(base.map(a=>a.p.group||''))].sort((x,y)=>((gOrd.indexOf(x)+9)%9)-((gOrd.indexOf(y)+9)%9)):[view.show];
   /* sections: FDC by shift (Shuttle, 4:30, 5:30, Relay, Other — the same as the shift chips), other groups by start time (Dave 12/26: each shift its own block) */
-  const ATTL={shuttle:'Shuttle',430:'4:30 AM',530:'5:30 AM',relay:'Relay',other:'Other'},ATTO=['shuttle','430','530','relay','other'];
+  const ATTL={shuttle:'Shuttle',430:'4:30 AM',530:'5:30 AM',relay:'Relay',other:'Other',adl:'ADL'},ATTO=['shuttle','430','530','relay','other','adl'];
   const filtered=view.off.size>0||view.fp.length>0||(view.fdcOff&&['430','530','relay','other'].some(k=>view.fdcOff.has(k)));
   const T=(t,rows)=>rows.length?'\n'+t+'\n'+rows.map(r=>r.map(c=>String(c).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>')).join(' | ')).join('\n'):'';
   groups.forEach(g=>{const G=base.filter(a=>(a.p.group||'')===g);if(!G.length)return;
@@ -80,23 +80,24 @@ async function copyEmail(opt){
     const planAt=(st,n)=>{if(!RS)return null;if(!n){const pp=RS.plan&&RS.plan[view.date],v=pp&&pp[g]&&pp[g][normTime(st)];if(v)return v}
       const d=n?nightDay(view.date):view.date,day=resDay(d);if(!day.length)return null;const c=day.filter(x=>{const t=normTime(x.val);if(!t)return false;return n?isNight({start:t}):!isNight({start:t})&&mins(t)===mins(st)}).length;return c||null};
     /* FDC "Other" people who start with a shift (e.g. a floater at 6:00 with the relays) go in that shift's block, so each start time is counted once against the plan */
-    const setStart={};G.forEach(a=>{const k=attSet(a.p);if(k!=='other'&&k!=='shuttle'&&!setStart[String(a.p.start||'')])setStart[String(a.p.start||'')]=k});
-    const secs={};G.forEach(a=>{const n=isNight(a.p);let k=g==='FDC'?attSet(a.p):/helper/i.test(posKey(a.p))?'helpers':(n?'night':String(a.p.start||''));if(g==='FDC'&&k==='other'&&setStart[String(a.p.start||'')])k=setStart[String(a.p.start||'')];(secs[k]=secs[k]||{k,n,rows:[]}).rows.push(a)});
-    const list=Object.values(secs).sort((x,y)=>g==='FDC'?ATTO.indexOf(x.k)-ATTO.indexOf(y.k):((x.k==='helpers')-(y.k==='helpers'))||(y.n-x.n)||(mins(x.rows[0].p.start)-mins(y.rows[0].p.start)));
+    const setStart={};G.forEach(a=>{if(/^ADL/i.test(posKey(a.p)))return;const k=attSet(a.p);if(k!=='other'&&k!=='shuttle'&&!setStart[String(a.p.start||'')])setStart[String(a.p.start||'')]=k});
+    const secs={};G.forEach(a=>{const n=isNight(a.p);const isAdl=/^ADL/i.test(posKey(a.p));let k=isAdl?'adl':g==='FDC'?attSet(a.p):/helper/i.test(posKey(a.p))?'helpers':(n?'night':String(a.p.start||''));if(g==='FDC'&&k==='other'&&setStart[String(a.p.start||'')])k=setStart[String(a.p.start||'')];(secs[k]=secs[k]||{k,n,rows:[]}).rows.push(a)});
+    const list=Object.values(secs).sort((x,y)=>g==='FDC'?ATTO.indexOf(x.k)-ATTO.indexOf(y.k):((x.k==='helpers'||x.k==='adl')-(y.k==='helpers'||y.k==='adl'))||(y.n-x.n)||(mins(x.rows[0].p.start)-mins(y.rows[0].p.start)));
     const sum=[],overall=[],blocks=[];let tsum='';
     list.forEach(sc=>{const R0=sc.rows,starts=[...new Set(R0.map(a=>isNight(a.p)?'night':String(a.p.start||'')))];
-      const lab=sc.k==='shuttle'||sc.k==='night'?'Shuttle ('+wd+' night)':g==='FDC'?(sc.k==='relay'&&starts.length===1&&starts[0]?'Relay ('+starts[0]+')':ATTL[sc.k]):sc.k==='helpers'?'Helpers':(R0[0].p.start||'No start time');
+      const lab=sc.k==='shuttle'||sc.k==='night'?'Shuttle ('+wd+' night)':g==='FDC'?(sc.k==='relay'&&starts.length===1&&starts[0]?'Relay ('+starts[0]+')':ATTL[sc.k]):sc.k==='helpers'?'Helpers':sc.k==='adl'?'ADL':(R0[0].p.start||'No start time');
       const started=starts.some(st=>st==='night'||!isToday||mins(st)<=nowM);
-      let pl=null;if(sc.k==='helpers'){const sl=typeof hmSlots==='function'&&(hmSlots()||{})[g];const hk=sl&&Object.keys(sl).find(x=>/helper/i.test(x));if(hk)pl=+sl[hk]||null}  /* helpers aren't timed on the resource sheet: Route slots in Settings */
-      else starts.forEach(st=>{const v=planAt(st==='night'?'':st,st==='night');if(v!=null)pl=(pl||0)+v});if(pl==null)noRes=true;
+      let pl=null;const adl=sc.k==='adl';if(adl){}  /* ADL: attendance only, not part of THD's plan or the resource sheet count (Dave 12/26) */
+      else if(sc.k==='helpers'){const sl=typeof hmSlots==='function'&&(hmSlots()||{})[g];const hk=sl&&Object.keys(sl).find(x=>/helper/i.test(x));if(hk)pl=+sl[hk]||null}  /* helpers aren't timed on the resource sheet: Route slots in Settings */
+      else starts.forEach(st=>{const v=planAt(st==='night'?'':st,st==='night');if(v!=null)pl=(pl||0)+v});if(pl==null&&!adl)noRes=true;
       const work=R0.filter(a=>HERE.includes(a.code)&&!isTr(a)).length,outN=R0.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).length,nb=R0.filter(a=>!a.code).length;
       if(started)blank+=nb;
-      let vs,col;if(!started){vs='Starts at '+starts.join(', ')+(outN?' · '+outN+' coded out so far':'');col='#5F5B55'}else if(pl==null){vs='No plan on the resource sheet';col='#5F5B55'}
+      let vs,col;if(adl){vs=nb?nb+' not coded yet':'Attendance only';col=nb?'#C8102E':'#5F5B55'}else if(!started){vs='Starts at '+starts.join(', ')+(outN?' · '+outN+' coded out so far':'');col='#5F5B55'}else if(pl==null){vs='No plan on the resource sheet';col='#5F5B55'}
       else if(nb&&work<pl){vs=nb+' not coded yet';col='#C8102E';overall.push(lab.replace(/ \(.*/,'')+(sc.k==='helpers'?' have ':' has ')+nb+' not coded yet')}  /* not "short" until everyone is coded */
       else{const dlt=work-pl;vs=dlt===0?'OK':dlt>0?dlt+' over':(-dlt)+' short';col=dlt===0?'#1E6B36':dlt>0?'#9A4A00':'#C8102E';if(dlt)overall.push(lab.replace(/ \(.*/,'')+' is '+vs);if(started&&nb)vs+=' · '+nb+' not coded'}
       sum.push([esc(lab),pl==null?'–':pl,started?`<b>${work}</b>`:'–',outN||0,`<span style="color:${col};font-weight:bold">${esc(vs)}</span>`]);
       /* this shift's own lists */
-      const mm=[],seenM=new Set();R0.forEach(a=>{const r=resOf(a);if(!r)return;const works=HERE.includes(a.code)||a.code==='Available'||isTr(a),att=(a.code||'No code yet');
+      const mm=[],seenM=new Set();R0.forEach(a=>{if(adl)return;const r=resOf(a);if(!r)return;const works=HERE.includes(a.code)||a.code==='Available'||isTr(a),att=(a.code||'No code yet');
         let say='';if(r==='none'){if(works)say='Not on the sheet'}
         else{const t=normTime(r.val),off=!t,v=String(r.val||'').trim();
           if(off&&works&&!/^extra$/i.test(v)&&!(/train/i.test(v)&&isTr(a)))say=v||'Blank';else if(t&&a.code&&!IN.includes(a.code)&&!isTr(a))say='Working '+(isNight({start:t})?'shuttle':t);
