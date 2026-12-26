@@ -47,7 +47,8 @@ async function tvsSave(k,patch){const r=tvRow(k);if(!r)return;const {data,error}
 function tvsTrack(es,full){if(!tvDb()||!TVS.rows)return;const now=new Date().toISOString(),keys=new Set(es.map(e=>e.key)),add=[];
   es.forEach(e=>{const r=tvRow(e.key);if(TVS.sent.has(e.key))return;
     if(!r){TVS.sent.add(e.key);add.push({item_key:e.key,item_label:(e.i.b+': '+e.x.t).slice(0,200),first_seen:now})}
-    else if(r.cleared_at){TVS.sent.add(e.key);tvsSave(e.key,{cleared_at:null,first_seen:now,later_until:null,later_why:null,later_by:null,later_at:null,later_status:null,ok_by:null,ok_at:null,extra:{}}).catch(()=>{})}
+    else if(r.cleared_at){TVS.sent.add(e.key);const keepL=r.later_until&&r.later_until>=tvToday()&&r.later_status;  /* 12/26: a line that dropped off for a bit and came back keeps its Later (and its OK) until that date */
+      tvsSave(e.key,keepL?{cleared_at:null,first_seen:now,extra:{}}:{cleared_at:null,first_seen:now,later_until:null,later_why:null,later_by:null,later_at:null,later_status:null,ok_by:null,ok_at:null,extra:{}}).catch(()=>{})}
     else if(r.extra&&r.extra.gone){TVS.sent.add(e.key);tvsSave(e.key,{extra:{}}).catch(()=>{})}});
   if(add.length)DBC.from('todo_state').insert(add).select().then(({data,error})=>{if(error){add.forEach(a=>DBC.from('todo_state').insert(a).select().single().then(({data:d})=>{if(d)TVS.rows[d.item_key]=d}))}else(data||[]).forEach(d=>TVS.rows[d.item_key]=d)});
   if(!full)return;
