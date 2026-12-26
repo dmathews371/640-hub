@@ -78,8 +78,8 @@ async function copyEmail(){
       const work=R0.filter(a=>HERE.includes(a.code)&&!isTr(a)).length,outN=R0.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).length,nb=R0.filter(a=>!a.code).length;
       if(started)blank+=nb;
       let vs,col;if(!started){vs='Starts at '+starts.join(', ')+(outN?' · '+outN+' coded out so far':'');col='#5F5B55'}else if(pl==null){vs='No plan on the resource sheet';col='#5F5B55'}
-      else{const dlt=work-pl;vs=dlt===0?'OK':dlt>0?dlt+' over':(-dlt)+' short';col=dlt===0?'#1E6B36':dlt>0?'#9A4A00':'#C8102E';if(dlt)overall.push(lab.replace(/ \(.*/,'')+' is '+vs)}
-      if(started&&nb)vs+=' · '+nb+' not coded';
+      else if(nb&&work<pl){vs=nb+' not coded yet';col='#C8102E';overall.push(lab.replace(/ \(.*/,'')+' has '+nb+' not coded yet')}  /* not "short" until everyone is coded */
+      else{const dlt=work-pl;vs=dlt===0?'OK':dlt>0?dlt+' over':(-dlt)+' short';col=dlt===0?'#1E6B36':dlt>0?'#9A4A00':'#C8102E';if(dlt)overall.push(lab.replace(/ \(.*/,'')+' is '+vs);if(started&&nb)vs+=' · '+nb+' not coded'}
       sum.push([esc(lab),pl==null?'–':pl,started?`<b>${work}</b>`:'–',outN||0,`<span style="color:${col};font-weight:bold">${esc(vs)}</span>`]);
       /* this shift's own lists */
       const mm=[],seenM=new Set();R0.forEach(a=>{const r=resOf(a);if(!r)return;const works=HERE.includes(a.code)||a.code==='Available'||isTr(a),att=(a.code||'No code yet');
