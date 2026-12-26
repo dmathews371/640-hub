@@ -45,7 +45,10 @@ async function tvsLoad(force){if(!tvDb()||TVS.busy)return;if(!force&&TVS.rows&&D
 async function tvsSave(k,patch){const r=tvRow(k);if(!r)return;const {data,error}=await DBC.from('todo_state').update(patch).eq('id',r.id).select().single();if(error)throw error;TVS.rows[k]=data;return data}
 /* first time an item shows up, note the time; items that went away are marked cleared (Dave/Erik's full view only, after 15 minutes gone) */
 function tvsTrack(es,full){if(!tvDb()||!TVS.rows)return;const now=new Date().toISOString(),keys=new Set(es.map(e=>e.key)),add=[];
-  es.forEach(e=>{const r=tvRow(e.key);if(TVS.sent.has(e.key))return;
+  es.forEach(e=>{const r=tvRow(e.key);
+    /* 12/26: back on the list → drop the "gone" mark right away, even if this item was already handled this session (it used to stay marked and get cleared later, which wiped its Later) */
+    if(r&&r.extra&&r.extra.gone&&!r.cleared_at&&!TVS.sent.has('ungone|'+e.key)){TVS.sent.add('ungone|'+e.key);TVS.sent.delete('gone|'+e.key);tvsSave(e.key,{extra:{}}).catch(()=>{})}
+    if(TVS.sent.has(e.key))return;
     if(!r){TVS.sent.add(e.key);add.push({item_key:e.key,item_label:(e.i.b+': '+e.x.t).slice(0,200),first_seen:now})}
     else if(r.cleared_at){TVS.sent.add(e.key);const keepL=r.later_until&&r.later_until>=tvToday()&&r.later_status;  /* 12/26: a line that dropped off for a bit and came back keeps its Later (and its OK) until that date */
       tvsSave(e.key,keepL?{cleared_at:null,first_seen:now,extra:{}}:{cleared_at:null,first_seen:now,later_until:null,later_why:null,later_by:null,later_at:null,later_status:null,ok_by:null,ok_at:null,extra:{}}).catch(()=>{})}
@@ -71,7 +74,8 @@ function tvLines(L){const by=new Map(),lines=[];
   L.forEach(x=>{if(x.k==='tamine')return;(x.items||[]).forEach(i=>{const p=x.k!=='equip'&&person(i.b);const e={x,i,due:tvDue(x,i),area:tvArea(x.k),key:tvKey(x,i)};
     if(p){if(!by.has(p.name))by.set(p.name,{kind:'p',p,key:'p:'+p.name,es:[]});by.get(p.name).es.push(e)}
     else{const k='s:'+x.k;let s=lines.find(l=>l.key===k);if(!s){s={kind:'s',x,key:k,es:[]};lines.push(s)}s.es.push(e)}})});
-  const single={};by.forEach(l=>{if(l.es.length===1){const k=l.es[0].x.k;(single[k]=single[k]||[]).push(l)}});
+  /* drivers whose one item is on an approved Later stay out of the group line (12/26: the group showed them even though they were on Later) */
+  const single={};by.forEach(l=>{if(l.es.length===1&&!tvLaterOn(tvRow(l.es[0].key))){const k=l.es[0].x.k;(single[k]=single[k]||[]).push(l)}});
   Object.entries(single).forEach(([k,G])=>{if(G.length<4)return;G.forEach(l=>by.delete(l.p.name));lines.push({kind:'b',x:G[0].es[0].x,key:'b:'+k,es:G.map(l=>l.es[0]),ps:G.map(l=>l.p)})});
   by.forEach(l=>lines.push(l));
   lines.forEach(l=>{l.due=l.es.reduce((a,e)=>tvRank(e.due)<tvRank(a)?e.due:a,'later');l.area=l.es[0].area;l.bad=l.es.some(e=>e.i.bad||e.x.bad&&e.due==='now');
