@@ -54,55 +54,69 @@ async function copyEmail(){
   const F='font:13px Calibri,Arial,sans-serif;color:#2B2B2B;';const td=F+'padding:5px 9px;border-bottom:1px solid #E6E2DB;vertical-align:top;';
   const th=F+'padding:5px 9px;background:#FFB81C;font-weight:bold;text-align:left;border-bottom:2px solid #2B2B2B;';
   const tbl=(h,rows)=>`<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 4px">${'<tr>'+h.map(x=>`<th style="${th}">${esc(x)}</th>`).join('')+'</tr>'}${rows.map(r=>'<tr>'+r.map((c,i)=>`<td style="${td}${i===0?'font-weight:bold;':''}">${c}</td>`).join('')+'</tr>').join('')}</table>`;
+  const h3=(t,red)=>`<p style="${F}font-size:13px;font-weight:bold;margin:8px 0 4px;${red?'color:#C8102E;':''}">${esc(t)}</p>`;
   const h2=(t,red)=>`<p style="${F}font-size:15px;font-weight:bold;margin:14px 0 6px;${red?'color:#C8102E;':''}">${esc(t)}</p>`;
   let html='',text='',noRes=false,blank=0;
   const groups=multi?[...new Set(base.map(a=>a.p.group||''))].sort((x,y)=>((gOrd.indexOf(x)+9)%9)-((gOrd.indexOf(y)+9)%9)):[view.show];
+  /* sections: FDC by shift (Shuttle, 4:30, 5:30, Relay, Other — the same as the shift chips), other groups by start time (Dave 12/26: each shift its own block) */
+  const ATTL={shuttle:'Shuttle',430:'4:30 AM',530:'5:30 AM',relay:'Relay',other:'Other'},ATTO=['shuttle','430','530','relay','other'];
+  const filtered=view.off.size>0||view.fp.length>0||(view.fdcOff&&['430','530','relay','other'].some(k=>view.fdcOff.has(k)));
+  const T=(t,rows)=>rows.length?'\n'+t+'\n'+rows.map(r=>r.map(c=>String(c).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>')).join(' | ')).join('\n'):'';
   groups.forEach(g=>{const G=base.filter(a=>(a.p.group||'')===g);if(!G.length)return;
-    const secs={};G.forEach(a=>{const n=isNight(a.p),k=n?'night':String(a.p.start||'');(secs[k]=secs[k]||{n,start:a.p.start||'',rows:[]}).rows.push(a)});
-    const list=Object.values(secs).sort((x,y)=>(y.n-x.n)||(mins(x.start)-mins(y.start)));
     const resDay=d=>((RS&&RS.map&&RS.map[d])||[]).filter(x=>tabGroup(x.tab)===g);
-    const plan=sc=>{if(!RS)return null;if(!sc.n){const pp=RS.plan&&RS.plan[view.date],v=pp&&pp[g]&&pp[g][normTime(sc.start)];if(v)return v}
-      const d=sc.n?nightDay(view.date):view.date,day=resDay(d);if(!day.length)return null;const n=day.filter(x=>{const t=normTime(x.val);if(!t)return false;return sc.n?isNight({start:t}):!isNight({start:t})&&mins(t)===mins(sc.start)}).length;return n||null};
-    const sum=[];let overall=[];
-    list.forEach(sc=>{const started=sc.n||!isToday||mins(sc.start)<=nowM,lab=sc.n?'Shuttle ('+wd+' night)':sc.start,pl=plan(sc);if(pl==null)noRes=true;
-      const work=sc.rows.filter(a=>HERE.includes(a.code)&&!isTr(a)).length,out=sc.rows.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).length,nb=sc.rows.filter(a=>!a.code).length;
+    const planAt=(st,n)=>{if(!RS)return null;if(!n){const pp=RS.plan&&RS.plan[view.date],v=pp&&pp[g]&&pp[g][normTime(st)];if(v)return v}
+      const d=n?nightDay(view.date):view.date,day=resDay(d);if(!day.length)return null;const c=day.filter(x=>{const t=normTime(x.val);if(!t)return false;return n?isNight({start:t}):!isNight({start:t})&&mins(t)===mins(st)}).length;return c||null};
+    /* FDC "Other" people who start with a shift (e.g. a floater at 6:00 with the relays) go in that shift's block, so each start time is counted once against the plan */
+    const setStart={};G.forEach(a=>{const k=attSet(a.p);if(k!=='other'&&k!=='shuttle'&&!setStart[String(a.p.start||'')])setStart[String(a.p.start||'')]=k});
+    const secs={};G.forEach(a=>{const n=isNight(a.p);let k=g==='FDC'?attSet(a.p):(n?'night':String(a.p.start||''));if(g==='FDC'&&k==='other'&&setStart[String(a.p.start||'')])k=setStart[String(a.p.start||'')];(secs[k]=secs[k]||{k,n,rows:[]}).rows.push(a)});
+    const list=Object.values(secs).sort((x,y)=>g==='FDC'?ATTO.indexOf(x.k)-ATTO.indexOf(y.k):(y.n-x.n)||(mins(x.rows[0].p.start)-mins(y.rows[0].p.start)));
+    const sum=[],overall=[],blocks=[];let tsum='';
+    list.forEach(sc=>{const R0=sc.rows,starts=[...new Set(R0.map(a=>isNight(a.p)?'night':String(a.p.start||'')))];
+      const lab=sc.k==='shuttle'||sc.k==='night'?'Shuttle ('+wd+' night)':g==='FDC'?(sc.k==='relay'&&starts.length===1&&starts[0]?'Relay ('+starts[0]+')':ATTL[sc.k]):(R0[0].p.start||'No start time');
+      const started=starts.some(st=>st==='night'||!isToday||mins(st)<=nowM);
+      let pl=null;starts.forEach(st=>{const v=planAt(st==='night'?'':st,st==='night');if(v!=null)pl=(pl||0)+v});if(pl==null)noRes=true;
+      const work=R0.filter(a=>HERE.includes(a.code)&&!isTr(a)).length,outN=R0.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).length,nb=R0.filter(a=>!a.code).length;
       if(started)blank+=nb;
-      let vs,col;if(!started){vs='Starts at '+sc.start+(out?' · '+out+' coded out so far':'');col='#5F5B55'}else if(pl==null){vs='No plan on the resource sheet';col='#5F5B55'}
+      let vs,col;if(!started){vs='Starts at '+starts.join(', ')+(outN?' · '+outN+' coded out so far':'');col='#5F5B55'}else if(pl==null){vs='No plan on the resource sheet';col='#5F5B55'}
       else{const dlt=work-pl;vs=dlt===0?'OK':dlt>0?dlt+' over':(-dlt)+' short';col=dlt===0?'#1E6B36':dlt>0?'#9A4A00':'#C8102E';if(dlt)overall.push(lab.replace(/ \(.*/,'')+' is '+vs)}
       if(started&&nb)vs+=' · '+nb+' not coded';
-      sum.push([esc(lab),pl==null?'–':pl,started?`<b>${work}</b>`:'–',out||0,`<span style="color:${col};font-weight:bold">${esc(vs)}</span>`])});
-    /* THD's plan vs the resource sheet for the day (drivers + relays running 2 turns) */
-    const dd=resDay(view.date).filter(x=>normTime(x.val)&&!isNight({start:normTime(x.val)})),dbl=dd.filter(resTurn2),thd=thdTrucks(g,view.date);
+      sum.push([esc(lab),pl==null?'–':pl,started?`<b>${work}</b>`:'–',outN||0,`<span style="color:${col};font-weight:bold">${esc(vs)}</span>`]);
+      /* this shift's own lists */
+      const mm=[],seenM=new Set();R0.forEach(a=>{const r=resOf(a);if(!r)return;const works=HERE.includes(a.code)||a.code==='Available'||isTr(a),att=(a.code||'No code yet');
+        let say='';if(r==='none'){if(works)say='Not on the sheet'}
+        else{const t=normTime(r.val),off=!t,v=String(r.val||'').trim();
+          if(off&&works&&!/^extra$/i.test(v)&&!(/train/i.test(v)&&isTr(a)))say=v||'Blank';else if(t&&a.code&&!IN.includes(a.code)&&!isTr(a))say='Working '+(isNight({start:t})?'shuttle':t);
+          else if(t&&works&&!isNight(a.p)&&!isNight({start:t})&&mins(t)!==mins(a.p.start))say='Working '+t;
+          if(say&&r.note&&/swap|move|switch|chang/i.test(r.note))say+=' · '+String(r.note).slice(0,80);else if(!say&&r.note&&/swap|move|switch/i.test(r.note)&&works)say='Note: '+String(r.note).slice(0,80)}
+        if(say&&!seenM.has(a.name)){seenM.add(a.name);mm.push([esc(a.name),esc(say),esc(att+(a.note?' · '+String(a.note).slice(0,70):''))])}});
+      const covR=/\b(for|in place of|instead of|covering|covered)\b/i;
+      const outR=R0.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).sort((x,y)=>x.name.localeCompare(y.name)).map(a=>[esc(a.name),esc(a.code+(a.exc?' (excused)':'')+(a.doc?' (Dr note)':'')),esc(a.note||'')]);
+      const late=R0.filter(a=>a.code==='Late').map(a=>[esc(a.name),a.min?esc(a.min+' min'):'',esc(a.note||'')]);
+      const cov=R0.filter(a=>(HERE.includes(a.code)||a.code==='Available')&&!isTr(a)&&covR.test(a.note||'')).map(a=>[esc(a.name),esc(a.code),esc(a.note||'')]);
+      const tr=R0.filter(isTr).map(a=>[esc(a.name),esc(a.note||'')]);
+      const ex=R0.filter(a=>a.code==='Available'&&!isTr(a)&&!seenM.has(a.name)&&!covR.test(a.note||'')).map(a=>[esc(a.name),esc(a.note||'')]);
+      let b='';
+      if(mm.length)b+=h3("Doesn't match the resource sheet",true)+tbl(['Name','Resource sheet says','Attendance says'],mm);
+      if(outR.length)b+=h3('Out')+tbl(['Name','Code','Note'],outR);
+      if(late.length)b+=h3('Late')+tbl(['Name','Minutes','Note'],late);
+      if(cov.length)b+=h3('Covering')+tbl(['Name','Code','Note'],cov);
+      if(tr.length)b+=h3('Trainees')+tbl(['Trainee','Trainer · today'],tr);
+      if(ex.length)b+=h3('Extras (available)')+tbl(['Name','Note'],ex);
+      if(!b&&!started)return;
+      blocks.push(`<p style="${F}font-size:15px;font-weight:bold;margin:16px 0 4px;padding:6px 9px;background:#F1EEE8;border-left:4px solid #2B2B2B">${esc(lab)} &nbsp;<span style="font-weight:normal;color:#5F5B55">plan ${pl==null?'–':pl} · working ${started?work:'–'} · </span><span style="color:${col}">${esc(vs)}</span></p>`+(b||(started&&nb?`<p style="${F}margin:2px 0 4px;color:#C8102E">${nb} not coded yet.</p>`:`<p style="${F}margin:2px 0 4px;color:#1E6B36">Everyone is in. Nothing to note.</p>`)));
+      tsum+=`\n\n== ${lab}: plan ${pl==null?'-':pl}, working ${started?work:'-'} (${vs})`+T("Doesn't match the resource sheet",mm)+T('Out',outR)+T('Late',late)+T('Covering',cov)+T('Trainees',tr)+T('Extras',ex)});
+    /* THD's plan vs the resource sheet: day totals only, so only when no shift is filtered out */
+    const dd=resDay(view.date).filter(x=>normTime(x.val)&&!isNight({start:normTime(x.val)})),dbl=dd.filter(resTurn2),thd=filtered?null:thdTrucks(g,view.date);
     let thdLine='';if(thd&&dd.length){const tot=dd.length+dbl.length,df=tot-thd.n;thdLine=`THD plan: <b>${thd.n}</b> trucks · resource sheet: ${dd.length} drivers + ${dbl.length} double routes = <b>${tot}</b> · <b style="color:${df?'#C8102E':'#1E6B36'}">${df===0?'matches THD':df>0?df+' more than THD':(-df)+' short of THD'}</b>`}
     else if(thd)thdLine=`THD plan: <b>${thd.n}</b> trucks`;
-    /* doesn't match the resource sheet */
-    const mm=[],seenM=new Set();G.forEach(a=>{const r=resOf(a);if(!r)return;const works=HERE.includes(a.code)||a.code==='Available'||isTr(a),att=(a.code||'No code yet')+' '+stLabel(a);
-      let say='';if(r==='none'){if(works)say='Not on the sheet'}
-      else{const t=normTime(r.val),off=!t,v=String(r.val||'').trim();
-        /* Extra on the sheet is meant to fill in; In Training matches a Training code */
-        if(off&&works&&!/^extra$/i.test(v)&&!(/train/i.test(v)&&isTr(a)))say=v||'Blank';else if(t&&a.code&&!IN.includes(a.code)&&!isTr(a))say='Working '+(isNight({start:t})?'shuttle':t);
-        else if(t&&works&&!isNight(a.p)&&!isNight({start:t})&&mins(t)!==mins(a.p.start))say='Working '+t;
-        if(say&&r.note&&/swap|move|switch|chang/i.test(r.note))say+=' · '+String(r.note).slice(0,80);else if(!say&&r.note&&/swap|move|switch/i.test(r.note)&&works)say='Note: '+String(r.note).slice(0,80)}
-      if(say&&!seenM.has(a.name)){seenM.add(a.name);mm.push([esc(a.name),esc(say),esc(att+(a.note?' · '+String(a.note).slice(0,70):''))])}});
-    const outR=G.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).sort((x,y)=>x.name.localeCompare(y.name)).map(a=>[esc(a.name),esc(stLabel(a)),esc(a.code+(a.exc?' (excused)':'')+(a.doc?' (Dr note)':'')),esc(a.note||'')]);
-    const late=G.filter(a=>a.code==='Late').map(a=>[esc(a.name),esc(stLabel(a)),a.min?esc(a.min+' min'):'',esc(a.note||'')]);
-    const covR=/\b(for|in place of|instead of|covering|covered)\b/i,cov=G.filter(a=>(HERE.includes(a.code)||a.code==='Available')&&!isTr(a)&&covR.test(a.note||'')).map(a=>[esc(a.name),esc(stLabel(a)),esc(a.note||'')]);
-    const tr=G.filter(isTr).map(a=>[esc(a.name),esc(stLabel(a)),esc(a.note||'')]);
-    const ex=G.filter(a=>a.code==='Available'&&!isTr(a)&&!seenM.has(a.name)&&!covR.test(a.note||'')).map(a=>[esc(a.name),esc(stLabel(a)),esc(a.note||'')]);
-    const gl=multi?g:(g+(view.fp.length?' '+view.fp.map(k=>POSLABEL[k]||k).join('/'):''));
-    html+=`<p style="${F}font-size:18px;font-weight:bold;margin:${html?'22px':'4px'} 0 8px">${esc(gl)} · ${esc(pd(view.date).toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))}</p>`;
-    if(thdLine)html+=`<p style="${F}margin:0 0 8px">${thdLine}</p>`;
-    html+=tbl(['Start','Plan','Working','Out','Vs plan'],sum);
+    const gl=multi?g:(g+(view.fp.length?' '+view.fp.map(k=>POSLABEL[k]||k).join('/'):'')+(g==='FDC'&&view.fdcOff&&view.fdcOff.size?' · '+ATTO.filter(k=>!view.fdcOff.has(k)).map(k=>ATTL[k].replace(' AM','')).join(', '):''));
     const ans=overall.length?overall.join(', ')+'.':'Everything that has started is on plan.';
-    html+=`<p style="${F}font-size:14px;background:#FFF4D6;border:1px solid #F0C75E;padding:8px 10px;margin:8px 0"><b>Running the plan: ${esc(ans)}</b>${mm.length?'<br>'+mm.length+' '+(mm.length>1?'people don\'t':'person doesn\'t')+' match the resource sheet (below). Fix the sheet or the attendance.':''}</p>`;
-    if(mm.length)html+=h2("Doesn't match the resource sheet",true)+tbl(['Name','Resource sheet says','Attendance says'],mm);
-    if(outR.length)html+=h2('Out')+tbl(['Name','Start','Code','Note'],outR);
-    if(late.length)html+=h2('Late')+tbl(['Name','Start','Minutes','Note'],late);
-    if(cov.length)html+=h2('Covering')+tbl(['Name','Start','Note'],cov);
-    if(tr.length)html+=h2('Trainees')+tbl(['Trainee','Start','Trainer · today'],tr);
-    if(ex.length)html+=h2('Extras (available)')+tbl(['Name','Start','Note'],ex);
-    const T=(t,rows)=>rows.length?'\n'+t+'\n'+rows.map(r=>r.map(c=>String(c).replace(/<[^>]+>/g,'').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>')).join(' | ')).join('\n'):'';
-    text+=`\n${gl}${thdLine?'\n'+thdLine.replace(/<[^>]+>/g,''):''}\nRunning the plan: ${ans}`+T('Start | Plan | Working | Out | Vs plan',sum)+T("Doesn't match the resource sheet",mm)+T('Out',outR)+T('Late',late)+T('Covering',cov)+T('Trainees',tr)+T('Extras',ex)+'\n'});
+    html+=`<p style="${F}font-size:18px;font-weight:bold;margin:${html?'26px':'4px'} 0 8px;padding-bottom:4px;border-bottom:3px solid #FFB81C">${esc(gl)} · ${esc(pd(view.date).toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))}</p>`;
+    if(thdLine)html+=`<p style="${F}margin:0 0 8px">${thdLine}</p>`;
+    html+=tbl([g==='FDC'?'Shift':'Start','Plan','Working','Out','Vs plan'],sum);
+    html+=`<p style="${F}font-size:14px;background:#FFF4D6;border:1px solid #F0C75E;padding:8px 10px;margin:8px 0"><b>Running the plan: ${esc(ans)}</b></p>`;
+    html+=blocks.join('');
+    text+=`\n${gl}${thdLine?'\n'+thdLine.replace(/<[^>]+>/g,''):''}\nRunning the plan: ${ans}`+T(g==='FDC'?'Shift | Plan | Working | Out | Vs plan':'Start | Plan | Working | Out | Vs plan',sum)+tsum+'\n'});
   const top=`${multi?'640':view.show} attendance · copied ${now} ${pd(view.date).toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'})}`;
   const src=RS&&RS.title?'Plan from '+RS.title:'';
   html=`<div style="${F}font-size:14px">${html||'<p>No one scheduled yet for this view.</p>'}<p style="${F}font-size:12px;color:#5F5B55;margin:14px 0 0">${esc([src,top].filter(Boolean).join(' · '))}${noRes?' · no resource sheet found for some start times':''}</p></div>`;
