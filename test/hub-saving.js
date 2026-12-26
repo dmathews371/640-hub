@@ -74,7 +74,11 @@ async function addAttRow(name){
 let SP_BUSY=false;
 async function savePerson(rowNum){if(SP_BUSY)return;SP_BUSY=true;try{return await savePerson0(rowNum)}finally{SP_BUSY=false}}
 async function savePerson0(rowNum){
-  const g=f=>{const e=document.querySelector(`[data-pf="${f}"]`);return e.type==='checkbox'?e.checked:e.type==='date'?fromIso(e.value):e.value.trim()};
+  /* 12/26 audit: a box left as it was when the form opened keeps what People has now. Onboarding ticks (Samsara, RP) save
+     the moment they're clicked, and the form's old unchecked boxes used to save FALSE over them a few seconds later. */
+  const ex=rowNum?S.people.find(x=>x.row===rowNum):null;
+  const untouched=e=>e.type==='checkbox'?e.checked===e.defaultChecked:e.tagName==='SELECT'?[...e.options].every(o=>o.selected===o.defaultSelected):e.value===e.defaultValue;
+  const g=f=>{const e=document.querySelector(`[data-pf="${f}"]`);if(ex&&f in ex&&untouched(e))return e.type==='checkbox'?!!ex[f]:ex[f]??'';return e.type==='checkbox'?e.checked:e.type==='date'?fromIso(e.value):e.value.trim()};
   const p={name:g('name'),status:g('status'),group:g('group'),position:g('position'),start:g('start'),via:g('via'),hire:g('hire'),empId:g('empId'),login:g('login'),cdl:g('cdl'),dot:g('dot'),daysOff:g('daysOff'),phone:g('phone'),work:g('work'),email:g('email'),ec:g('ec'),ecPhone:g('ecPhone'),uniform:g('uniform'),fuel:g('fuel'),samsara:g('samsara'),rp:g('rp'),term:g('term'),reason:g('reason'),rehire:g('rehire'),notes:g('notes'),review:g('review'),cont:g('cont'),home:g('home'),cover:g('cover'),tfrom:g('tfrom'),tto:g('tto')};
   if(!isTravel(p)){p.home='';p.cover='';p.tfrom='';p.tto=''}
   const err=document.getElementById('pErr');

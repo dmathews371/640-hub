@@ -42,23 +42,26 @@ const tvApprover=by=>mgK(by)===TV_TOP?'':mgK(by)===TV_SR?'Dave':'Erik';
 async function tvsLoad(force){if(!tvDb()||TVS.busy)return;if(!force&&TVS.rows&&Date.now()-TVS.at<60000)return;TVS.busy=true;
   try{const {data,error}=await DBC.from('todo_state').select('*').is('removed_at',null).limit(5000);if(error)throw error;const m={};(data||[]).forEach(r=>m[r.item_key]=r);TVS.rows=m;TVS.at=Date.now();TVS.err=''}
   catch(e){TVS.err=e.message||String(e)}finally{TVS.busy=false}}
-async function tvsSave(k,patch){const r=tvRow(k);if(!r)return;const {data,error}=await DBC.from('todo_state').update(patch).eq('id',r.id).select().single();if(error)throw error;TVS.rows[k]=data;return data}
+async function tvsSave(k,patch,auto){const r=tvRow(k);if(!r)return;let q=DBC.from('todo_state').update(patch).eq('id',r.id);
+  /* 12/26 audit: the hub's own bookkeeping (gone / cleared / back) only saves over the row it last read, so a Later or OK someone else just saved is never undone from an old copy */
+  if(auto&&r.version!=null)q=q.eq('version',r.version);
+  const {data,error}=await q.select();if(error)throw error;if(!data||!data.length){if(auto){TVS.at=0;tvsLoad(true);return}throw new Error('that line changed, try again')}TVS.rows[k]=data[0];return data[0]}
 /* first time an item shows up, note the time; items that went away are marked cleared (Dave/Erik's full view only, after 15 minutes gone) */
 function tvsTrack(es,full){if(!tvDb()||!TVS.rows)return;const now=new Date().toISOString(),keys=new Set(es.map(e=>e.key)),add=[];
   es.forEach(e=>{const r=tvRow(e.key);
     /* 12/26: back on the list → drop the "gone" mark right away, even if this item was already handled this session (it used to stay marked and get cleared later, which wiped its Later) */
-    if(r&&r.extra&&r.extra.gone&&!r.cleared_at&&!TVS.sent.has('ungone|'+e.key)){TVS.sent.add('ungone|'+e.key);TVS.sent.delete('gone|'+e.key);tvsSave(e.key,{extra:{}}).catch(()=>{})}
+    if(r&&r.extra&&r.extra.gone&&!r.cleared_at&&!TVS.sent.has('ungone|'+e.key)){TVS.sent.add('ungone|'+e.key);TVS.sent.delete('gone|'+e.key);tvsSave(e.key,{extra:{}},1).catch(()=>{})}
     if(TVS.sent.has(e.key))return;
     if(!r){TVS.sent.add(e.key);add.push({item_key:e.key,item_label:(e.i.b+': '+e.x.t).slice(0,200),first_seen:now})}
     else if(r.cleared_at){TVS.sent.add(e.key);const keepL=r.later_until&&r.later_until>=tvToday()&&r.later_status;  /* 12/26: a line that dropped off for a bit and came back keeps its Later (and its OK) until that date */
-      tvsSave(e.key,keepL?{cleared_at:null,first_seen:now,extra:{}}:{cleared_at:null,first_seen:now,later_until:null,later_why:null,later_by:null,later_at:null,later_status:null,ok_by:null,ok_at:null,extra:{}}).catch(()=>{})}
-    else if(r.extra&&r.extra.gone){TVS.sent.add(e.key);tvsSave(e.key,{extra:{}}).catch(()=>{})}});
+      tvsSave(e.key,keepL?{cleared_at:null,first_seen:now,extra:{}}:{cleared_at:null,first_seen:now,later_until:null,later_why:null,later_by:null,later_at:null,later_status:null,ok_by:null,ok_at:null,extra:{}},1).catch(()=>{})}
+    else if(r.extra&&r.extra.gone){TVS.sent.add(e.key);tvsSave(e.key,{extra:{}},1).catch(()=>{})}});
   if(add.length)DBC.from('todo_state').insert(add).select().then(({data,error})=>{if(error){add.forEach(a=>DBC.from('todo_state').insert(a).select().single().then(({data:d})=>{if(d)TVS.rows[d.item_key]=d}))}else(data||[]).forEach(d=>TVS.rows[d.item_key]=d)});
   if(!full)return;
   Object.values(TVS.rows).forEach(r=>{if(r.cleared_at||keys.has(r.item_key)||TVS.sent.has('gone|'+r.item_key))return;TVS.sent.add('gone|'+r.item_key);const g=r.extra&&r.extra.gone;
-    if(!g)tvsSave(r.item_key,{extra:{...(r.extra||{}),gone:now}}).catch(()=>{});else if(Date.now()-new Date(g)>15*60000)tvsSave(r.item_key,{cleared_at:now}).catch(()=>{})})}
+    if(!g)tvsSave(r.item_key,{extra:{...(r.extra||{}),gone:now}},1).catch(()=>{});else if(Date.now()-new Date(g)>15*60000)tvsSave(r.item_key,{cleared_at:now},1).catch(()=>{})})}
 /* is everything the hub needs loaded? (so a section still loading isn't mistaken for cleared) */
-const tvLoaded=L=>!L.some(x=>x.wait)&&!Object.values(TD.busy||{}).some(Boolean)&&!!(typeof CI==='undefined'||CI.rows);
+const tvLoaded=L=>!L.some(x=>x.wait)&&!Object.values(TD.busy||{}).some(Boolean)&&!!(typeof CI==='undefined'||CI.rows)&&!(typeof DB!=='undefined'&&DB.failAt)&&!TVS.err;   /* 12/26: a read that failed (login ran out, network) means this list may be missing lines, so nothing is marked gone */
 /* manager off today (Staff Attendance), so Erik covers their lines */
 const TV_OFF=['Call Out','No Call / No Show','Sick','Vacation','Appointment','Scheduled Off','FMLA','Training'];
 function tvOff(name,t){if(typeof ST==='undefined'||!ST.loaded)return false;const p=(ST.staff||[]).find(x=>mgK(x.name)===mgK(name));if(!p)return false;t=t||todayStr();const r=typeof stRow==='function'&&stRow(p.name,t);
