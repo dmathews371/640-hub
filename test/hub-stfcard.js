@@ -2,22 +2,27 @@
    One card for a manager, clerk or admin. Opens from Settings > People & access and from the Staff page.
    It holds what used to be split in two: sign-in and pages (Settings) and schedule, phone and employee ID (Staff page). */
 STF.sec='job';
-const STF_SECS=[['job','Job'],['sched','Schedule'],['contact','Contact and ID'],['coc','Chain of command'],['access','Sign-in and pages'],['outside','Outside systems'],['notes','Notes']];
+const STF_SECS=[['job','Job'],['sched','Schedule'],['contact','Contact and ID'],['coc','Chain of command'],['access','Sign-in and pages'],['outside','Outside systems'],['leave','Leave'],['notes','Notes']];
 /* schedule fields live on the same Staff row; read them with the directory (Dave and Erik only) */
-{const _l=stfLoad;stfLoad=async function(force){const r=await _l.apply(this,arguments);try{if(!PREVIEW&&STF.rows&&!STF.fallback&&typeof isAdmin==='function'&&isAdmin()&&STF.rows.some(x=>!('start_time' in x))){
-  const {data,error}=await DBC.from('staff').select('id,location,start_time,days_off,start_date,notes,employee_no,phone').is('removed_at',null);
-  if(!error&&data){const M={};data.forEach(d=>M[d.id]=d);STF.rows.forEach(x=>{const d=M[x.id];if(d)Object.assign(x,{location:d.location,start_time:d.start_time,days_off:d.days_off,start_date:d.start_date,notes:d.notes,employee_no:d.employee_no,phone:d.phone})})}}}catch(e){console.warn('staff details',e)}
+{const _l=stfLoad;stfLoad=async function(force){const r=await _l.apply(this,arguments);try{if(!PREVIEW&&STF.rows&&!STF.fallback&&typeof isAdmin==='function'&&isAdmin()&&STF.rows.some(x=>!('extra' in x))){
+  const {data,error}=await DBC.from('staff').select('id,location,start_time,days_off,start_date,notes,employee_no,phone,extra').is('removed_at',null);
+  if(!error&&data){const M={};data.forEach(d=>M[d.id]=d);STF.rows.forEach(x=>{const d=M[x.id];if(d)Object.assign(x,{location:d.location,start_time:d.start_time,days_off:d.days_off,start_date:d.start_date,notes:d.notes,employee_no:d.employee_no,phone:d.phone,extra:d.extra||{}})})}}}catch(e){console.warn('staff details',e)}
   /* 12/27: someone not tracked on Staff Attendance (Chana, Dave, Erik) comes off it even if the Staff page loaded first */
   try{if(typeof ST!=='undefined'&&ST.loaded&&STF.rows&&!STF.fallback)ST.staff=ST.staff.filter(p=>(stfOfName(p.name)||{}).staffAtt!==false)}catch(e){}
   return r}}
 function stfX(r){const n=r&&r.name?mgK(r.name):'',s=typeof ST!=='undefined'&&ST.staff?ST.staff.find(p=>mgK(p.name)===n):null;
   const pick=(a,b)=>a!=null&&a!==''?a:(b||'');
   return {loc:pick(r&&r.location,s&&s.loc),start:pick(r&&r.start_time,s&&s.start),off:pick(r&&r.days_off,s&&s.off),since:pick(r&&r.start_date,s&&s.since?isoOf(s.since):''),
-    notes:pick(r&&r.notes,s&&s.notes),empNo:pick(r&&r.employee_no,s&&s.empNo),phone:pick(r&&r.phone,s&&s.phone)}}
+    notes:pick(r&&r.notes,s&&s.notes),empNo:pick(r&&r.employee_no,s&&s.empNo),phone:pick(r&&r.phone,s&&s.phone),
+    ...stfXtra(r)}}
+/* 12/27: the same details drivers have, kept on the staff row (extra): leaving, personal contact, emergency contact, leave */
+const STF_XK=['term','reason','rehire','pphone','pemail','ec','ecPhone','lvType','lvFrom','lvTo','lvBack'];
+function stfXtra(r){const e=(r&&r.extra)||{},o={};STF_XK.forEach(k=>o[k]=e[k]==null?'':e[k]);o.rehire=!!e.rehire;o.xOk=!!(r&&'extra' in r)||!r;return o}
 /* what goes on the row next to the directory fields */
-function stfExtraRec(E){const x=E.x||{};return {location:x.loc||null,start_time:x.start||null,days_off:x.off||null,start_date:x.since||null,notes:x.notes||null,employee_no:String(x.empNo||'').replace(/\D/g,'')||null,phone:x.phone||null}}
+function stfExtraRec(E){const x=E.x||{};return {location:x.loc||null,start_time:x.start||null,days_off:x.off||null,start_date:x.since||null,notes:x.notes||null,employee_no:String(x.empNo||'').replace(/\D/g,'')||null,phone:x.phone||null,...(x.xOk?{extra:(()=>{const r=(STF.rows||[]).find(y=>y.id===E.id),o={...((r&&r.extra)||{})};STF_XK.forEach(k=>{const v=k==='rehire'?!!x[k]:String(x[k]||'').trim();if(v===''||v===false)delete o[k];else o[k]=v});return o})()}:{})}}
 {const _g=stfGrab;stfGrab=function(){_g.apply(this,arguments);const E=STF.ed;if(!E)return;const g=id=>document.getElementById(id);E.x=E.x||{};
   if(g('stfLoc'))E.x.loc=g('stfLoc').value;if(g('stfStart'))E.x.start=g('stfStart').value.trim();if(g('stfSince'))E.x.since=g('stfSince').value;if(g('stfEmp'))E.x.empNo=g('stfEmp').value.trim();if(g('stfPhone'))E.x.phone=g('stfPhone').value.trim();if(g('stfNotes'))E.x.notes=g('stfNotes').value;
+  document.querySelectorAll('[data-stfx]').forEach(el=>{E.x[el.dataset.stfx]=el.type==='checkbox'?el.checked:el.value});
   const days=document.querySelectorAll('[data-stfday]');if(days.length)E.x.off=[...days].filter(c=>c.checked).map(c=>c.dataset.stfday).join(', ');
   const st=document.querySelector('input[name=stfSt]:checked');if(st)E.status=st.value}}
 function stfFlags(r,E){const f=[],t=stfIso();if(!r)return f;
@@ -44,7 +49,7 @@ function stfPanel(){const isNew=STF.sel==='__new',r=isNew?null:(STF.rows||[]).fi
   const offs=String(X.off||'').split(/[,;\s]+/).map(x=>x.slice(0,3).toLowerCase()),starts=(S.lists&&S.lists.start)||[],locs=[...new Set([...groupsAll(),'Office',...(X.loc?[X.loc]:[])])];
   const flags=stfFlags(r,E),W2=r?stfWork(r):null,kids=r?stfKids(r):[];
   const F=(lab,inner,full_)=>`<label${full_?' class="full"':''}>${lab}${inner}</label>`;
-  const nav=STF_SECS.map(([k,l])=>{const n=k==='contact'?[!E.work&&r,!X.empNo&&r].filter(Boolean).length:k==='coc'?(!full&&!E.boss&&r?1:0):k==='job'&&leaving?'•':'';return `<button type="button" data-pfs="${k}" data-stfsec="${k}" class="${k===sec?'on':''}"><span>${l}</span><span class="pfn">${n||''}</span></button>`}).join('');
+  const nav=STF_SECS.map(([k,l])=>{const n=k==='contact'?[!E.work&&r,!X.empNo&&r].filter(Boolean).length:k==='coc'?(!full&&!E.boss&&r?1:0):k==='job'&&leaving?'•':k==='leave'&&(E.status==='On leave'||(r&&stfOnLeave(r.name,todayStr())))?'•':'';return `<button type="button" data-pfs="${k}" data-stfsec="${k}" class="${k===sec?'on':''}"><span>${l}</span><span class="pfn">${n||''}</span></button>`}).join('');
   return `<div class="stfdim" data-stfbg><div class="pfile stfile pfs-${sec}" role="dialog" aria-label="${esc(E.name||'Add a person')}">
   <div class="pfhead"><div style="min-width:0"><div class="sub" style="margin:0">${isNew?'New staff record':esc(roleLab)}${X.empNo?' · Employee # '+esc(X.empNo):''}</div>
     <h2>${isNew?'Add a person':E.seat?'Open seat':esc(E.name)}</h2>
@@ -73,6 +78,7 @@ function stfPanel(){const isNew=STF.sel==='__new',r=isNew?null:(STF.rows||[]).fi
           ${W.groups.length?`<label class="axcb"><input type="checkbox" id="stfHandG" ${E.handGroups?'checked':''}> Also give them ${esc(W.groups.join(', '))} (if they're a manager)</label>`:''}`:'<div class="sm" style="margin:4px 0">No open tasks, Driver Issues, exceptions or groups on them.</div>'}
           ${typeof cocRows==='function'?`<label class="axcb" style="margin-top:4px"><input type="checkbox" id="stfSeat" ${E.leaveSeat?'checked':''}> Leave an open seat on the chain of command${kids.length?' ('+esc(kids.map(x=>x.name.split(' ')[0]).join(', '))+' stay under it)':''}</label><div class="sm" style="margin:0 0 4px">Unticked: ${kids.length?'the people under them move up to ':'nothing moves; their spot just goes. Lines go to '}${esc(upName)}.</div>`:''}
           <div class="sm">Their sign-ins stop${live?' and they come off the Google Sheet':' (on the real hub they also come off the Google Sheet)'}. Anything ticked under Outside systems goes on your To-do. After you save, the hub offers the termination PCF.</div></div>`:''}
+        ${E.seat?'':stfLeaving(X)}
         ${r&&r.status==='Gone'&&r.handedTo?`<p class="sub" style="margin:8px 0 0">Their work went to ${esc(r.handedTo)}.</p>`:''}</section>
       <section data-pfsec="sched"><h3>Schedule</h3><div class="form">
           ${F('Start time',`<input class="in" id="stfStart" list="stfStarts" value="${esc(X.start||'')}" placeholder="4:30 AM"><datalist id="stfStarts">${starts.map(s=>`<option>${esc(s)}</option>`).join('')}</datalist>`)}
@@ -81,8 +87,9 @@ function stfPanel(){const isNew=STF.sel==='__new',r=isNew?null:(STF.rows||[]).fi
         <p class="sub" style="margin:4px 0 0">Days off decide which days they're expected, for Staff Attendance, the T-191 count and who covers their lines on the chain of command.</p></section>
       <section data-pfsec="contact"><h3>Contact and ID</h3><div class="form">
           ${F('Work email (Estes)',`<input class="in" id="stfWork" value="${esc(E.work)}" placeholder="First.Last@estes-express.com">`)}
-          ${F('Phone',`<input class="in" id="stfPhone" value="${esc(X.phone||'')}" inputmode="tel">`)}
+          ${F('Work phone',`<input class="in" id="stfPhone" value="${esc(X.phone||'')}" inputmode="tel">`)}
           ${F('Employee ID',`<input class="in" id="stfEmp" value="${esc(X.empNo||'')}" inputmode="numeric" placeholder="For PCFs, T-191s, write-ups">`)}</div>
+        ${stfContactMore(X)}
         <p class="sub" style="margin:6px 0 0">The work email is where the weekly scorecard and manager emails go. The employee ID fills the Estes forms.</p></section>
       <section data-pfsec="coc"><h3>Chain of command</h3>${stfCocBox(E,r,isNew)}</section>
       <section data-pfsec="access"><h3>Sign-in</h3>
@@ -100,11 +107,13 @@ function stfPanel(){const isNew=STF.sel==='__new',r=isNew?null:(STF.rows||[]).fi
         ${STF_OUT.filter(([k])=>k!=='sheet').map(([k,l])=>`<label class="axcb"><input type="checkbox" data-stfout="${k}" ${E.outside[k]?'checked':''}> ${esc(l)}</label>`).join('')}
         ${E.outside.sheet?`<label class="axcb"><input type="checkbox" data-stfout="sheet" checked> ${esc(STF_OUT[0][1])} (still shared)</label>${live&&r?`<button type="button" class="btn ghost sm" data-stfdo="unshare">Try again: take them off the Sheet</button>`:''}`:''}
         <p class="sub" style="margin:6px 0 0">Tick what they were given. When they leave, anything still ticked stays on your To-do until you take it away and untick it.</p></section>
+      <section data-pfsec="leave">${stfLeaveSec(E,r)}</section>
       <section data-pfsec="notes"><h3>Notes</h3><textarea class="in" id="stfNotes" rows="6" style="width:100%">${esc(X.notes||'')}</textarea></section>
     </div>
     <aside class="pfrail">
       <div class="pfbox ${flags.some(x=>x.b)?'bad':''}"><h4>Needs attention</h4>${flags.length?`<ul>${flags.map(x=>`<li${x.b?' class="b"':''}>${esc(x.t)}</li>`).join('')}</ul>`:`<p class="sub" style="margin:0">${r?'Nothing right now.':'Save to see checks.'}</p>`}</div>
       ${r&&r.status!=='Open'?`<div class="pfbox"><h4>On them now</h4><div class="pfstat"><div><b>${W2.tasks.length}</b>open tasks</div><div><b>${W2.issues.length}</b>Driver Issues</div><div><b>${kids.length}</b>report to them</div><div><b>${W2.exc}</b>exceptions</div></div></div>`:''}
+      ${stfRailMore(r)}
       <div class="pfbox"><h4>They'll see</h4><p class="sm" style="margin:0">${esc(stfGets(E).join(', ')||'nothing yet')}.</p></div>
       <p class="sub" style="margin:0">Changes save when you click Save changes. Everyone sees them the next time their hub reloads.</p>
     </aside></div></div></div>`}
@@ -123,3 +132,49 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&STF.sel&&!document.qu
   const r=stfOfName(p.name);if(!r)return _sf.apply(this,arguments);STF.sel=r.id;STF.ed=null;STF.msg='';render()}}
 /* after a save the Staff page reloads its copy of the rows */
 function stfSaved(msg){STF.sel='';STF.secFor='';STF.ed=null;STF.msg='';if(typeof ST!=='undefined'){ST.loaded=false}if(typeof toast==='function')toast(msg);render()}
+
+/* ---------- 12/27: leave, leaving, contact (same as the driver card) ---------- */
+const STF_LVT=['FMLA','Medical','Personal','Military','Other'];
+/* on leave that day: from the first day until they're back (or the expected date if they're Active again) */
+const stfD=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?new Date(+m[1],m[2]-1,+m[3]):pd(s)};
+function stfOnLeave(name,date){const r=typeof stfOfName==='function'&&stfOfName(name);if(!r)return false;const x=stfXtra(r),d=stfD(date),f=x.lvFrom&&stfD(x.lvFrom);if(!d||!f||d<f)return false;
+  if(x.lvBack){const b=stfD(x.lvBack);return !!b&&d<b}if(r.status==='On leave')return true;const t=x.lvTo&&stfD(x.lvTo);return !!t&&d<t}
+const stfIn=(k,v,t,ph)=>`<input class="in" data-stfx="${k}" type="${t||'text'}" value="${esc(t==='date'?(isoOf(v)||''):v||'')}"${ph?` placeholder="${esc(ph)}"`:''}>`;
+function stfLeaving(X){const R=[...new Set([...((S.lists&&S.lists.reason)||[]),...(X.reason?[X.reason]:[])])];
+  return `<h3>Leaving</h3><div class="form"><label>Term date${stfIn('term',X.term,'date')}</label><label>Term reason<select class="in" data-stfx="reason"><option value=""></option>${R.map(o=>`<option ${o===X.reason?'selected':''}>${esc(o)}</option>`).join('')}</select></label>
+    <label class="cb" style="align-self:end"><input type="checkbox" data-stfx="rehire" ${X.rehire?'checked':''}> OK to rehire</label></div>`}
+function stfContactMore(X){return `<h3>Personal</h3><div class="form"><label>Personal phone${stfIn('pphone',X.pphone,'text')}</label><label>Personal email${stfIn('pemail',X.pemail,'email')}</label></div>
+  <h3>Emergency contact</h3><div class="form"><label>Name${stfIn('ec',X.ec)}</label><label>Phone${stfIn('ecPhone',X.ecPhone)}</label></div>`}
+function stfLeaveSec(E,r){const X=E.x||{},n=r?r.name:'',runs=n&&typeof st9Runs==='function'&&typeof ST!=='undefined'&&ST.loaded?st9Runs(n).slice(-3).reverse():[];
+  const logged=n&&typeof ST!=='undefined'?(ST.iss||[]).filter(i=>i.name===n&&/t-?\s?191/i.test(i.what+' '+(i.action||''))).slice(-4).reverse():[];
+  return `<h3>Leave</h3><div class="form"><label>Type<select class="in" data-stfx="lvType"><option value=""></option>${STF_LVT.map(o=>`<option ${o===X.lvType?'selected':''}>${o}</option>`).join('')}</select></label>
+    <label>First day out${stfIn('lvFrom',X.lvFrom,'date')}</label><label>Expected back${stfIn('lvTo',X.lvTo,'date')}</label><label>Back on${stfIn('lvBack',X.lvBack,'date')}</label></div>
+  <p class="sub" style="margin:6px 0 0">From the first day out until they're back, Staff Attendance treats them as off (no "not coded"), and their to-do lines go to the person above them. Set Status to On leave on the Job section.</p>
+  <h3>T-191s</h3>${logged.length?`<ul style="margin:0;padding-left:18px">${logged.map(i=>`<li>${esc(i.date)}: ${esc(i.what)}</li>`).join('')}</ul>`:'<p class="sub" style="margin:0">None logged.</p>'}
+  ${runs.length?`<p class="sub" style="margin:8px 0 4px">Out 3+ scheduled days in a row on Staff Attendance:</p><ul style="margin:0;padding-left:18px">${runs.map(x=>`<li>${esc(x.days[0].date)} to ${esc(x.days[x.days.length-1].date)} (${x.days.length} days)${x.back?' · back '+esc(x.back.date):''}</li>`).join('')}</ul>`:''}
+  ${r&&r.status!=='Open'?`<div class="axbar" style="margin:10px 0 0;gap:6px"><button type="button" class="btn ghost sm" data-stfdo="t191">Make a T-191</button></div>`:''}`}
+/* last 7 days and issues, from Staff Attendance */
+function stfWeek(n){if(typeof ST==='undefined'||!ST.loaded||!n)return null;const codes=(S.lists&&S.lists.codes)||{},p=(ST.staff||[]).find(x=>x.name===n);const to=new Date();to.setHours(0,0,0,0);
+  let w=0,l=0,o=0,nc=0;for(let i=1;i<=7;i++){const d=new Date(to);d.setDate(d.getDate()-i);const ds=fd(d),a=stRow(n,ds);
+    if(a&&a.code){if((codes[a.code]||{}).worked)w++;if(a.code==='Late')l++;if(a.code==='FMLA'||['Call Out','No Call / No Show','Sick'].includes(a.code))o++}else if(p&&!stOffDay(p,ds)&&!(typeof stNotStarted==='function'&&stNotStarted(p,ds)))nc++}
+  return {w,l,o,nc,tracked:!!p}}
+function stfIss(n){if(typeof ST==='undefined'||!ST.loaded||!n)return null;const L=(ST.iss||[]).filter(i=>i.name===n);return {open:L.filter(i=>i.open!=='Closed'),steps:L.filter(i=>(typeof STEPS!=='undefined'?STEPS:[]).includes(i.action)).slice(-3).reverse()}}
+function stfRailMore(r){if(!r||r.status==='Open')return '';const wk=stfWeek(r.name),is=stfIss(r.name);if(typeof ST!=='undefined'&&!ST.loaded&&!ST.busy&&typeof stLoad==='function')setTimeout(()=>stLoad().then(()=>{if(STF.sel)render()}),0);
+  const wb=!wk?'<p class="sub" style="margin:0">Loading Staff Attendance…</p>':!wk.tracked?'<p class="sub" style="margin:0">Not tracked on Staff Attendance.</p>':`<div class="pfstat"><div><b>${wk.w}</b>days worked</div><div><b>${wk.l}</b>late</div><div><b>${wk.o}</b>out</div><div><b${wk.nc?' style="color:var(--red)"':''}>${wk.nc}</b>not coded</div></div>`;
+  const ib=!is?'':`<div class="pfbox ${is.open.length?'bad':''}"><h4>Issues and write-ups</h4>${is.open.length?`<p class="sm" style="margin:0 0 6px"><b>${is.open.length} open:</b> ${esc(is.open.slice(0,3).map(i=>i.type+(i.action?' ('+i.action+')':'')).join(', '))}</p>`:'<p class="sub" style="margin:0 0 6px">No open issues.</p>'}
+    ${is.steps.length?`<p class="sm" style="margin:0">Steps: ${esc(is.steps.map(i=>i.action+' '+i.date).join(' · '))}</p>`:''}<button type="button" class="btn ghost sm" data-stfdo="stpage" style="margin-top:8px">Open on Staff Attendance</button></div>`;
+  return `<div class="pfbox"><h4>Last 7 days</h4>${wb}</div>${ib}`}
+/* checks before saving */
+{const _s=stfSave;stfSave=async function(){stfGrab();const E=STF.ed;if(!E)return _s.apply(this,arguments);const X=E.x||{},bad=(m,sec)=>{STF.msg='Not saved: '+m;if(sec)STF.sec=sec;render()};
+  if(E.status==='On leave'&&!X.lvFrom)return bad('add their first day out under Leave.','leave');
+  if(X.pemail&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(X.pemail))return bad('the personal email doesn\'t look right.','contact');
+  if(X.lvTo&&X.lvFrom&&X.lvTo<X.lvFrom)return bad('expected back is before the first day out.','leave');
+  if(X.lvBack&&X.lvFrom&&X.lvBack<X.lvFrom)return bad('back on is before the first day out.','leave');
+  if(X.term&&E.status!=='Gone')return bad('a term date is set but Status isn\'t Gone. Clear the date or mark them Gone.','job');
+  if(E.status==='Gone'&&!X.term)X.term=stfIso();
+  if(X.lvBack&&E.status==='On leave')E.status='Active';
+  return _s.apply(this,arguments)}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-stfdo]');if(!b)return;const a=b.dataset.stfdo,r=(STF.rows||[]).find(x=>x.id===STF.sel);if(!r)return;
+  if(a==='stpage'){e.stopImmediatePropagation();e.preventDefault();const n=r.name;STF.sel='';STF.ed=null;view.tab='staff';if(typeof ST!=='undefined'){ST.who=n;ST.all=false}render();scrollTo(0,0)}
+  if(a==='t191'){e.stopImmediatePropagation();e.preventDefault();stfGrab();const X=STF.ed.x||{},f=X.lvFrom?stfMd(isoOf(X.lvFrom)):'';STF.sel='';STF.ed=null;
+    fmOpen({name:r.name,form:'t191',t191:{mode:X.lvBack?'rtw':'out',firstOut:f,returned:X.lvBack?stfMd(isoOf(X.lvBack)):'',cause:X.lvType==='FMLA'?'FMLA':'',nature:'',out12:''}})}},true);

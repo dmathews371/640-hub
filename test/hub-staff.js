@@ -47,7 +47,7 @@ function stSample(){
 /* ---- rules (same as drivers) ---- */
 function stPts(name,asOf=new Date()){const L=S.lists;if(!L)return 0;const from=new Date(asOf);from.setDate(from.getDate()-(L.lookback||365));
   return ST.att.filter(a=>a.name===name&&!a.exc).reduce((s,a)=>{const d=pd(a.date);return d&&d>=from&&d<=asOf?s+((L.codes[a.code]||{}).pts||0):s},0)}
-const stOffDay=(p,date)=>{const d=pd(date);return !!d&&String(p.off||'').split(/[,;\s]+/).map(x=>x.slice(0,3).toLowerCase()).includes(ST_DAYS[d.getDay()].toLowerCase())};
+const stOffDay=(p,date)=>{const d=pd(date);return !!d&&(String(p.off||'').split(/[,;\s]+/).map(x=>x.slice(0,3).toLowerCase()).includes(ST_DAYS[d.getDay()].toLowerCase())||(typeof stfOnLeave==='function'&&stfOnLeave(p.name,date)))};   /* 12/27: leave dates on the Staff card count as off */
 /* Dave 12/24: the Director and the Sr. Manager (Full access) aren't coded on Staff attendance */
 const stCoded=p=>p.role!=='Full access';
 const stActive=()=>ST.staff.filter(p=>p.status!=='Gone'&&stCoded(p)&&(!ST.role||p.role===ST.role));
