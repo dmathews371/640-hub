@@ -156,7 +156,7 @@ function stfLeaveSec(E,r){const X=E.x||{},n=r?r.name:'',runs=n&&typeof st9Runs==
 /* last 7 days and issues, from Staff Attendance */
 function stfWeek(n){if(typeof ST==='undefined'||!ST.loaded||!n)return null;const codes=(S.lists&&S.lists.codes)||{},p=(ST.staff||[]).find(x=>x.name===n);const to=new Date();to.setHours(0,0,0,0);
   let w=0,l=0,o=0,nc=0;for(let i=1;i<=7;i++){const d=new Date(to);d.setDate(d.getDate()-i);const ds=fd(d),a=stRow(n,ds);
-    if(a&&a.code){if((codes[a.code]||{}).worked)w++;if(a.code==='Late')l++;if(a.code==='FMLA'||['Call Out','No Call / No Show','Sick'].includes(a.code))o++}else if(p&&!stOffDay(p,ds)&&!(typeof stNotStarted==='function'&&stNotStarted(p,ds)))nc++}
+    if(a&&a.code){if((codes[a.code]||{}).worked||['Worked','Late','Training'].includes(a.code))w++;if(a.code==='Late')l++;if(a.code==='FMLA'||['Call Out','No Call / No Show','Sick'].includes(a.code))o++}else if(p&&!stOffDay(p,ds)&&!(typeof stNotStarted==='function'&&stNotStarted(p,ds)))nc++}
   return {w,l,o,nc,tracked:!!p}}
 function stfIss(n){if(typeof ST==='undefined'||!ST.loaded||!n)return null;const L=(ST.iss||[]).filter(i=>i.name===n);return {open:L.filter(i=>i.open!=='Closed'),steps:L.filter(i=>(typeof STEPS!=='undefined'?STEPS:[]).includes(i.action)).slice(-3).reverse()}}
 function stfRailMore(r){if(!r||r.status==='Open')return '';const wk=stfWeek(r.name),is=stfIss(r.name);if(typeof ST!=='undefined'&&!ST.loaded&&!ST.busy&&typeof stLoad==='function')setTimeout(()=>stLoad().then(()=>{if(STF.sel)render()}),0);
@@ -178,3 +178,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-stfdo]');i
   if(a==='stpage'){e.stopImmediatePropagation();e.preventDefault();const n=r.name;STF.sel='';STF.ed=null;view.tab='staff';if(typeof ST!=='undefined'){ST.who=n;ST.all=false}render();scrollTo(0,0)}
   if(a==='t191'){e.stopImmediatePropagation();e.preventDefault();stfGrab();const X=STF.ed.x||{},f=X.lvFrom?stfMd(isoOf(X.lvFrom)):'';STF.sel='';STF.ed=null;
     fmOpen({name:r.name,form:'t191',t191:{mode:X.lvBack?'rtw':'out',firstOut:f,returned:X.lvBack?stfMd(isoOf(X.lvBack)):'',cause:X.lvType==='FMLA'?'FMLA':'',nature:'',out12:''}})}},true);
+
+/* 12/27 Dave: two active drivers with the same phone go on their managers' to-do to fix (each clears when the phone is corrected,
+   or when Dave or Erik mark them as two different people in Settings › Integrity) */
+{const _td=tdSections;tdSections=function(){const L=_td.apply(this,arguments);try{if(!S.people)return L;const A=isAdmin(),mine=n=>A||(typeof mgIsMine==='function'&&mgIsMine(n));
+  const act=S.people.filter(p=>p.status==='Active'||p.status==='On leave'||p.status==='Offered'),g={},no=igNot();
+  act.forEach(p=>{const d=igDig(p.phone);if(d.length>=10)(g[d.slice(-10)]=g[d.slice(-10)]||[]).push(p)});
+  const items=[];Object.values(g).filter(x=>x.length>1).forEach(x=>x.forEach(p=>{const others=x.filter(o=>o!==p&&!no.includes(igPairKey(p,o)));if(!others.length||!mine(p.name))return;
+    items.push({b:p.name,m:'Same phone as '+others.map(o=>o.name).join(', ')+' ('+p.phone+'). Fix the wrong one on People.',go:['pedit',p.name]})}));
+  if(items.length)L.push({k:'dupph',t:'Same phone on two drivers',n:items.length,go:['tab','people','Open People'],note:'Clears when the phone is fixed on People.',items})}catch(e){console.warn('dupph',e)}return L}}
+
+/* to-do button and area for the shared-phone line (hub-integrity.js loads before the to-do) */
+if(typeof TV_BTN!=='undefined')TV_BTN.dupph='Fix it';if(typeof TV_AREA!=='undefined'&&TV_AREA.ppl)TV_AREA.dupph=TV_AREA.ppl;

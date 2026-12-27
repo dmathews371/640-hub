@@ -83,11 +83,14 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   /* Equipment: one card, same lists as the Equipment page (eqWork in hub-equip.js) */
   if(T.trk||CI.defs){const W=eqWork(!A),hot=W.hot,lines=[];
     W.out.forEach(r=>lines.push({b:r.label+': went out while down',m:`${r.why} · ${r.when}${r.who?' ('+r.who+')':''} · pull it, or mark it fixed on Equipment`,go:['eqf','hot'],bad:1}));
-    if(hot.length){const pe=hot.filter(r=>r.late).length;lines.push({b:`${hot.length} down ${overN()}+ days`,m:`${pe?pe+' past their ETC or no ETC · ':''}longest: ${hot[0].label}, ${hot[0].days} days (${hot[0].who})`,go:['eqf','d3']})}
+    const hotN=new Set(hot.map(r=>String(r.u).toUpperCase())).size;   /* 12/27 audit: one unit with two repairs is one unit, like the Equipment page */
+    if(hot.length){const pe=new Set(hot.filter(r=>r.late).map(r=>String(r.u).toUpperCase())).size;lines.push({b:`${hotN} down ${overN()}+ days`,m:`${pe?pe+' past their ETC or no ETC · ':''}longest: ${hot[0].label}, ${hot[0].days} days (${hot[0].who})`,go:['eqf','d3']})}
     if(W.send.length)lines.push({b:`${W.send.length} repair${W.send.length===1?'':'s'} not sent to a vendor yet`,m:W.send.slice(0,3).map(x=>x.type+' '+x.unit).join(', ')+(W.send.length>3?'…':'')+' · open Equipment: Email vendor, or Already at vendor',go:['eqf','send']});
+    /* 12/27 audit: down in Fleetio but no repair sent from the hub (the Equipment page counts these under Waiting to be sent) */
+    const fdn=W.down.filter(r=>r.kind==='fleet');if(fdn.length)lines.push({b:`${fdn.length} down in Fleetio, no repair sent`,m:fdn.slice(0,4).map(r=>r.label).join(', ')+(fdn.length>4?'…':'')+' · open Equipment: Send it for repair, or fix Fleetio if it\'s running',go:['eqf','send']});
     const fp=typeof eqFleetPending==='function'?eqFleetPending().filter(p=>A||eqMine(p.u)):[];{if(fp.length)lines.push({b:`${fp.length} unit${fp.length===1?'':'s'} to change in Fleetio`,m:fp.slice(0,4).map(p=>p.u+' → '+p.to).join(', ')+' · tap to open the reminder and Fleetio',go:['fleetio','']})}
     if(A&&W.rec.length)lines.push({b:`${W.rec.length} record${W.rec.length===1?'':'s'} to clean up`,m:'Fleetio or the Loves tracker doesn\'t match what\'s happening. Trucks are fine.',go:['eqf','rec']});
-    const n=W.out.length+hot.length+W.send.length+fp.length+(A?W.rec.length:0);
+    const n=W.out.length+hotN+W.send.length+fdn.length+fp.length+(A?W.rec.length:0);
     if(lines.length)L.push({k:'equip',t:'Equipment',n,crit:W.out.length>0,bad:W.out.length>0||hot.length>0,go:['tab','equip','Open Equipment'],
       toggle:A&&hot.length?`${hot.some(r=>r.kind==='loves')?'<button class="btn red sm" data-askupd="loves">Ask Loves for updates</button>':''}${hot.some(r=>r.kind==='def')?' <button class="btn red sm" data-askupd="out">Ask vendors for updates</button>':''}`:'',
       note:W.out.length?'Something marked down went out. Pull it first.':'Same lists as the Equipment page.',items:lines})}
