@@ -55,3 +55,4 @@
 12/27 01:40 PM test 61: test 61: Follow-through page (Dave/Erik), override Dave only
 12/27 01:42 PM test 62: x
 12/27 01:59 PM test 63: Follow-through: A-D grades editable in Settings, manager view switch (off)
+12/27 02:45 PM test 64: Follow-through grades by percent (A 90/B 80/C 70, editable in Settings)
