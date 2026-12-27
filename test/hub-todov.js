@@ -54,7 +54,7 @@ function tvsTrack(es,full){if(!tvDb()||!TVS.rows)return;const now=new Date().toI
     if(TVS.sent.has(e.key))return;
     if(!r){TVS.sent.add(e.key);add.push({item_key:e.key,item_label:(e.i.b+': '+e.x.t).slice(0,200),first_seen:now})}
     else if(r.cleared_at){TVS.sent.add(e.key);const keepL=r.later_until&&r.later_until>=tvToday()&&r.later_status;  /* 12/26: a line that dropped off for a bit and came back keeps its Later (and its OK) until that date */
-      tvsSave(e.key,keepL?{cleared_at:null,first_seen:now,extra:{}}:{cleared_at:null,first_seen:now,later_until:null,later_why:null,later_by:null,later_at:null,later_status:null,ok_by:null,ok_at:null,extra:{}},1).catch(()=>{})}
+      tvsSave(e.key,keepL?{cleared_at:null,first_seen:now,extra:{},assigned_to:null,assigned_by:null,assigned_at:null}:{cleared_at:null,first_seen:now,later_until:null,later_why:null,later_by:null,later_at:null,later_status:null,ok_by:null,ok_at:null,extra:{},assigned_to:null,assigned_by:null,assigned_at:null},1).catch(()=>{})}
     else if(r.extra&&r.extra.gone){TVS.sent.add(e.key);tvsSave(e.key,{extra:{}},1).catch(()=>{})}});
   if(add.length)DBC.from('todo_state').insert(add).select().then(({data,error})=>{if(error){add.forEach(a=>DBC.from('todo_state').insert(a).select().single().then(({data:d})=>{if(d)TVS.rows[d.item_key]=d}))}else(data||[]).forEach(d=>TVS.rows[d.item_key]=d)});
   if(!full)return;
@@ -83,7 +83,7 @@ function tvLines(L){const by=new Map(),lines=[];
   by.forEach(l=>lines.push(l));
   lines.forEach(l=>{l.due=l.es.reduce((a,e)=>tvRank(e.due)<tvRank(a)?e.due:a,'later');l.area=l.es[0].area;l.bad=l.es.some(e=>e.i.bad||e.x.bad&&e.due==='now');
     l.grp=l.kind==='p'?(l.p.group||'Other'):l.kind==='b'?(l.ps[0].group||'Other'):l.x.k==='equip'?'Equipment':'Office';
-    l.age=Math.max(0,...l.es.map(e=>tvAgeFor(e.key,tvOwners(l))));const rs=l.es.map(e=>tvRow(e.key));l.later=rs.length&&rs.every(tvLaterOn)?rs[0]:null;l.ask=rs.find(r=>r&&r.later_status==='asked'&&!r.cleared_at)||null;l.no=rs.find(r=>r&&r.later_status==='no'&&!r.cleared_at)||null;l.part=l.later?0:rs.filter(tvLaterOn).length;if(l.part)l.es=l.es.filter(e=>!tvLaterOn(tvRow(e.key)))});
+    l.age=Math.max(0,...l.es.map(e=>tvAgeFor(e.key,tvOwners(l))));const rs=l.es.map(e=>tvRow(e.key));l.later=rs.length&&rs.every(tvLaterOn)?rs[0]:null;l.ask=rs.find(r=>r&&r.later_status==='asked'&&!r.cleared_at)||null;l.no=rs.find(r=>r&&r.later_status==='no'&&!r.cleared_at)||null;l.part=l.later?0:rs.filter(tvLaterOn).length;if(l.part)l.es=l.es.filter(e=>!tvLaterOn(tvRow(e.key)));l.coc=typeof cocLine==='function'?cocLine(l):null});
   return lines.sort((a,b)=>tvRank(a.due)-tvRank(b.due)||b.es.length-a.es.length)}
 
 /* "See it as": run the same rules as if that person were signed in, then put everything back */
@@ -109,9 +109,9 @@ function tvLine(l){const go=g=>esc(JSON.stringify(g)),cls=l.due==='now'?'now':l.
     side=(x.toggle||'')+(x.go?`<button type="button" class="btn ghost sm" data-td="go" data-g="${go(x.go)}">${esc(x.go[2]||'Open')}</button>`:'')}
   const d=TV_DUE.find(z=>z[0]===l.due),lk=esc(l.key),A=isAdmin()&&!TV.as;
   const tags=[l.ask?`<span class="tvtag w">Later asked by ${esc(String(l.ask.later_by||'').split(' ')[0])} · waiting on ${esc(tvApprover(l.ask.later_by)||'Dave')}'s OK</span>`:'',l.part?`<span class="tvtag">${l.part} more put off until later</span>`:'',l.no?`<span class="tvtag r">Later not OK'd by ${esc(String(l.no.ok_by||'').split(' ')[0])}: do it now</span>`:'',
-    l.age>=topN()?'<span class="tvtag r">On Dave\'s list</span>':l.age>=overN()?'<span class="tvtag w">On Erik\'s list</span>':''].join('');
-  const age=tvDb()&&TVS.rows?`<div class="tvage${l.age>=overN()?' r':''}">${l.age}<small> day${l.age===1?'':'s'} open</small></div>`:'';
-  const acts=TV.later?`<button type="button" class="btn ghost sm" data-tvl="back" data-k="${lk}">Bring it back</button>`:`${tvDb()&&!l.ask?`<button type="button" class="btn ghost sm" data-tvl="later" data-k="${lk}">Later…</button>`:''}${A&&l.kind!=='s'?`<button type="button" class="btn ghost sm" data-tvl="hand" data-k="${lk}">Hand off…</button>`:''}`;
+    l.coc?cocTags(l):l.age>=topN()?'<span class="tvtag r">On Dave\'s list</span>':l.age>=overN()?'<span class="tvtag w">On Erik\'s list</span>':''].join('');
+  const age=tvDb()&&TVS.rows?`<div class="tvage${(l.coc?l.coc.i>0||l.coc.days>=1:l.age>=overN())?' r':''}">${l.age}<small> day${l.age===1?'':'s'} open</small></div>`:'';
+  const acts=TV.later?`<button type="button" class="btn ghost sm" data-tvl="back" data-k="${lk}">Bring it back</button>`:`${tvDb()&&!l.ask?`<button type="button" class="btn ghost sm" data-tvl="later" data-k="${lk}">Later…</button>`:''}${typeof cocCanAssign==='function'&&cocCanAssign(l)?`<button type="button" class="btn ghost sm" data-coc="asg" data-k="${lk}">${l.coc.asg?'Reassign…':'Assign…'}</button>`:''}${A&&l.kind!=='s'?`<button type="button" class="btn ghost sm" data-tvl="hand" data-k="${lk}">Hand off…</button>`:''}`;
   return `<div class="tvline ${cls}" data-tvq="${esc(tvSearch(l))}"><div class="tvwho">${who}${tags?`<div class="tvtags">${tags}</div>`:''}</div><div class="tvits">${body}${TV.later&&l.later?`<div class="tvnote">Later: "${esc(l.later.later_why||'')}" · back ${esc(tvMd(l.later.later_until))} · ${esc(l.later.later_by||'')}${l.later.ok_by&&mgK(l.later.ok_by)!==mgK(l.later.later_by)?' · OK\'d by '+esc(l.later.ok_by):''}</div>`:''}</div><div class="tvside"><div class="tvby ${d[2]}">${esc(d[1])}</div>${age}${side}${acts}</div></div>`}
 const tvMd=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(+m[2])+'/'+(+m[3]):String(s||'')};
 
@@ -119,7 +119,10 @@ function tvBody(){const asEm=TV.as,asP=asEm&&tvAsList().find(p=>p.em===asEm);
   const L=tvAs(asEm,()=>tdSections()),mine=tvAs(asEm,()=>typeof taMineHtml==='function'?taMineHtml():'');
   const all=tvLines(L),waits=L.filter(x=>x.wait),A=isAdmin()&&!asEm;TV.lines=all;
   if(!asEm)tvsTrack(all.flatMap(l=>l.es),A&&tvLoaded(L));
-  const later=all.filter(l=>l.later),lines=TV.later?later:all.filter(l=>!l.later);
+  const later=all.filter(l=>l.later),lines0=TV.later?later:all.filter(l=>!l.later);
+  /* chain of command: with the copy switch off, Dave and Erik see only lines that reached them (Show everything puts the rest back) */
+  const cocOff=A&&typeof cocReady==='function'&&cocReady()&&!cocCopy(),mkN=mgK(whoName(me)||''),reached=l=>{if(!l.coc)return true;const k=l.coc.path.findIndex(n=>mgK(n)===mkN);return k>=0&&k<=l.coc.i};
+  const hidden=cocOff&&!TV.cocAll?lines0.filter(l=>!reached(l)).length:0,lines=cocOff&&!TV.cocAll?lines0.filter(reached):lines0;
   const name=asP?asP.n.split(' ')[0]:(()=>{const loc=String(me||'').split('@')[0],w=typeof whoName==='function'?String(whoName(me)||''):'';const n=(w&&w!==loc&&!w.includes('@')?w:loc.replace(/[._\d]+/g,' ').trim()).split(' ')[0]||'';return n?n[0].toUpperCase()+n.slice(1):''})();
   const h=new Date().getHours(),hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening',n77=L.reduce((s,x)=>s+(+x.n||0),0);
   const inA=l=>!TV.area||l.area===TV.area,inC=l=>!TV.chip||l.grp===TV.chip,show=lines.filter(l=>inA(l)&&inC(l));
@@ -136,7 +139,7 @@ function tvBody(){const asEm=TV.as,asP=asEm&&tvAsList().find(p=>p.em===asEm);
     ${typeof taBar==='function'&&!asEm?taBar():''}
     <div class="tvpad">${mine?`<div class="tvmine">${mine}</div>`:''}
     <div class="tvareas">${areas}</div><div class="tvdue">${due}</div>
-    ${A?tvOkBox()+tvSitting(all):(typeof stfApprover==='function'&&stfApprover()&&!asEm)?tvOkBox():''}
+    ${cocOff?`<p class="sub" style="margin:6px 0 0">${TV.cocAll?'Showing everything.':`Showing what reached you. ${hidden} line${hidden===1?' is':'s are'} still with the managers.`} <button type="button" class="btn ghost sm" data-coc="all">${TV.cocAll?'Only what reached me':'Show everything'}</button></p>`:''}${A?tvOkBox()+(typeof cocReady==='function'&&cocReady()?cocSitting(all):tvSitting(all)):(typeof stfApprover==='function'&&stfApprover()&&!asEm)?tvOkBox():''}
     <div class="tvbar"><input class="in" id="tvQ" placeholder="Find a driver or unit" value="${esc(TV.q)}" autocomplete="off">${chips}${tvDb()?`<button type="button" class="chip${TV.later?' on':''}" data-tv="later">Later (${later.length})</button>`:''}</div>${TV.later?'<p class="sub" style="margin:4px 0 0">Put off with a reason and a date. Each one comes back on its own on that date.</p>':''}${TVS.err?`<p class="sub tvwait">Days open and Later can't load: ${esc(TVS.err)}</p>`:''}
     ${waits.length?`<p class="sub tvwait">${waits.map(x=>esc(x.t+': '+x.wait)).join(' · ')}</p>`:''}
     <div id="tvList">${list||`<div class="tvempty">${TV.later?'Nothing put off.':TV.area||TV.chip?'Nothing here. Every line in this view is cleared.':'Nothing waiting. Everything is cleared.'}</div>`}</div></div>
@@ -227,7 +230,8 @@ const TV_PAGE={checkin:['ci'],att:['att','start'],people:['ppl','hire','offb'],e
 function tvStaffKs(){if(isAdmin()||(typeof tdMgr==='function'&&tdMgr()))return null;const pg=pagesFor(me)||[],ks=pg.flatMap(k=>TV_PAGE[k]||[]);return ks.length?ks:null}
 {const tdSections0=tdSections;tdSections=function(){const ks=tvStaffKs();if(!ks)return tdSections0();
   const own=tdSections0().filter(x=>/^ta/.test(x.k)),top=admins().find(e=>mgK(whoName(e))===TV_TOP)||admins()[0];
-  const all=tvAs(top,()=>tdSections0()).filter(x=>ks.includes(x.k));return [...own,...all]}}
+  const mk=mgK(whoName(me)||''),mine=(x,i)=>{const r=tvRow(tvKey(x,i));return !!(r&&r.assigned_to&&mgK(r.assigned_to)===mk)};
+  const all=tvAs(top,()=>tdSections0()).map(x=>ks.includes(x.k)?x:{...x,items:(x.items||[]).filter(i=>mine(x,i))}).filter(x=>ks.includes(x.k)||x.items.length).map(x=>ks.includes(x.k)?x:{...x,n:x.items.length});return [...own,...all]}}
 {const tdCan0=tdCan;tdCan=function(){return tdCan0()||!!tvStaffKs()}}
 /* keep your place in the to-do list (Dave 12/23): the list stays where you scrolled when it redraws,
    and when it opens again after you handle an item. Starts at the top only after 15 minutes away. */

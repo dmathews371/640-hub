@@ -96,7 +96,7 @@ function peopleCard(){if(!STF.rows&&!STF.tried){STF.tried=1;stfLoad(true).then((
   const t=stfIso(),L=(STF.rows||[]).slice().sort((a,b)=>(a.status==='Gone')-(b.status==='Gone')||(b.full-a.full)||(a.role===b.role?0:a.role==='Manager'?-1:b.role==='Manager'?1:0)||a.name.localeCompare(b.name));
   const flags=r=>{const f=[];if(!(r.emails||[]).length)f.push('no sign-in');if(r.status!=='Gone'&&r.accessUntil)f.push(r.accessUntil<t?'access ended '+stfMd(r.accessUntil):'until '+stfMd(r.accessUntil));if(r.approverUntil&&r.approverUntil>=t)f.push('approving until '+stfMd(r.approverUntil));
     if(r.status==='Gone'){const left=STF_OUT.filter(([k])=>r.outside&&r.outside[k]===true).map(x=>x[1]);if(left.length)f.push('still on '+left.length+' outside system'+(left.length>1?'s':''))}if((r.view||[]).length)f.push((r.view||[]).length+' view-only');return f};
-  const row=r=>{const f=flags(r);return `<button type="button" class="axr ${STF.sel===r.id?'sel':''}" data-stfsel="${esc(r.id)}"><span><b>${esc(r.name)}</b><span class="sm">${esc([r.title,(r.groups||[]).join(', ')].filter(Boolean).join(' · '))}${f.length?' · <span style="color:var(--red)">'+esc(f.join(' · '))+'</span>':''}</span></span><span class="axt ${r.status==='Gone'?'':r.full?'rd':''}">${esc(r.status==='Gone'?'Gone':STF_ROLES.find(x=>x[0]===r.role)?.[1]||r.role||'')}</span></button>`};
+  const row=r=>{const f=flags(r);return `<button type="button" class="axr ${STF.sel===r.id?'sel':''}" data-stfsel="${esc(r.id)}"><span><b>${esc(r.name)}</b><span class="sm">${esc([r.title,(r.groups||[]).join(', ')].filter(Boolean).join(' · '))}${f.length?' · <span style="color:var(--red)">'+esc(f.join(' · '))+'</span>':''}</span></span><span class="axt ${r.status==='Gone'||r.status==='Open'?'':r.full?'rd':''}">${esc(r.status==='Gone'?'Gone':r.status==='Open'?'Open seat':STF_ROLES.find(x=>x[0]===r.role)?.[1]||r.role||'')}</span></button>`};
   return `<div class="card spad" style="${STF.sel?'margin-right:430px':''}"><div class="axbar" style="margin:0"><h2 class="sh" style="margin:0;flex:1">People &amp; access <span style="font-size:13px;color:#777;font-weight:400">(${stfActive().length})</span></h2><button class="btn red sm" data-stfsel="__new">+ Add a person</button></div>
   ${STF.fallback?'<p class="sub" style="margin:4px 0;color:var(--red)">Couldn\'t load the Staff records from the database; showing the old lists. Saving is off until it loads.</p>':''}<p class="sub" style="margin:4px 0 8px">The one place to add, change or remove a manager, clerk or admin. The database checks these same rights, so a page that's off here can't be read another way.</p>
   ${ACC.state==='need'?'<p class="sub" style="margin:0 0 8px">To see and change who\'s on the Google Sheet from here: <button class="btn ghost sm" data-act="accGrant">Allow managing access</button> (one time, you and Erik).</p>':''}
@@ -115,20 +115,24 @@ function stfWork(r){if(!r)return {tasks:[],issues:[],exc:0,groups:[]};const ems=
 function stfPanel(){const isNew=STF.sel==='__new',r=isNew?null:(STF.rows||[]).find(x=>x.id===STF.sel);if(!isNew&&!r)return '';
   if(!STF.ed||STF.ed.id!==STF.sel)STF.ed={id:STF.sel,name:r?r.name:'',role:r?r.role||'Clerk':'Clerk',title:r?r.title||'':'',status:r?r.status||'Active':'Active',groups:new Set(r?r.groups||[]:[]),
     emails:(r?r.emails||[]:[]).join('\n'),work:r?r.work||'':'',pages:new Set(r?(r.pages||[]).filter(k=>!['mgr','asg'].includes(k)):['checkin']),view:new Set(r?r.view||[]:[]),assign:r?!!r.assign:false,att:r?r.staffAtt!==false:true,
-    approver:r&&r.approverUntil||'',until:r&&r.accessUntil||'',own:r&&r.ownOnly!=null?(r.ownOnly?'yes':'no'):'',outside:{...(r&&r.outside||{})},hand:'',handGroups:true};
-  const E=STF.ed,full=E.role==='Full access',mgr=E.role==='Manager',t=stfIso(),leaving=r&&r.status!=='Gone'&&E.status==='Gone';
+    approver:r&&r.approverUntil||'',until:r&&r.accessUntil||'',own:r&&r.ownOnly!=null?(r.ownOnly?'yes':'no'):'',outside:{...(r&&r.outside||{})},hand:'',handGroups:true,
+    boss:r?r.boss||'':(STF.preBoss||''),jobs:new Set(r?r.jobs||[]:[]),seat:!!(r&&r.status==='Open'),seatName:r&&r.status==='Open'?r.name:'',leaveSeat:true,giveSeat:''};
+  if(STF.preBoss&&isNew)STF.preBoss='';
+  const E=STF.ed,full=E.role==='Full access',mgr=E.role==='Manager',t=stfIso(),leaving=r&&r.status!=='Gone'&&r.status!=='Open'&&E.status==='Gone';
   const cb=(k,l,on,dis)=>`<label class="axcb"><input type="checkbox" data-stfpg="${k}" ${on?'checked':''} ${dis?'disabled':''}> ${esc(l)}</label>`;
   const pg=k=>`<div style="display:flex;align-items:center;gap:10px">${cb(k,pgLabel(k),E.pages.has(k))}<label class="sm" style="margin-left:auto;white-space:nowrap;${E.pages.has(k)?'':'opacity:.4'}"><input type="checkbox" data-stfvw="${k}" ${E.view.has(k)?'checked':''} ${E.pages.has(k)?'':'disabled'}> view only</label></div>`;
   const W=leaving?stfWork(r):null,hasWork=W&&(W.tasks.length||W.issues.length||W.exc||W.groups.length);
   const sheet=r?stfSheetOf(r):null,live=typeof DB_LIVE!=='undefined'&&DB_LIVE;
   const gDef=STF_ROLES;
   return `<div class="axpanel" role="dialog" aria-label="Staff record"><div class="axbar" style="margin:0"><span class="sm" style="flex:1">${isNew?'New person':esc(E.role)}</span><button class="btn ghost sm" data-stfsel="">Close</button></div>
-  <label class="axlab" for="stfName">Name</label><input class="in" id="stfName" value="${esc(E.name)}" placeholder="First Last" style="width:100%">
+  ${E.seat?`<div class="note" style="margin:6px 0 0;border-left:5px solid var(--gold)"><b>Open seat.</b> Its lines go to ${esc(((typeof cocUp==='function'&&cocUp(r))||{}).name||'the person above')} until it's filled. Type the new person's name and sign-in to fill it, or give it to someone already here.</div>`:''}
+  <label class="axlab" for="stfName">${E.seat?'Who fills this seat (new person)':'Name'}</label><input class="in" id="stfName" value="${esc(E.seat&&E.name===E.seatName?'':E.name)}" placeholder="First Last" style="width:100%">
   <div class="axlab">Role</div>${gDef.map(([k,l])=>`<label class="axcb"><input type="radio" name="stfRole" value="${k}" ${E.role===k?'checked':''}> ${esc(l)}</label>`).join('')}
   ${E.role==='Clerk'&&!isNew?`<button class="btn ghost sm" data-stfdo="mkmgr" style="margin-top:4px">Make manager</button>`:''}
   <p class="sub" style="margin:4px 0 0">Only managers (and you and Erik) can be picked as a driver's manager on a Driver Issue or write-up step. Settings, Policies, Staff and the full To-do are Full access only.</p>
   <label class="axlab" for="stfTitle">Title</label><input class="in" id="stfTitle" value="${esc(E.title)}" placeholder="Driver Supervisor" style="width:100%">
   ${mgr?`<div class="axlab">Manages</div>${stfGroupsAll().map(g=>`<label class="axcb"><input type="checkbox" data-stfgrp="${esc(g)}" ${E.groups.has(g)?'checked':''}> ${esc(g)}</label>`).join('')}<p class="sub" style="margin:2px 0 0">Their drivers, to-do lines and scorecard list come from these groups. A driver who reports to someone else is set under Managers › Exceptions.</p>`:''}
+  ${stfCocBox(E,r,isNew)}
   <label class="axlab" for="stfEmails">Sign-in Gmail${full?'s':'(s)'}</label><textarea class="in" id="stfEmails" rows="2" style="width:100%" placeholder="name@gmail.com, one per line">${esc(E.emails)}</textarea>
   <p class="sub" style="margin:2px 0 0">Each one can sign in to the hub as this person. Take one off and it loses access (and comes off the Google Sheet).</p>
   ${sheet?`<p class="sub" style="margin:2px 0 0">On the Google Sheet: ${sheet.length?esc(sheet.map(x=>x.emailAddress+' ('+(x.role==='writer'?'can edit':x.role)+')').join(', ')):'no'}</p>`:''}
@@ -145,10 +149,12 @@ function stfPanel(){const isNew=STF.sel==='__new',r=isNew?null:(STF.rows||[]).fi
   ${E.outside.sheet?`<label class="axcb"><input type="checkbox" data-stfout="sheet" checked> ${esc(STF_OUT[0][1])} (still shared)</label>${live&&r?`<button class="btn ghost sm" data-stfdo="unshare">Try again: take them off the Sheet</button>`:''}`:''}
   <p class="sub" style="margin:2px 0 0">Tick what they were given. When they leave, anything still ticked stays on your To-do until you take it away and untick it.</p>
   <div class="axlab">Staff Attendance</div><label class="axcb"><input type="checkbox" id="stfAtt" ${E.att?'checked':''}> Track their attendance on Staff Attendance</label>
-  <div class="axlab">Status</div><label class="axcb"><input type="radio" name="stfSt" value="Active" ${E.status!=='Gone'?'checked':''}> Active</label><label class="axcb"><input type="radio" name="stfSt" value="Gone" ${E.status==='Gone'?'checked':''}> Gone (takes away every sign-in)</label>
+  ${E.seat?`<div class="axlab">This seat</div><label class="sub" for="stfGive">Give it to someone already here (they take its spot and everyone under it)</label><select class="in" id="stfGive" style="width:100%"><option value="">Pick someone…</option>${stfActive().filter(x=>!x.full).map(x=>`<option value="${esc(x.id)}" ${E.giveSeat===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+    <div class="axbar" style="margin:6px 0 0;gap:6px"><button class="btn ghost sm" data-stfdo="giveseat">Give the seat</button><button class="btn ghost sm" data-stfdo="rmseat">Remove the seat</button></div><p class="sub" style="margin:2px 0 0">Removing it moves anyone under it up to ${esc(((typeof cocUp==='function'&&cocUp(r))||{}).name||'the person above')}.</p>`:`<div class="axlab">Status</div><label class="axcb"><input type="radio" name="stfSt" value="Active" ${E.status!=='Gone'?'checked':''}> Active</label><label class="axcb"><input type="radio" name="stfSt" value="Gone" ${E.status==='Gone'?'checked':''}> Gone (takes away every sign-in)</label>`}
   ${leaving?`<div class="note" style="margin-top:6px;border-left:5px solid var(--red)"><b>Before they go</b>${hasWork?`<div class="sm" style="margin:4px 0">Still on them: ${esc([W.tasks.length?W.tasks.length+' open task'+(W.tasks.length>1?'s':''):'',W.issues.length?W.issues.length+' open Driver Issue'+(W.issues.length>1?'s':''):'',W.exc?W.exc+' driver exception'+(W.exc>1?'s':''):'',W.groups.length?'groups '+W.groups.join(', '):''].filter(Boolean).join(' · '))}</div>
     <label class="sub" for="stfHand">Hand it all to</label><select class="in" id="stfHand" style="width:100%"><option value="">Pick someone…</option>${stfManagers().filter(n=>mgK(n)!==mgK(r.name)).map(n=>`<option ${E.hand===n?'selected':''}>${esc(n)}</option>`).join('')}</select>
     ${W.groups.length?`<label class="axcb"><input type="checkbox" id="stfHandG" ${E.handGroups?'checked':''}> Also give them ${esc(W.groups.join(', '))} (if they're a manager)</label>`:''}`:'<div class="sm" style="margin:4px 0">No open tasks, Driver Issues, exceptions or groups on them.</div>'}
+    ${typeof cocRows==='function'?`<label class="axcb" style="margin-top:4px"><input type="checkbox" id="stfSeat" ${E.leaveSeat?'checked':''}> Leave an open seat on the chain of command${stfKids(r).length?' ('+esc(stfKids(r).map(x=>x.name.split(' ')[0]).join(', '))+' stay under it)':''}</label><div class="sm" style="margin:0 0 4px">Unticked: ${stfKids(r).length?'the people under them move up to ':'nothing moves; their spot just goes. Lines go to '}${esc(((typeof cocUp==='function'&&cocUp(r))||{}).name||'the person above')}.</div>`:''}
     <div class="sm">Their sign-ins stop${live?' and they come off the Google Sheet':' (on the real hub they also come off the Google Sheet)'}. Anything ticked above under "outside the hub" goes on your To-do.</div></div>`:''}
   ${r&&r.status==='Gone'&&r.handedTo?`<p class="sub" style="margin:4px 0 0">Their work went to ${esc(r.handedTo)}.</p>`:''}
   <div class="axbar" style="margin:16px 0 0"><span style="flex:1"></span><button class="btn red sm" data-stfdo="save" ${STF.saving?'disabled':''}>${STF.saving?'Saving…':isNew?'Add':'Save'}</button></div>
@@ -158,6 +164,9 @@ function stfGrab(){const E=STF.ed;if(!E)return;const g=id=>document.getElementBy
   const rr=document.querySelector('input[name=stfRole]:checked');if(rr)E.role=rr.value;const st=document.querySelector('input[name=stfSt]:checked');if(st)E.status=st.value;
   if(g('stfAsg'))E.assign=g('stfAsg').checked;if(g('stfAtt'))E.att=g('stfAtt').checked;if(g('stfAppr'))E.approver=g('stfAppr').value;if(g('stfUntil'))E.until=g('stfUntil').value;if(g('stfOwn'))E.own=g('stfOwn').value;
   if(g('stfHand'))E.hand=g('stfHand').value;if(g('stfHandG'))E.handGroups=g('stfHandG').checked;
+  if(g('stfBoss'))E.boss=g('stfBoss').value;if(g('stfSeat'))E.leaveSeat=g('stfSeat').checked;if(g('stfGive'))E.giveSeat=g('stfGive').value;
+  document.querySelectorAll('[data-stfjob]').forEach(c=>{c.checked?E.jobs.add(c.dataset.stfjob):E.jobs.delete(c.dataset.stfjob)});
+  if(E.seat&&!E.name)E.name=E.seatName;
   document.querySelectorAll('[data-stfpg]').forEach(c=>{c.checked?E.pages.add(c.dataset.stfpg):E.pages.delete(c.dataset.stfpg)});
   document.querySelectorAll('[data-stfvw]').forEach(c=>{c.checked&&E.pages.has(c.dataset.stfvw)?E.view.add(c.dataset.stfvw):E.view.delete(c.dataset.stfvw)});
   document.querySelectorAll('[data-stfout]').forEach(c=>{E.outside[c.dataset.stfout]=c.checked});
@@ -174,12 +183,14 @@ async function stfHandOff(r,to,giveGroups){const W=stfWork(r),T=stfOfName(to),to
   return done}
 async function stfSave(){stfGrab();const E=STF.ed,isNew=E.id==='__new',err=m=>{STF.msg='Not saved: '+m;render()};if(STF.fallback&&!PREVIEW)return err('the Staff records didn\'t load. Refresh and try again.');
   if(!/\S+\s+\S+/.test(E.name))return err('type their first and last name.');
-  if((STF.rows||[]).some(r=>r.id!==E.id&&mgK(r.name)===mgK(E.name)))return err(E.name+' is already on the list.');
+  if((STF.rows||[]).some(r=>r.id!==E.id&&r.status!=='Open'&&mgK(r.name)===mgK(E.name)))return err(E.name+' is already on the list.');
+  const stayOpen=E.seat&&E.name===E.seatName;if(E.seat)E.status=stayOpen?'Open':'Active';
+  if(E.boss){const M={};(STF.rows||[]).forEach(x=>M[x.id]=x);if(E.boss===E.id)return err('they can\'t report to themselves.');let b=M[E.boss],k=0;while(b&&k++<40){if(b.id===E.id)return err((M[E.boss]||{}).name+' already reports up to '+E.name+'. Change that first.');b=M[b.boss]}}
   const ems=[...new Set(E.emails.split(/[\s,;]+/).map(stfLo).filter(Boolean))];const bad=ems.find(e=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));if(bad)return err(bad+' isn\'t an email.');
   const dup=ems.map(e=>[e,stfOfEmail(e)]).find(([,o])=>o&&o.id!==E.id);if(dup)return err(dup[0]+' already belongs to '+dup[1].name+'.');
   if(E.work&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(E.work))return err('the work email doesn\'t look right.');
   if(E.role==='Manager'&&!E.groups.size)return err('pick the group(s) they manage.');
-  if(E.role!=='Full access'&&E.status!=='Gone'&&!E.pages.size)return err('tick at least one page, or mark them Gone.');
+  if(E.role!=='Full access'&&E.status!=='Gone'&&!stayOpen&&!E.pages.size)return err('tick at least one page, or mark them Gone.');
   const me_=stfOfEmail(me);if(me_&&me_.id===E.id&&(E.status==='Gone'||E.role!=='Full access'||!ems.includes(stfLo(me))||(E.until&&E.until<stfIso())))return err('you can\'t take away your own full access here.');
   if(E.until&&E.status!=='Gone'&&E.until<stfIso())return err('the access end date has already passed. Pick a later date, clear it, or mark them Gone.');
   if(E.approver&&E.role==='Full access')E.approver='';
@@ -188,7 +199,7 @@ async function stfSave(){stfGrab();const E=STF.ed,isNew=E.id==='__new',err=m=>{S
   /* sign-ins that stop now: taken off, or all of them when someone leaves */
   const gone=!old?[]:leaving?(old.emails||[]).map(stfLo):old.status==='Gone'?[]:(old.emails||[]).map(stfLo).filter(e=>!ems.includes(e));
   const view=E.role==='Full access'?[]:[...E.view].filter(k=>E.pages.has(k));
-  const rec={name:E.name,role:E.role,title:E.title||null,status:E.status,groups:E.role==='Manager'?[...E.groups]:E.role==='Full access'?stfGroupsAll():[],emails:ems,work_email:E.work||null,
+  const rec={name:E.name,role:E.role,title:E.title||null,status:E.status,groups:E.role==='Full access'?stfGroupsAll():[...E.groups],reports_to:E.boss||null,jobs:[...E.jobs],emails:ems,work_email:E.work||null,
     pages:E.role==='Full access'?(E.pages.has('thd')?['thd']:[]):[...E.pages],view_pages:view,full_access:E.role==='Full access',can_assign:E.role==='Full access'||!!E.assign,on_staff_att:!!E.att,
     approver_until:E.approver||null,access_until:E.until||null,own_only:E.role==='Full access'||E.own===''?null:E.own==='yes',outside:{...E.outside}};
   STF.saving=true;STF.msg='';render();
@@ -196,10 +207,11 @@ async function stfSave(){stfGrab();const E=STF.ed,isNew=E.id==='__new',err=m=>{S
     if(leaving&&E.hand){const d=await stfHandOff(old,E.hand,E.handGroups);rec.handed_to=E.hand;if(d.length)handNote=' Handed to '+E.hand+': '+d.join(', ')+'.'}
     /* the Sheet: take off sign-ins that stopped; anything that couldn't be done stays on the To-do */
     let sheetNote='';if(gone.length){const ok=[];for(const em of gone)ok.push(await stfUnshare(em));if(ok.every(Boolean))rec.outside.sheet=false;else{rec.outside.sheet=true;sheetNote=(typeof DB_LIVE!=='undefined'&&DB_LIVE)?' Couldn\'t take them off the Google Sheet yet; it\'s on your To-do.':' Test site: the Google Sheet isn\'t changed, so it\'s on your To-do to check.'}}
-    if(PREVIEW){if(old)Object.assign(old,{...rec,work:rec.work_email,view:rec.view_pages,full:rec.full_access,assign:rec.can_assign,staffAtt:rec.on_staff_att,approverUntil:rec.approver_until,accessUntil:rec.access_until,ownOnly:rec.own_only,handedTo:rec.handed_to||old.handedTo});else STF.rows.push({id:'p'+Date.now(),...rec,work:rec.work_email,view:rec.view_pages,full:rec.full_access,assign:rec.can_assign,staffAtt:rec.on_staff_att,approverUntil:rec.approver_until,accessUntil:rec.access_until,ownOnly:rec.own_only})}
+    if(PREVIEW){if(old)Object.assign(old,{...rec,work:rec.work_email,view:rec.view_pages,full:rec.full_access,assign:rec.can_assign,staffAtt:rec.on_staff_att,approverUntil:rec.approver_until,accessUntil:rec.access_until,ownOnly:rec.own_only,handedTo:rec.handed_to||old.handedTo,boss:rec.reports_to,jobs:rec.jobs});else STF.rows.push({id:'p'+Date.now(),...rec,work:rec.work_email,view:rec.view_pages,full:rec.full_access,assign:rec.can_assign,staffAtt:rec.on_staff_att,approverUntil:rec.approver_until,accessUntil:rec.access_until,ownOnly:rec.own_only,boss:rec.reports_to,jobs:rec.jobs})}
     else{const q=isNew?DBC.from('staff').insert({id:crypto.randomUUID(),...rec,extra:{}}):DBC.from('staff').update(rec).eq('id',E.id);const {error}=await q;if(error)throw error}
     /* a renamed manager keeps their old records: issues, steps and exceptions that carry the old name are updated too */
     /* a renamed manager: the database carries the new name to their issues, missed check-ins, Staff Attendance, task labels and Settings by itself (12/23) */
+    if(leaving)handNote+=await stfSeatOnLeave(old,E.leaveSeat);
     if(!PREVIEW){await stfLoad(true);await stfWriteDerived()}else stfApply();
     /* new sign-ins also get the 640 – Operations sheet shared, as before (needs the one-time access permission) */
     const add=E.status==='Gone'?[]:ems.filter(e=>!old||!(old.emails||[]).map(stfLo).includes(e)||old.status==='Gone');let shareNote='';
@@ -210,6 +222,7 @@ async function stfSave(){stfGrab();const E=STF.ed,isNew=E.id==='__new',err=m=>{S
 document.addEventListener('click',e=>{const b=e.target.closest('[data-stfsel],[data-stfdo]');if(!b)return;e.preventDefault();e.stopPropagation();
   if(b.dataset.stfsel!==undefined){STF.sel=b.dataset.stfsel;STF.ed=null;STF.msg='';render();return}
   const a=b.dataset.stfdo;if(a==='save'){stfSave();return}
+  if(a==='giveseat'||a==='rmseat'){stfGrab();stfSeatDo(a);return}
   if(a==='unshare'){const r=(STF.rows||[]).find(x=>x.id===STF.sel);if(!r)return;(async()=>{if(!ACC.list&&typeof loadAccess==='function')try{await loadAccess()}catch(e){}
     const ok=[];for(const em of (r.emails||[]).map(stfLo))ok.push(await stfUnshare(em));
     if(ok.every(Boolean)){const out={...(r.outside||{}),sheet:false};const {error}=await DBC.from('staff').update({outside:out}).eq('id',r.id);if(error){STF.msg='Not saved: '+error.message;render();return}await stfLoad(true);STF.ed=null;STF.msg='Taken off the Google Sheet.'}
@@ -217,3 +230,45 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-stfsel],[d
   if(a==='mkmgr'){stfGrab();const t=prompt('New title for '+(STF.ed.name||'them')+':',/manager|supervisor/i.test(STF.ed.title)?STF.ed.title:'Driver Supervisor');if(t===null)return;STF.ed.role='Manager';STF.ed.title=t.trim()||'Driver Supervisor';STF.msg='Pick the group(s) they manage, then Save.';render()}},true);
 /* redraw the panel when a choice changes what it shows (role, status, a page box, view only) */
 document.addEventListener('change',e=>{if(!STF.ed)return;const t=e.target;if(t.name==='stfRole'||t.name==='stfSt'||t.dataset.stfpg||t.dataset.stfvw){stfGrab();render()}});
+
+/* ===== Chain of command on the Staff card (Dave 12/26) ===== */
+const STF_JOBS=['Admin','Premium report','Equipment'];
+function stfKids(r){return r?(STF.rows||[]).filter(x=>x.status!=='Gone'&&x.boss===r.id):[]}
+function stfCocBox(E,r,isNew){if(typeof cocRows!=='function')return '';const M={};cocRows().forEach(x=>M[x.id]=x);
+  const under=new Set();if(r){const walk=id=>cocRows().forEach(x=>{if(x.boss===id&&!under.has(x.id)){under.add(x.id);walk(x.id)}});walk(r.id)}
+  const opts=cocRows().filter(x=>(!r||x.id!==r.id)&&!under.has(x.id)).sort((a,b)=>(b.full-a.full)||a.name.localeCompare(b.name));
+  const kids=r?stfKids(r):[],b=M[E.boss],up=b&&b.status==='Open'?cocUp(b,M):b;
+  const path=[E.name||'They',...(up?cocPath(up.name):[])].map(n=>n.split(' ')[0]);
+  const full=E.role==='Full access',mgr=E.role==='Manager',jobs=[...new Set([...STF_JOBS,...E.jobs])];
+  return `<div class="cocbox"><div class="axlab" style="margin-top:0">Chain of command</div>
+  <label class="axlab" for="stfBoss" style="margin-top:4px">Reports to</label><select class="in" id="stfBoss" style="width:100%"><option value="">Nobody (top)</option>${opts.map(x=>`<option value="${esc(x.id)}" ${E.boss===x.id?'selected':''}>${esc(x.status==='Open'?'Open seat ('+(x.title||'')+')':x.name)}${x.title&&x.status!=='Open'?' · '+esc(x.title):''}</option>`).join('')}</select>
+  <div class="sm" style="margin-top:4px">Who reports to them: ${kids.length?esc(kids.map(x=>x.status==='Open'?'Open seat':x.name).join(', ')):'nobody yet'}</div>
+  ${!full&&!mgr?`<div class="axlab">Groups</div>${stfGroupsAll().map(g=>`<label class="axcb"><input type="checkbox" data-stfgrp="${esc(g)}" ${E.groups.has(g)?'checked':''}> ${esc(g)}</label>`).join('')}<p class="sub" style="margin:2px 0 0">Shows on the chain of command. What a clerk sees on the To-do still comes from their pages.</p>`:''}
+  ${full?'':`<div class="axlab">Other jobs</div>${jobs.map(j=>`<label class="axcb"><input type="checkbox" data-stfjob="${esc(j)}" ${E.jobs.has(j)?'checked':''}> ${esc(j)}</label>`).join('')}`}
+  <div class="cocpath"><b>If something sits 24 hours:</b> ${esc(path.join(' → 24 hrs → '))}${!full&&typeof cocCopy==='function'?`<div class="sm">${cocCopy()?'Dave and Erik see it from the start (switch on the Chain of command page).':'Dave and Erik see it only when it reaches them.'}</div>`:''}</div></div>`}
+/* when someone leaves: keep an open seat (people under it stay put) or move everyone up a level; group ownership follows */
+async function stfSeatOnLeave(old,keep){if(PREVIEW||typeof cocRows!=='function')return '';const kids=stfKids(old),O=cocOwnersCfg(),owned=Object.keys(O).filter(g=>O[g]===old.id);
+  const mgrish=old.role==='Manager'||old.full||kids.length||owned.length;if(!keep||!mgrish){
+    for(const k of kids){const {error}=await DBC.from('staff').update({reports_to:old.boss||null}).eq('id',k.id);if(error)throw error}
+    if(owned.length){owned.forEach(g=>delete O[g]);await setCfg('Group owners',JSON.stringify(O));S.cfg['group owners']=JSON.stringify(O)}
+    return kids.length?' '+kids.map(k=>k.name.split(' ')[0]).join(', ')+' now report'+(kids.length===1?'s':'')+' to '+((STF.rows||[]).find(x=>x.id===old.boss)||{name:'nobody'}).name+'.':''}
+  const id=crypto.randomUUID(),title=old.title||old.role||'Manager';
+  const seat={id,name:'Open seat · '+title+' · was '+old.name.split(' ')[0],role:old.full?'Manager':old.role,title,status:'Open',groups:old.full?[]:(old.groups||[]),jobs:old.jobs||[],reports_to:old.boss||null,
+    emails:[],pages:[],view_pages:[],full_access:false,can_assign:false,on_staff_att:false,outside:{},extra:{seat_of:old.name}};
+  {const {error}=await DBC.from('staff').insert(seat);if(error)throw error}
+  for(const k of kids){const {error}=await DBC.from('staff').update({reports_to:id}).eq('id',k.id);if(error)throw error}
+  if(owned.length){owned.forEach(g=>O[g]=id);await setCfg('Group owners',JSON.stringify(O));S.cfg['group owners']=JSON.stringify(O)}
+  return ' Their seat stays open on the chain of command'+(owned.length?' (it still owns '+owned.join(', ')+'; lines go to the person above until it\'s filled)':'')+'.'}
+/* an open seat: give it to someone already here, or take it off the chart */
+async function stfSeatDo(a){const r=(STF.rows||[]).find(x=>x.id===STF.sel);if(!r||r.status!=='Open')return;const E=STF.ed,kids=stfKids(r),O=cocOwnersCfg(),owned=Object.keys(O).filter(g=>O[g]===r.id);
+  const to=a==='giveseat'?(STF.rows||[]).find(x=>x.id===E.giveSeat):null;if(a==='giveseat'&&!to){STF.msg='Not saved: pick who gets the seat.';render();return}
+  if(to){let b=(STF.rows||[]).find(x=>x.id===r.boss),k=0;while(b&&k++<40){if(b.id===to.id){STF.msg='Not saved: '+to.name+' is above this seat. Pick someone else, or remove the seat.';render();return}b=(STF.rows||[]).find(x=>x.id===b.boss)}}
+  if(a==='rmseat'&&!confirm('Remove this open seat?'+(kids.length?' '+kids.map(x=>x.name).join(', ')+' will report to '+(((STF.rows||[]).find(x=>x.id===r.boss))||{name:'nobody'}).name+'.':'')))return;
+  STF.saving=true;render();
+  try{const dest=to?to.id:(r.boss||null);
+    if(to){const g=[...new Set([...(to.groups||[]),...(to.role==='Manager'?(r.groups||[]):[])])];const {error}=await DBC.from('staff').update({reports_to:r.boss||null,groups:g}).eq('id',to.id);if(error)throw error}
+    for(const k of kids.filter(x=>!to||x.id!==to.id)){const {error}=await DBC.from('staff').update({reports_to:dest}).eq('id',k.id);if(error)throw error}
+    if(owned.length){owned.forEach(g=>{if(to)O[g]=to.id;else delete O[g]});await setCfg('Group owners',JSON.stringify(O));S.cfg['group owners']=JSON.stringify(O)}
+    {const {error}=await DBC.from('staff').update({removed_at:new Date().toISOString(),removed_by:me}).eq('id',r.id);if(error)throw error}
+    await stfLoad(true);await stfWriteDerived();STF.saving=false;STF.sel=to?to.id:'';STF.ed=null;STF.msg=to?to.name+' took the seat'+(kids.length?'; '+kids.map(x=>x.name.split(' ')[0]).join(', ')+' now report to them':'')+(owned.length?'; they own '+owned.join(', '):'')+'.':'Seat removed.';render()}
+  catch(e){STF.saving=false;STF.msg='Not saved: '+(e.message||e);render()}}
