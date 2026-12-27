@@ -17,7 +17,15 @@ const ftCan=()=>isAdmin()||(ftMgrOn()&&!!ftMeMgr());
 const ftGrades=()=>{let g={A:90,B:80,C:70};try{g=Object.assign(g,JSON.parse((S.cfg&&S.cfg['follow-through grade %'])||'{}'))}catch(e){}return g};
 /* lines that aren't a manager's own work: data checks the system or Dave/Erik clear, and review lists */
 const FT_NOGRADE=new Set(['pmis','pch','pchk','follow']);
-const ftNorm=k=>{const [a,b]=String(k||'').split('|');return a+'|'+String(b||'').replace(/\d+/g,'#')};
+/* a count at the start of a line ("6 down 3+ days" → "14 down 3+ days") is the same line; unit numbers are not */
+const ftNorm=k=>{const [a,b]=String(k||'').split('|');return a+'|'+String(b||'').replace(/^\d+(?=\s)/,'#')};
+/* equipment work a manager logged (notes and repair updates), by day; their direct reports' work counts for them too */
+function ftEqDays(m,unit){const ids=new Set([m.id,...((STF.rows||[]).filter(r=>r.boss===m.id).map(r=>r.id))]),lp=new Set();
+  (STF.rows||[]).filter(r=>ids.has(r.id)).forEach(r=>(r.emails||[]).forEach(e=>lp.add(String(e).split('@')[0].toLowerCase())));
+  const d=new Set();((typeof EQ!=='undefined'&&EQ.notes)||[]).forEach(n=>{if(lp.has(String(n.by||'').toLowerCase())&&(!unit||String(n.unit||'').toUpperCase()===unit)){const x=pd(n.date);if(x)d.add(x.toDateString())}});return d}
+/* was the line worked every day it sat open? (a follow-up each day, past the first 24 hours) */
+function ftWorked(days,f,end){if(!days.size)return false;const t=new Date(f.getTime()+864e5);t.setHours(0,0,0,0);const e=new Date(end);e.setHours(0,0,0,0);
+  for(const x=new Date(t);x<=e;x.setDate(x.getDate()+1)){if(!days.has(x.toDateString()))return false}return true}
 const ftDb=()=>typeof DBC!=='undefined'&&!!DBC&&typeof dbHit==='function';
 /* the week: off 0 = the last full week (Sun–Sat), -1 the one before, +1 this week so far */
 function ftWeek(off){const t=pd(todayStr()),s=new Date(t);s.setDate(s.getDate()-s.getDay()-7+7*(off||0));const e=new Date(s);e.setDate(e.getDate()+6);e.setHours(23,59,59);return {s,e,label:fd(s).replace(/\/\d{4}$/,'')+' – '+fd(e).replace(/\/\d{4}$/,''),key:fd(s)}}
@@ -43,15 +51,20 @@ async function ftRevLoad(){if(PREVIEW||!ftDb()){FT.rev=FT.rev||{};return}try{con
 /* ---------- the items ---------- */
 function ftItems(w){const out=[],today=pd(todayStr()),add=o=>out.push(o);
   /* 1. sat past 24 hours: to-do lines whose first day passed inside this week */
-  const late=[],clr={};if(typeof TVS!=='undefined'&&TVS.rows)Object.values(TVS.rows).forEach(r=>{if(!r.first_seen)return;const f=new Date(r.first_seen),due=new Date(f.getTime()+864e5);
-    const end=r.cleared_at?new Date(r.cleared_at):new Date();const [sect,b]=String(r.item_key||'').split('|');const p=person(b);
-    const who=r.assigned_to&&ftMgrs().some(m=>mgK(m.name)===mgK(r.assigned_to))?r.assigned_to:p?ftMgrOf(b):sect==='equip'?(typeof cocOwner==='function'?cocOwner('FDC'):''):'';if(!who)return;
-    if(FT_NOGRADE.has(sect))return;const hrs=(end-f)/36e5;if(r.cleared_at&&ftIn(new Date(r.cleared_at),w))(clr[who]=clr[who]||[]).push(hrs);
-    if(due<=end&&ftIn(due,w)&&!(r.later_status==='ok'&&r.later_until&&pd(r.later_until)>=due))late.push({r,who,sect,b,hrs,open:!r.cleared_at})});
-  const seen={};late.sort((a,b)=>b.hrs-a.hrs);const late2=late.filter(x=>{const n=x.sect+'|'+String(x.b||'').replace(/\d+/g,'#')+'|'+mgK(x.who);if(seen[n])return false;seen[n]=1;return true});
+  const late=[],clr={};if(typeof TVS!=='undefined'&&TVS.rows)Object.values(TVS.rows).forEach(r=>{if(!r.first_seen)return;
+    const [sect,b]=String(r.item_key||'').split('|');if(FT_NOGRADE.has(sect))return;const p=person(b);
+    const own=p?ftMgrOf(b):sect==='equip'?(typeof cocOwner==='function'?cocOwner('FDC'):''):'';
+    const asg=r.assigned_to&&ftMgrs().some(m=>mgK(m.name)===mgK(r.assigned_to))&&mgK(r.assigned_to)!==mgK(own)?r.assigned_to:'';
+    const f0=new Date(r.first_seen),cl=r.cleared_at?new Date(r.cleared_at):null,ha=asg&&r.assigned_at?new Date(r.assigned_at):null;
+    /* one stretch per person: the owner until the hand-off, then whoever it was handed to */
+    const parts=ha?[{who:own,f:f0,end:cl&&cl<ha?cl:ha,open:false,handed:true},...(cl&&cl<ha?[]:[{who:asg,f:ha,end:cl||new Date(),open:!cl}])]:[{who:asg||own,f:f0,end:cl||new Date(),open:!cl}];
+    parts.forEach(pt=>{if(!pt.who)return;const due=new Date(pt.f.getTime()+864e5),hrs=(pt.end-pt.f)/36e5;
+      if(due<=pt.end&&ftIn(due,w)&&!(r.later_status==='ok'&&r.later_until&&pd(r.later_until)>=due)){const sr=ftMgrs().find(x=>mgK(x.name)===mgK(pt.who));
+        const wk=sect==='equip'&&sr&&ftWorked(ftEqDays(sr,ftUnitOf(b)),pt.f,pt.end);late.push({r,who:pt.who,sect,b,hrs,open:pt.open,handed:pt.handed&&asg,wk})}})});
+  const seen={};late.sort((a,b)=>b.hrs-a.hrs);const late2=late.filter(x=>{const n=x.sect+'|'+String(x.b||'').replace(/^\d+(?=\s)/,'#')+'|'+mgK(x.who);if(seen[n])return false;seen[n]=1;return true});
   let sl0={};try{if(!FT.st&&typeof tdSectionsRaw==='function')FT.st=Object.fromEntries(tdSectionsRaw().map(x=>[x.k,x.t]))}catch(e){}sl0=FT.st||{};
   const sl={...sl0,att:'Attendance',ci:'Missed check-in',steps:'Write-up step',sci:'Scorecard review',equip:'Equipment',ppl:'People record',dvirmiss:'Missed DVIR',pe:'Premium early',peov:'Premium early',hire:'New hire',t191:'T-191',dupph:'Same phone',termrev:'Termination review',trn:'Training check',psetup:'New hire setup',onb:'New hire paperwork',sps:'Staff Attendance'};
-  late2.forEach(x=>add({k:'late|'+x.r.item_key+'|'+w.key,sect:'late',who:x.who,what:(sl[x.sect]||x.sect)+(x.b?': '+x.b:''),sub:x.open?'Still open':'Cleared',age:x.hrs,why:'Sat '+(x.hrs>=48?Math.round(x.hrs/24)+' days':Math.round(x.hrs)+' hours')+(x.open?', still open':''),drv:person(x.b)?x.b:'',go:['todo']}));
+  late2.forEach(x=>add({k:'late|'+x.r.item_key+'|'+w.key+(x.handed?'|h':''),sect:'late',who:x.who,what:(sl[x.sect]||x.sect)+(x.b?': '+x.b:''),sub:x.wk?'Followed up every day (doesn\'t count)':x.handed?'Handed to '+x.handed+' late':x.open?'Still open':'Cleared',age:x.hrs,why:'Sat '+(x.hrs>=48?Math.round(x.hrs/24)+' days':Math.round(x.hrs)+' hours')+(x.open?', still open':''),drv:person(x.b)?x.b:'',go:['todo'],wk:!!x.wk}));
   /* 2. cleared, but not really done */
   if(typeof ncList==='function'&&S.archLoaded)ncList('adm').filter(x=>ftIn(x.a.date,w)).forEach(x=>{const a=x.a;add({k:'note|'+a.date+'|'+a.name,sect:'fake',who:ftWho(a.by)||ftMgrOf(a.name),what:a.code+': '+a.name+' '+a.date,sub:a.note?'Note: '+String(a.note).slice(0,70):'No note',why:x.why==='blank'?'No note (attendance SOP)':x.why,drv:a.name,go:['att',a.date]})});
   if(typeof CI!=='undefined'&&CI.defs&&typeof EQ!=='undefined'&&EQ.fleet)CI.defs.filter(d=>d.status==='Fixed'&&d.closedBy&&d.closedBy!=='Loves tracker'&&ftIn(d.closedAt,w)).forEach(d=>{const f=EQ.fleet.find(x=>String(x.unit).toUpperCase()===String(d.unit).toUpperCase());const c=pd(d.closedAt);
@@ -80,27 +93,34 @@ function ftItems(w){const out=[],today=pd(todayStr()),add=o=>out.push(o);
   return out}
 function ftData(){const w=ftWeek(FT.off),key=w.key+'|'+FT.off+'|'+FT.at+'|'+Object.keys(FT.rev||{}).length;if(FT.c&&FT.c.key===key)return FT.c;
   let items=[];try{items=ftItems(w)}catch(e){console.warn('follow items',e)}
-  const rev=FT.rev||{};items.forEach(i=>{i.rv=rev[i.k]||null;i.open=!i.rv;if(i.rv&&i.rv.task_id&&typeof TA!=='undefined'&&TA.rows){const t=TA.rows.find(x=>x.id===i.rv.task_id);i.fixed=!!(t&&/done|closed/i.test(t.status||''))}});
+  const rev=FT.rev||{};items.forEach(i=>{i.rv=rev[i.k]||null;i.open=!i.rv&&!i.wk;if(i.rv&&i.rv.task_id&&typeof TA!=='undefined'&&TA.rows){const t=TA.rows.find(x=>x.id===i.rv.task_id);i.fixed=!!(t&&/done|closed/i.test(t.status||''))}});
   const M=ftMgrs().map(m=>{const mine=items.filter(i=>mgK(i.who)===mgK(m.name)),late=mine.filter(i=>i.sect==='late'),bad=mine.filter(i=>i.sect==='fake'&&!(i.rv&&(i.rv.decision==='ok'||(i.rv.decision==='override'&&!i.rv.counts))));
     /* the manager's real lines this week: one per subject (a count that changes is the same line), worst time kept;
        skips data checks and review lists, and lines someone else marked OK */
-    const ems=((m.emails)||[]).map(x=>String(x).toLowerCase()),G={},rev=FT.rev||{};
+    const ems=((m.emails)||[]).map(x=>String(x).toLowerCase()),G={},rev=FT.rev||{},eqd=ftEqDays(m);
     if(typeof TVS!=='undefined'&&TVS.rows)Object.values(TVS.rows).forEach(r=>{if(!r.first_seen)return;const [sc,b]=String(r.item_key).split('|');if(FT_NOGRADE.has(sc))return;
-      const who=r.assigned_to||(person(b)?ftMgrOf(b):sc==='equip'?(typeof cocOwner==='function'?cocOwner('FDC'):''):'');if(mgK(who)!==mgK(m.name))return;
+      /* handed off (assigned on the to-do): the owner is graded up to the hand-off, the person it went to gets 24 hours from then */
+      const own=person(b)?ftMgrOf(b):sc==='equip'?(typeof cocOwner==='function'?cocOwner('FDC'):''):'',asg=r.assigned_to&&r.assigned_at&&mgK(r.assigned_to)!==mgK(own)?r.assigned_to:'';
+      const isOwn=mgK(own)===mgK(m.name),isAsg=asg&&mgK(asg)===mgK(m.name);if(!(isAsg||(isOwn&&(asg||!r.assigned_to))||(!asg&&r.assigned_to&&mgK(r.assigned_to)===mgK(m.name))))return;
       if(r.ok_by&&!ems.includes(String(r.ok_by).toLowerCase()))return;
-      const f=new Date(r.first_seen),c=r.cleared_at?new Date(r.cleared_at):null,due=new Date(f.getTime()+864e5);
+      let f=new Date(r.first_seen),c=r.cleared_at?new Date(r.cleared_at):null;
+      if(asg&&isOwn){const ha=new Date(r.assigned_at);if(!c||ha<c)c=ha}else if(isAsg)f=new Date(r.assigned_at);
+      const due=new Date(f.getTime()+864e5);
       if(!(c?ftIn(c,w):(due<=w.e&&ftIn(due,w))))return;
-      const lr=rev['late|'+r.item_key+'|'+w.key];if(lr&&(lr.decision==='ok'||(lr.decision==='override'&&!lr.counts)))return;
-      const h=((c||new Date(Math.min(Date.now(),w.e.getTime())))-f)/36e5,k=ftNorm(r.item_key);if(!G[k]||h>G[k].h||(!c&&!G[k].open))G[k]={h:Math.max(h,G[k]?G[k].h:0),open:!c||(G[k]&&G[k].open)}});
-    const L=Object.values(G),inT=L.filter(x=>!x.open&&x.h<=24).length,hs=L.filter(x=>!x.open).map(x=>x.h);
+      const lr=rev['late|'+r.item_key+'|'+w.key+(asg&&isOwn?'|h':'')];if(lr&&(lr.decision==='ok'||(lr.decision==='override'&&!lr.counts)))return;
+      const end=c||new Date(Math.min(Date.now(),w.e.getTime())),h=(end-f)/36e5,k=ftNorm(r.item_key);
+      /* out of their hands but being worked: an approved Later, or equipment followed up every day it sat open */
+      const wk=h>24&&((r.later_status==='ok')||(sc==='equip'&&ftWorked(ftUnitOf(b)?ftEqDays(m,ftUnitOf(b)):eqd,f,end)));
+      const prev=G[k];if(!prev)G[k]={h,open:!c,wk};else{prev.open=prev.open||!c;if(h>prev.h){prev.h=h;prev.wk=wk}}});
+    const L=Object.values(G),wkN=L.filter(x=>x.wk).length,inT=L.filter(x=>x.wk||(!x.open&&x.h<=24)).length,hs=L.filter(x=>!x.open).map(x=>x.h);
     const avg=hs.length?Math.round(hs.reduce((a,b)=>a+b,0)/hs.length):null;
     const cnt=i=>!(i.rv&&(i.rv.decision==='ok'||(i.rv.decision==='override'&&!i.rv.counts)));
-    const lateN=late.filter(cnt).length,miss=lateN+bad.length,openLate=L.filter(x=>x.open).length;
+    const lateN=late.filter(i=>cnt(i)&&!i.wk).length,miss=lateN+bad.length,openLate=L.filter(x=>x.open&&!x.wk).length;
     const onTime=L.length?Math.round(100*inT/L.length):null;
     const tot=L.length+bad.length,score=tot?Math.round(100*inT/tot):null;
     const g=ftGrades();
     const grade=score==null?'—':score>=g.A?'A':score>=g.B?'B':score>=g.C?'C':'D';
-    return {name:m.name,title:m.title||'',groups:(m.groups||[]).join(', '),late:lateN,bad:bad.length,miss,score,tot,avg,grade,cleared:hs.length,onTime,inT,openLate,lateDone:L.filter(x=>!x.open&&x.h>24).length}});
+    return {name:m.name,title:m.title||'',groups:(m.groups||[]).join(', '),late:lateN,bad:bad.length,miss,score,tot,avg,grade,cleared:hs.length,onTime,inT,openLate,lateDone:L.filter(x=>!x.open&&!x.wk&&x.h>24).length,wkN}});
   FT.c={key,w,items,M,open:items.filter(i=>i.open).length,done:items.filter(i=>!i.open).length};return FT.c}
 
 /* ---------- the page ---------- */
@@ -108,7 +128,7 @@ function rFollow(){if(!ftCan())return '<h1>Follow-through</h1><p class="sub">Onl
   if(!FT.at&&!FT.busy)setTimeout(ftLoadAll,0);
   const D=ftData(),w=D.w,dir=ftDir(),pick=FT.pick,keep=i=>!pick||mgK(i.who)===mgK(pick);
   const sec=s=>D.items.filter(i=>i.sect===s&&keep(i));
-  const st=i=>i.rv?`<span class="ft-done">${i.rv.decision==='sent'?(i.fixed?'Sent back · fixed':'Sent back to '+esc(ftFirst(i.who)||'them')):i.rv.decision==='ok'?'OK’d':'Overridden'+(i.rv.counts?'':' · not counted')}${i.rv.reason?' · '+esc(i.rv.reason):''} · ${esc(ftFirst(i.rv.by_name||''))} <button type="button" class="lnk" data-ft="undo" data-k="${esc(i.k)}">Undo</button></span>`:'';
+  const st=i=>!i.rv&&i.wk?'<span class="ft-done">Followed up every day · nothing to do</span>':i.rv?`<span class="ft-done">${i.rv.decision==='sent'?(i.fixed?'Sent back · fixed':'Sent back to '+esc(ftFirst(i.who)||'them')):i.rv.decision==='ok'?'OK’d':'Overridden'+(i.rv.counts?'':' · not counted')}${i.rv.reason?' · '+esc(i.rv.reason):''} · ${esc(ftFirst(i.rv.by_name||''))} <button type="button" class="lnk" data-ft="undo" data-k="${esc(i.k)}">Undo</button></span>`:'';
   const acts=i=>!adm?`<button type="button" class="btn ghost sm" data-ft="go" data-k="${esc(i.k)}">Open</button>`:i.open?`<div class="ft-acts"><button type="button" class="btn red sm" data-ft="send" data-k="${esc(i.k)}"${i.who?'':' disabled title="No manager on this one"'}>Send back</button><button type="button" class="btn ghost sm" data-ft="ok" data-k="${esc(i.k)}">It's fine</button>${dir?`<button type="button" class="btn ghost sm" data-ft="ovr" data-k="${esc(i.k)}">Override</button>`:''}<button type="button" class="btn ghost sm" data-ft="go" data-k="${esc(i.k)}">Open</button></div>`:st(i);
   const row=i=>`<tr class="${i.open?'':'ft-off'}"><td><b>${esc(i.what)}</b>${i.sub?`<div class="sm">${esc(i.sub)}</div>`:''}</td><td>${esc(i.who||'—')}</td><td class="${i.sect==='fake'?'ft-why':''}">${esc(i.why||'')}</td><td>${acts(i)}</td></tr>`;
   const tbl=(s,h3)=>{const L=sec(s);return L.length?`<div class="scroll"><table class="t ft-t"><thead><tr><th style="width:32%">${h3}</th><th style="width:13%">Manager</th><th style="width:27%">Why it's here</th><th style="width:28%">Do</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>`:'<p class="hm-ok" style="margin:0">Nothing here this week.</p>'};
@@ -116,7 +136,7 @@ function rFollow(){if(!ftCan())return '<h1>Follow-through</h1><p class="sub">Onl
   const head=(n,t,sub,s)=>`<div class="ft-h"><h2>${n}. ${t}</h2><span class="sub">${sub}</span><span style="flex:1"></span>${s?ovAll(s):''}</div>`;
   const gcls={A:'ok',B:'warn',C:'bad',D:'bad','—':''},G=ftGrades();
   const cards=D.M.filter(m=>adm||mgK(m.name)===mgK(pick)).map(m=>`<button type="button" class="ft-m ${mgK(pick)===mgK(m.name)?'on':''}" data-ft="pick" data-n="${esc(m.name)}"><span class="ft-mh"><b>${esc(m.name)}</b><span class="tag ${gcls[m.grade]}">${m.grade}</span></span><span class="sm">${esc(m.title)}${m.groups?' · '+esc(m.groups):''}</span>
-    <span class="ft-ms"><span><b>${m.late}</b>past 24 hrs</span><span><b>${m.avg==null?'—':m.avg+'h'}</b>avg to clear</span><span><b class="${m.bad?'ft-red':''}">${m.bad}</b>not done right</span></span><span class="sm" style="margin-top:4px">${m.score==null?'No lines this week':m.score+'% · '+m.inT+' on time, '+m.lateDone+' late, '+m.openLate+' still open'+(m.bad?', '+m.bad+' not done right':'')}</span></button>`).join('');
+    <span class="ft-ms"><span><b>${m.late}</b>past 24 hrs</span><span><b>${m.avg==null?'—':m.avg+'h'}</b>avg to clear</span><span><b class="${m.bad?'ft-red':''}">${m.bad}</b>not done right</span></span><span class="sm" style="margin-top:4px">${m.score==null?'No lines this week':m.score+'% · '+(m.inT-m.wkN)+' on time, '+(m.wkN?m.wkN+' worked and waiting, ':'')+''+m.lateDone+' late, '+m.openLate+' still open'+(m.bad?', '+m.bad+' not done right':'')}</span></button>`).join('');
   const L1=sec('late'),open1=L1.filter(i=>i.open).length;
   return `<div class="ft"><div class="ft-top"><div><div class="sub" style="margin:0">${adm?'Dave and Erik only':'Your week'}</div><h1>Follow-through</h1><p class="sub" style="margin:0">Was the list really worked? Week of ${esc(w.label)}${FT.off>0?' (so far)':''}</p></div>
     <div class="ft-wk"><button type="button" class="btn ghost" data-ft="wk" data-d="-1" aria-label="Week before">‹ Earlier</button><button type="button" class="btn ${FT.off===0?'dark':'ghost'}" data-ft="wk" data-d="0">Last week</button><button type="button" class="btn ${FT.off===1?'dark':'ghost'}" data-ft="wk" data-d="1">This week so far</button>${adm&&dir&&D.open?`<button type="button" class="btn ghost" data-ft="ovrall" data-s="">Override all</button>`:''}<button type="button" class="btn ghost" data-ft="reload">${FT.busy?'Loading…':'Refresh'}</button></div></div>
@@ -183,3 +203,5 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ft="home"]
   return h+`<div class="card spad" id="sFollow"><h2 class="sh">Follow-through grades</h2><p class="sub" style="margin:0 0 10px">A manager's grade is the share of the week's to-do lines they cleared within 24 hours and did right. Anything sent back as not done right counts as a miss. "It's fine" never counts; an override counts unless it's unticked. Below C is a D.</p>
   <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">${n('A')}${n('B')}${n('C')}<button type="button" class="btn dark" data-ft="grsave">Save grades</button></div><div class="err" id="ftgErr"></div>
   <p style="margin:14px 0 0"><b>Managers see their own week:</b> ${ftMgrOn()?'On':'Off'} <button type="button" class="btn ghost sm" data-ft="mgron">${ftMgrOn()?'Turn off':'Turn on'}</button></p><p class="sub" style="margin:4px 0 0">When on, each manager sees only their own items and grade, with no buttons. Send back, It's fine and Override stay with Dave and Erik.</p></div>`}}
+
+const ftUnitOf=b=>{const m=String(b||'').match(/^[A-Za-z ]*?\b([A-Z0-9][A-Z0-9-]{2,})\s*:/);return m?m[1].toUpperCase():''};
