@@ -46,7 +46,7 @@ function cocLine(l){if(!cocReady()||(l.kind!=='p'&&l.kind!=='b'))return null;con
   while(i<path.length-1&&typeof tvOff==='function'&&tvOff(path[i])){cover=cover||path[i];i++}
   return {g,owner,asg:a&&cocRecOf(a.assigned_to)?{to:a.assigned_to,by:a.assigned_by||'',at:a.assigned_at}:null,start,path,days,i,holder:path[i]||start,cover}}
 const cocFirst=n=>String(n||'').split(' ')[0];
-function cocTags(l){const c=l.coc;if(!c)return null;const t=[],mk=mgK(whoName(me)||'');
+function cocTags(l){const c=l.coc;if(!c)return null;const t=[],mk=mgK(whoName(TV.as||me)||'');
   if(c.asg)t.push(`<span class="tvtag">${mgK(c.asg.to)===mk?'Assigned to you':'Assigned to '+esc(cocFirst(c.asg.to))}${c.asg.by&&mgK(c.asg.by)!==mgK(c.asg.to)?' by '+esc(cocFirst(c.asg.by)):''}</span>`);
   else t.push(`<span class="tvtag">${mgK(c.owner)===mk?'You own this':'Owner: '+esc(cocFirst(c.owner))}</span>`);
   if(c.cover)t.push(`<span class="tvtag w">${esc(cocFirst(c.cover))} off today · ${esc(cocFirst(c.holder))} covering</span>`);
