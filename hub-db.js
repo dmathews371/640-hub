@@ -32,7 +32,7 @@ const DBT={
   'THD Notes':{t:'thd_notes',start:2,cols:['note_key','kind','ord','day','note','fields','note_by','updated']},
   'Nightly Check':{t:'nightly_check',start:2,cols:['check_date:d','name','grp','what_to_fix','fixed']},
   /* the private staff sheet (Dave and Erik only) */
-  'S|Staff':{t:'staff',start:2,cols:['name','role','title','location','start_time','days_off','status','start_date:d','notes']},
+  'S|Staff':{t:'staff',start:2,cols:['name','role','title','location','start_time','days_off','status','start_date:d','notes','employee_no','phone']},
   'S|Attendance':{t:'staff_attendance',start:2,cols:['work_date:d','name','code','min_late:i','excused:b','doc_on_file:b','note','entered_by']},
   'S|Issues':{t:'staff_issues',start:2,cols:['issue_date:d','name','issue_type','what_happened','action_taken','logged_by','status','closed_date:d','step_note']}
 };

@@ -29,8 +29,8 @@ async function sWrite(data,checks=[]){if(PREVIEW)return;
 function sLog(tab,rec,change){if(PREVIEW)return;sAppend("'Change Log'!A:E",[[new Date().toLocaleString('en-US'),me,tab,rec,change]]).catch(()=>{})}
 
 async function stLoad(){if(ST.busy)return;ST.busy=true;ST.err='';
-  try{if(PREVIEW)stSample();else{const [s,a,i]=await sGet(['Staff!A2:I200','Attendance!A2:H5000','Issues!A2:I2000']);
-      ST.staff=s.map((r,ix)=>({row:ix+2,name:String(r[0]||'').trim(),role:r[1]||'',title:r[2]||'',loc:r[3]||'',start:String(r[4]||''),off:String(r[5]||''),status:r[6]||'Active',since:String(r[7]||''),notes:r[8]||''})).filter(x=>x.name&&!(typeof stfOfName==='function'&&(stfOfName(x.name)||{}).staffAtt===false));   /* 12/23: Dave and Erik are on Staff for access, not for attendance */
+  try{if(PREVIEW)stSample();else{const [s,a,i]=await sGet(['Staff!A2:K200','Attendance!A2:H5000','Issues!A2:I2000']);
+      ST.staff=s.map((r,ix)=>({row:ix+2,name:String(r[0]||'').trim(),role:r[1]||'',title:r[2]||'',loc:r[3]||'',start:String(r[4]||''),off:String(r[5]||''),status:r[6]||'Active',since:String(r[7]||''),notes:r[8]||'',empNo:String(r[9]??'').replace(/\.0+$/,''),phone:String(r[10]??'')})).filter(x=>x.name&&!(typeof stfOfName==='function'&&(stfOfName(x.name)||{}).staffAtt===false));   /* 12/23: Dave and Erik are on Staff for access, not for attendance */
       ST.att=a.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:String(r[1]||'').trim(),code:r[2]||'',min:r[3]??'',exc:stBool(r[4]),doc:stBool(r[5]),note:r[6]||'',by:r[7]||''})).filter(x=>x.name&&x.date);
       ST.iss=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:String(r[1]||'').trim(),type:r[2]||'',what:r[3]||'',action:r[4]||'',by:r[5]||'',open:r[6]||'Open',closed:String(r[7]||''),note:String(r[8]||'')})).filter(x=>x.name)}
     ST.loaded=true}
@@ -108,7 +108,7 @@ function stPoints(){const L=S.lists;const rows=stActive().map(p=>{const pts=stPt
   ${rows.map(x=>{const s=stepState(x.p.name,ST_CTX);return `<tr class="click" data-st="who" data-k="${esc(x.p.name)}"><td><b>${esc(x.p.name)}</b></td><td>${esc(x.p.role)}</td><td><b>${x.pts.toFixed(1)}</b></td><td><span class="lv ${esc(x.lv.level)}">${esc(x.lv.level)}</span></td><td>${stepLast(s)}</td><td>${stepNow(x.p.name,'staff',s)}</td><td>${esc(stepTodo(s,x.lv))}</td><td>${x.last?fd(x.last):''}</td></tr>`}).join('')}</tbody></table></div>`}
 
 function stIssueRows(list,showName){return list.map(i=>`<tr>${showName?`<td><button class="lnk" data-st="who" data-k="${esc(i.name)}"><b>${esc(i.name)}</b></button></td>`:''}<td>${esc(i.date)}</td><td>${esc(i.type)}</td><td class="nt">${esc(i.what)}</td><td>${esc(i.action)}</td>
-  <td>${i.open==='Open'?`<span class="tag warn">Open</span> <button class="btn ghost sm" data-st="iclose" data-k="${i.row}">Close it</button>`:'<span class="tag">Closed</span>'}</td><td><button class="btn ghost sm" data-st="iedit" data-k="${i.row}">Edit</button></td></tr>`).join('')}
+  <td>${i.open==='Open'?`<span class="tag warn">Open</span> <button class="btn ghost sm" data-st="iclose" data-k="${i.row}">Close it</button>`:'<span class="tag">Closed</span>'}</td><td><button class="btn ghost sm" data-st="iedit" data-k="${i.row}">Edit</button>${typeof fmFormOf==='function'&&fmFormOf(i)?` <button class="btn ghost sm" data-stf="wu" data-k="${i.row}">Make the ${fmFormOf(i)==='written'?'T-175':'T-170'}</button>`:''}</td></tr>`).join('')}
 function stIssues(){const names=new Set(stActive().map(p=>p.name).concat(ST.role?[]:ST.staff.map(p=>p.name)));
   const base=ST.iss.filter(i=>names.has(i.name)),list=base.filter(i=>ST.istat==='All'||i.open===ST.istat).sort((a,b)=>pd(b.date)-pd(a.date));
   return `<div class="bar">${['Open','Closed','All'].map(k=>`<button class="chip ${ST.istat===k?'on':''}" data-st="istat" data-k="${k}">${k}<span class="n">${k==='All'?base.length:base.filter(i=>i.open===k).length}</span></button>`).join('')}<span style="flex:1"></span><button class="btn red" data-st="inew">Log an issue</button></div>
@@ -127,7 +127,7 @@ function stPerson(){const p=ST.staff.find(x=>x.name===ST.who);if(!p){ST.who='';r
   const rows=ST.att.filter(a=>a.name===p.name&&a.code).sort((a,b)=>pd(b.date)-pd(a.date)),yr=rows.filter(a=>pd(a.date)>=from);
   const c=k=>yr.filter(a=>a.code===k).length,iss=ST.iss.filter(i=>i.name===p.name).sort((a,b)=>pd(b.date)-pd(a.date));
   return `<div class="bar"><button class="btn ghost sm" data-st="back">◀ Back</button><h2 style="margin:0 8px">${esc(p.name)}</h2><span class="tag ${p.status==='Active'?'ok':'off'}">${esc(p.status)}</span><span style="flex:1"></span>
-    <button class="btn ghost sm" data-st="pedit" data-k="${esc(p.name)}">Edit details</button><button class="btn ghost sm" data-st="inew" data-k="${esc(p.name)}">Log an issue</button></div>
+    <button class="btn ghost sm" data-st="pedit" data-k="${esc(p.name)}">Edit details</button><button class="btn ghost sm" data-st="inew" data-k="${esc(p.name)}">Log an issue</button><button class="btn ghost sm" data-stf="forms" data-k="${esc(p.name)}">Forms</button></div>
   <div class="summary lk"><div class="stat"><div class="k">Role</div><div class="v">${esc(p.role)}${p.title?' · '+esc(p.title):''}</div></div><div class="stat"><div class="k">Location</div><div class="v">${esc(p.loc)||'Not set'}</div></div>
     <div class="stat"><div class="k">Start time</div><div class="v">${esc(p.start)||'Not set'}</div></div><div class="stat"><div class="k">Days off</div><div class="v">${esc(p.off)||'Not set'}</div></div>
     <div class="stat"><div class="k">Points (365 days)</div><div class="v">${pts.toFixed(1)} <span class="lv ${esc(lv.level)}">${esc(lv.level)}</span></div></div></div>
@@ -151,6 +151,7 @@ function stPersonForm(p){p=p||{status:'Active',role:'Manager'};const offs=String
     <label>Location${stSel('loc',[...groupsAll(),'Office'],p.loc)}</label><label>Start time<input class="in" data-sf="start" list="stStarts" value="${esc(p.start||'')}" placeholder="4:30 AM"><datalist id="stStarts">${starts.map(s=>`<option>${esc(s)}</option>`).join('')}</datalist></label>
     <label class="full">Days off<span style="display:flex;gap:10px;flex-wrap:wrap;color:var(--ink);font-weight:400">${ST_DAYS.map(d=>`<label class="cb"><input type="checkbox" data-sday="${d}" ${offs.includes(d.toLowerCase())?'checked':''}> ${d}</label>`).join('')}</span></label>
     <label>Status${stSel('status',ST_STAT,p.status||'Active',false)}</label><label>Start date<input class="in" type="date" data-sf="since" value="${p.since?isoOf(p.since):''}"></label>
+    <label>Employee ID<input class="in" data-sf="empNo" value="${esc(p.empNo||'')}" inputmode="numeric" placeholder="For forms (PCF, T-191, write-ups)"></label><label>Phone<input class="in" data-sf="phone" value="${esc(p.phone||'')}" inputmode="tel"></label>
     <label class="full">Notes<input class="in" data-sf="notes" value="${esc(p.notes||'')}"></label>`,'psave',p.name))}
 function stIssueForm(i){i=i||{};const names=ST.staff.filter(p=>p.status!=='Gone'||p.name===i.name).map(p=>p.name).sort();
   openDim(stDrawer(i.row?'Edit issue':'Log an issue',`<label>Date<input class="in" type="date" data-sf="date" value="${isoOf(i.date||todayStr())}"></label>
@@ -158,19 +159,19 @@ function stIssueForm(i){i=i||{};const names=ST.staff.filter(p=>p.status!=='Gone'
     <label class="full">What happened<input class="in" data-sf="what" value="${esc(i.what||'')}"></label><label>Status${stSel('open',['Open','Closed'],i.open||'Open',false)}</label>`,'isave',i.row||''))}
 const sfv=f=>{const el=document.querySelector(`.drawer [data-sf="${f}"]`);return el?el.value.trim():''};
 async function stSavePerson(oldName){const err=document.getElementById('stErr');
-  const p={name:sfv('name').replace(/\s+/g,' '),role:sfv('role'),title:sfv('title'),loc:sfv('loc'),start:sfv('start'),off:[...document.querySelectorAll('.drawer [data-sday]:checked')].map(x=>x.dataset.sday).join(', '),status:sfv('status'),since:sfv('since')?fromIso(sfv('since')):'',notes:sfv('notes')};
+  const p={name:sfv('name').replace(/\s+/g,' '),role:sfv('role'),title:sfv('title'),loc:sfv('loc'),start:sfv('start'),off:[...document.querySelectorAll('.drawer [data-sday]:checked')].map(x=>x.dataset.sday).join(', '),status:sfv('status'),since:sfv('since')?fromIso(sfv('since')):'',notes:sfv('notes'),empNo:sfv('empNo').replace(/\D/g,''),phone:sfv('phone')};
   if(!p.name)return err.textContent='Enter a name.';
   const ex=oldName?ST.staff.find(x=>x.name===oldName):null;
   if(ST.staff.some(x=>x!==ex&&x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='That name is already on the list.';
-  const vals=[[p.name,p.role,p.title,p.loc,p.start,p.off,p.status,p.since,p.notes]];
+  const vals=[[p.name,p.role,p.title,p.loc,p.start,p.off,p.status,p.since,p.notes,p.empNo,p.phone]];
   try{if(ex){const renamed=ex.name!==p.name;
-      await sWrite([{range:`Staff!A${ex.row}:I${ex.row}`,values:vals}],[{range:`Staff!A${ex.row}`,want:[ex.name]}]);
+      await sWrite([{range:`Staff!A${ex.row}:K${ex.row}`,values:vals}],[{range:`Staff!A${ex.row}`,want:[ex.name]}]);
       if(renamed){const ar=ST.att.filter(a=>a.name===ex.name),ir=ST.iss.filter(i=>i.name===ex.name);
         if(ar.length||ir.length)await sWrite([...ar.map(a=>({range:`Attendance!B${a.row}`,values:[[p.name]]})),...ir.map(i=>({range:`Issues!B${i.row}`,values:[[p.name]]}))]);
         ar.forEach(a=>a.name=p.name);ir.forEach(i=>i.name=p.name);if(ST.who===ex.name)ST.who=p.name}
-      const ch=['role','title','loc','start','off','status','since','notes'].filter(k=>String(ex[k]||'')!==String(p[k]||'')).map(k=>`${k}: ${ex[k]||'blank'} → ${p[k]||'blank'}`);if(renamed)ch.unshift(`name: ${ex.name} → ${p.name}`);
-      Object.assign(ex,p);if(ch.length)sLog('Staff',p.name,ch.join('; '))}
-    else{const row=PREVIEW?Math.max(1,...ST.staff.map(x=>x.row))+1:await sAppend('Staff!A:I',vals);ST.staff.push({row,...p});sLog('Staff',p.name,'added')}
+      const wasP={...ex};const ch=['role','title','loc','start','off','status','since','notes','empNo','phone'].filter(k=>String(ex[k]||'')!==String(p[k]||'')).map(k=>`${k}: ${ex[k]||'blank'} → ${p[k]||'blank'}`);if(renamed)ch.unshift(`name: ${ex.name} → ${p.name}`);
+      Object.assign(ex,p);if(ch.length)sLog('Staff',p.name,ch.join('; '));closeDim();toast('Saved');render();if(typeof stfFormsAfter==='function')stfFormsAfter(wasP,p);return}
+    else{const row=PREVIEW?Math.max(1,...ST.staff.map(x=>x.row))+1:await sAppend('Staff!A:K',vals);ST.staff.push({row,...p});sLog('Staff',p.name,'added')}
     closeDim();toast('Saved');render()}catch(e){err.textContent='Not saved: '+e.message}}
 async function stSaveIssue(row){const err=document.getElementById('stErr');
   const i={date:sfv('date')?fromIso(sfv('date')):'',name:sfv('name'),type:sfv('type'),action:sfv('action'),what:sfv('what'),open:sfv('open')};
