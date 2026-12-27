@@ -557,7 +557,7 @@ function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(
 function isMgr(em){em=String(em||me||'').toLowerCase();if(admins().includes(em))return true;const pa=pageAccess(),any=Object.values(pa).some(v=>Array.isArray(v)&&v.includes('mgr'));
   const on=pagesFor(em);return any?on.includes('mgr'):on.some(k=>k!=='checkin'&&k!=='mgr')}
 function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return oldThd(em)?['thd']:[]}
-function canTab(k){if(signedOut())return false;if(k==='home')return isAdmin()||PREVIEW||pagesFor(me).includes('att');if(k==='settings'||k==='staff'||k==='policy'||k==='follow')return isAdmin();if(k==='score')return !!me;if(k==='dscall')return canTab('lookup')||canTab('people');if(k==='repairs')return canTab('checkin')||canTab('equip');if(k==='forms')return canTab('lookup')||canTab('people');if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
+function canTab(k){if(signedOut())return false;if(k==='home')return isAdmin()||PREVIEW||pagesFor(me).includes('att');if(k==='follow')return typeof ftCan==='function'?ftCan():isAdmin();if(k==='settings'||k==='staff'||k==='policy')return isAdmin();if(k==='score')return !!me;if(k==='dscall')return canTab('lookup')||canTab('people');if(k==='repairs')return canTab('checkin')||canTab('equip');if(k==='forms')return canTab('lookup')||canTab('people');if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
 /* setCfg lives in hub-inbox.js (one copy; saves by name in the database) */
 /* sheet tab locks that follow page access */
 const ROSTER_PG=['att','people','lookup','issues','points','pay'];

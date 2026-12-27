@@ -11,6 +11,10 @@
    A to-do line for Dave and Erik from Monday until the past week is all handled; red from Wednesday. */
 const FT={off:0,rev:null,busy:false,pick:'',at:0,c:null};
 const ftDir=()=>{if(typeof stfMe!=='function')return false;const r=stfMe();return !!(r&&r.full&&/director/i.test(r.title||''))};
+const ftMgrOn=()=>/^(on|yes|true|1)$/i.test(String((S.cfg&&S.cfg['follow-through managers'])||'').trim());
+const ftMeMgr=()=>{if(typeof stfMe!=='function')return null;const r=stfMe();return r&&r.role==='Manager'&&!r.full&&r.status!=='Gone'?r:null};
+const ftCan=()=>isAdmin()||(ftMgrOn()&&!!ftMeMgr());
+const ftGrades=()=>{let g={A:5,B:10,C:15};try{g=Object.assign(g,JSON.parse((S.cfg&&S.cfg['follow-through grades'])||'{}'))}catch(e){}return g};
 const ftDb=()=>typeof DBC!=='undefined'&&!!DBC&&typeof dbHit==='function';
 /* the week: off 0 = the last full week (Sun–Sat), -1 the one before, +1 this week so far */
 function ftWeek(off){const t=pd(todayStr()),s=new Date(t);s.setDate(s.getDate()-s.getDay()-7+7*(off||0));const e=new Date(s);e.setDate(e.getDate()+6);e.setHours(23,59,59);return {s,e,label:fd(s).replace(/\/\d{4}$/,'')+' – '+fd(e).replace(/\/\d{4}$/,''),key:fd(s)}}
@@ -76,31 +80,35 @@ function ftData(){const w=ftWeek(FT.off),key=w.key+'|'+FT.off+'|'+FT.at+'|'+Obje
   const rev=FT.rev||{};items.forEach(i=>{i.rv=rev[i.k]||null;i.open=!i.rv;if(i.rv&&i.rv.task_id&&typeof TA!=='undefined'&&TA.rows){const t=TA.rows.find(x=>x.id===i.rv.task_id);i.fixed=!!(t&&/done|closed/i.test(t.status||''))}});
   const M=ftMgrs().map(m=>{const mine=items.filter(i=>mgK(i.who)===mgK(m.name)),late=mine.filter(i=>i.sect==='late'),bad=mine.filter(i=>i.sect==='fake'&&!(i.rv&&(i.rv.decision==='ok'||(i.rv.decision==='override'&&!i.rv.counts))));
     const hs=(()=>{const L=[];if(typeof TVS!=='undefined'&&TVS.rows)Object.values(TVS.rows).forEach(r=>{if(!r.first_seen||!r.cleared_at||!ftIn(new Date(r.cleared_at),w))return;const [s,b]=String(r.item_key).split('|');const who=r.assigned_to||(person(b)?ftMgrOf(b):s==='equip'?(typeof cocOwner==='function'?cocOwner('FDC'):''):'');if(mgK(who)===mgK(m.name))L.push((new Date(r.cleared_at)-new Date(r.first_seen))/36e5)});return L})();
-    const avg=hs.length?Math.round(hs.reduce((a,b)=>a+b,0)/hs.length):null;let g={A:{late:2,bad:0},B:{late:6,bad:2}};try{g=Object.assign(g,JSON.parse((S.cfg&&S.cfg['follow-through grades'])||'{}'))}catch(e){}
-    const grade=late.length<=g.A.late&&bad.length<=g.A.bad?'A':late.length<=g.B.late&&bad.length<=g.B.bad?'B':'C';
-    return {name:m.name,title:m.title||'',groups:(m.groups||[]).join(', '),late:late.length,bad:bad.length,avg,grade,cleared:hs.length}});
+    const avg=hs.length?Math.round(hs.reduce((a,b)=>a+b,0)/hs.length):null;
+    const cnt=i=>!(i.rv&&(i.rv.decision==='ok'||(i.rv.decision==='override'&&!i.rv.counts)));
+    const lateN=late.filter(cnt).length,miss=lateN+bad.length,openLate=late.filter(i=>/still open/.test(i.why)).length;
+    const onTime=hs.length+openLate?Math.round(100*hs.filter(h=>h<=24).length/(hs.length+openLate)):null;
+    const g=ftGrades();
+    const grade=miss<=g.A?'A':miss<=g.B?'B':miss<=g.C?'C':'D';
+    return {name:m.name,title:m.title||'',groups:(m.groups||[]).join(', '),late:lateN,bad:bad.length,miss,avg,grade,cleared:hs.length,onTime}});
   FT.c={key,w,items,M,open:items.filter(i=>i.open).length,done:items.filter(i=>!i.open).length};return FT.c}
 
 /* ---------- the page ---------- */
-function rFollow(){if(!isAdmin())return '<h1>Follow-through</h1><p class="sub">Only Dave and Erik see this page.</p>';
+function rFollow(){if(!ftCan())return '<h1>Follow-through</h1><p class="sub">Only Dave and Erik see this page.</p>';const adm=isAdmin(),mine=adm?null:ftMeMgr();if(mine)FT.pick=mine.name;
   if(!FT.at&&!FT.busy)setTimeout(ftLoadAll,0);
   const D=ftData(),w=D.w,dir=ftDir(),pick=FT.pick,keep=i=>!pick||mgK(i.who)===mgK(pick);
   const sec=s=>D.items.filter(i=>i.sect===s&&keep(i));
   const st=i=>i.rv?`<span class="ft-done">${i.rv.decision==='sent'?(i.fixed?'Sent back · fixed':'Sent back to '+esc(ftFirst(i.who)||'them')):i.rv.decision==='ok'?'OK’d':'Overridden'+(i.rv.counts?'':' · not counted')}${i.rv.reason?' · '+esc(i.rv.reason):''} · ${esc(ftFirst(i.rv.by_name||''))} <button type="button" class="lnk" data-ft="undo" data-k="${esc(i.k)}">Undo</button></span>`:'';
-  const acts=i=>i.open?`<div class="ft-acts"><button type="button" class="btn red sm" data-ft="send" data-k="${esc(i.k)}"${i.who?'':' disabled title="No manager on this one"'}>Send back</button><button type="button" class="btn ghost sm" data-ft="ok" data-k="${esc(i.k)}">It's fine</button>${dir?`<button type="button" class="btn ghost sm" data-ft="ovr" data-k="${esc(i.k)}">Override</button>`:''}<button type="button" class="btn ghost sm" data-ft="go" data-k="${esc(i.k)}">Open</button></div>`:st(i);
+  const acts=i=>!adm?`<button type="button" class="btn ghost sm" data-ft="go" data-k="${esc(i.k)}">Open</button>`:i.open?`<div class="ft-acts"><button type="button" class="btn red sm" data-ft="send" data-k="${esc(i.k)}"${i.who?'':' disabled title="No manager on this one"'}>Send back</button><button type="button" class="btn ghost sm" data-ft="ok" data-k="${esc(i.k)}">It's fine</button>${dir?`<button type="button" class="btn ghost sm" data-ft="ovr" data-k="${esc(i.k)}">Override</button>`:''}<button type="button" class="btn ghost sm" data-ft="go" data-k="${esc(i.k)}">Open</button></div>`:st(i);
   const row=i=>`<tr class="${i.open?'':'ft-off'}"><td><b>${esc(i.what)}</b>${i.sub?`<div class="sm">${esc(i.sub)}</div>`:''}</td><td>${esc(i.who||'—')}</td><td class="${i.sect==='fake'?'ft-why':''}">${esc(i.why||'')}</td><td>${acts(i)}</td></tr>`;
   const tbl=(s,h3)=>{const L=sec(s);return L.length?`<div class="scroll"><table class="t ft-t"><thead><tr><th style="width:32%">${h3}</th><th style="width:13%">Manager</th><th style="width:27%">Why it's here</th><th style="width:28%">Do</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>`:'<p class="hm-ok" style="margin:0">Nothing here this week.</p>'};
-  const ovAll=s=>dir&&sec(s).some(i=>i.open)?`<button type="button" class="btn ghost sm" data-ft="ovrall" data-s="${s}">Override all here</button>`:'';
+  const ovAll=s=>adm&&dir&&sec(s).some(i=>i.open)?`<button type="button" class="btn ghost sm" data-ft="ovrall" data-s="${s}">Override all here</button>`:'';
   const head=(n,t,sub,s)=>`<div class="ft-h"><h2>${n}. ${t}</h2><span class="sub">${sub}</span><span style="flex:1"></span>${s?ovAll(s):''}</div>`;
-  const gcls={A:'ok',B:'warn',C:'bad'};
-  const cards=D.M.map(m=>`<button type="button" class="ft-m ${mgK(pick)===mgK(m.name)?'on':''}" data-ft="pick" data-n="${esc(m.name)}"><span class="ft-mh"><b>${esc(m.name)}</b><span class="tag ${gcls[m.grade]}">${m.grade}</span></span><span class="sm">${esc(m.title)}${m.groups?' · '+esc(m.groups):''}</span>
-    <span class="ft-ms"><span><b>${m.late}</b>past 24 hrs</span><span><b>${m.avg==null?'—':m.avg+'h'}</b>avg to clear</span><span><b class="${m.bad?'ft-red':''}">${m.bad}</b>not done right</span></span></button>`).join('');
+  const gcls={A:'ok',B:'warn',C:'bad',D:'bad'},G=ftGrades();
+  const cards=D.M.filter(m=>adm||mgK(m.name)===mgK(pick)).map(m=>`<button type="button" class="ft-m ${mgK(pick)===mgK(m.name)?'on':''}" data-ft="pick" data-n="${esc(m.name)}"><span class="ft-mh"><b>${esc(m.name)}</b><span class="tag ${gcls[m.grade]}">${m.grade}</span></span><span class="sm">${esc(m.title)}${m.groups?' · '+esc(m.groups):''}</span>
+    <span class="ft-ms"><span><b>${m.late}</b>past 24 hrs</span><span><b>${m.avg==null?'—':m.avg+'h'}</b>avg to clear</span><span><b class="${m.bad?'ft-red':''}">${m.bad}</b>not done right</span></span><span class="sm" style="margin-top:4px">${m.miss} counted · ${m.onTime==null?'no lines':m.onTime+'% cleared in 24 hrs'}</span></button>`).join('');
   const L1=sec('late'),open1=L1.filter(i=>i.open).length;
-  return `<div class="ft"><div class="ft-top"><div><div class="sub" style="margin:0">Dave and Erik only</div><h1>Follow-through</h1><p class="sub" style="margin:0">Was the list really worked? Week of ${esc(w.label)}${FT.off>0?' (so far)':''}</p></div>
-    <div class="ft-wk"><button type="button" class="btn ghost" data-ft="wk" data-d="-1" aria-label="Week before">‹ Earlier</button><button type="button" class="btn ${FT.off===0?'dark':'ghost'}" data-ft="wk" data-d="0">Last week</button><button type="button" class="btn ${FT.off===1?'dark':'ghost'}" data-ft="wk" data-d="1">This week so far</button>${dir&&D.open?`<button type="button" class="btn ghost" data-ft="ovrall" data-s="">Override all</button>`:''}<button type="button" class="btn ghost" data-ft="reload">${FT.busy?'Loading…':'Refresh'}</button></div></div>
-  <div class="ft-k"><div class="ft-kd"><span>To act on</span><b>${D.open}</b><span>${D.done} handled</span></div><div class="ft-kc"><span>Past 24 hours</span><b>${sec('late').length}</b><span>${open1} to decide</span></div><div class="ft-kc"><span>Cleared, not really done</span><b class="ft-red">${sec('fake').length}</b><span>Send back or OK each</span></div><div class="ft-kc"><span>Drivers heading for trouble</span><b>${sec('drv').length}</b><span>Points plus red flags</span></div></div>
-  <section class="card spad"><div class="ft-h"><h2>Managers</h2><span class="sub">Tap one to see only their items</span><span style="flex:1"></span>${pick?`<button type="button" class="btn ghost sm" data-ft="pick" data-n="">Show everyone</button>`:''}</div><div class="ft-ms4">${cards||'<p class="sub">No managers on Staff.</p>'}</div>
-    <p class="sub" style="margin:8px 0 0">Grade: A = 2 or fewer past 24 hours and nothing done wrong; B = 6 or fewer and 2 or fewer; else C. “It’s fine” never counts; an override counts unless you untick it.</p></section>
+  return `<div class="ft"><div class="ft-top"><div><div class="sub" style="margin:0">${adm?'Dave and Erik only':'Your week'}</div><h1>Follow-through</h1><p class="sub" style="margin:0">Was the list really worked? Week of ${esc(w.label)}${FT.off>0?' (so far)':''}</p></div>
+    <div class="ft-wk"><button type="button" class="btn ghost" data-ft="wk" data-d="-1" aria-label="Week before">‹ Earlier</button><button type="button" class="btn ${FT.off===0?'dark':'ghost'}" data-ft="wk" data-d="0">Last week</button><button type="button" class="btn ${FT.off===1?'dark':'ghost'}" data-ft="wk" data-d="1">This week so far</button>${adm&&dir&&D.open?`<button type="button" class="btn ghost" data-ft="ovrall" data-s="">Override all</button>`:''}<button type="button" class="btn ghost" data-ft="reload">${FT.busy?'Loading…':'Refresh'}</button></div></div>
+  <div class="ft-k"><div class="ft-kd"><span>To act on</span><b>${D.items.filter(i=>i.open&&keep(i)).length}</b><span>${D.items.filter(i=>!i.open&&keep(i)).length} handled</span></div><div class="ft-kc"><span>Past 24 hours</span><b>${sec('late').length}</b><span>${open1} to decide</span></div><div class="ft-kc"><span>Cleared, not really done</span><b class="ft-red">${sec('fake').length}</b><span>Send back or OK each</span></div><div class="ft-kc"><span>Drivers heading for trouble</span><b>${sec('drv').length}</b><span>Points plus red flags</span></div></div>
+  <section class="card spad"><div class="ft-h"><h2>Managers</h2><span class="sub">Tap one to see only their items</span><span style="flex:1"></span>${pick&&adm?`<button type="button" class="btn ghost sm" data-ft="pick" data-n="">Show everyone</button>`:''}</div><div class="ft-ms4">${cards||'<p class="sub">No managers on Staff.</p>'}</div>
+    <p class="sub" style="margin:8px 0 0">Grade counts lines past 24 hours plus things not done right: A = ${G.A} or fewer in the week, B = ${G.A+1} to ${G.B}, C = ${G.B+1} to ${G.C}, D = more than ${G.C}. “It’s fine” never counts; an override counts unless you untick it.${adm?` <button type="button" class="lnk" data-ft="toset">Change grades or manager view in Settings</button>`:''}</p></section>
   <section class="card spad">${head(1,'Sat past 24 hours','To-do lines whose 24 hours ran out this week, longest first','late')}${tbl('late','Line')}</section>
   <section class="card spad ft-redtop">${head(2,'Cleared, but not really done','The line went away, but the work behind it didn\'t happen','fake')}${tbl('fake','What was cleared')}</section>
   <section class="card spad">${head(3,'Drivers heading for trouble','Close to the next step, or more than one red flag this week','drv')}${tbl('drv','Driver')}</section>
@@ -127,8 +135,14 @@ function ftAsk(title,body,btn,cb,o){o=o||{};openDim(`<div class="dim ctr" data-a
     g.disabled=true;try{await cb(why,c?c.checked:true);closeDim();render()}catch(e){g.disabled=false;document.getElementById('ftErr').textContent='Not saved: '+(e.message||e)}}},30)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ft]');if(!b)return;e.preventDefault();const a=b.dataset.ft,i=b.dataset.k?ftItem(b.dataset.k):null;
   if(a==='wk'){const d=+b.dataset.d;FT.off=d===-1?Math.min(FT.off,0)-1:d;FT.c=null;render();return}
-  if(a==='pick'){FT.pick=b.dataset.n||'';render();return}
+  if(a==='toset'){view.tab='settings';view.sg='rules';render();setTimeout(()=>{const el=document.getElementById('sFollow');if(el)el.scrollIntoView({block:'start'})},300);return}
+  if(a==='grsave'){if(!isAdmin())return;const v=k=>Math.round(+((document.getElementById('ftg'+k)||{}).value));const A=v('A'),B=v('B'),C=v('C');const er=document.getElementById('ftgErr');
+    if(![A,B,C].every(n=>Number.isFinite(n)&&n>=0)||!(A<B&&B<C)){if(er)er.textContent='Use whole numbers, each one bigger than the last (A < B < C).';return}
+    setCfg('Follow-through grades',JSON.stringify({A,B,C})).then(()=>{FT.c=null;render();toast('Grades saved. A ≤ '+A+', B ≤ '+B+', C ≤ '+C+', D above.')}).catch(x=>toast('Not saved: '+x.message));return}
+  if(a==='mgron'){if(!isAdmin())return;const on=!ftMgrOn();setCfg('Follow-through managers',on?'On':'Off').then(()=>{render();if(typeof navBuild==='function')navBuild();toast(on?'Managers now see their own week (no buttons, view only).':'Managers can no longer see the page.')}).catch(er=>toast('Not saved: '+er.message));return}
+  if(a==='pick'){if(!isAdmin())return;FT.pick=b.dataset.n||'';render();return}
   if(a==='reload'){FT.at=0;ftLoadAll();render();return}
+  if(a==='go'&&i&&!isAdmin()){const g=i.go||[];if(g[0]==='att'){view.tab='att';view.date=g[1];render()}else if(g[0]==='lookup'){view.tab='lookup';view.who=g[1];render()}else if(g[0]==='iss'){const it=S.issues.find(x=>x.row===g[1]);if(it)openDim(issueForm(it))}else if(g[0]==='todo'){if(typeof tdOpen==='function')tdOpen()}else{view.tab=g[0]==='fuel'?'home':g[0];render()}return}
   if(a==='undo'){ftUndo(b.dataset.k);return}
   if(!isAdmin())return;
   if(a==='send'&&i)ftAsk('Send back to '+(i.who||'the manager'),esc(i.what)+'<br>It goes on '+esc(ftFirst(i.who))+'\'s to-do as an assigned task, due in 24 hours.','Send back',why=>ftSend(i,why),{ph:'What needs fixing'});
@@ -149,3 +163,9 @@ if(typeof TV_BTN!=='undefined')TV_BTN.follow='Review';if(typeof TV_AREA!=='undef
 {const _a=typeof hmAdmin==='function'?hmAdmin:null;if(_a)hmAdmin=function(){const h=_a.apply(this,arguments);let s='';try{const D=ftOpenLastWeek();if(D&&D.open)s=`<section class="hm-card"><div class="hm-h"><h2>Weekly follow-through</h2><span class="sub">week of ${esc(D.w.label)}</span></div><p style="margin:0"><b>${D.open}</b> to review · <button type="button" class="lnk" data-ft="home">Open Follow-through</button></p></section>`}catch(e){}
   if(!s)return h;const i=h.lastIndexOf('</div>');return i>0?h.slice(0,i)+s+h.slice(i):h+s}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ft="home"]');if(!b)return;e.preventDefault();view.tab='follow';render();scrollTo(0,0)},true);
+
+/* Settings › Rules: follow-through grades and manager view (Dave and Erik) */
+{const _od=typeof odCard==='function'?odCard:null;if(_od)odCard=function(){const h=_od.apply(this,arguments);if(!isAdmin())return h;const g=ftGrades(),n=k=>`<label class="sub" style="display:flex;flex-direction:column;gap:2px">${k} up to<input class="in" type="number" min="0" step="1" id="ftg${k}" value="${g[k]}" style="width:90px"></label>`;
+  return h+`<div class="card spad" id="sFollow"><h2 class="sh">Follow-through grades</h2><p class="sub" style="margin:0 0 10px">Each week a manager's count is lines past 24 hours plus things not done right. "It's fine" never counts; an override counts unless it's unticked. Anything above C is a D.</p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">${n('A')}${n('B')}${n('C')}<button type="button" class="btn dark" data-ft="grsave">Save grades</button></div><div class="err" id="ftgErr"></div>
+  <p style="margin:14px 0 0"><b>Managers see their own week:</b> ${ftMgrOn()?'On':'Off'} <button type="button" class="btn ghost sm" data-ft="mgron">${ftMgrOn()?'Turn off':'Turn on'}</button></p><p class="sub" style="margin:4px 0 0">When on, each manager sees only their own items and grade, with no buttons. Send back, It's fine and Override stay with Dave and Erik.</p></div>`}}
