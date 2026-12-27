@@ -109,8 +109,8 @@ function tvLine(l){const go=g=>esc(JSON.stringify(g)),cls=l.due==='now'?'now':l.
     side=(x.toggle||'')+(x.go?`<button type="button" class="btn ghost sm" data-td="go" data-g="${go(x.go)}">${esc(x.go[2]||'Open')}</button>`:'')}
   const d=TV_DUE.find(z=>z[0]===l.due),lk=esc(l.key),A=isAdmin()&&!TV.as;
   const tags=[l.ask?`<span class="tvtag w">Later asked by ${esc(String(l.ask.later_by||'').split(' ')[0])} · waiting on ${esc(tvApprover(l.ask.later_by)||'Dave')}'s OK</span>`:'',l.part?`<span class="tvtag">${l.part} more put off until later</span>`:'',l.no?`<span class="tvtag r">Later not OK'd by ${esc(String(l.no.ok_by||'').split(' ')[0])}: do it now</span>`:'',
-    l.coc?cocTags(l):l.age>=topN()?'<span class="tvtag r">On Dave\'s list</span>':l.age>=overN()?'<span class="tvtag w">On Erik\'s list</span>':''].join('');
-  const age=tvDb()&&TVS.rows?`<div class="tvage${(l.coc?l.coc.i>0||l.coc.days>=1:l.age>=overN())?' r':''}">${l.age}<small> day${l.age===1?'':'s'} open</small></div>`:'';
+    l.coc?cocTags(l):l.age>=2?'<span class="tvtag r">On Dave\'s list</span>':l.age>=1?'<span class="tvtag w">On Erik\'s list</span>':''].join('');
+  const age=tvDb()&&TVS.rows?`<div class="tvage${(l.coc?l.coc.i>0||l.coc.days>=1:l.age>=1)?' r':''}">${l.age}<small> day${l.age===1?'':'s'} open</small></div>`:'';
   const acts=TV.later?`<button type="button" class="btn ghost sm" data-tvl="back" data-k="${lk}">Bring it back</button>`:`${tvDb()&&!l.ask?`<button type="button" class="btn ghost sm" data-tvl="later" data-k="${lk}">Later…</button>`:''}${typeof cocCanAssign==='function'&&cocCanAssign(l)?`<button type="button" class="btn ghost sm" data-coc="asg" data-k="${lk}">${l.coc.asg?'Reassign…':'Assign…'}</button>`:''}${A&&l.kind!=='s'?`<button type="button" class="btn ghost sm" data-tvl="hand" data-k="${lk}">Hand off…</button>`:''}`;
   return `<div class="tvline ${cls}" data-tvq="${esc(tvSearch(l))}"><div class="tvwho">${who}${tags?`<div class="tvtags">${tags}</div>`:''}</div><div class="tvits">${body}${TV.later&&l.later?`<div class="tvnote">Later: "${esc(l.later.later_why||'')}" · back ${esc(tvMd(l.later.later_until))} · ${esc(l.later.later_by||'')}${l.later.ok_by&&mgK(l.later.ok_by)!==mgK(l.later.later_by)?' · OK\'d by '+esc(l.later.ok_by):''}</div>`:''}</div><div class="tvside"><div class="tvby ${d[2]}">${esc(d[1])}</div>${age}${side}${acts}</div></div>`}
 const tvMd=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(+m[2])+'/'+(+m[3]):String(s||'')};
@@ -166,7 +166,7 @@ function tvOkGroups(){if(!TVS.rows)return [];const mk=tvMe(),G={};
 function tvOkBox(){const G=tvOkGroups();if(!G.length)return '';
   return `<div class="tvgrp"><h3>Needs your OK</h3><span>A manager asked to put these off. They stay on their list until you say yes.</span></div>`+G.map(g=>`<div class="tvline soon"><div class="tvwho"><b>${esc(g.rows[0].item_label.split(':')[0])}</b><div class="tvt">${esc(g.rows.map(r=>r.item_label.split(': ').slice(1).join(': ')).join(', '))}</div></div>
     <div class="tvits"><div class="tvit"><div class="tvw"><b>"${esc(g.why||'')}"</b><span>${esc(g.by)} wants it back on ${esc(tvMd(g.until))}</span></div><button type="button" class="btn dark sm" data-tvl="ok" data-k="${esc(g.k)}">OK it</button><button type="button" class="btn ghost sm" data-tvl="no" data-k="${esc(g.k)}">No, do it now</button></div></div><div class="tvside"></div></div>`).join('')}
-/* Sitting too long: past due 3 days goes on Erik's list, 5 on Dave's */
+/* Sitting too long (only when the chain of command isn't loaded): 24 hours to Erik, 48 to Dave */
 function tvSitting(all){if(!TVS.rows||typeof mgPeople!=='function')return '';const by={};
   /* 12/23 audit: a line every FDC manager shares (no driver exception) counts once, on the "<group> team" row, not four times */
   /* 12/24 (Dave): a shared line counts against the manager who had the driver: the one who last coded their attendance on or before
@@ -175,9 +175,9 @@ function tvSitting(all){if(!TVS.rows||typeof mgPeople!=='function')return '';con
   const offFor=(own,nm)=>own.length===1&&!/ team$/.test(own[0])?own:mgrOf(nm).list;
   const units=[];all.filter(l=>!l.later&&l.due!=='later').forEach(l=>{if(l.kind==='b')l.es.forEach(e=>{if(!tvLaterOn(tvRow(e.key))){const own=ownOf(e.i.b,[e.key]);units.push({nm:e.i.b,age:tvAgeFor(e.key,offFor(own,e.i.b)),own})}});
     else if(l.kind==='p'){const own=ownOf(l.p.name,l.es.map(e=>e.key));units.push({nm:l.p.name,age:Math.max(0,...l.es.map(e=>tvAgeFor(e.key,offFor(own,l.p.name)))),own})}});
-  units.forEach(u=>u.own.forEach(o=>{const b=by[o]=by[o]||{n:0,old:null};if(u.age>=overN()){b.n++;if(!b.old||u.age>b.old.age)b.old=u}}));
+  units.forEach(u=>u.own.forEach(o=>{const b=by[o]=by[o]||{n:0,old:null};if(u.age>=1){b.n++;if(!b.old||u.age>b.old.age)b.old=u}}));
   const names=Object.keys(by).sort((a,b)=>by[b].n-by[a].n||a.localeCompare(b));tvSitSave(by);if(!names.length)return '';
-  return `<div class="tvgrp"><h3>Sitting too long</h3><span>Open ${overN()}+ days goes on Erik's list, ${topN()}+ on Dave's. Days the manager was off don't count. A line the whole group shares counts against the manager who last coded that driver; if none of them has, it stays on the team row.</span></div><div class="tvareas">${names.map(o=>{const b=by[o],team=/ team$/.test(o),off=!team&&tvOff(o),nm=b.old?b.old.nm:'';
+  return `<div class="tvgrp"><h3>Sitting too long</h3><span>Open past 24 hours goes on Erik's list, past 48 on Dave's. Days the manager was off don't count. A line the whole group shares counts against the manager who last coded that driver; if none of them has, it stays on the team row.</span></div><div class="tvareas">${names.map(o=>{const b=by[o],team=/ team$/.test(o),off=!team&&tvOff(o),nm=b.old?b.old.nm:'';
     return `<div class="tvarea" style="cursor:default"><span class="n">${esc(o)}${off?' · off today':''}</span><span class="tot" style="${b.n?'color:var(--red)':''}">${b.n}</span><span class="m">${b.n?`past due · oldest: ${esc(nm)}, ${b.old.age} days`:'All on time'}${off?' · Erik covering':''}</span></div>`}).join('')}</div>`}
 function tvOwnerOf(nm,list,keys){const fs=keys.map(k=>tvRow(k)).filter(r=>r&&r.first_seen).map(r=>tvDay0(r.first_seen).getTime());if(!fs.length)return '';
   const until=Math.min(...fs)+864e5-1,ks=list.map(w=>[w,mgK(w)]);

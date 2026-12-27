@@ -6,7 +6,10 @@ const STF_SECS=[['job','Job'],['sched','Schedule'],['contact','Contact and ID'],
 /* schedule fields live on the same Staff row; read them with the directory (Dave and Erik only) */
 {const _l=stfLoad;stfLoad=async function(force){const r=await _l.apply(this,arguments);try{if(!PREVIEW&&STF.rows&&!STF.fallback&&typeof isAdmin==='function'&&isAdmin()&&STF.rows.some(x=>!('start_time' in x))){
   const {data,error}=await DBC.from('staff').select('id,location,start_time,days_off,start_date,notes,employee_no,phone').is('removed_at',null);
-  if(!error&&data){const M={};data.forEach(d=>M[d.id]=d);STF.rows.forEach(x=>{const d=M[x.id];if(d)Object.assign(x,{location:d.location,start_time:d.start_time,days_off:d.days_off,start_date:d.start_date,notes:d.notes,employee_no:d.employee_no,phone:d.phone})})}}}catch(e){console.warn('staff details',e)}return r}}
+  if(!error&&data){const M={};data.forEach(d=>M[d.id]=d);STF.rows.forEach(x=>{const d=M[x.id];if(d)Object.assign(x,{location:d.location,start_time:d.start_time,days_off:d.days_off,start_date:d.start_date,notes:d.notes,employee_no:d.employee_no,phone:d.phone})})}}}catch(e){console.warn('staff details',e)}
+  /* 12/27: someone not tracked on Staff Attendance (Chana, Dave, Erik) comes off it even if the Staff page loaded first */
+  try{if(typeof ST!=='undefined'&&ST.loaded&&STF.rows&&!STF.fallback)ST.staff=ST.staff.filter(p=>(stfOfName(p.name)||{}).staffAtt!==false)}catch(e){}
+  return r}}
 function stfX(r){const n=r&&r.name?mgK(r.name):'',s=typeof ST!=='undefined'&&ST.staff?ST.staff.find(p=>mgK(p.name)===n):null;
   const pick=(a,b)=>a!=null&&a!==''?a:(b||'');
   return {loc:pick(r&&r.location,s&&s.loc),start:pick(r&&r.start_time,s&&s.start),off:pick(r&&r.days_off,s&&s.off),since:pick(r&&r.start_date,s&&s.since?isoOf(s.since):''),
