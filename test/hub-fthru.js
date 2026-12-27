@@ -15,6 +15,9 @@ const ftMgrOn=()=>/^(on|yes|true|1)$/i.test(String((S.cfg&&S.cfg['follow-through
 const ftMeMgr=()=>{if(typeof stfMe!=='function')return null;const r=stfMe();return r&&r.role==='Manager'&&!r.full&&r.status!=='Gone'?r:null};
 const ftCan=()=>isAdmin()||(ftMgrOn()&&!!ftMeMgr());
 const ftGrades=()=>{let g={A:90,B:80,C:70};try{g=Object.assign(g,JSON.parse((S.cfg&&S.cfg['follow-through grade %'])||'{}'))}catch(e){}return g};
+/* lines that aren't a manager's own work: data checks the system or Dave/Erik clear, and review lists */
+const FT_NOGRADE=new Set(['pmis','pch','pchk','follow']);
+const ftNorm=k=>{const [a,b]=String(k||'').split('|');return a+'|'+String(b||'').replace(/\d+/g,'#')};
 const ftDb=()=>typeof DBC!=='undefined'&&!!DBC&&typeof dbHit==='function';
 /* the week: off 0 = the last full week (Sun–Sat), -1 the one before, +1 this week so far */
 function ftWeek(off){const t=pd(todayStr()),s=new Date(t);s.setDate(s.getDate()-s.getDay()-7+7*(off||0));const e=new Date(s);e.setDate(e.getDate()+6);e.setHours(23,59,59);return {s,e,label:fd(s).replace(/\/\d{4}$/,'')+' – '+fd(e).replace(/\/\d{4}$/,''),key:fd(s)}}
@@ -43,7 +46,7 @@ function ftItems(w){const out=[],today=pd(todayStr()),add=o=>out.push(o);
   const late=[],clr={};if(typeof TVS!=='undefined'&&TVS.rows)Object.values(TVS.rows).forEach(r=>{if(!r.first_seen)return;const f=new Date(r.first_seen),due=new Date(f.getTime()+864e5);
     const end=r.cleared_at?new Date(r.cleared_at):new Date();const [sect,b]=String(r.item_key||'').split('|');const p=person(b);
     const who=r.assigned_to&&ftMgrs().some(m=>mgK(m.name)===mgK(r.assigned_to))?r.assigned_to:p?ftMgrOf(b):sect==='equip'?(typeof cocOwner==='function'?cocOwner('FDC'):''):'';if(!who)return;
-    const hrs=(end-f)/36e5;if(r.cleared_at&&ftIn(new Date(r.cleared_at),w))(clr[who]=clr[who]||[]).push(hrs);
+    if(FT_NOGRADE.has(sect))return;const hrs=(end-f)/36e5;if(r.cleared_at&&ftIn(new Date(r.cleared_at),w))(clr[who]=clr[who]||[]).push(hrs);
     if(due<=end&&ftIn(due,w)&&!(r.later_status==='ok'&&r.later_until&&pd(r.later_until)>=due))late.push({r,who,sect,b,hrs,open:!r.cleared_at})});
   const seen={};late.sort((a,b)=>b.hrs-a.hrs);const late2=late.filter(x=>{const n=x.sect+'|'+String(x.b||'').replace(/\d+/g,'#')+'|'+mgK(x.who);if(seen[n])return false;seen[n]=1;return true});
   let sl0={};try{if(!FT.st&&typeof tdSectionsRaw==='function')FT.st=Object.fromEntries(tdSectionsRaw().map(x=>[x.k,x.t]))}catch(e){}sl0=FT.st||{};
@@ -79,16 +82,25 @@ function ftData(){const w=ftWeek(FT.off),key=w.key+'|'+FT.off+'|'+FT.at+'|'+Obje
   let items=[];try{items=ftItems(w)}catch(e){console.warn('follow items',e)}
   const rev=FT.rev||{};items.forEach(i=>{i.rv=rev[i.k]||null;i.open=!i.rv;if(i.rv&&i.rv.task_id&&typeof TA!=='undefined'&&TA.rows){const t=TA.rows.find(x=>x.id===i.rv.task_id);i.fixed=!!(t&&/done|closed/i.test(t.status||''))}});
   const M=ftMgrs().map(m=>{const mine=items.filter(i=>mgK(i.who)===mgK(m.name)),late=mine.filter(i=>i.sect==='late'),bad=mine.filter(i=>i.sect==='fake'&&!(i.rv&&(i.rv.decision==='ok'||(i.rv.decision==='override'&&!i.rv.counts))));
-    const hs=(()=>{const L=[];if(typeof TVS!=='undefined'&&TVS.rows)Object.values(TVS.rows).forEach(r=>{if(!r.first_seen||!r.cleared_at||!ftIn(new Date(r.cleared_at),w))return;const [s,b]=String(r.item_key).split('|');const who=r.assigned_to||(person(b)?ftMgrOf(b):s==='equip'?(typeof cocOwner==='function'?cocOwner('FDC'):''):'');if(mgK(who)===mgK(m.name))L.push((new Date(r.cleared_at)-new Date(r.first_seen))/36e5)});return L})();
+    /* the manager's real lines this week: one per subject (a count that changes is the same line), worst time kept;
+       skips data checks and review lists, and lines someone else marked OK */
+    const ems=((m.emails)||[]).map(x=>String(x).toLowerCase()),G={},rev=FT.rev||{};
+    if(typeof TVS!=='undefined'&&TVS.rows)Object.values(TVS.rows).forEach(r=>{if(!r.first_seen)return;const [sc,b]=String(r.item_key).split('|');if(FT_NOGRADE.has(sc))return;
+      const who=r.assigned_to||(person(b)?ftMgrOf(b):sc==='equip'?(typeof cocOwner==='function'?cocOwner('FDC'):''):'');if(mgK(who)!==mgK(m.name))return;
+      if(r.ok_by&&!ems.includes(String(r.ok_by).toLowerCase()))return;
+      const f=new Date(r.first_seen),c=r.cleared_at?new Date(r.cleared_at):null,due=new Date(f.getTime()+864e5);
+      if(!(c?ftIn(c,w):(due<=w.e&&ftIn(due,w))))return;
+      const lr=rev['late|'+r.item_key+'|'+w.key];if(lr&&(lr.decision==='ok'||(lr.decision==='override'&&!lr.counts)))return;
+      const h=((c||new Date(Math.min(Date.now(),w.e.getTime())))-f)/36e5,k=ftNorm(r.item_key);if(!G[k]||h>G[k].h||(!c&&!G[k].open))G[k]={h:Math.max(h,G[k]?G[k].h:0),open:!c||(G[k]&&G[k].open)}});
+    const L=Object.values(G),inT=L.filter(x=>!x.open&&x.h<=24).length,hs=L.filter(x=>!x.open).map(x=>x.h);
     const avg=hs.length?Math.round(hs.reduce((a,b)=>a+b,0)/hs.length):null;
     const cnt=i=>!(i.rv&&(i.rv.decision==='ok'||(i.rv.decision==='override'&&!i.rv.counts)));
-    const lateN=late.filter(cnt).length,miss=lateN+bad.length,openLate=late.filter(i=>/still open/.test(i.why)).length;
-    const onTime=hs.length+openLate?Math.round(100*hs.filter(h=>h<=24).length/(hs.length+openLate)):null;
-    /* score: share of the week's lines done on time and done right (cleared in 24 hours, out of all lines plus things not done right) */
-    const tot=hs.length+openLate+bad.length,score=tot?Math.round(100*hs.filter(h=>h<=24).length/tot):null;
+    const lateN=late.filter(cnt).length,miss=lateN+bad.length,openLate=L.filter(x=>x.open).length;
+    const onTime=L.length?Math.round(100*inT/L.length):null;
+    const tot=L.length+bad.length,score=tot?Math.round(100*inT/tot):null;
     const g=ftGrades();
     const grade=score==null?'—':score>=g.A?'A':score>=g.B?'B':score>=g.C?'C':'D';
-    return {name:m.name,title:m.title||'',groups:(m.groups||[]).join(', '),late:lateN,bad:bad.length,miss,score,tot,avg,grade,cleared:hs.length,onTime}});
+    return {name:m.name,title:m.title||'',groups:(m.groups||[]).join(', '),late:lateN,bad:bad.length,miss,score,tot,avg,grade,cleared:hs.length,onTime,inT,openLate,lateDone:L.filter(x=>!x.open&&x.h>24).length}});
   FT.c={key,w,items,M,open:items.filter(i=>i.open).length,done:items.filter(i=>!i.open).length};return FT.c}
 
 /* ---------- the page ---------- */
@@ -104,7 +116,7 @@ function rFollow(){if(!ftCan())return '<h1>Follow-through</h1><p class="sub">Onl
   const head=(n,t,sub,s)=>`<div class="ft-h"><h2>${n}. ${t}</h2><span class="sub">${sub}</span><span style="flex:1"></span>${s?ovAll(s):''}</div>`;
   const gcls={A:'ok',B:'warn',C:'bad',D:'bad','—':''},G=ftGrades();
   const cards=D.M.filter(m=>adm||mgK(m.name)===mgK(pick)).map(m=>`<button type="button" class="ft-m ${mgK(pick)===mgK(m.name)?'on':''}" data-ft="pick" data-n="${esc(m.name)}"><span class="ft-mh"><b>${esc(m.name)}</b><span class="tag ${gcls[m.grade]}">${m.grade}</span></span><span class="sm">${esc(m.title)}${m.groups?' · '+esc(m.groups):''}</span>
-    <span class="ft-ms"><span><b>${m.late}</b>past 24 hrs</span><span><b>${m.avg==null?'—':m.avg+'h'}</b>avg to clear</span><span><b class="${m.bad?'ft-red':''}">${m.bad}</b>not done right</span></span><span class="sm" style="margin-top:4px">${m.score==null?'No lines this week':m.score+'% done on time and right ('+m.tot+' lines)'}</span></button>`).join('');
+    <span class="ft-ms"><span><b>${m.late}</b>past 24 hrs</span><span><b>${m.avg==null?'—':m.avg+'h'}</b>avg to clear</span><span><b class="${m.bad?'ft-red':''}">${m.bad}</b>not done right</span></span><span class="sm" style="margin-top:4px">${m.score==null?'No lines this week':m.score+'% · '+m.inT+' on time, '+m.lateDone+' late, '+m.openLate+' still open'+(m.bad?', '+m.bad+' not done right':'')}</span></button>`).join('');
   const L1=sec('late'),open1=L1.filter(i=>i.open).length;
   return `<div class="ft"><div class="ft-top"><div><div class="sub" style="margin:0">${adm?'Dave and Erik only':'Your week'}</div><h1>Follow-through</h1><p class="sub" style="margin:0">Was the list really worked? Week of ${esc(w.label)}${FT.off>0?' (so far)':''}</p></div>
     <div class="ft-wk"><button type="button" class="btn ghost" data-ft="wk" data-d="-1" aria-label="Week before">‹ Earlier</button><button type="button" class="btn ${FT.off===0?'dark':'ghost'}" data-ft="wk" data-d="0">Last week</button><button type="button" class="btn ${FT.off===1?'dark':'ghost'}" data-ft="wk" data-d="1">This week so far</button>${adm&&dir&&D.open?`<button type="button" class="btn ghost" data-ft="ovrall" data-s="">Override all</button>`:''}<button type="button" class="btn ghost" data-ft="reload">${FT.busy?'Loading…':'Refresh'}</button></div></div>
