@@ -395,7 +395,8 @@ function offOk(a,code){
 function holList(){return String((S.lists&&S.lists.hol)||'').split(/[;\n]+/).map(s=>{const m=s.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s*(.*)$/);return m?{d:`${+m[1]}/${+m[2]}/${m[3]}`,n:m[4].trim()||'Holiday'}:null}).filter(Boolean)}
 function holOn(d){if(!d)return null;const ds=typeof d==='string'?d.replace(/\b0(\d)/g,'$1'):fd(d);return holList().find(h=>h.d===ds)||null}
 function holWorks(p){const w=String((S.lists&&S.lists.holWork)||'').split(',').map(s=>s.trim()).filter(Boolean);return !!p&&w.some(x=>String(p.position||'').toLowerCase().includes(x.toLowerCase()))}
-function holOff(p,d){const h=holOn(d);return h&&!holWorks(p)?h:null}
+/* a night shift (shuttle) serves the next day: its holiday is the night before the holiday (Dave 12/27/2026) */
+function holOff(p,d){let x=d;if(p&&typeof isNight==='function'&&isNight(p)&&d){x=typeof d==='string'?pd(d):new Date(d);if(x){x=new Date(x);x.setDate(x.getDate()+1)}}const h=holOn(x);return h&&!holWorks(p)?h:null}
 function rowFor(p,d){const off=offByRule(p,d)||offByPerson(p,d),lv=typeof lvCur==='function'?lvCur(p):null,leave=p.status==='On leave'&&(!lv||lvCovers(lv,d));
   /* on leave (Dave 12/24): filled FMLA / T-191, excused, with the leave's note, until the return date */
   const code=off?'Scheduled Off':(leave?'FMLA':'');if(!code){const h=holOff(p,d);if(h)return {code:'Scheduled Off',note:'Holiday: '+h.n,by:'Schedule',exc:false}}

@@ -58,3 +58,4 @@
 12/27 02:45 PM test 64: Follow-through grades by percent (A 90/B 80/C 70, editable in Settings)
 12/27 03:16 PM test 65: Follow-through grade counts only real work (no data checks, review lists, count changes, others' OKs)
 12/27 03:28 PM test 66: Follow-through: hand-offs split the clock; daily equipment follow-ups and approved Later don't count against
+12/27 03:51 PM test 67: Holiday rule: night shifts (shuttle) are off the night before the holiday, work the holiday night
