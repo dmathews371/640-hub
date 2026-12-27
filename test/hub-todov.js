@@ -30,7 +30,7 @@ const tvTidy=m=>String(m||'').replace(/\s*·\s*tap to [^·]*$/i,'').replace(/\s*
    One row per to-do item in the database table todo_state (backed up to the "To-do state" tab every 5 minutes). */
 const TVS={rows:null,at:0,busy:false,sent:new Set(),err:''};
 let TV_TOP='davemathews',TV_SR='eriktyler';   /* set from Staff (Director / the other Full access) by hub-staffdir.js */               /* chain of command: managers → Erik → Dave */
-const tvDb=()=>typeof DBC!=='undefined'&&typeof DB_LIVE!=='undefined'&&DB_LIVE;
+const tvDb=()=>typeof DBC!=='undefined'&&((typeof DB_LIVE!=='undefined'&&DB_LIVE)||(typeof DB_TEST!=='undefined'&&DB_TEST));   /* 12/26: the test site uses the test database's to-do state too, so Later, days open and Assign can be tried there */
 const tvKey=(x,i)=>x.k+'|'+i.b+'|'+JSON.stringify(i.go||'');
 const tvMe=()=>mgK(whoName(me)||'');
 const tvRow=k=>TVS.rows&&TVS.rows[k];
