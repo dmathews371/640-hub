@@ -47,3 +47,4 @@
 12/27 08:40 AM test 52: Staff on Forms (Dave and Erik only): Forms button on Staff card and Staff Attendance page, staff T-191 due / return to work on the to-do, T-170/T-175 from a staff issue, PCF on Mark Gone or title change, Employee ID and Phone on staff
 12/27 08:55 AM test 53: Sitting too long: 'covering' names the first person up the chain who is working today
 12/27 08:59 AM test 54: Home: no route plan or route-count checks on Sunday, hub holidays, or for a group coded all Scheduled Off (shuttle plan still shows)
+12/27 09:42 AM test 55: Staff card in the driver-card layout; one card from Settings and Staff page; schedule, phone, employee ID on it

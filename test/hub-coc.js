@@ -68,8 +68,8 @@ async function cocAssignSave(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l)
     closeDim();toast(to?'Assigned to '+to+'. They have 24 hours.':'Back with '+(l.coc?l.coc.owner:'the owner'));openDimTd()}catch(er){toast('Not saved: '+er.message)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-coc]');if(!b||b.tagName==='INPUT')return;e.preventDefault();e.stopPropagation();const a=b.dataset.coc;
   if(a==='asg')cocAssignForm(b.dataset.k);else if(a==='asgsave')cocAssignSave(b.dataset.k);
-  else if(a==='all'){TV.cocAll=!TV.cocAll;tdRedraw(true)}else if(a==='card'){view.sg='access';STF.sel=b.dataset.id;STF.ed=null;STF.msg='';try{localStorage.setItem('hubSg','access')}catch(x){}render();scrollTo(0,0)}
-  else if(a==='add'){view.sg='access';STF.sel='__new';STF.ed=null;STF.preBoss=b.dataset.boss||'';STF.msg='';try{localStorage.setItem('hubSg','access')}catch(x){}render();scrollTo(0,0)}},true);
+  else if(a==='all'){TV.cocAll=!TV.cocAll;tdRedraw(true)}else if(a==='card'){STF.sel=b.dataset.id;STF.ed=null;STF.msg='';render()}
+  else if(a==='add'){STF.sel='__new';STF.ed=null;STF.preBoss=b.dataset.boss||'';STF.msg='';render()}},true);
 
 /* Sitting too long (24 hours): a line counts against whoever had it first (the assignee if assigned, else the owner). Saved the same way for the Monday email. */
 function cocSitting(all){const by={};cocRows().filter(r=>!cocSeat(r)&&!r.full&&r.role==='Manager').forEach(r=>by[r.name]={n:0,old:null});
