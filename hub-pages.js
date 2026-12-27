@@ -1,5 +1,5 @@
 /* ===== Render ===== */
-const NAVG=[['Today',['home','att','routes','checkin','plan']],['Drivers',['people','dscall','lookup','forms','issues','points']],['Equipment',['equip','repairs']],['THD',['thd','score']],['Pay',['pay']],['Admin',['staff','policy','settings']]];
+const NAVG=[['Today',['home','att','routes','checkin','plan']],['Drivers',['people','dscall','lookup','forms','issues','points']],['Equipment',['equip','repairs']],['THD',['thd','score']],['Pay',['pay']],['Admin',['follow','staff','policy','settings']]];
 const FPAGES=['att','routes','people','lookup','issues','points','pay']; // pages the shared filters apply to
 const navClosed=()=>{try{const v=localStorage.getItem('navClosed');return v===null?[]:JSON.parse(v)}catch(e){return []}};
 function loadF(){const arr=x=>Array.isArray(x)?x:(x?[x]:[]);try{const o=JSON.parse(localStorage.getItem('hubFilt')||'{}');view.fg=o.g||'';view.fv=arr(o.v);view.fp=arr(o.p)}catch(e){view.fg='';view.fv=[];view.fp=[]}}
@@ -24,7 +24,7 @@ function navCount(k){try{
   if(k==='routes'&&R.routes&&R.routes.length&&typeof rcCheck==='function'){const ck=routeCheck(),M=rcLoadMap(),n=ck.drivers.filter(x=>rcCheck(x).includes('tag bad')).length+ck.notRouted.filter(x=>rcDouble(x.p.name,M)).length;return n?{n,t:n+' to fix: call-outs with no cover or double routed'}:null}
   if(k==='checkin'&&CI.rows&&R.hist&&R.hist[todayStr()]){const done=new Set(ciToday().map(x=>x.name)),n=ciRouted(todayStr()).filter(x=>!done.has(x.name)).length;return n?{n,g:new Date().getHours()<17?1:0,t:n+' routed drivers not checked in yet'}:null}
   if(k==='repairs'&&CI.defs){const n=rpToSend(false).length;return n?{n,t:n+' repair'+(n>1?'s':'')+' waiting to be emailed'}:null}
-  if(k==='equip'&&(T.trk||CI.defs)){let W;try{W=eqWork(!isAdmin())}catch(e){return null}const n=W.out.length+W.hot.length+W.send.length;return n?{n,t:`${W.out.length?W.out.length+' went out while down, ':''}${W.hot.length} down ${overN()}+ days, ${W.send.length} repairs to send`}:null}
+  if(k==='equip'&&(T.trk||CI.defs)){let W;try{W=eqWork(!isAdmin())}catch(e){return null}const hu=new Set(W.hot.map(r=>String(r.u).toUpperCase())).size,n=W.out.length+hu+W.send.length;return n?{n,t:`${W.out.length?W.out.length+' went out while down, ':''}${hu} down ${overN()}+ days, ${W.send.length} repairs to send`}:null}
   if(k==='issues'){const pe=typeof peMine==='function'?peMine().length:0,pa=(typeof isApprover==='function'?isApprover():isAdmin())&&typeof peOpen==='function'?peOpen().filter(i=>i.action===PE_PEND).length:0,sc=typeof sciMine==='function'?sciMine().length:0,sp=(typeof isApprover==='function'?isApprover():isAdmin())&&typeof sciOpen==='function'?sciOpen().filter(i=>i.action===SCI_PEND).length:0;if(pe||pa||sc||sp)return {n:pe+pa+sc+sp,t:[pe?pe+' premium earl'+(pe>1?'ies':'y')+' for you to decide':'',pa?pa+' excuse'+(pa>1?'s':'')+' to approve':'',sc?sc+' scorecard review'+(sc>1?'s':''):'',sp?sp+' step change'+(sp>1?'s':'')+' to approve':''].filter(Boolean).join(' · ')};const n=(S.issues||[]).filter(i=>i.open==='Open'&&pOk(i.name)).length;return n?{n,g:1,t:n+' open issues'}:null}
   if(k==='settings'&&isAdmin()){const n=(S.appr||[]).filter(x=>x.status==='Pending').length;return n?{n,t:'Waiting for your approval'}:null}}catch(e){}return null}
 /* pages that share one sidebar item and switch with tabs at the top of the page (old page rights still decide who sees each tab) */
@@ -68,7 +68,7 @@ function render(){
   if(signedOut()){renderTabs();renderWho();return}
   RT_GEN++;syncF();renderTabs();
   if(!canTab(view.tab)){const f=PAGES.map(x=>x[0]).find(canTab);if(!f){document.getElementById('app').innerHTML='<div class="empty"><h1>640 Operations</h1><p class="sub">You don\'t have any pages yet. Ask Dave or Erik to turn some on for you.</p></div>';return}view.tab=f}
-  const f={home:rHome,forms:rForms,repairs:rRepairsPage,checkin:rCheckin,equip:()=>typeof rEquip2==='function'?rEquip2():rEquip(),staff:rStaff,thd:rThd,score:rScore,dscall:()=>rDscAll(),plan:rPlan,settings:rSettings,policy:rPolicy,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
+  const f={home:rHome,forms:rForms,repairs:rRepairsPage,checkin:rCheckin,equip:()=>typeof rEquip2==='function'?rEquip2():rEquip(),staff:rStaff,follow:()=>typeof rFollow==='function'?rFollow():'',thd:rThd,score:rScore,dscall:()=>rDscAll(),plan:rPlan,settings:rSettings,policy:rPolicy,routes:rRoutes,att:rAtt,people:rPeople,lookup:rLookup,issues:rIssues,points:rPoints,pay:rPay}[view.tab];
   document.body.classList.toggle('thdpres',view.tab==='thd'&&!!T.pres);
   document.getElementById('app').innerHTML=f().replace(/^\s*<h1>([\s\S]*?)<\/h1><p class="sub">([\s\S]*?)<\/p>/,'<div class="phead"><h1>$1</h1><p class="sub">$2</p></div>');
   fMount();
@@ -557,7 +557,7 @@ function oldThd(em){const v=(S.cfg&&S.cfg['thd call page'])||'';const l=v.split(
 function isMgr(em){em=String(em||me||'').toLowerCase();if(admins().includes(em))return true;const pa=pageAccess(),any=Object.values(pa).some(v=>Array.isArray(v)&&v.includes('mgr'));
   const on=pagesFor(em);return any?on.includes('mgr'):on.some(k=>k!=='checkin'&&k!=='mgr')}
 function pagesFor(em){em=String(em||'').toLowerCase();const a=pageAccess()[em];if(Array.isArray(a))return a;return oldThd(em)?['thd']:[]}
-function canTab(k){if(signedOut())return false;if(k==='home')return isAdmin()||PREVIEW||pagesFor(me).includes('att');if(k==='settings'||k==='staff'||k==='policy')return isAdmin();if(k==='score')return !!me;if(k==='dscall')return canTab('lookup')||canTab('people');if(k==='repairs')return canTab('checkin')||canTab('equip');if(k==='forms')return canTab('lookup')||canTab('people');if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
+function canTab(k){if(signedOut())return false;if(k==='home')return isAdmin()||PREVIEW||pagesFor(me).includes('att');if(k==='follow')return typeof ftCan==='function'?ftCan():isAdmin();if(k==='settings'||k==='staff'||k==='policy')return isAdmin();if(k==='score')return !!me;if(k==='dscall')return canTab('lookup')||canTab('people');if(k==='repairs')return canTab('checkin')||canTab('equip');if(k==='forms')return canTab('lookup')||canTab('people');if(PREVIEW)return true;if(isAdmin()&&k!=='thd')return true;return pagesFor(me).includes(k)}
 /* setCfg lives in hub-inbox.js (one copy; saves by name in the database) */
 /* sheet tab locks that follow page access */
 const ROSTER_PG=['att','people','lookup','issues','points','pay'];

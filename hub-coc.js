@@ -35,11 +35,15 @@ function cocCopy(){return String((S.cfg&&S.cfg['copy dave and erik'])||'yes').to
 
 /* ---------- To-do: who has a line right now ---------- */
 /* a grouped line (4+ drivers with the same one thing) goes by the group most of them are in */
-const cocGrpOf=l=>{if(l.kind==='p')return l.p.group;if(l.kind!=='b')return '';const n={};l.ps.forEach(p=>n[p.group]=(n[p.group]||0)+1);return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]||''};
+const cocGrpOf=l=>{if(l.kind==='p')return l.p.group;if(l.kind==='s'){const n={};l.es.forEach(e=>{const p=typeof person==='function'&&person(e.i.b);if(p&&p.group)n[p.group]=(n[p.group]||0)+1});const top=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];if(top)return top;const v=typeof whoName==='function'&&cocRecOf(whoName(me)||'');return (v&&!v.full&&(v.groups||[])[0])||(l.x&&l.x.grp)||'FDC'}if(l.kind!=='b')return '';const n={};l.ps.forEach(p=>n[p.group]=(n[p.group]||0)+1);return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]||''};
 /* days a holder had it, not counting days they were off */
 function cocDays(from,who){if(!from)return 0;const d=tvDay0(from),end=tvDay0(Date.now());let n=0,g=0;while(d<end&&g++<400){d.setDate(d.getDate()+1);if(who&&typeof tvOff==='function'&&tvOff(who,fd(d)))continue;n++}return n}
 /* everything the to-do needs about one line: owner, who it's assigned to, who has it now, and the path */
-function cocLine(l){if(!cocReady()||(l.kind!=='p'&&l.kind!=='b'))return null;const g=cocGrpOf(l),owner=cocOwner(g);if(!owner)return null;
+/* the office/equipment lines the owner would see on their own list (lines only you and Erik see stay off the chain) */
+function cocSeesK(rec){if(!rec||!(rec.emails||[]).length||typeof tvAs!=='function'||typeof tdSections!=='function')return new Set();const k=rec.id,C=cocSeesK.c=cocSeesK.c||{};
+  if(C[k]&&Date.now()-C[k].at<60000)return C[k].s;let s=new Set();if(!cocSeesK.busy){cocSeesK.busy=1;try{s=new Set(tvAs(rec.emails[0],()=>tdSections()).map(x=>x.k))}catch(e){}finally{cocSeesK.busy=0}}C[k]={at:Date.now(),s};return s}
+function cocLine(l){if(!cocReady()||!['p','b','s'].includes(l.kind))return null;   /* 12/27 Dave: every line uses the 24-hour climb */
+  if(l.kind==='s'){const o=cocOwnerRec(cocGrpOf(l));if(!(o&&mgK(o.name)===mgK(whoName(me)||''))&&!cocSeesK(o).has(l.x.k))return null}const g=cocGrpOf(l),owner=cocOwner(g);if(!owner)return null;
   const rs=l.es.map(e=>tvRow(e.key)).filter(Boolean),a=rs.filter(r=>r.assigned_to).sort((x,y)=>String(y.assigned_at).localeCompare(String(x.assigned_at)))[0];
   const start=a&&cocRecOf(a.assigned_to)?a.assigned_to:owner,from=a&&cocRecOf(a.assigned_to)?a.assigned_at:(rs.map(r=>r.first_seen).filter(Boolean).sort()[0]||'');
   const path=cocPath(start),days=cocDays(from,start);let i=Math.min(days,Math.max(0,path.length-1)),cover='';
@@ -57,7 +61,7 @@ function cocCanAssign(l){const c=l.coc;if(!c||TV.as)return false;if(isAdmin())re
 /* who it can go to: anyone in that group or under the owner (not open seats, not people without a sign-in) */
 function cocAssignees(l){const c=l.coc,M=cocById(),own=cocRecOf(c.owner);const under=r=>{let b=cocBoss(r,M),k=0;while(b&&k++<30){if(own&&b.id===own.id)return true;b=cocBoss(b,M)}return false};
   return cocRows().filter(r=>!cocSeat(r)&&!r.full&&(r.emails||[]).length&&((r.groups||[]).includes(c.g)||(r.role==='Clerk'&&under(r)))).map(r=>r.name).sort()}
-function cocAssignForm(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l||!l.coc)return;const c=l.coc,nm=l.kind==='p'?l.p.name:l.ps.length+' '+l.x.t,L=cocAssignees(l);
+function cocAssignForm(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l||!l.coc)return;const c=l.coc,nm=l.kind==='p'?l.p.name:l.kind==='b'?l.ps.length+' '+l.x.t:l.x.t,L=cocAssignees(l);
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" style="max-width:460px"><h2>Assign: ${esc(nm)}</h2>
     <p class="sub">They get 24 hours, then it goes to the person they report to. It stays on ${esc(cocFirst(c.owner))}'s list until it's done.</p>
     <label class="sub" for="cocTo">Give it to</label><select class="in" id="cocTo" style="width:100%"><option value="">${esc(cocFirst(c.owner))} keeps it</option>${L.filter(n=>mgK(n)!==mgK(c.owner)).map(n=>`<option ${c.asg&&mgK(c.asg.to)===mgK(n)?'selected':''}>${esc(n)}</option>`).join('')}</select>
@@ -68,12 +72,12 @@ async function cocAssignSave(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l)
     closeDim();toast(to?'Assigned to '+to+'. They have 24 hours.':'Back with '+(l.coc?l.coc.owner:'the owner'));openDimTd()}catch(er){toast('Not saved: '+er.message)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-coc]');if(!b||b.tagName==='INPUT')return;e.preventDefault();e.stopPropagation();const a=b.dataset.coc;
   if(a==='asg')cocAssignForm(b.dataset.k);else if(a==='asgsave')cocAssignSave(b.dataset.k);
-  else if(a==='all'){TV.cocAll=!TV.cocAll;tdRedraw(true)}else if(a==='card'){view.sg='access';STF.sel=b.dataset.id;STF.ed=null;STF.msg='';try{localStorage.setItem('hubSg','access')}catch(x){}render();scrollTo(0,0)}
-  else if(a==='add'){view.sg='access';STF.sel='__new';STF.ed=null;STF.preBoss=b.dataset.boss||'';STF.msg='';try{localStorage.setItem('hubSg','access')}catch(x){}render();scrollTo(0,0)}},true);
+  else if(a==='all'){TV.cocAll=!TV.cocAll;tdRedraw(true)}else if(a==='card'){STF.sel=b.dataset.id;STF.ed=null;STF.msg='';render()}
+  else if(a==='add'){STF.sel='__new';STF.ed=null;STF.preBoss=b.dataset.boss||'';STF.msg='';render()}},true);
 
 /* Sitting too long (24 hours): a line counts against whoever had it first (the assignee if assigned, else the owner). Saved the same way for the Monday email. */
 function cocSitting(all){const by={};cocRows().filter(r=>!cocSeat(r)&&!r.full&&r.role==='Manager').forEach(r=>by[r.name]={n:0,old:null});
-  all.filter(l=>l.coc&&!l.later&&l.due!=='later').forEach(l=>{const c=l.coc,nm=l.kind==='p'?l.p.name:l.ps.length+' '+l.x.t,b=by[c.start]=by[c.start]||{n:0,old:null};if(c.days>=1){b.n++;if(!b.old||c.days>b.old.age)b.old={nm,age:c.days}}});
+  all.filter(l=>l.coc&&!l.later&&l.due!=='later').forEach(l=>{const c=l.coc,nm=l.kind==='p'?l.p.name:l.kind==='b'?l.ps.length+' '+l.x.t:l.x.t,b=by[c.start]=by[c.start]||{n:0,old:null};if(c.days>=1){b.n++;if(!b.old||c.days>b.old.age)b.old={nm,age:c.days}}});
   const names=Object.keys(by).sort((a,b)=>by[b].n-by[a].n||a.localeCompare(b));tvSitSave(by);if(!names.length)return '';
   return `<div class="tvgrp"><h3>Sitting too long</h3><span>Whoever has a line gets 24 hours, then it goes to the person they report to. Counts against the person who had it first: the one it was assigned to, or the owner. Days they were off don't count.</span></div><div class="tvareas">${names.map(o=>{const b=by[o],off=typeof tvOff==='function'&&tvOff(o),up=off?(cocPath(o).slice(1).find(n=>!tvOff(n))||''):'';
     return `<div class="tvarea" style="cursor:default"><span class="n">${esc(o)}${off?' · off today':''}</span><span class="tot" style="${b.n?'color:var(--red)':''}">${b.n}</span><span class="m">${b.n?`past 24 hours · oldest: ${esc(b.old.nm)}, ${b.old.age} day${b.old.age===1?'':'s'}`:'All on time'}${up?' · '+esc(cocFirst(up))+' covering':''}</span></div>`}).join('')}</div>`}

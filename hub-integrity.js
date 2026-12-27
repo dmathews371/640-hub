@@ -194,3 +194,4 @@ document.addEventListener('click', e => {
   else if (a === 'fill') { const p = person(t.dataset.n); closeDim(); if (p) openDim(personForm(p)); }
 });
 document.addEventListener('input', e => { const t = e.target.closest('[data-igv]'); if (t && IG.m) IG.m.fields[+t.dataset.igv].v = t.value; });
+

@@ -9,11 +9,11 @@
 
 /* staff for the Forms roster: everyone on Staff (not open seats), with the details from their Staff Attendance record */
 function fmStaff(){if(typeof isAdmin!=='function'||!isAdmin())return [];const drv=new Set((S.people||[]).map(p=>String(p.name||'').toLowerCase())),by={};
-  ((typeof STF!=='undefined'&&STF.rows)||[]).filter(r=>r.status!=='Open').forEach(r=>by[r.name.toLowerCase()]={name:r.name,title:r.title||r.role||'',status:r.status||'Active',loc:(r.groups||[])[0]||''});
-  ((typeof ST!=='undefined'&&ST.staff)||[]).forEach(p=>{const k=p.name.toLowerCase(),o=by[k]||(by[k]={name:p.name,status:p.status||'Active'});o.title=p.title||o.title||p.role||'';o.loc=p.loc||o.loc||'';o.since=p.since||'';o.empNo=p.empNo||'';o.phone=p.phone||'';if(p.status)o.status=p.status});
+  ((typeof STF!=='undefined'&&STF.rows)||[]).filter(r=>r.status!=='Open').forEach(r=>{const e=typeof stfXtra==='function'?stfXtra(r):{};by[r.name.toLowerCase()]={name:r.name,title:r.title||r.role||'',status:r.status||'Active',loc:r.location||(r.groups||[])[0]||'',since:r.start_date||'',empNo:r.employee_no||'',phone:e.pphone||r.phone||''}});
+  ((typeof ST!=='undefined'&&ST.staff)||[]).forEach(p=>{const k=p.name.toLowerCase(),o=by[k]||(by[k]={name:p.name,status:p.status||'Active'});o.title=o.title||p.title||p.role||'';o.loc=o.loc||p.loc||'';o.since=o.since||p.since||'';o.empNo=o.empNo||p.empNo||'';o.phone=o.phone||p.phone||'';if(!o.status&&p.status)o.status=p.status});
   return Object.values(by).filter(o=>!drv.has(o.name.toLowerCase())).map(o=>{const parts=o.name.trim().split(/\s+/);
     return {name:o.name,first:parts[0]||'',last:parts.slice(1).join(' '),suffix:'',id:String(o.empNo||''),loc:o.loc==='Office'?'640':(o.loc||''),position:o.title||'',type:'Estes staff',
-      status:o.status==='Gone'?'Terminated':o.status,key:o.name,archived:o.status==='Gone',hire:typeof fmIso==='function'?fmIso(o.since||''):'',dob:'',cdl:'',domicile:'',phone:String(o.phone||''),staff:true}})}
+      status:o.status==='Gone'?'Terminated':o.status,key:o.name,archived:o.status==='Gone',hire:isoOf(o.since||''),dob:'',cdl:'',domicile:'',phone:String(o.phone||''),staff:true}})}
 const stfIsStaff=n=>!!n&&typeof ST!=='undefined'&&(ST.staff||[]).some(p=>p.name===n)&&!(typeof person==='function'&&person(n));
 
 /* ---------- T-191 for staff: same rule as drivers ---------- */
@@ -59,7 +59,7 @@ function stfFormsAfter(was,now){if(!isAdmin()||!now||!now.name)return;const gone
 document.addEventListener('click',e=>{const b=e.target.closest('[data-stf]');if(!b)return;e.preventDefault();e.stopPropagation();const a=b.dataset.stf,k=b.dataset.k||'';
   if(!isAdmin())return;
   if(a==='forms'){closeDim();fmOpen({name:k});return}
-  if(a==='term'){closeDim();fmOpen({name:k,form:'pcf',term:{date:todayStr(),reason:'',kind:'pcf'}});return}
+  if(a==='term'){closeDim();const r=typeof stfOfName==='function'&&stfOfName(k),x=r&&typeof stfXtra==='function'?stfXtra(r):{};fmOpen({name:k,form:'pcf',term:{date:x.term?stfMd(isoOf(x.term)):todayStr(),reason:x.reason||'',kind:'pcf'}});return}
   if(a==='pcf'){closeDim();fmOpen({name:k,form:'pcf'});return}
   if(a==='wu'){const i=(ST.iss||[]).find(x=>String(x.row)===k);if(i)fmOpen({name:i.name,form:fmFormOf(i),issue:{date:i.date,what:i.what,type:i.type}});return}
   if(a==='t9make'){st9Make(b.dataset.m,k,b.dataset.f);return}

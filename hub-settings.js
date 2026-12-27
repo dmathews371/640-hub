@@ -85,7 +85,7 @@ function hireCard(){return `<div class="card spad"><h2 class="sh">Hiring emails<
 /* 6 tabs instead of 9: related cards share a tab. Old saved tab keys map to their new home. */
 const SG_TABS=[['access','People & access','The one place for every manager, clerk and admin: sign-ins, role, title, groups, pages and work email.'],['mgr','Managers','Who manages each group (set on People & access), driver exceptions, scorecard issues and the manager to-do.'],
   ['lists','Lists','The drop-down lists: statuses, groups, positions, start times, term reasons, issue types and actions, and what each attendance code does.'],
-  ['rules','Rules','Routes we run each day, when something is overdue, when attendance is due, and how far back points count.'],
+  ['rules','Rules','Routes we run each day, when something is stuck, when attendance is due, and how far back points count.'],
   ['pay','Pay','Pay by position, people with their own rate, training pay, and the fiscal calendar.'],['mail','Email groups & vendors','Who each hub email goes to, and the repair vendors.'],
   ['chk','Checks','Feeds and when they last came in, the attendance notes check, records that don\'t add up, names that don\'t match, and edits made straight in the sheet.'],['log','History','Every change made in the hub, and what each manager has been doing.']];
 /* Settings tidy 12/24: Approvals & records and Integrity folded into Checks; old saved tab keys map to their new home. */
