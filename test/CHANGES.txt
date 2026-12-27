@@ -51,3 +51,4 @@
 12/27 10:01 AM test 56: 24-hour rule on every to-do line, premium earlies, scorecard reviews; Chana off Staff Attendance whatever loads first
 12/27 10:16 AM test 57: Staff card: leaving, personal and emergency contact, leave dates, last 7 days, issues; leave counts as off; forms and termination PCF use the card
 12/27 10:43 AM test 59: Audit fixes: shared-phone to-do for managers, Fleetio-down units on the to-do, equipment counted by unit, staff worked days
+12/27 11:31 AM test 60: G1 staff out on Home, G2 fuel on Driver Lookup, G3 missed DVIRs on the to-do, ProHub hiring line, G5 sheet fallback staff columns

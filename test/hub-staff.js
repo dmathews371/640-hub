@@ -29,7 +29,9 @@ async function sWrite(data,checks=[]){if(PREVIEW)return;
 function sLog(tab,rec,change){if(PREVIEW)return;sAppend("'Change Log'!A:E",[[new Date().toLocaleString('en-US'),me,tab,rec,change]]).catch(()=>{})}
 
 async function stLoad(){if(ST.busy)return;ST.busy=true;ST.err='';
-  try{if(PREVIEW)stSample();else{const [s,a,i]=await sGet(['Staff!A2:K200','Attendance!A2:H5000','Issues!A2:I2000']);
+  try{if(PREVIEW)stSample();else{const [s0,a,i]=await sGet([stOnDb()?'Staff!A2:K200':'Staff!A2:X200','Attendance!A2:H5000','Issues!A2:I2000']);
+      /* 12/27: on the sheet (fallback) Employee ID and Phone are columns W and X; the database hub maps J and K to them */
+      const s=stOnDb()?s0:s0.map(r=>{const x=r.slice(0,9);x[9]=r[22];x[10]=r[23];return x});
       ST.staff=s.map((r,ix)=>({row:ix+2,name:String(r[0]||'').trim(),role:r[1]||'',title:r[2]||'',loc:r[3]||'',start:String(r[4]||''),off:String(r[5]||''),status:r[6]||'Active',since:String(r[7]||''),notes:r[8]||'',empNo:String(r[9]??'').replace(/\.0+$/,''),phone:String(r[10]??'')})).filter(x=>x.name&&!(typeof stfOfName==='function'&&(stfOfName(x.name)||{}).staffAtt===false));   /* 12/23: Dave and Erik are on Staff for access, not for attendance */
       ST.att=a.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:String(r[1]||'').trim(),code:r[2]||'',min:r[3]??'',exc:stBool(r[4]),doc:stBool(r[5]),note:r[6]||'',by:r[7]||''})).filter(x=>x.name&&x.date);
       ST.iss=i.map((r,ix)=>({row:ix+2,date:String(r[0]||''),name:String(r[1]||'').trim(),type:r[2]||'',what:r[3]||'',action:r[4]||'',by:r[5]||'',open:r[6]||'Open',closed:String(r[7]||''),note:String(r[8]||'')})).filter(x=>x.name)}
@@ -51,6 +53,8 @@ const stOffDay=(p,date)=>{const d=pd(date);return !!d&&(String(p.off||'').split(
 /* Dave 12/24: the Director and the Sr. Manager (Full access) aren't coded on Staff attendance */
 const stCoded=p=>p.role!=='Full access';
 const stActive=()=>ST.staff.filter(p=>p.status!=='Gone'&&stCoded(p)&&(!ST.role||p.role===ST.role));
+/* the database hub (hub-db.js loaded) or the sheet fallback */
+const stOnDb=()=>typeof DBC!=='undefined'&&typeof dbHit==='function';
 const stRow=(name,date)=>ST.att.find(a=>a.name===name&&a.date===date);
 const stSnap=a=>JSON.stringify([a.code||'',a.code==='Late'?String(a.min??''):'',!!a.exc,!!a.doc,a.note||''])
 
@@ -165,13 +169,13 @@ async function stSavePerson(oldName){const err=document.getElementById('stErr');
   if(ST.staff.some(x=>x!==ex&&x.name.toLowerCase()===p.name.toLowerCase()))return err.textContent='That name is already on the list.';
   const vals=[[p.name,p.role,p.title,p.loc,p.start,p.off,p.status,p.since,p.notes,p.empNo,p.phone]];
   try{if(ex){const renamed=ex.name!==p.name;
-      await sWrite([{range:`Staff!A${ex.row}:K${ex.row}`,values:vals}],[{range:`Staff!A${ex.row}`,want:[ex.name]}]);
+      await sWrite(stOnDb()?[{range:`Staff!A${ex.row}:K${ex.row}`,values:vals}]:[{range:`Staff!A${ex.row}:I${ex.row}`,values:[vals[0].slice(0,9)]},{range:`Staff!W${ex.row}:X${ex.row}`,values:[vals[0].slice(9,11)]}],[{range:`Staff!A${ex.row}`,want:[ex.name]}]);
       if(renamed){const ar=ST.att.filter(a=>a.name===ex.name),ir=ST.iss.filter(i=>i.name===ex.name);
         if(ar.length||ir.length)await sWrite([...ar.map(a=>({range:`Attendance!B${a.row}`,values:[[p.name]]})),...ir.map(i=>({range:`Issues!B${i.row}`,values:[[p.name]]}))]);
         ar.forEach(a=>a.name=p.name);ir.forEach(i=>i.name=p.name);if(ST.who===ex.name)ST.who=p.name}
       const wasP={...ex};const ch=['role','title','loc','start','off','status','since','notes','empNo','phone'].filter(k=>String(ex[k]||'')!==String(p[k]||'')).map(k=>`${k}: ${ex[k]||'blank'} → ${p[k]||'blank'}`);if(renamed)ch.unshift(`name: ${ex.name} → ${p.name}`);
       Object.assign(ex,p);if(ch.length)sLog('Staff',p.name,ch.join('; '));closeDim();toast('Saved');render();if(typeof stfFormsAfter==='function')stfFormsAfter(wasP,p);return}
-    else{const row=PREVIEW?Math.max(1,...ST.staff.map(x=>x.row))+1:await sAppend('Staff!A:K',vals);ST.staff.push({row,...p});sLog('Staff',p.name,'added')}
+    else{const row=PREVIEW?Math.max(1,...ST.staff.map(x=>x.row))+1:(stOnDb()?await sAppend('Staff!A:K',vals):await (async()=>{const r=await sAppend('Staff!A:I',[vals[0].slice(0,9)]);await sWrite([{range:`Staff!W${r}:X${r}`,values:[vals[0].slice(9,11)]}]);return r})());ST.staff.push({row,...p});sLog('Staff',p.name,'added')}
     closeDim();toast('Saved');render()}catch(e){err.textContent='Not saved: '+e.message}}
 async function stSaveIssue(row){const err=document.getElementById('stErr');
   const i={date:sfv('date')?fromIso(sfv('date')):'',name:sfv('name'),type:sfv('type'),action:sfv('action'),what:sfv('what'),open:sfv('open')};

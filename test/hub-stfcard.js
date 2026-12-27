@@ -17,9 +17,12 @@ function stfX(r){const n=r&&r.name?mgK(r.name):'',s=typeof ST!=='undefined'&&ST.
     ...stfXtra(r)}}
 /* 12/27: the same details drivers have, kept on the staff row (extra): leaving, personal contact, emergency contact, leave */
 const STF_XK=['term','reason','rehire','pphone','pemail','ec','ecPhone','lvType','lvFrom','lvTo','lvBack'];
-function stfXtra(r){const e=(r&&r.extra)||{},o={};STF_XK.forEach(k=>o[k]=e[k]==null?'':e[k]);o.rehire=!!e.rehire;o.xOk=!!(r&&'extra' in r)||!r;return o}
+/* saved under the same names as the columns on the 640 – Staff backup sheet, so the 5-minute backup copies them as they are */
+const STF_XN={term:'Term date',reason:'Term reason',rehire:'OK to rehire',pphone:'Personal phone',pemail:'Personal email',ec:'Emergency contact',ecPhone:'Emergency phone',lvType:'Leave type',lvFrom:'Leave from',lvTo:'Leave expected back',lvBack:'Leave back on'};
+const STF_XD=new Set(['term','lvFrom','lvTo','lvBack']);
+function stfXtra(r){const e=(r&&r.extra)||{},o={};STF_XK.forEach(k=>{let v=e[STF_XN[k]]!=null?e[STF_XN[k]]:e[k];v=v==null?'':v;o[k]=STF_XD.has(k)&&v?(isoOf(v)||v):v});o.rehire=o.rehire===true||o.rehire==='TRUE'||o.rehire==='yes';o.xOk=!!(r&&'extra' in r)||!r;return o}
 /* what goes on the row next to the directory fields */
-function stfExtraRec(E){const x=E.x||{};return {location:x.loc||null,start_time:x.start||null,days_off:x.off||null,start_date:x.since||null,notes:x.notes||null,employee_no:String(x.empNo||'').replace(/\D/g,'')||null,phone:x.phone||null,...(x.xOk?{extra:(()=>{const r=(STF.rows||[]).find(y=>y.id===E.id),o={...((r&&r.extra)||{})};STF_XK.forEach(k=>{const v=k==='rehire'?!!x[k]:String(x[k]||'').trim();if(v===''||v===false)delete o[k];else o[k]=v});return o})()}:{})}}
+function stfExtraRec(E){const x=E.x||{};return {location:x.loc||null,start_time:x.start||null,days_off:x.off||null,start_date:x.since||null,notes:x.notes||null,employee_no:String(x.empNo||'').replace(/\D/g,'')||null,phone:x.phone||null,...(x.xOk?{extra:(()=>{const r=(STF.rows||[]).find(y=>y.id===E.id),o={...((r&&r.extra)||{})};STF_XK.forEach(k=>{delete o[k];let v=k==='rehire'?!!x[k]:String(x[k]||'').trim();if(v&&STF_XD.has(k))v=stfMd(isoOf(v))||v;if(v===''||v===false)delete o[STF_XN[k]];else o[STF_XN[k]]=v});return o})()}:{})}}
 {const _g=stfGrab;stfGrab=function(){_g.apply(this,arguments);const E=STF.ed;if(!E)return;const g=id=>document.getElementById(id);E.x=E.x||{};
   if(g('stfLoc'))E.x.loc=g('stfLoc').value;if(g('stfStart'))E.x.start=g('stfStart').value.trim();if(g('stfSince'))E.x.since=g('stfSince').value;if(g('stfEmp'))E.x.empNo=g('stfEmp').value.trim();if(g('stfPhone'))E.x.phone=g('stfPhone').value.trim();if(g('stfNotes'))E.x.notes=g('stfNotes').value;
   document.querySelectorAll('[data-stfx]').forEach(el=>{E.x[el.dataset.stfx]=el.type==='checkbox'?el.checked:el.value});
