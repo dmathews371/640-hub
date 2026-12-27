@@ -44,3 +44,4 @@
 12/26 06:54 PM test 49: Chain of command: Settings page (pyramid, group owners, copy switch, open seats), Staff card section (reports to, groups, other jobs, 24-hour path), To-do owner/assign/24-hour climb/coverage
 12/26 08:01 PM test 50: To-do days open, Later and Assign now work on the test site (test database)
 12/26 08:05 PM test 51: To-do: See it as shows 'Assigned to you' / 'You own this' from that person's side
+12/27 08:40 AM test 52: Staff on Forms (Dave and Erik only): Forms button on Staff card and Staff Attendance page, staff T-191 due / return to work on the to-do, T-170/T-175 from a staff issue, PCF on Mark Gone or title change, Employee ID and Phone on staff

@@ -124,7 +124,7 @@ function stfPanel(){const isNew=STF.sel==='__new',r=isNew?null:(STF.rows||[]).fi
   const W=leaving?stfWork(r):null,hasWork=W&&(W.tasks.length||W.issues.length||W.exc||W.groups.length);
   const sheet=r?stfSheetOf(r):null,live=typeof DB_LIVE!=='undefined'&&DB_LIVE;
   const gDef=STF_ROLES;
-  return `<div class="axpanel" role="dialog" aria-label="Staff record"><div class="axbar" style="margin:0"><span class="sm" style="flex:1">${isNew?'New person':esc(E.role)}</span><button class="btn ghost sm" data-stfsel="">Close</button></div>
+  return `<div class="axpanel" role="dialog" aria-label="Staff record"><div class="axbar" style="margin:0"><span class="sm" style="flex:1">${isNew?'New person':esc(E.role)}</span>${!isNew&&r&&r.status!=='Open'?`<button class="btn ghost sm" data-stf="forms" data-k="${esc(r.name)}">Forms</button>`:''}<button class="btn ghost sm" data-stfsel="">Close</button></div>
   ${E.seat?`<div class="note" style="margin:6px 0 0;border-left:5px solid var(--gold)"><b>Open seat.</b> Its lines go to ${esc(((typeof cocUp==='function'&&cocUp(r))||{}).name||'the person above')} until it's filled. Type the new person's name and sign-in to fill it, or give it to someone already here.</div>`:''}
   <label class="axlab" for="stfName">${E.seat?'Who fills this seat (new person)':'Name'}</label><input class="in" id="stfName" value="${esc(E.seat&&E.name===E.seatName?'':E.name)}" placeholder="First Last" style="width:100%">
   <div class="axlab">Role</div>${gDef.map(([k,l])=>`<label class="axcb"><input type="radio" name="stfRole" value="${k}" ${E.role===k?'checked':''}> ${esc(l)}</label>`).join('')}
@@ -212,6 +212,7 @@ async function stfSave(){stfGrab();const E=STF.ed,isNew=E.id==='__new',err=m=>{S
     /* a renamed manager keeps their old records: issues, steps and exceptions that carry the old name are updated too */
     /* a renamed manager: the database carries the new name to their issues, missed check-ins, Staff Attendance, task labels and Settings by itself (12/23) */
     if(leaving)handNote+=await stfSeatOnLeave(old,E.leaveSeat);
+    if(typeof stfFormsAfter==='function'&&old&&old.status!=='Open'&&(leaving||String(old.title||'')!==String(E.title||'')))setTimeout(()=>stfFormsAfter({status:old.status,title:old.title,name:old.name},{status:E.status,title:E.title,name:E.name}),400);
     if(!PREVIEW){await stfLoad(true);await stfWriteDerived()}else stfApply();
     /* new sign-ins also get the 640 – Operations sheet shared, as before (needs the one-time access permission) */
     const add=E.status==='Gone'?[]:ems.filter(e=>!old||!(old.emails||[]).map(stfLo).includes(e)||old.status==='Gone');let shareNote='';
