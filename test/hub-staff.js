@@ -114,7 +114,7 @@ function stPoints(){const L=S.lists;const rows=stActive().map(p=>{const pts=stPt
 function stIssueRows(list,showName){return list.map(i=>`<tr>${showName?`<td><button class="lnk" data-st="who" data-k="${esc(i.name)}"><b>${esc(i.name)}</b></button></td>`:''}<td>${esc(i.date)}</td><td>${esc(i.type)}</td><td class="nt">${esc(i.what)}</td><td>${esc(i.action)}</td>
   <td>${i.open==='Open'?`<span class="tag warn">Open</span> <button class="btn ghost sm" data-st="iclose" data-k="${i.row}">Close it</button>`:'<span class="tag">Closed</span>'}</td><td><button class="btn ghost sm" data-st="iedit" data-k="${i.row}">Edit</button>${typeof fmFormOf==='function'&&fmFormOf(i)?` <button class="btn ghost sm" data-stf="wu" data-k="${i.row}">Make the ${fmFormOf(i)==='written'?'T-175':'T-170'}</button>`:''}</td></tr>`).join('')}
 function stIssues(){const names=new Set(stActive().map(p=>p.name).concat(ST.role?[]:ST.staff.map(p=>p.name)));
-  const base=ST.iss.filter(i=>names.has(i.name)),list=base.filter(i=>ST.istat==='All'||i.open===ST.istat).sort((a,b)=>pd(b.date)-pd(a.date));
+  const base=ST.iss.filter(i=>names.has(i.name)),list=base.filter(i=>ST.istat==='All'||i.open===ST.istat).sort((a,b)=>pdn(b.date)-pdn(a.date));
   return `<div class="bar">${['Open','Closed','All'].map(k=>`<button class="chip ${ST.istat===k?'on':''}" data-st="istat" data-k="${k}">${k}<span class="n">${k==='All'?base.length:base.filter(i=>i.open===k).length}</span></button>`).join('')}<span style="flex:1"></span><button class="btn red" data-st="inew">Log an issue</button></div>
   <div class="card scroll"><table class="t sticky"><thead><tr><th>Name</th><th>Date</th><th>Type</th><th>What happened</th><th>Action taken</th><th>Status</th><th></th></tr></thead><tbody>
   ${stIssueRows(list,true)||'<tr><td colspan="7" class="empty">Nothing here.</td></tr>'}</tbody></table></div>`}
@@ -128,8 +128,8 @@ function stList(){const ppl=ST.staff.filter(p=>(ST.all||p.status!=='Gone')&&(!ST
 
 function stPerson(){const p=ST.staff.find(x=>x.name===ST.who);if(!p){ST.who='';return stDay()}
   const pts=stPts(p.name),lv=levelFor(pts),from=new Date();from.setDate(from.getDate()-((S.lists&&S.lists.lookback)||365));
-  const rows=ST.att.filter(a=>a.name===p.name&&a.code).sort((a,b)=>pd(b.date)-pd(a.date)),yr=rows.filter(a=>pd(a.date)>=from);
-  const c=k=>yr.filter(a=>a.code===k).length,iss=ST.iss.filter(i=>i.name===p.name).sort((a,b)=>pd(b.date)-pd(a.date));
+  const rows=ST.att.filter(a=>a.name===p.name&&a.code).sort((a,b)=>pdn(b.date)-pdn(a.date)),yr=rows.filter(a=>pd(a.date)>=from);
+  const c=k=>yr.filter(a=>a.code===k).length,iss=ST.iss.filter(i=>i.name===p.name).sort((a,b)=>pdn(b.date)-pdn(a.date));
   return `<div class="bar"><button class="btn ghost sm" data-st="back">◀ Back</button><h2 style="margin:0 8px">${esc(p.name)}</h2><span class="tag ${p.status==='Active'?'ok':'off'}">${esc(p.status)}</span><span style="flex:1"></span>
     <button class="btn ghost sm" data-st="pedit" data-k="${esc(p.name)}">Edit details</button><button class="btn ghost sm" data-st="inew" data-k="${esc(p.name)}">Log an issue</button><button class="btn ghost sm" data-stf="forms" data-k="${esc(p.name)}">Forms</button></div>
   <div class="summary lk"><div class="stat"><div class="k">Role</div><div class="v">${esc(p.role)}${p.title?' · '+esc(p.title):''}</div></div><div class="stat"><div class="k">Location</div><div class="v">${esc(p.loc)||'Not set'}</div></div>

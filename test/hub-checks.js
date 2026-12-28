@@ -102,7 +102,7 @@ function fdCard(){const l=FD.list,sk=fdSkip();
 const NL={miss:new Map()};
 /* "LAST, FIRST" (THD reports) and "First Last" are the same key */
 function nlKey(n){let s=String(n||'');const m=s.match(/^\s*([^,]+),\s*(.+)$/);if(m)s=m[2]+' '+m[1];return s.toLowerCase().replace(/[^a-z' -]/g,' ').replace(/\s+/g,' ').trim()}
-function nlLinks(){try{return JSON.parse((S.cfg&&S.cfg['name links'])||'{}')}catch(e){return {}}}
+let NL_C={s:null,v:{}};function nlLinks(){const s=(S.cfg&&S.cfg['name links'])||'{}';if(NL_C.s===s)return NL_C.v;let v={};try{v=JSON.parse(s)}catch(e){}NL_C={s,v};return v}  /* parsed once per change (speed, Dave 12/28) */
 const NL_NOT=/^(flat|relay|shuttle|open|unassigned|pool|tbd|none|n a|vacant|extra|spare|helper|driver|yard|shop|penske|loves)\b/;
 const byName0=byName;
 byName=function(n,src){const k=nlKey(n),L=nlLinks()[k];if(L==='-')return null;

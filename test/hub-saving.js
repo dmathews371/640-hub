@@ -168,8 +168,8 @@ async function copyHtml(html,text){
 async function copyDriver(){
   const p=person(view.who);if(!p)return;if(!S.archLoaded){await loadArchive();if(!S.archLoaded)return toast('Older attendance did not load, so points would be wrong. Refresh and try again.')}
   const pts=pointsFor(p.name),lv=levelFor(pts),from=new Date();from.setDate(from.getDate()-S.lists.lookback);
-  const ex=S.att.filter(a=>a.name===p.name&&a.code&&!codeIs(a.code,'normal')&&pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date));
-  const iss=S.issues.filter(i=>i.name===p.name&&String(i.open).toLowerCase()!=='closed').sort((a,b)=>pd(b.date)-pd(a.date));
+  const ex=S.att.filter(a=>a.name===p.name&&a.code&&!codeIs(a.code,'normal')&&pd(a.date)>=from).sort((a,b)=>pdn(b.date)-pdn(a.date));
+  const iss=S.issues.filter(i=>i.name===p.name&&String(i.open).toLowerCase()!=='closed').sort((a,b)=>pdn(b.date)-pdn(a.date));
   const days=pd(p.hire)?Math.round(((pd(p.term)||new Date())-pd(p.hire))/864e5)+' days':'';
   const td='padding:5px 10px;border:1px solid #D9D5CE;font:14px Calibri,Arial,sans-serif;vertical-align:top;';
   const sec=t=>`<tr><td colspan="2" style="${td}background:#FFB81C;color:#2B2B2B;font-weight:bold;border-bottom:2px solid #2B2B2B;">${esc(t)}</td></tr>`;

@@ -76,3 +76,4 @@
 12/28 10:00 AM test 82: Routing card uses the same plan as the paste; managers on the resource sheet not counted; trainees don't fill Home route slots; trainer names must be real people
 12/28 10:52 AM test 83: Speed: fuel card matching worked out once per pass, name matches remembered, fast attendance lookup (Home 2.6s->0.45s, to-do 1.4s->0.26s, Follow-through 1.2s->0.2s in the test harness)
 12/28 01:05 PM test 84: Fuel: two people can share a last 4 on different cards — matched by the name on the card, never clears the other person's card
+12/28 03:35 PM test 85: Speed 2: date sorting worked out once, equipment use list remembered, name links parsed once, follow-through week cached

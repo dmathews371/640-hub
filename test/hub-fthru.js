@@ -28,8 +28,9 @@ function ftWorked(days,f,end){if(!days.size)return false;const t=new Date(f.getT
   for(const x=new Date(t);x<=e;x.setDate(x.getDate()+1)){if(!days.has(x.toDateString()))return false}return true}
 const ftDb=()=>typeof DBC!=='undefined'&&!!DBC&&typeof dbHit==='function';
 /* the week: off 0 = the last full week (Sun–Sat), -1 the one before, +1 this week so far */
-function ftWeek(off){const t=pd(todayStr()),s=new Date(t);s.setDate(s.getDate()-s.getDay()-7+7*(off||0));const e=new Date(s);e.setDate(e.getDate()+6);e.setHours(23,59,59);return {s,e,label:fd(s).replace(/\/\d{4}$/,'')+' – '+fd(e).replace(/\/\d{4}$/,''),key:fd(s)}}
-const ftIn=(d,w)=>{const x=d instanceof Date?d:pd(d);return !!x&&x>=w.s&&x<=w.e};
+const FTW_C=new Map();function ftWeek(off){const ck=todayStr()+'|'+(off||0);let c=FTW_C.get(ck);if(!c){c=ftWeek0(off);FTW_C.set(ck,c)}return {...c,s:new Date(c.s),e:new Date(c.e)}}  /* speed */
+function ftWeek0(off){const t=pd(todayStr()),s=new Date(t);s.setDate(s.getDate()-s.getDay()-7+7*(off||0));const e=new Date(s);e.setDate(e.getDate()+6);e.setHours(23,59,59);return {s,e,label:fd(s).replace(/\/\d{4}$/,'')+' – '+fd(e).replace(/\/\d{4}$/,''),key:fd(s)}}
+const ftIn=(d,w)=>{const x=d instanceof Date?d.getTime():pdn(d);return !!x&&x>=+w.s&&x<=+w.e};
 function ftWho(v){v=String(v||'').trim();if(!v)return '';if(v.includes('@'))return (typeof whoName==='function'&&whoName(v))||v.split('@')[0];
   const r=(typeof STF!=='undefined'&&STF.rows||[]).find(x=>(x.emails||[]).some(e=>String(e).split('@')[0].toLowerCase()===v.toLowerCase()));return r?r.name:v}
 const ftFirst=n=>String(n||'').split(' ')[0];

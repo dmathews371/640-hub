@@ -28,7 +28,7 @@ function mailtoBoss(u){u=String(u||'');const i=u.indexOf('?'),to=decodeURICompon
 const FU_DAYS=1,FU_STALE=2;
 const fuDay=s=>pd(String(s||'').split(',')[0]);
 const fuAgo=d=>d?Math.max(0,Math.floor((new Date().setHours(0,0,0,0)-new Date(d).setHours(0,0,0,0))/864e5)):'';
-function fuLastNote(unit){const L=((typeof EQ!=='undefined'&&EQ.notes)||[]).filter(n=>n.unit===String(unit).toUpperCase()&&pd(n.date));return L.sort((a,b)=>pd(a.date)-pd(b.date)).pop()||null}
+function fuLastNote(unit){const L=((typeof EQ!=='undefined'&&EQ.notes)||[]).filter(n=>n.unit===String(unit).toUpperCase()&&pd(n.date));return L.sort((a,b)=>pdn(a.date)-pdn(b.date)).pop()||null}
 /* last update = newest of the email going out and the newest Equipment note on the unit */
 function fuInfo(unit,since){const n=fuLastNote(unit),nd=n?pd(n.date):null,s=since||null,last=nd&&(!s||nd>=s)?nd:s;
   return {note:n&&(!s||nd>=s)?n:null,last,stale:last?fuAgo(last)>=FU_STALE:true,quiet:last?fuAgo(last):''}}

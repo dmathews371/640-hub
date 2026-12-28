@@ -90,7 +90,7 @@ const STEP_ACTS=['Coaching','Verbal','Written','Final','Termination'];
 function tallyOf(name){const lb=((S.lists&&S.lists.lookback)||365),from=new Date();from.setHours(0,0,0,0);from.setDate(from.getDate()-lb);
   const iss=(S.issues||[]).filter(i=>i.name===name&&pd(i.date)&&pd(i.date)>=from&&i.action!=='Excused'&&i.action!==(typeof PE_PEND!=='undefined'?PE_PEND:'#'));
   const cnt={};iss.forEach(i=>{const k=rsnOf(i);if(!k||k==='attendance')return;cnt[k]=(cnt[k]||0)+1});
-  const steps=(S.issues||[]).filter(i=>i.name===name&&STEP_ACTS.includes(i.action)&&pd(i.date)).sort((a,b)=>pd(b.date)-pd(a.date));
+  const steps=(S.issues||[]).filter(i=>i.name===name&&STEP_ACTS.includes(i.action)&&pd(i.date)).sort((a,b)=>pdn(b.date)-pdn(a.date));
   const occ=typeof pointsFor==='function'?pointsFor(name):0;
   return {cnt,last:steps[0],occ,list:Object.entries(cnt).sort((a,b)=>b[1]-a[1])}}
 function tallyHtml(name,compact){const t=tallyOf(name);

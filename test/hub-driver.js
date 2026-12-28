@@ -31,8 +31,8 @@ function pchDot(name,f){const c=pchLast(name,f);if(!c)return '';const why=pchRea
 /* ---- driver card ---- */
 function dcHtml(name){const p=person(name);if(!p)return '';const today=todayStr(),M=typeof mgrOf==='function'?(mgrOf(p.name).list||[]):[];
   const row=(lbl,v,f)=>`<div class="dcf"><span>${esc(lbl)}</span><b>${esc(v||'—')}${f?pchDot(p.name,f):''}</b></div>`;
-  const att=S.att.filter(a=>a.name===p.name&&a.code).sort((a,b)=>pd(b.date)-pd(a.date)).slice(0,14);
-  const ci=(typeof CI!=='undefined'&&CI.rows||[]).filter(x=>x.name===p.name).sort((a,b)=>pd(b.date)-pd(a.date)).slice(0,5);
+  const att=S.att.filter(a=>a.name===p.name&&a.code).sort((a,b)=>pdn(b.date)-pdn(a.date)).slice(0,14);
+  const ci=(typeof CI!=='undefined'&&CI.rows||[]).filter(x=>x.name===p.name).sort((a,b)=>pdn(b.date)-pdn(a.date)).slice(0,5);
   let rts='';try{const h=R&&R.hist&&R.hist[today];if(h&&h.routes){const L=h.routes.filter(r=>{const rp=byKey(r.key)||byName(r.name);return rp&&rp.name===p.name});rts=L.map(r=>shortRoute(r.truck)||r.id).join(', ')}}catch(e){}
   let cov='';try{if(typeof rcLoadMap==='function'&&R.date===today){const L=(rcLoadMap()[p.name]||[]).filter(x=>x.cover);cov=L.map(x=>x.label).join(', ')}}catch(e){}
   let st='';try{const s=stepState(p.name);st=s&&s.last?`${s.last.action} ${s.last.date}`:''}catch(e){}
