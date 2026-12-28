@@ -191,7 +191,8 @@ function resView(g){
   if(!R.res)return `<div class="card empty" style="padding:30px">${R.resState==='loading'?'Loading the resource sheet…':R.resState==='needDrive'?'Allow folder access above so the hub can find this week\'s resource sheet.':R.resState==='err'?esc(R.resMsg):'No resource sheet loaded.'}</div>`;
   const people=S.people.filter(p=>p.status==='Active'&&p.group===g),used=new Set(),rows=[];
   people.forEach(p=>{const rs=day.find(x=>nameMatch(x.name,p.name));if(rs)used.add(rs);
-    const a=S.att.find(y=>y.date===date&&y.name===p.name),val=rs?rs.val:'',rt=normTime(val),flags=[];
+    /* night shifts (shuttle) are coded on the night before: same day the Attendance page and paste use (Dave 12/28) */
+    const ad=isNight(p)&&typeof nightDay==='function'?nightDay(date):date,a=S.att.find(y=>y.date===ad&&y.name===p.name),val=rs?rs.val:'',rt=normTime(val),flags=[];
     {const b=resBoth(p.name,date);if(b)flags.push(['warn',b])}
     if(!rs)flags.push(['warn','Not on resource sheet']);
     else if(/Term/i.test(val))flags.push(['bad','Terminated on resource sheet, Active on People']);
