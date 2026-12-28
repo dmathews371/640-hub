@@ -60,7 +60,8 @@ async function copyEmail(opt){
   const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p)&&!(typeof attSetOff==='function'&&attSetOff(a))&&a.code!=='Scheduled Off');
   const nowD=new Date(), now=nowD.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}), isToday=view.date===todayStr(), nowM=nowD.getHours()*60+nowD.getMinutes();
   const HERE=codesOf('onroute'), IN=codesOf('present');
-  const isTr=a=>a.code==='Training'||(/trainee/i.test(a.p.position||'')&&codeIs(a.code,'ontime'));
+  /* position decides (Dave 12/28): a Trainee who is here counts as training, never as a route, whatever the code (a late trainee stays Late for points) */
+  const isTr=a=>a.code==='Training'||(/trainee/i.test(a.p.position||'')&&!!a.code&&(IN.includes(a.code)||HERE.includes(a.code)||a.code==='Available'));
   const multi=view.show==='All', gOrd=groupsAll(), wd=pd(nightDay(view.date)).toLocaleDateString('en-US',{weekday:'short'});
   const dayOf=a=>isNight(a.p)?nightDay(view.date):view.date, resOf=a=>{const day=RS&&RS.map&&RS.map[dayOf(a)];if(!day)return null;return day.find(x=>tabGroup(x.tab)===(a.p.group||'')&&nameMatch(x.name,a.name))||day.find(x=>nameMatch(x.name,a.name))||'none'};
   const stLabel=a=>isNight(a.p)?'Shuttle':(a.p.start||'');
@@ -81,10 +82,13 @@ async function copyEmail(opt){
       const d=n?nightDay(view.date):view.date,day=resDay(d);if(!day.length)return null;const c=day.filter(x=>{const t=normTime(x.val);if(!t)return false;return n?isNight({start:t}):!isNight({start:t})&&mins(t)===mins(st)}).length;return c||null};
     /* FDC "Other" people who start with a shift (e.g. a floater at 6:00 with the relays) go in that shift's block, so each start time is counted once against the plan */
     const setStart={};G.forEach(a=>{if(/^ADL/i.test(posKey(a.p)))return;const k=attSet(a.p);if(k!=='other'&&k!=='shuttle'&&!setStart[String(a.p.start||'')])setStart[String(a.p.start||'')]=k});
-    const secs={};G.forEach(a=>{const n=isNight(a.p);const isAdl=/^ADL/i.test(posKey(a.p));let k=isAdl?'adl':g==='FDC'?attSet(a.p):/helper/i.test(posKey(a.p))?'helpers':(n?'night':String(a.p.start||''));if(g==='FDC'&&k==='other'&&setStart[String(a.p.start||'')])k=setStart[String(a.p.start||'')];(secs[k]=secs[k]||{k,n,rows:[]}).rows.push(a)});
+    /* who ran another shift today counts there, not at their home start (Dave 12/28): a note like "running Granbury relay", or the resource sheet putting them on another day shift */
+    const ranAt=a=>{if(isNight(a.p)||!(HERE.includes(a.code)||a.code==='Late')||isTr(a))return null;if(/\b(run|runs|running|ran)\b[^.;]{0,40}\brelay\b/i.test(a.note||''))return 'relay';
+      const r=resOf(a);if(!r||r==='none')return null;const t=normTime(r.val);if(!t||isNight({start:t})||mins(t)===mins(a.p.start))return null;let k=attSet({start:t});if(k==='other'&&setStart[t])k=setStart[t];return k};
+    const secs={};G.forEach(a=>{const n=isNight(a.p);const isAdl=/^ADL/i.test(posKey(a.p));let k=isAdl?'adl':g==='FDC'?attSet(a.p):/helper/i.test(posKey(a.p))?'helpers':(n?'night':String(a.p.start||''));if(g==='FDC'&&k==='other'&&setStart[String(a.p.start||'')])k=setStart[String(a.p.start||'')];a._ranAt=null;if(g==='FDC'&&!isAdl){const m=ranAt(a);if(m&&m!==k){a._ranAt=m;k=m}}(secs[k]=secs[k]||{k,n,rows:[]}).rows.push(a)});
     const list=Object.values(secs).sort((x,y)=>g==='FDC'?ATTO.indexOf(x.k)-ATTO.indexOf(y.k):((x.k==='helpers'||x.k==='adl')-(y.k==='helpers'||y.k==='adl'))||(y.n-x.n)||(mins(x.rows[0].p.start)-mins(y.rows[0].p.start)));
     const sum=[],overall=[],blocks=[];let tsum='';
-    list.forEach(sc=>{const R0=sc.rows,starts=[...new Set(R0.map(a=>isNight(a.p)?'night':String(a.p.start||'')))];
+    list.forEach(sc=>{const R0=sc.rows,starts=[...new Set((R0.some(a=>!a._ranAt)?R0.filter(a=>!a._ranAt):R0).map(a=>isNight(a.p)?'night':String(a.p.start||'')))];
       const lab=sc.k==='shuttle'||sc.k==='night'?'Shuttle ('+wd+' night)':g==='FDC'?(sc.k==='relay'&&starts.length===1&&starts[0]?'Relay ('+starts[0]+')':ATTL[sc.k]):sc.k==='helpers'?'Helpers':sc.k==='adl'?'ADL':(R0[0].p.start||'No start time');
       const started=starts.some(st=>st==='night'||!isToday||mins(st)<=nowM);
       let pl=null;const adl=sc.k==='adl';if(adl){}  /* ADL: attendance only, not part of THD's plan or the resource sheet count (Dave 12/26) */
@@ -103,6 +107,7 @@ async function copyEmail(opt){
           if(off&&works&&!/^extra$/i.test(v)&&!(/train/i.test(v)&&isTr(a)))say=v||'Blank';else if(t&&a.code&&!IN.includes(a.code)&&!isTr(a))say='Working '+(isNight({start:t})?'shuttle':t);
           else if(t&&works&&!isNight(a.p)&&!isNight({start:t})&&mins(t)!==mins(a.p.start))say='Working '+t;
           if(say&&r.note&&/swap|move|switch|chang/i.test(r.note))say+=' · '+String(r.note).slice(0,80);else if(!say&&r.note&&/swap|move|switch/i.test(r.note)&&works)say='Note: '+String(r.note).slice(0,80)}
+        if(!say&&a._ranAt)say='Ran '+(ATTL[a._ranAt]||a._ranAt)+' today (normally '+stLabel(a)+')';
         if(say&&!seenM.has(a.name)){seenM.add(a.name);mm.push([esc(a.name),esc(say),esc(att+(a.note?' · '+String(a.note).slice(0,70):''))])}});
       const covR=/\b(for|in place of|instead of|covering|covered)\b/i;
       const outR=R0.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).sort((x,y)=>x.name.localeCompare(y.name)).map(a=>[esc(a.name),esc(a.code+(a.exc?' (excused)':'')+(a.doc?' (Dr note)':'')),esc(a.note||'')]);
