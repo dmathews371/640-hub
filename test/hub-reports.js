@@ -82,29 +82,42 @@ async function copyEmail(opt){
   const NF=new Set(RCL.filter(x=>x.go&&x.go[0]==='rcfix'&&x.go[1]&&x.go[1].k==='nf').map(x=>x.b)),OFF=RCL.filter(x=>x.go&&x.go[0]==='rcfix'&&x.go[1]&&x.go[1].k==='off');
   const SUMR=[],OVR=[],LN={notrun:[],noroute:[],cov:[],out:[],mm:[],ex:[]},GLINE=[];
   const sm=(t,c,b)=>`<span style="color:${c};${b?'font-weight:bold':''}">${esc(String(t))}</span>`;
-  groups.forEach(g=>{const G=base.filter(a=>(a.p.group||'')===g);if(!G.length)return;
+  /* a cover counts where the route is (Dave 12/28): "Covering Austin White" (a DFS driver) or "Covering Roanoke Store" (a DFS store) */
+  /* one group's paste also gets other groups' people who covered a route in it (an FDC driver covering a DFS route shows on DFS) */
+  {const have=new Set(base.map(a=>a.name));S.att.filter(a=>a.date===view.date&&!have.has(a.name)&&(HERE.includes(a.code)||a.code==='Late')&&/\bcover/i.test(a.note||'')).forEach(a=>{const p=person(a.name);if(p&&!isNight(p)&&!preStart(a,p))base.push({...a,p,_other:1})})}
+  base.forEach(a=>{a._cov=null;if(!(HERE.includes(a.code)||a.code==='Late'))return;const n=String(a.note||'');
+    const m=n.match(/\b[Cc]over(?:ing|ed|s)?\s+(?:[Ff]or\s+)?([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){1,2})/);let tp=null;
+    if(m){const q=byName(m[1].replace(/\s+(route|store)$/i,'').trim())||S.people.find(p=>nameMatch(p.name,m[1].trim()));if(q&&q.group&&q.group!==a.p.group)tp=q}
+    if(!tp&&/\bcover(?:ing|ed|s)?\s+[A-Za-z' ]+\s+store\b/i.test(n)&&(groupsAll()||[]).includes('DFS')&&a.p.group!=='DFS')tp={group:'DFS',start:'6:00 AM',position:'Driver',name:'(store)'};
+    if(tp)a._cov=tp});
+  const grpOf=a=>a._cov?a._cov.group:(a.p.group||'');
+  /* a cover pulled in from outside the filters shows only if the route it covered passes them (the filter that hid the driver doesn't hide the route) */
+  const covIn=a=>{const t=a._cov;if(!t)return false;if(!multi&&t.group!==view.show)return false;if(view.off.has(String(t.start||'')))return false;if(t.group==='FDC'&&view.fdcOff&&view.fdcOff.has(attSet(t)))return false;return true};
+  if(multi){groups.length=0;[...new Set(base.map(grpOf))].sort((x,y)=>((gOrd.indexOf(x)+9)%9)-((gOrd.indexOf(y)+9)%9)).forEach(g=>groups.push(g))}
+  groups.forEach(g=>{const G=base.filter(a=>grpOf(a)===g&&!(a._other&&(!a._cov||!covIn(a)))).map(a=>a._cov?Object.assign({},a,{p:Object.assign({},a.p,{group:a._cov.group,start:a._cov.start||a.p.start,position:a._cov.position||a.p.position})}):a);if(!G.length)return;
     const resDay=d=>((RS&&RS.map&&RS.map[d])||[]).filter(x=>tabGroup(x.tab)===g);
     const planAt=(st,n)=>{if(!RS)return null;if(!n){const pp=RS.plan&&RS.plan[view.date],v=pp&&pp[g]&&pp[g][normTime(st)];if(v)return v}
-      const d=n?nightDay(view.date):view.date,day=resDay(d);if(!day.length)return null;const c=day.filter(x=>{const t=normTime(x.val);if(!t)return false;return n?isNight({start:t}):!isNight({start:t})&&mins(t)===mins(st)}).length;return c||null};
+      const cnt=d=>{const day=resDay(d);return day.filter(x=>{const t=normTime(x.val);if(!t)return false;return n?isNight({start:t}):!isNight({start:t})&&mins(t)===mins(st)}).length};if(n){const c1=cnt(nightDay(view.date))||cnt(view.date);return c1||null}const d=view.date,day=resDay(d);if(!day.length)return null;const c=day.filter(x=>{const t=normTime(x.val);if(!t)return false;return n?isNight({start:t}):!isNight({start:t})&&mins(t)===mins(st)}).length;return c||null};
     /* FDC "Other" people who start with a shift (e.g. a floater at 6:00 with the relays) go in that shift's block, so each start time is counted once against the plan */
     const setStart={};G.forEach(a=>{if(/^ADL/i.test(posKey(a.p)))return;const k=attSet(a.p);if(k!=='other'&&k!=='shuttle'&&!setStart[String(a.p.start||'')])setStart[String(a.p.start||'')]=k});
     /* who ran another shift today counts there, not at their home start (Dave 12/28): a note like "running Granbury relay", or the resource sheet putting them on another day shift */
     const ranAt=a=>{if(isNight(a.p)||!(HERE.includes(a.code)||a.code==='Late')||isTr(a))return null;if(/\b(run|runs|running|ran)\b[^.;]{0,40}\brelay\b/i.test(a.note||''))return 'relay';
       const r=resOf(a);if(!r||r==='none')return null;const t=normTime(r.val);if(!t||isNight({start:t})||mins(t)===mins(a.p.start))return null;let k=attSet({start:t});if(k==='other'&&setStart[t])k=setStart[t];return k};
-    const secs={};G.forEach(a=>{const n=isNight(a.p);const isAdl=/^ADL/i.test(posKey(a.p));let k=isAdl?'adl':g==='FDC'?attSet(a.p):/helper/i.test(posKey(a.p))?'helpers':(n?'night':String(a.p.start||''));if(g==='FDC'&&k==='other'&&setStart[String(a.p.start||'')])k=setStart[String(a.p.start||'')];a._ranAt=null;if(g==='FDC'&&!isAdl){const m=ranAt(a);if(m&&m!==k){a._ranAt=m;k=m}}(secs[k]=secs[k]||{k,n,rows:[]}).rows.push(a)});
+    const secs={};G.forEach(a=>{const n=isNight(a.p);const isAdl=/^ADL/i.test(posKey(a.p));let k=isAdl?'adl':g==='FDC'?attSet(a.p):/helper/i.test(posKey(a.p))?'helpers':(n?'night':String(a.p.start||''));if(g==='FDC'&&k==='other'&&setStart[String(a.p.start||'')]&&(HERE.includes(a.code)||a.code==='Late'))k=setStart[String(a.p.start||'')];a._ranAt=null;if(g==='FDC'&&!isAdl){const m=ranAt(a);if(m&&m!==k){a._ranAt=m;k=m}}(secs[k]=secs[k]||{k,n,rows:[]}).rows.push(a)});
     const list=Object.values(secs).sort((x,y)=>g==='FDC'?ATTO.indexOf(x.k)-ATTO.indexOf(y.k):((x.k==='helpers'||x.k==='adl')-(y.k==='helpers'||y.k==='adl'))||(y.n-x.n)||(mins(x.rows[0].p.start)-mins(y.rows[0].p.start)));
     const sum=[],overall=[];
     list.forEach(sc=>{const R0=sc.rows,starts=[...new Set((R0.some(a=>!a._ranAt)?R0.filter(a=>!a._ranAt):R0).map(a=>isNight(a.p)?'night':String(a.p.start||'')))];
       const lab=sc.k==='shuttle'||sc.k==='night'?'Shuttle ('+wd+' night)':g==='FDC'?(sc.k==='relay'&&starts.length===1&&starts[0]?'Relay ('+starts[0]+')':ATTL[sc.k]):sc.k==='helpers'?'Helpers':sc.k==='adl'?'ADL':(R0[0].p.start||'No start time');
       const started=starts.some(st=>st==='night'||!isToday||mins(st)<=nowM);
-      let pl=null;const adl=sc.k==='adl';if(adl){}  /* ADL: attendance only, not part of THD's plan or the resource sheet count (Dave 12/26) */
+      let pl=null;const shr=g==='FDC'&&sc.k==='other'&&starts.length>0&&starts.every(st=>setStart[String(st)]);  /* Other people at a set's start time (6:00 = Relay): their slots are already in that set's plan, so no second count (Dave 12/28) */
+       const adl=sc.k==='adl'||shr;if(adl){}  /* ADL: attendance only, not part of THD's plan or the resource sheet count (Dave 12/26) */
       else if(sc.k==='helpers'){const sl=typeof hmSlots==='function'&&(hmSlots()||{})[g];const hk=sl&&Object.keys(sl).find(x=>/helper/i.test(x));if(hk)pl=+sl[hk]||null}  /* helpers aren't timed on the resource sheet: Route slots in Settings */
       else starts.forEach(st=>{const v=planAt(st==='night'?'':st,st==='night');if(v!=null)pl=(pl||0)+v});if(pl==null&&!adl)noRes=true;
       const W0=R0.filter(a=>(HERE.includes(a.code)||(sc.k==='helpers'&&a.code==='Available'))&&!isTr(a)),  /* a helper who is here is coded Available */
         notOn=W0.filter(a=>NF.has(a.name)),routed=W0.length-notOn.length;
       const work=W0.length,outN=R0.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).length,nb=R0.filter(a=>!a.code).length;
       if(started)blank+=nb;
-      let vs,col;if(adl){vs=nb?nb+' not coded yet':'Attendance only';col=nb?'#C8102E':'#5F5B55'}else if(!started){vs='Starts at '+starts.join(', ')+(outN?' · '+outN+' coded out so far':'');col='#5F5B55'}else if(pl==null){vs='No plan on the resource sheet';col='#5F5B55'}
+      let vs,col;if(adl){vs=nb?nb+' not coded yet':shr?'Not on a route (plan is in '+ATTL[setStart[String(starts[0])]]+')':'Attendance only';col=nb?'#C8102E':'#5F5B55'}else if(!started){vs='Starts at '+starts.join(', ')+(outN?' · '+outN+' coded out so far':'');col='#5F5B55'}else if(pl==null){vs='No plan on the resource sheet';col='#5F5B55'}
       else if(nb&&routed<pl){vs=nb+' not coded yet';col='#C8102E';overall.push(lab.replace(/ \(.*/,'')+(sc.k==='helpers'?' have ':' has ')+nb+' not coded yet')}  /* not "short" until everyone is coded */
       else{const dlt=routed-pl;vs=dlt===0?'OK':dlt>0?dlt+' over':(-dlt)+' short';col=dlt===0?'#1E6B36':dlt>0?'#9A4A00':'#C8102E';if(dlt)overall.push(lab.replace(/ \(.*/,'')+' is '+vs);if(started&&nb)vs+=' · '+nb+' not coded'}
       sum.push({lab,pl,routed:started?routed:null,vs,col,work:started?work:null,notOn:started?notOn.length:null,outN:outN||0,adl});
