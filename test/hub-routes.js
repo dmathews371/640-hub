@@ -213,7 +213,14 @@ function resView(g){
     ${list.sort((a,b)=>(b.flags.length>0)-(a.flags.length>0)||(a.rt?mins(a.rt):9999)-(b.rt?mins(b.rt):9999)||a.name.localeCompare(b.name)).map(tr).join('')||'<tr><td colspan="6" class="empty">Nobody.</td></tr>'}</tbody></table></div>`;
   return rPosRow(rows.map(x=>x.p))+`<div class="summary">
     <div class="stat"><div class="k">Resource sheet for</div><div class="v" style="font-size:20px">${esc((pd(date)||new Date()).toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'}))}</div></div>
-    <div class="stat"><div class="k">Working</div><div class="v">${working.length}</div></div>
+    ${(()=>{/* Dave 12/28: working is people; routed is routes really run (coded on a route, and on Routing if today's file is in) */
+      let NF=new Set();if(date===todayStr()&&typeof hmRc==='function'&&typeof hmToday==='function'){try{NF=new Set(((hmRc(hmToday())||{}).list||[]).filter(x=>x.go&&x.go[0]==='rcfix'&&x.go[1]&&x.go[1].k==='nf').map(x=>x.b))}catch(e){}}
+      const RAN=/^(Routed|Late|Other - Pay)$/,own=working.filter(x=>RAN.test(x.att||'')&&!(x.p&&/trainee/i.test(x.p.position||''))&&!(x.p&&NF.has(x.p.name))).length;
+      /* someone covering an out driver's route (any group, note names them) counts as that route run */
+      const outN=shown.filter(x=>x.p&&x.res&&normTime(x.res)&&!RAN.test(x.att||'')).map(x=>x.p.name),cov=outN.filter(n=>{const f=n.split(' ')[0],l=n.split(' ').slice(-1)[0];return S.att.some(a=>a.date===date&&RAN.test(a.code||'')&&new RegExp('\\b(cover(ed|ing)?|for|ran|run)\\b[^.]*\\b'+f+'\\b[^.]*'+l.slice(0,4),'i').test(a.note||''))||(typeof rcFor==='function'&&false)}).length;
+      const rt=own+cov,pl=working.length,coded=working.filter(x=>x.att).length,sh=pl-rt;
+      return `<div class="stat" style="border-top-color:${sh>0&&coded===pl?'var(--red)':'var(--line)'}"><div class="k">Routed</div><div class="v">${rt} <span style="font-size:16px;color:var(--mute)">of ${pl}</span></div>${coded<pl?`<div class="sub" style="margin:0">${pl-coded} not coded yet</div>`:sh>0?`<div class="sub" style="margin:0;color:var(--red)">${sh} short</div>`:'<div class="sub" style="margin:0">On plan</div>'}</div>`})()}
+    <div class="stat"><div class="k">Working</div><div class="v">${working.length}</div><div class="sub" style="margin:0">on the resource sheet</div></div>
     <div class="stat"><div class="k">Off or out</div><div class="v">${off.length}</div></div>
     <div class="stat" style="border-top-color:var(--red)"><div class="k">Problems</div><div class="v">${nBad}</div></div>
     <div class="stat"><div class="k">To look at</div><div class="v">${nWarn}</div></div></div>
