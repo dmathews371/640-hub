@@ -128,9 +128,7 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
   groupsOf('routefile').forEach(g=>{const routed=T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g);
     if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||covd.has(a.name)||(p&&isShut(p)))return;if(RC_EXPL.test(String(a.note||'')))return; /* any note explains it (Dave 12/22) */add(g,a.name,`Coded ${a.code} but not on today's ${g} route file. Where did they run?`,['rcfix',{n:a.name,k:'nf',g}])});return}
     const pl=plan&&plan[g];if(pl==null||!routed.length)return;
-     /* people from another group who ran here count here, and ours who ran elsewhere don't (Dave 12/28) */
-     const xin=routed.filter(a=>hmGroupOf(a.name)!==g&&!/trainee/i.test((person(a.name)||{}).position||'')).length,xout=T.A.filter(a=>HM_RAN.test(a.code||'')&&hmGroupOf(a.name)===g&&hmRunGroup(a.name,t)!==g).length;
-     const n=(T.G[g]?T.G[g].routed:routed.length)+xin-xout;
+     const n=T.G[g]?T.G[g].routed:routed.length;  /* T.G counts by the group they ran in (hmRunGroup), so covers of another group's driver or store land there (Dave 12/28) */
     if(n<pl){const av=T.A.filter(a=>a.code==='Available'&&hmGroupOf(a.name)===g).map(a=>a.name);add(g,`${pl-n} under plan`,`${n} ran, THD planned ${pl}.${av.length?' Available: '+av.join(', ')+'.':''} No ${g} route file today to check names against.`,['grp',g,0])}
     else if(n>pl)add(g,`${n-pl} over plan`,`${n} ran, THD planned ${pl}. No ${g} route file today to check names against.`,['grp',g,0])});
   /* Dave 12/21: routes not on a route file (ProHub, BOPIS; DFS when its file didn't come through) are checked against

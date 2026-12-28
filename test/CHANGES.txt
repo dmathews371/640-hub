@@ -67,3 +67,4 @@
 12/28 07:45 AM test 73: Paste: covers count under the covered route's group, Other at a set start not added to that set, shuttle plan falls back to page day
 12/28 07:56 AM test 74: Paste: Doesn't match the resource sheet leaves off out drivers whose route was covered
 12/28 08:03 AM test 75: Home: covers of another group's driver or store count on that group's plan check
+12/28 08:06 AM test 76: Home: DFS plan check counts covers once
