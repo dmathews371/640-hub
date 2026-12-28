@@ -52,7 +52,11 @@ async function fuLoad(force){if(!fuOn()||FUEL.busy)return;if(!force&&FUEL.rows&&
     FUEL.rows=all;FUEL.at=Date.now();FUEL.err='';await fuFill()}
   catch(e){FUEL.err=/fuel_tx/.test(e.message)?'The fuel table isn\'t in the database yet.':e.message}finally{FUEL.busy=false}}
 /* ---------- who holds each card ---------- */
-const fuTok=s=>String(s||'').toUpperCase().replace(/[^A-Z\s]/g,' ').replace(/\s+(JR|SR|II|III|IV)\s*$/,'').trim().split(/\s+/).filter(Boolean);
+/* speed (Dave 12/28 "laggy"): name tokens are worked out once per name, and who holds a card once per pass, not for every person on every purchase */
+const FU_TK=new Map();const fuTok=s=>{const k=String(s||'');let v=FU_TK.get(k);if(v)return v;if(FU_TK.size>5000)FU_TK.clear();v=k.toUpperCase().replace(/[^A-Z\s]/g,' ').replace(/\s+(JR|SR|II|III|IV)\s*$/,'').trim().split(/\s+/).filter(Boolean);FU_TK.set(k,v);return v};
+let FU_WC={st:'',m:new Map()};
+let FU_ST={t:0,v:''};function fuStamp(){const n=Date.now();if(n-FU_ST.t<1500)return FU_ST.v;FU_ST={t:n,v:fuStamp0()};return FU_ST.v}
+function fuStamp0(){return (FUEL.at||0)+'|'+S.people.length+'|'+S.people.map(p=>p.name+':'+(p.fuel||'')+':'+(p.status||'')).join('|')+'|'+(typeof stfActive==='function'?stfActive().length:0)}
 function fuNameHit(card,name){const a=fuTok(card),b=fuTok(name);if(!a.length||!b.length)return false;
   if(a.length===1){const j=a[0],l=b[b.length-1];return j.length>=8&&(j.startsWith(b[0])&&j.endsWith(l))}
   const al=a[a.length-1],bl=b[b.length-1],f=a[0][0]===b[0][0];if(!f)return false;
@@ -60,7 +64,8 @@ function fuNameHit(card,name){const a=fuTok(card),b=fuTok(name);if(!a.length||!b
     let i=0,j=0,d=0;while(i<x.length&&j<y.length){if(x[i]===y[j]){i++;j++;continue}if(++d>1)return false;if(x.length>y.length)i++;else if(y.length>x.length)j++;else{i++;j++}}return d+(x.length-i)+(y.length-j)<=1};
   return near(al,bl)}
 function fuStaff(card){const L=typeof stfActive==='function'?stfActive().map(r=>r.name):[];return L.find(n=>fuNameHit(card,n))||''}
-function fuWho(card4,card){const by4=S.people.filter(p=>String(p.fuel||'').trim()===card4),byN=S.people.filter(p=>fuNameHit(card,p.name));
+function fuWho(card4,card){const st=fuStamp();if(FU_WC.st!==st)FU_WC={st,m:new Map()};const ck=card4+'|'+card;if(FU_WC.m.has(ck))return FU_WC.m.get(ck);const r=fuWho0(card4,card);FU_WC.m.set(ck,r);return r}
+function fuWho0(card4,card){const by4=S.people.filter(p=>String(p.fuel||'').trim()===card4),byN=S.people.filter(p=>fuNameHit(card,p.name));
   const act=byN.filter(p=>p.status!=='Terminated'&&p.status!=='Never started'),pick=act.length===1?act:byN;return {by4,byN:pick,staff:fuStaff(card)}}
 /* fill blank last 4 on People when the name matches one person and nobody else has that card (Dave 12/24: back fill what lines up) */
 async function fuFill(){if(!FUEL.rows||!isAdmin()||PREVIEW)return;const seen={},data=[],done=[];
@@ -82,7 +87,7 @@ function fuCards(){if(!FUEL.rows)return [];const seen={},out=[];
   return out}
 /* ---------- purchases worth a look ---------- */
 function fuShift(p,iso){const d=fuMdy(iso),y=new Date(iso+'T12:00');y.setDate(y.getDate()-1);const dy=fd(y);
-  const at=dd=>S.att.find(a=>a.name===p.name&&a.date===dd),cw=a=>!!a&&!!a.code&&!!((S.lists.codes||{})[a.code]||{}).worked;
+  const at=dd=>attAt(p.name,dd),cw=a=>!!a&&!!a.code&&!!((S.lists.codes||{})[a.code]||{}).worked;
   const a=at(d),b=typeof isNight==='function'&&isNight(p)?at(dy):null;return {a,b,worked:cw(a)||cw(b),code:(a&&a.code)||(b&&b.code)||'not coded'}}
 function fuMins(t){const m=String(t||'').match(/(\d{1,2}):(\d\d)(?::\d\d)?\s*(AM|PM)?/i);if(!m)return null;let h=+m[1]%12;if(/pm/i.test(m[3]||''))h+=12;else if(!m[3])h=+m[1];return h*60+ +m[2]}
 function fuFlags(){if(!FUEL.rows)return [];const tx={};

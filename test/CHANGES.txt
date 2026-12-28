@@ -74,3 +74,4 @@
 12/28 09:09 AM test 80: Routing: shuttle rows read last night's attendance; trainees get no compliance pay; AFM check reads last night for shuttles; paste wording
 12/28 09:20 AM test 81: Paste: 'routed for/covered ... RELAY' counts the driver on Relay
 12/28 10:00 AM test 82: Routing card uses the same plan as the paste; managers on the resource sheet not counted; trainees don't fill Home route slots; trainer names must be real people
+12/28 10:52 AM test 83: Speed: fuel card matching worked out once per pass, name matches remembered, fast attendance lookup (Home 2.6s->0.45s, to-do 1.4s->0.26s, Follow-through 1.2s->0.2s in the test harness)

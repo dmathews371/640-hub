@@ -26,7 +26,7 @@ function coveredNames(date){const out=new Set();S.att.forEach(a=>{if(a.arch||a.d
   if(a.code&&!raWorked(a.code)&&/\b(?:run|ran|covered|driven)\s+by\s+[A-Z]/.test(String(a.note||'')))out.add(a.name)});return out}
 function ranGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.position||''))return 'ADL';
   try{const day=R&&R.res&&R.res.map&&R.res.map[t];if(day){const hit=day.filter(x=>nameMatch(x.name,p.name)&&normTime(x.val));const other=hit.find(x=>tabGroup(x.tab)!==p.group);if(other&&!hit.some(x=>tabGroup(x.tab)===p.group))return tabGroup(other.tab)}}catch(e){}
-  try{const a=S.att.find(x=>!x.arch&&x.name===p.name&&x.date===t);if(a){const c=coverOf({...a,p});if(c)return c.group;
+  try{const a=attAt(p.name,t);if(a){const c=coverOf({...a,p});if(c)return c.group;
     const nt=String(a.note||'');for(const g of groupsAll())if(g!==p.group&&new RegExp('\\b'+g+'\\b','i').test(nt)&&/cover|side|ran|running|for/i.test(nt))return g}}catch(e){}
   return p.group}
 /* routes run in a group today: worked, not a trainee, counted where they ran */
@@ -42,3 +42,8 @@ function resPlan(g,date,RS0){const RS=RS0||(typeof R!=='undefined'&&R.res);if(!R
   const day=rows(date);if(!day.length)return null;const starts=[...new Set(day.map(x=>normTime(x.val)).filter(t=>!isNight({start:t})))];
   let n=0;starts.forEach(t=>{const pp=RS.plan&&RS.plan[date],v=pp&&pp[g]&&pp[g][t];n+=v?+v:day.filter(x=>normTime(x.val)===t).length});
   const nc=d=>rows(d).filter(x=>isNight({start:normTime(x.val)})).length;n+=(typeof nightDay==='function'&&nc(nightDay(date)))||nc(date);return n}
+
+/* fast lookup of one person's attendance row on one day (speed, Dave 12/28). Rows are the same objects as S.att, so code edits show at once;
+   the index rebuilds when rows are added or the list is reloaded. */
+let AT_IX={a:null,n:-1,m:null,t:0};
+function attAt(name,date){const A=S.att;if(AT_IX.a!==A||AT_IX.n!==A.length||Date.now()-AT_IX.t>5000){const m=new Map();for(const r of A){if(r.arch)continue;const k=r.name+'\u0001'+r.date;if(!m.has(k))m.set(k,r)}AT_IX={a:A,n:A.length,m,t:Date.now()}}return AT_IX.m.get(name+'\u0001'+date)}
