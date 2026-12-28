@@ -52,7 +52,11 @@ async function fuLoad(force){if(!fuOn()||FUEL.busy)return;if(!force&&FUEL.rows&&
     FUEL.rows=all;FUEL.at=Date.now();FUEL.err='';await fuFill()}
   catch(e){FUEL.err=/fuel_tx/.test(e.message)?'The fuel table isn\'t in the database yet.':e.message}finally{FUEL.busy=false}}
 /* ---------- who holds each card ---------- */
-const fuTok=s=>String(s||'').toUpperCase().replace(/[^A-Z\s]/g,' ').replace(/\s+(JR|SR|II|III|IV)\s*$/,'').trim().split(/\s+/).filter(Boolean);
+/* speed (Dave 12/28 "laggy"): name tokens are worked out once per name, and who holds a card once per pass, not for every person on every purchase */
+const FU_TK=new Map();const fuTok=s=>{const k=String(s||'');let v=FU_TK.get(k);if(v)return v;if(FU_TK.size>5000)FU_TK.clear();v=k.toUpperCase().replace(/[^A-Z\s]/g,' ').replace(/\s+(JR|SR|II|III|IV)\s*$/,'').trim().split(/\s+/).filter(Boolean);FU_TK.set(k,v);return v};
+let FU_WC={st:'',m:new Map()};
+let FU_ST={t:0,v:''};function fuStamp(){const n=Date.now();if(n-FU_ST.t<1500)return FU_ST.v;FU_ST={t:n,v:fuStamp0()};return FU_ST.v}
+function fuStamp0(){return (FUEL.at||0)+'|'+S.people.length+'|'+S.people.map(p=>p.name+':'+(p.fuel||'')+':'+(p.status||'')).join('|')+'|'+(typeof stfActive==='function'?stfActive().length:0)}
 function fuNameHit(card,name){const a=fuTok(card),b=fuTok(name);if(!a.length||!b.length)return false;
   if(a.length===1){const j=a[0],l=b[b.length-1];return j.length>=8&&(j.startsWith(b[0])&&j.endsWith(l))}
   const al=a[a.length-1],bl=b[b.length-1],f=a[0][0]===b[0][0];if(!f)return false;
@@ -60,12 +64,13 @@ function fuNameHit(card,name){const a=fuTok(card),b=fuTok(name);if(!a.length||!b
     let i=0,j=0,d=0;while(i<x.length&&j<y.length){if(x[i]===y[j]){i++;j++;continue}if(++d>1)return false;if(x.length>y.length)i++;else if(y.length>x.length)j++;else{i++;j++}}return d+(x.length-i)+(y.length-j)<=1};
   return near(al,bl)}
 function fuStaff(card){const L=typeof stfActive==='function'?stfActive().map(r=>r.name):[];return L.find(n=>fuNameHit(card,n))||''}
-function fuWho(card4,card){const by4=S.people.filter(p=>String(p.fuel||'').trim()===card4),byN=S.people.filter(p=>fuNameHit(card,p.name));
+function fuWho(card4,card){const st=fuStamp();if(FU_WC.st!==st)FU_WC={st,m:new Map()};const ck=card4+'|'+card;if(FU_WC.m.has(ck))return FU_WC.m.get(ck);const r=fuWho0(card4,card);FU_WC.m.set(ck,r);return r}
+function fuWho0(card4,card){const by4=S.people.filter(p=>String(p.fuel||'').trim()===card4),byN=S.people.filter(p=>fuNameHit(card,p.name));
   const act=byN.filter(p=>p.status!=='Terminated'&&p.status!=='Never started'),pick=act.length===1?act:byN;return {by4,byN:pick,staff:fuStaff(card)}}
 /* fill blank last 4 on People when the name matches one person and nobody else has that card (Dave 12/24: back fill what lines up) */
 async function fuFill(){if(!FUEL.rows||!isAdmin()||PREVIEW)return;const seen={},data=[],done=[];
-  FUEL.rows.slice().sort((a,b)=>a.d<b.d?1:-1).forEach(r=>{const k=r.card4;if(seen[k])return;seen[k]=1;const w=fuWho(r.card4,r.card_name);
-    if(w.staff||w.by4.length||w.byN.length!==1)return;const p=w.byN[0];if(String(p.fuel||'').trim())return;if(!p.row)return;
+  FUEL.rows.slice().sort((a,b)=>a.d<b.d?1:-1).forEach(r=>{const k=r.card4+'|'+r.card_name;if(seen[k])return;seen[k]=1;const w=fuWho(r.card4,r.card_name);
+    if(w.staff||w.byN.length!==1||w.by4.some(q=>q.name===w.byN[0].name))return;  /* someone else can have the same last 4 on a different card (Dave 12/28) */const p=w.byN[0];if(String(p.fuel||'').trim())return;if(!p.row)return;
     data.push({range:`People!V${p.row}`,values:[[r.card4]]});done.push([p,r.card4])});
   if(!data.length){FUEL.filled=FUEL.filled||[];return}
   try{await write(data);done.forEach(([p,c])=>p.fuel=c);FUEL.filled=done.map(([p,c])=>p.name+' · '+c);
@@ -73,16 +78,18 @@ async function fuFill(){if(!FUEL.rows||!isAdmin()||PREVIEW)return;const seen={},
 /* ---------- last 4 that don't line up ---------- */
 function fuCards(){if(!FUEL.rows)return [];const seen={},out=[];
   FUEL.rows.slice().sort((a,b)=>a.d<b.d?1:-1).forEach(r=>{const key=r.card4+'|'+r.card_name;if(seen[key])return;seen[key]=1;const w=fuWho(r.card4,r.card_name);if(w.staff)return;
-    const k='fuel4:'+key;if(fuIsOk(k))return;const p4=w.by4[0],pn=w.byN;
-    if(p4&&pn.some(x=>x.name===p4.name))return;
-    if(p4)out.push({k,card4:r.card4,cn:r.card_name,d:r.d,b:'Card '+r.card4+': People has '+p4.name+', Comdata says '+r.card_name,m:pn.length===1?'Comdata\'s name matches '+pn[0].name+' on People':'Comdata\'s name isn\'t on People',fix:pn.length===1?{to:pn[0].name,from:p4.name,c:r.card4}:null,who:pn.length===1?pn[0].name:p4.name});
+    const k='fuel4:'+key;if(fuIsOk(k))return;const pn=w.byN;
+    /* the same last 4 can be on more than one card (Dave 12/28): fine when anyone holding that last 4 matches the name on the card */
+    if(w.by4.some(q=>pn.some(x=>x.name===q.name)||fuNameHit(r.card_name,q.name)))return;const p4=w.by4[0];
+    if(p4&&pn.length===1&&!String(pn[0].fuel||'').trim()){out.push({k,card4:r.card4,cn:r.card_name,d:r.d,b:pn[0].name+' has no card on People; Comdata used one ending '+r.card4,m:'Same last 4 as '+w.by4.map(q=>q.name).join(', ')+' — a different card. Add it to '+pn[0].name+'; '+p4.name+' keeps theirs.',fix:{to:pn[0].name,c:r.card4},who:pn[0].name});return}
+    if(p4)out.push({k,card4:r.card4,cn:r.card_name,d:r.d,b:'Card '+r.card4+': People has '+p4.name+', Comdata says '+r.card_name,m:(pn.length===1?'Comdata\'s name matches '+pn[0].name+' on People':'Comdata\'s name isn\'t on People')+' · it may be a different card with the same last 4',fix:pn.length===1?{to:pn[0].name,c:r.card4}:null  /* never clears the other person's card: they may hold a different card with the same last 4 (Dave 12/28) */,who:pn.length===1?pn[0].name:p4.name});
     else if(pn.length===1&&String(pn[0].fuel||'').trim())out.push({k,card4:r.card4,cn:r.card_name,d:r.d,b:pn[0].name+': People has card '+pn[0].fuel+', Comdata used '+r.card4,m:'A new card, or the wrong one on People',fix:{to:pn[0].name,c:r.card4},who:pn[0].name});
     else if(pn.length>1)out.push({k,card4:r.card4,cn:r.card_name,d:r.d,b:'Card '+r.card4+' ('+r.card_name+') matches '+pn.length+' people',m:pn.map(x=>x.name).join(', '),fix:null,who:''});
     else if(!pn.length)out.push({k,card4:r.card4,cn:r.card_name,d:r.d,b:'Card '+r.card4+' ('+r.card_name+') isn\'t anyone on People',m:'Last used '+fuMdy(r.d)+' · a typo on the card, someone not added yet, or a card to cancel',fix:null,who:''})});
   return out}
 /* ---------- purchases worth a look ---------- */
 function fuShift(p,iso){const d=fuMdy(iso),y=new Date(iso+'T12:00');y.setDate(y.getDate()-1);const dy=fd(y);
-  const at=dd=>S.att.find(a=>a.name===p.name&&a.date===dd),cw=a=>!!a&&!!a.code&&!!((S.lists.codes||{})[a.code]||{}).worked;
+  const at=dd=>attAt(p.name,dd),cw=a=>!!a&&!!a.code&&!!((S.lists.codes||{})[a.code]||{}).worked;
   const a=at(d),b=typeof isNight==='function'&&isNight(p)?at(dy):null;return {a,b,worked:cw(a)||cw(b),code:(a&&a.code)||(b&&b.code)||'not coded'}}
 function fuMins(t){const m=String(t||'').match(/(\d{1,2}):(\d\d)(?::\d\d)?\s*(AM|PM)?/i);if(!m)return null;let h=+m[1]%12;if(/pm/i.test(m[3]||''))h+=12;else if(!m[3])h=+m[1];return h*60+ +m[2]}
 function fuFlags(){if(!FUEL.rows)return [];const tx={};

@@ -3,7 +3,9 @@ const NSUF=new Set(['jr','sr','ii','iii','iv']);
 function ntoks(s){s=String(s||'');if(s.includes(',')){const i=s.indexOf(',');s=s.slice(i+1)+' '+s.slice(0,i)}return s.toLowerCase().replace(/[^a-z\s]/g,'').split(/\s+/).filter(t=>t&&!NSUF.has(t))}
 /* lev() lives in hub-pages.js (one copy, 12/23) */
 function close(a,b){if(a===b)return true;const m=Math.min(a.length,b.length);if(m>=3&&(a.startsWith(b)||b.startsWith(a)))return true;if(m<4)return false;return lev(a,b)<=(m>=7&&a.slice(0,4)===b.slice(0,4)?3:m>=7?2:1)}
-function nameMatch(a,b){const A=ntoks(a),B=ntoks(b);const [s,l]=A.length<=B.length?[A,B]:[B,A];return s.length>=2&&s.every(t=>l.some(u=>close(t,u)))}
+/* speed (Dave 12/28): the same two names are compared thousands of times a render; remember the answer (names only, so it never goes stale) */
+const NM_C=new Map();function nameMatch(a,b){const k=String(a||'')+'\u0001'+String(b||'');let v=NM_C.get(k);if(v!==undefined)return v;if(NM_C.size>200000)NM_C.clear();v=nameMatch0(a,b);NM_C.set(k,v);return v}
+function nameMatch0(a,b){const A=ntoks(a),B=ntoks(b);const [s,l]=A.length<=B.length?[A,B]:[B,A];return s.length>=2&&s.every(t=>l.some(u=>close(t,u)))}
 function normKey(k){return String(k||'').toUpperCase().replace(/\s+/g,'').replace(/(TURN)?\d$/,'').replace(/TURN$/,'')}
 function byKey(key){const k=normKey(key);if(k.length<6)return null;
   return S.people.find(p=>String(p.login||'').split(/[\s\/]+/).map(normKey).some(l=>l.length>=6&&(l===k||(Math.min(l.length,k.length)>=8&&(l.startsWith(k)||k.startsWith(l))))))||null}

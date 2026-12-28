@@ -27,7 +27,9 @@ function gpStaffToday(){if(!isAdmin()||typeof ST==='undefined')return '';
 /* ---------- G2: fuel on Driver Lookup ---------- */
 function gpFuel(name){if(!isAdmin()||typeof FUEL==='undefined'||typeof fuOn!=='function'||!fuOn())return '';
   if(!FUEL.rows){if(!FUEL.busy)fuLoad().then(()=>{if(view.tab==='lookup')render()});return `<section class="card blk"><h3>Fuel (Comdata)</h3><p class="sub" style="margin:0">Loading…</p></section>`}
-  const p=person(name)||{},mine=FUEL.rows.filter(r=>{const w=fuWho(r.card4,r.card_name);return !w.staff&&(w.by4.some(q=>q.name===name)||w.byN.some(q=>q.name===name))});
+  const p=person(name)||{},mine=FUEL.rows.filter(r=>{const w=fuWho(r.card4,r.card_name);if(w.staff)return false;if(w.byN.some(q=>q.name===name))return true;
+    /* by last 4 only when the name on the card isn't someone else: two cards can share a last 4 (Dave 12/28) */
+    return w.by4.some(q=>q.name===name)&&!w.byN.some(q=>q.name!==name)});
   const tx={};mine.forEach(r=>{const k=[r.card4,r.d,r.t,r.tx_no].join('|');const x=tx[k]=tx[k]||{d:r.d,t:r.t,card4:r.card4,where:[r.merchant,r.city,r.st].filter(Boolean).join(', '),gal:0,net:0,prod:new Set()};x.net+=+r.net||0;if(fuIsFuel(r.product)){x.gal+=+r.qty||0;x.prod.add(r.product)}});
   const T=Object.values(tx).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:String(b.t).localeCompare(String(a.t)));
   const fl=fuFlags().filter(f=>f.who===name),cd=fuCards().filter(c=>c.who===name||(c.fix&&(c.fix.to===name||c.fix.from===name)));
