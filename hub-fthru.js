@@ -28,8 +28,9 @@ function ftWorked(days,f,end){if(!days.size)return false;const t=new Date(f.getT
   for(const x=new Date(t);x<=e;x.setDate(x.getDate()+1)){if(!days.has(x.toDateString()))return false}return true}
 const ftDb=()=>typeof DBC!=='undefined'&&!!DBC&&typeof dbHit==='function';
 /* the week: off 0 = the last full week (Sun–Sat), -1 the one before, +1 this week so far */
-function ftWeek(off){const t=pd(todayStr()),s=new Date(t);s.setDate(s.getDate()-s.getDay()-7+7*(off||0));const e=new Date(s);e.setDate(e.getDate()+6);e.setHours(23,59,59);return {s,e,label:fd(s).replace(/\/\d{4}$/,'')+' – '+fd(e).replace(/\/\d{4}$/,''),key:fd(s)}}
-const ftIn=(d,w)=>{const x=d instanceof Date?d:pd(d);return !!x&&x>=w.s&&x<=w.e};
+const FTW_C=new Map();function ftWeek(off){const ck=todayStr()+'|'+(off||0);let c=FTW_C.get(ck);if(!c){c=ftWeek0(off);FTW_C.set(ck,c)}return {...c,s:new Date(c.s),e:new Date(c.e)}}  /* speed */
+function ftWeek0(off){const t=pd(todayStr()),s=new Date(t);s.setDate(s.getDate()-s.getDay()-7+7*(off||0));const e=new Date(s);e.setDate(e.getDate()+6);e.setHours(23,59,59);return {s,e,label:fd(s).replace(/\/\d{4}$/,'')+' – '+fd(e).replace(/\/\d{4}$/,''),key:fd(s)}}
+const ftIn=(d,w)=>{const x=d instanceof Date?d.getTime():pdn(d);return !!x&&x>=+w.s&&x<=+w.e};
 function ftWho(v){v=String(v||'').trim();if(!v)return '';if(v.includes('@'))return (typeof whoName==='function'&&whoName(v))||v.split('@')[0];
   const r=(typeof STF!=='undefined'&&STF.rows||[]).find(x=>(x.emails||[]).some(e=>String(e).split('@')[0].toLowerCase()===v.toLowerCase()));return r?r.name:v}
 const ftFirst=n=>String(n||'').split(' ')[0];
@@ -188,7 +189,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ft]');if(!
     else if(g[0]==='lookup'){view.tab='lookup';view.who=g[1];render()}else if(g[0]==='todo'){if(typeof tdOpen==='function')tdOpen()}else if(g[0]==='fuel'){view.tab='settings';view.sg='chk';render()}else{view.tab=g[0];render()}}});
 
 /* ---------- to-do line for Dave and Erik, and a Home tile ---------- */
-function ftOpenLastWeek(){if(!isAdmin()||!FT.at)return null;const o=FT.off;FT.off=0;FT.c=null;const D=ftData();FT.off=o;FT.c=null;return D}
+let FT_LW=null;function ftOpenLastWeek(){if(!isAdmin()||!FT.at)return null;if(FT_LW&&FT_LW.at===FT.at&&FT_LW.n===Object.keys(FT.rev||{}).length&&Date.now()-FT_LW.t<5000)return FT_LW.v;const v=ftOpenLastWeek0();FT_LW={at:FT.at,n:Object.keys(FT.rev||{}).length,t:Date.now(),v};return v}
+function ftOpenLastWeek0(){if(!isAdmin()||!FT.at)return null;const o=FT.off;FT.off=0;FT.c=null;const D=ftData();FT.off=o;FT.c=null;return D}
 {const _td=tdSections;window.tdSectionsRaw=()=>_td();tdSections=function(){const L=_td.apply(this,arguments);try{if(!isAdmin())return L;if(!FT.at&&!FT.busy){setTimeout(ftLoadAll,0);return L}
   const D=ftOpenLastWeek();if(!D||!D.open)return L;const day=new Date().getDay();
   L.push({k:'follow',t:'Weekly follow-through',n:1,bad:day>=3||day===0,go:['tab','follow','Open Follow-through'],note:'Clears when every item for last week is sent back, OK’d or overridden.',

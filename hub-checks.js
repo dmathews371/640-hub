@@ -102,10 +102,12 @@ function fdCard(){const l=FD.list,sk=fdSkip();
 const NL={miss:new Map()};
 /* "LAST, FIRST" (THD reports) and "First Last" are the same key */
 function nlKey(n){let s=String(n||'');const m=s.match(/^\s*([^,]+),\s*(.+)$/);if(m)s=m[2]+' '+m[1];return s.toLowerCase().replace(/[^a-z' -]/g,' ').replace(/\s+/g,' ').trim()}
-function nlLinks(){try{return JSON.parse((S.cfg&&S.cfg['name links'])||'{}')}catch(e){return {}}}
+let NL_C={s:null,v:{}};function nlLinks(){const s=(S.cfg&&S.cfg['name links'])||'{}';if(NL_C.s===s)return NL_C.v;let v={};try{v=JSON.parse(s)}catch(e){}NL_C={s,v};return v}  /* parsed once per change (speed, Dave 12/28) */
 const NL_NOT=/^(flat|relay|shuttle|open|unassigned|pool|tbd|none|n a|vacant|extra|spare|helper|driver|yard|shop|penske|loves)\b/;
 const byName0=byName;
-byName=function(n,src){const k=nlKey(n),L=nlLinks()[k];if(L==='-')return null;
+const BN_C={s:null,m:new Map()};
+byName=function(n,src){const st=S.people.length+'|'+((S.cfg&&S.cfg['name links'])||'')+'|'+Math.floor(Date.now()/3000);if(BN_C.s!==st){BN_C.s=st;BN_C.m=new Map()}const ck=String(n)+'\u0001'+(src||'');if(BN_C.m.has(ck)){const c=BN_C.m.get(ck);if(c)return c}const r=byName1(n,src);BN_C.m.set(ck,r);return r};  /* same name asked again within 3 s: same answer (speed, Dave 12/28) */
+function byName1(n,src){const k=nlKey(n),L=nlLinks()[k];if(L==='-')return null;
   if(L){const p=S.people.find(x=>x.name===L);if(p)return p}
   const p=byName0(n);if(!p&&k.split(' ').length>=2&&k.length<=40&&!NL_NOT.test(k)){const o=NL.miss.get(k)||{n:String(n).replace(/\s+/g,' ').trim(),c:0,src:new Set()};o.c++;if(src)o.src.add(src);NL.miss.set(k,o)}
   return p};

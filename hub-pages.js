@@ -263,7 +263,7 @@ function mismatches0(){
       if(term)mine.filter(a=>WORKED.includes(a.code)&&pd(a.date)>term).forEach(a=>why.push(`Coded ${a.code} on ${a.date}, after their term date (${p.term})`));}
     if(p.status==='Never started'&&mine.some(a=>WORKED.includes(a.code)))why.push('Never started, but has days worked in attendance');
     if(['Active','Offered','On leave'].includes(p.status)){
-      const tc=mine.filter(a=>a.code==='Terminated').sort((a,b)=>pd(b.date)-pd(a.date))[0];
+      const tc=mine.filter(a=>a.code==='Terminated').sort((a,b)=>pdn(b.date)-pdn(a.date))[0];
       if(tc)why.push(`Coded Terminated in attendance on ${tc.date}, but People says ${p.status}`);
       if(p.term)why.push(`Has a term date (${p.term}) but People says ${p.status}`);}
     if(p.status==='Offered'&&hire&&hire<t)why.push(`Hire date ${p.hire} passed, still Offered`);
@@ -293,7 +293,7 @@ function rSetup(){const t=pd(todayStr()),list=S.people.filter(setupOpen).map(p=>
     ${cols.map(([k])=>`<td>${!(k in it)?'<span style="color:var(--mute)">n/a</span>':it[k]?'<span class="tag ok">Done</span>':pcOk(p.name+'|setup:'+k)?'<span class="tag">Not needed</span>':`<span class="tag bad">Missing</span><br><button class="lnk sm" data-pck="${esc(p.name)}" data-w="setup:${k}">not needed</button>`}</td>`).join('')}<td><button class="btn ghost sm" data-person="${p.row}">Open</button></td></tr>`}).join('')||`<tr><td colspan="${cols.length+6}" class="empty">Everyone's setup is done.</td></tr>`}
   </tbody></table></div>${pcKeptCard(pcList().filter(o=>/\|setup:/.test(o.k)).map(o=>{const [n,w]=o.k.split('|');return {k:o.k,n,w:((cols.find(c=>'setup:'+c[0]===w)||[])[1]||w.replace('setup:',''))+' not needed',o}}),'Marked not needed')}`}
 function rOffb(){const show=view.offb==='all'?S.people.filter(offbApplies):S.people.filter(offbOpen);
-  const list=show.slice().sort((a,b)=>pd(b.term)-pd(a.term)),t=pd(todayStr());
+  const list=show.slice().sort((a,b)=>pdn(b.term)-pdn(a.term)),t=pd(todayStr());
   return `<h1>People</h1><p class="sub">Everyone terminated since ${OFFB_FROM}. Mark each step Done, or Not needed when it doesn't apply (no fuel card, no Samsara account). It saves right away. Fuel card only shows for people who had one or drive.</p>${pBar()}
   <div class="pips"><span class="pl">Show</span><button class="pip ${view.offb!=='all'?'on':''}" data-offbv="open"><i></i>Still open<span class="n">${S.people.filter(offbOpen).length}</span></button><button class="pip ${view.offb==='all'?'on':''}" data-offbv="all"><i></i>All<span class="n">${S.people.filter(offbApplies).length}</span></button></div>
   <div class="card scroll"><table class="t"><thead><tr><th>Name</th><th>Group</th><th>Term date</th><th>Days since</th>${OFFB.map(o=>`<th>${o[1]}</th>`).join('')}<th></th></tr></thead><tbody>
@@ -431,11 +431,11 @@ function rLookup(){
   const p=person(view.who)||{}, pts=pointsFor(view.who), lv=levelFor(pts);
   const from=new Date();from.setDate(from.getDate()-S.lists.lookback);
   const mine=S.att.filter(a=>a.name===view.who),adm=isAdmin();
-  const ex=mine.filter(a=>a.code&&!codeIs(a.code,'normal')&&pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date));
-  const iss=S.issues.filter(i=>i.name===view.who).sort((a,b)=>pd(b.date)-pd(a.date));
+  const ex=mine.filter(a=>a.code&&!codeIs(a.code,'normal')&&pd(a.date)>=from).sort((a,b)=>pdn(b.date)-pdn(a.date));
+  const iss=S.issues.filter(i=>i.name===view.who).sort((a,b)=>pdn(b.date)-pdn(a.date));
   const days=pd(p.hire)?Math.round(((pd(p.term)||new Date())-pd(p.hire))/864e5):'';
   const c=k=>ex.filter(a=>a.code===k).length;
-  const last=mine.filter(a=>a.code==='Routed'||a.code==='Available').sort((a,b)=>pd(b.date)-pd(a.date))[0];
+  const last=mine.filter(a=>a.code==='Routed'||a.code==='Available').sort((a,b)=>pdn(b.date)-pdn(a.date))[0];
   const exp=v=>{const d=pd(v);if(!d)return `<span class="no">Not on file</span>`;const n=Math.round((d-new Date())/864e5);
     return `${esc(v)} <span class="tag ${n<0?'bad':n<60?'warn':'ok'}">${n<0?'Expired':n<60?n+' days left':'Good'}</span>`};
   const val=v=>v?esc(v):'<span class="no">Not on file</span>';
@@ -478,7 +478,7 @@ function rLookup(){
     <div class="scale"><span>0 OK</span><span>1.5 Watch</span><span>3 Coaching</span><span>4 Verbal</span><span>5 Written</span><span>6 Final</span></div>
     ${adm?`<div class="lkadm"><b>Fix records</b> <span class="sub" style="margin:0">Only Dave and Erik see this.</span><span class="spacer"></span><label class="cb"><input type="checkbox" data-act="lkAll" ${view.lkAll?'checked':''}> Show every day</label><input class="in" type="date" id="lkDate" max="${isoOf(todayStr())}" aria-label="Date to fix"><button class="btn ghost sm" data-act="lkAddDay">Open that day</button></div>`:''}
     <div class="scroll" style="max-height:420px"><table class="t sticky"><thead><tr><th>Date</th><th>Code</th><th>Excused</th><th>Points</th><th>Note</th>${adm?'<th></th>':''}</tr></thead><tbody>
-      ${(adm&&view.lkAll?mine.filter(a=>pd(a.date)>=from).sort((a,b)=>pd(b.date)-pd(a.date)):ex).map(a=>`<tr><td>${esc(a.date)}${isOffDay(a.name,a.date)?' <span class="sub" style="margin:0">day off</span>':''}</td><td><span class="tag ${CODECLS[a.code]||''}">${esc(a.code||'Blank')}</span>${compOn(a.name,a.date).length?' <span class="tag bad">Comp taken</span>':''}</td><td>${a.exc?'Yes':''}</td><td>${a.exc?0:((S.lists.codes[a.code]||{}).pts||0)}</td><td class="nt">${esc(a.note)}</td>${adm?`<td><button class="btn ghost sm" data-wkc="${esc(a.name)}|${esc(a.date)}">Edit</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${adm?6:5}" class="empty">Nothing out of the ordinary this year</td></tr>`}</tbody></table></div></section>
+      ${(adm&&view.lkAll?mine.filter(a=>pd(a.date)>=from).sort((a,b)=>pdn(b.date)-pdn(a.date)):ex).map(a=>`<tr><td>${esc(a.date)}${isOffDay(a.name,a.date)?' <span class="sub" style="margin:0">day off</span>':''}</td><td><span class="tag ${CODECLS[a.code]||''}">${esc(a.code||'Blank')}</span>${compOn(a.name,a.date).length?' <span class="tag bad">Comp taken</span>':''}</td><td>${a.exc?'Yes':''}</td><td>${a.exc?0:((S.lists.codes[a.code]||{}).pts||0)}</td><td class="nt">${esc(a.note)}</td>${adm?`<td><button class="btn ghost sm" data-wkc="${esc(a.name)}|${esc(a.date)}">Edit</button></td>`:''}</tr>`).join('')||`<tr><td colspan="${adm?6:5}" class="empty">Nothing out of the ordinary this year</td></tr>`}</tbody></table></div></section>
   <section class="card blk"><h3>Driver issues and compliance</h3>
     ${adm?`<div class="lkadm"><span class="sub" style="margin:0">Edit or remove a wrong entry, or log a new one.</span><span class="spacer"></span><button class="btn ghost sm" data-act="lkIssue">Log issue or compliance</button></div>`:''}
     <div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Type</th><th>What happened</th><th>Action</th><th>Status</th>${adm?'<th></th>':''}</tr></thead><tbody>
@@ -489,7 +489,7 @@ function rIssues(){
   const base=S.issues.filter(i=>pOk(i.name));let is=base.filter(i=>view.istat==='All'||i.open===view.istat||(view.istat==='Compliance'&&i.type==='Compliance'));
   const nOpen=base.filter(i=>i.open==='Open').length,old=base.filter(i=>i.open==='Open'&&pd(i.date)&&(new Date()-pd(i.date))/864e5>14).length,wk=new Date();wk.setDate(wk.getDate()-7);const nComp=base.filter(i=>i.type==='Compliance'&&pd(i.date)>=wk).length,cnt=k=>k==='All'?base.length:k==='Compliance'?base.filter(i=>i.type==='Compliance').length:base.filter(i=>i.open===k).length;
   if(view.q)is=is.filter(i=>i.name.toLowerCase().includes(view.q.toLowerCase()));
-  is.sort((a,b)=>pd(b.date)-pd(a.date));
+  is.sort((a,b)=>pdn(b.date)-pdn(a.date));
   return `<h1>Driver Issues</h1><p class="sub">Issues and compliance in one log${fLabel()?' · '+esc(fLabel()):''}. Claims stay in Idelic.</p>
   <div class="attn ${old?'bad':''}">${nOpen?`<span><b style="color:${old?'var(--red)':'var(--ink)'}">${nOpen} open</b></span>`:'<span class="ok">Nothing open</span>'}${old?`<span>· <b>${old} open more than 2 weeks</b></span>`:''}<span>· ${nComp} compliance taken in the last 7 days</span></div>
   <div class="bar">${['Open','Closed','Compliance','All'].map(k=>`<button class="chip ${view.istat===k?'on':''}" data-istat="${k}">${k}<span class="n">${cnt(k)}</span></button>`).join('')}

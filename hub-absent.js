@@ -12,7 +12,7 @@ const t191Out=a=>a.code==='FMLA'||(T191_OUT.includes(a.code)&&!a.exc);
 const t191Worked=a=>!!(((S.lists&&S.lists.codes)||{})[a.code]||{}).worked;
 /* runs of 3+ out days, each with the day he came back (if he has) */
 function t191Runs(name){
-  const rows=S.att.filter(a=>a.name===name&&pd(a.date)).sort((a,b)=>pd(a.date)-pd(b.date)),out=[];let run=[];
+  const rows=S.att.filter(a=>a.name===name&&pd(a.date)).sort((a,b)=>pdn(a.date)-pdn(b.date)),out=[];let run=[];
   const end=back=>{if(run.length>=3)out.push({days:run,back:back||null});run=[]};
   let prev=null;
   rows.forEach(a=>{
@@ -84,7 +84,7 @@ const TERM_FROM='12/18/2026',TERM_SEEN=new Set();
 const termKind=p=>/people source/i.test(p.via||'')?'ps':/contractor/i.test(p.via||'')?'ad':'pcf';
 const TERM_LBL={pcf:'Termination PCF',ad:'Big E Add/Delete (delete)',ps:'People Source emails (corporate + People Source)'};
 const termDone=p=>{const t=pd(p.term);return S.issues.some(i=>i.name===p.name&&/termination paperwork done/i.test(i.what+' '+(i.note||''))&&pd(i.date)&&(!t||pd(i.date)>=t))};
-function termDue(){const from=pd(TERM_FROM);return S.people.filter(p=>p.status==='Terminated'&&pd(p.term)&&pd(p.term)>=from&&!termDone(p)).sort((a,b)=>pd(b.term)-pd(a.term))}
+function termDue(){const from=pd(TERM_FROM);return S.people.filter(p=>p.status==='Terminated'&&pd(p.term)&&pd(p.term)>=from&&!termDone(p)).sort((a,b)=>pdn(b.term)-pdn(a.term))}
 function termCheck(p){if(!p||p.status!=='Terminated'||termDone(p))return;const key=p.name+'|'+(p.term||'');if(TERM_SEEN.has(key))return;TERM_SEEN.add(key);
   const k=termKind(p),n=esc(p.name);
   const head={pcf:`Termination PCF needed: ${n}`,ad:`Big E Add/Delete needed: ${n}`,ps:`People Source: send the two emails for ${n}`}[k];

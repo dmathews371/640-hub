@@ -181,7 +181,7 @@ function tvSitting(all){if(!TVS.rows||typeof mgPeople!=='function')return '';con
     return `<div class="tvarea" style="cursor:default"><span class="n">${esc(o)}${off?' · off today':''}</span><span class="tot" style="${b.n?'color:var(--red)':''}">${b.n}</span><span class="m">${b.n?`past due · oldest: ${esc(nm)}, ${b.old.age} days`:'All on time'}${off?' · Erik covering':''}</span></div>`}).join('')}</div>`}
 function tvOwnerOf(nm,list,keys){const fs=keys.map(k=>tvRow(k)).filter(r=>r&&r.first_seen).map(r=>tvDay0(r.first_seen).getTime());if(!fs.length)return '';
   const until=Math.min(...fs)+864e5-1,ks=list.map(w=>[w,mgK(w)]);
-  const rows=(S.att||[]).filter(a=>a.name===nm&&a.by&&pd(a.date)&&pd(a.date).getTime()<=until).sort((a,b)=>pd(b.date)-pd(a.date));
+  const rows=(S.att||[]).filter(a=>a.name===nm&&a.by&&pd(a.date)&&pd(a.date).getTime()<=until).sort((a,b)=>pdn(b.date)-pdn(a.date));
   for(const a of rows){const w=mgK(typeof whoName==='function'?whoName(a.by):a.by),bk=mgK(a.by),hit=ks.find(([n,k])=>k===w||(k&&bk.includes(k))||(k&&k.length>3&&bk.endsWith(k)));if(hit)return hit[0]}return ''}
 /* the Monday scorecard email reads this (Settings "Sitting too long"); saved at most once an hour when Dave or Erik look (12/23 audit) */
 let TV_SIT_AT=0;function tvSitSave(by){if(PREVIEW||!isAdmin()||Date.now()-TV_SIT_AT<3600e3||!tvLoaded(tdSections()))return;TV_SIT_AT=Date.now();

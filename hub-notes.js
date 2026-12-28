@@ -126,7 +126,7 @@ const dsEsc=i=>/Escalated by/i.test(i.note||'');
 const dsKept=i=>/Kept after points dropped/i.test(i.note||'');
 function dsAsOf(name,date){const L=S.lists,as=pd(date);as.setHours(23,59,59,0);const from=new Date(as);from.setDate(from.getDate()-L.lookback);
   const occ=attOccRows(name,from,as),pts=occ.reduce((s,x)=>s+x.pts,0);
-  return {pts,nc:occ.some(x=>x.a.code==='No Call / No Show'),txt:occ.map(x=>x.a).sort((a,b)=>pd(b.date)-pd(a.date)).slice(0,8).map(a=>`${a.code==='No Call / No Show'?'NCNS':a.code} ${mdS(a.date)}`).join(', ')}}
+  return {pts,nc:occ.some(x=>x.a.code==='No Call / No Show'),txt:occ.map(x=>x.a).sort((a,b)=>pdn(b.date)-pdn(a.date)).slice(0,8).map(a=>`${a.code==='No Call / No Show'?'NCNS':a.code} ${mdS(a.date)}`).join(', ')}}
 function dsSteps(name){const lb=new Date();lb.setDate(lb.getDate()-((S.lists&&S.lists.lookback)||365));return S.issues.filter(i=>i.name===name&&isStep(i)&&!dsEsc(i)&&pd(i.date)&&pd(i.date)>=lb)}
 /* given write-ups now under their points: Dave / Erik decide */
 function dsFlags(){if(!S.issues||!S.lists||!S.archLoaded)return [];return S.issues.filter(i=>isStep(i)&&!dsEsc(i)&&dsGiven(i)&&!dsKept(i)&&pd(i.date)).filter(i=>{const lb=new Date();lb.setDate(lb.getDate()-S.lists.lookback);if(pd(i.date)<lb)return false;const s=dsAsOf(i.name,i.date);return !s.nc&&s.pts<stepFrom(i.action)})}

@@ -21,7 +21,7 @@ function cmOpen(days){if(!CI.rows||!R.hist||!CM.rows)return [];const from=pd(CM_
     ciMissing(ds).forEach(x=>{if(!cmDone(ds,x.name))out.push({date:ds,name:x.name,p:x.p,routes:x.routes})})}
   return out}
 function cmHist(name){const ci=S.issues.filter(x=>x.name===name&&x.type==='Check-in'),now=Date.now(),ago=d=>(now-(pd(d)||0))/864e5;
-  return {d30:ci.filter(x=>ago(x.date)<=30).length,d90:ci.filter(x=>ago(x.date)<=90).length,last:ci.sort((a,b)=>pd(b.date)-pd(a.date))[0]}}
+  return {d30:ci.filter(x=>ago(x.date)<=30).length,d90:ci.filter(x=>ago(x.date)<=90).length,last:ci.sort((a,b)=>pdn(b.date)-pdn(a.date))[0]}}
 function cmStaff(){const s=new Set(((S.lists&&S.lists.managers)||[]).filter(Boolean));if(typeof taPeople==='function')taPeople().forEach(p=>{if(!/@/.test(p.n))s.add(p.n)});return [...s].sort()}
 function cmForm(date,name){const h=cmHist(name),p=person(name),o=cmOpen().find(x=>x.date===date&&x.name===name),adm=isAdmin();
   CM.f={date,name,fault:'',step:'Note only',who:'',why:''};

@@ -31,7 +31,7 @@ function stepState(name,ctx=DRV_CTX){
     else if(last||pts>=1.5)wait=`${STEPS[ni]} at ${need}`}
   /* HR 5.00 no call / no show: 1st = Final written warning (no waiting on points). 2nd, or 2 in a row = job abandonment, termination.
      After a Final, the next absence or tardy = termination. Dave / Erik can override (Escalate, or excuse the day). */
-  let term='',ncnsDue=false;const nc=occ.filter(a=>a.code==='No Call / No Show').sort((a,b)=>pd(a.date)-pd(b.date));
+  let term='',ncnsDue=false;const nc=occ.filter(a=>a.code==='No Call / No Show').sort((a,b)=>pdn(a.date)-pdn(b.date));
   const twoInRow=nc.some((a,k)=>k&&typeof attNextDay==='function'&&attNextDay(name,pd(nc[k-1].date),pd(a.date)));
   if(nc.length>=2||twoInRow)term=twoInRow?'No call / no show 2 days in a row':'2nd no call / no show';
   else if(nc.length===1&&(!last||pd(nc[0].date)>pd(last.date))){if(li<3){due=['Final'];wait='';ncnsDue=true}else term='No call / no show after a Final'}
@@ -62,7 +62,7 @@ function stepsCard(name,kind='drv'){const ctx=kind==='drv'?DRV_CTX:ST_CTX,s=step
   <button class="btn ghost sm" data-stp="past" data-kind="${kind}" data-k="${esc(name)}">Add one already done</button>${adm?` <button class="btn ghost sm" data-stp="esc" data-kind="${kind}" data-k="${esc(name)}">Escalate</button>`:''}</div></section>`}
 
 /* ---- the form: mode due | past | esc ---- */
-function occText(s){return s.occ.slice().sort((a,b)=>pd(b.date)-pd(a.date)).slice(0,8).map(a=>`${a.code==='No Call / No Show'?'NCNS':a.code} ${mdS(a.date)}`).join(', ')}
+function occText(s){return s.occ.slice().sort((a,b)=>pdn(b.date)-pdn(a.date)).slice(0,8).map(a=>`${a.code==='No Call / No Show'?'NCNS':a.code} ${mdS(a.date)}`).join(', ')}
 function stepForm(name,kind,mode){const ctx=kind==='drv'?DRV_CTX:ST_CTX,s=stepState(name,ctx),adm=isAdmin();
   let opts;if(mode==='due')opts=[s.due.join(' + ')];else if(mode==='esc')opts=STEPS.slice();else opts=STEPS.slice(s.li+1);
   if(!opts.length||!opts[0])return toast(mode==='due'?'No step is due right now':'Final is already on record');

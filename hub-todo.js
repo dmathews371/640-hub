@@ -46,7 +46,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
   {const ob=(S.people||[]).filter(p=>typeof offbOpen==='function'&&offbOpen(p)&&(A||(typeof mgIsMine==='function'&&mgIsMine(p.name))));
    if(ob.length)L.push({k:'offb',t:'Offboarding not finished',n:ob.length,bad:ob.some(p=>{const t=pd(p.term);return t&&(pd(todayStr())-t)/864e5>=2}),go:['pstat','offb','Open Offboarding'],
      note:'Each one clears when every step is Done or Not needed.',
-     items:ob.sort((a,b)=>pd(a.term)-pd(b.term)).map(p=>{const left=offbItems(p).filter(([k])=>!offbDone(p).includes(k)).map(x=>x[1]);return {b:p.name,m:`terminated ${p.term} · left: ${left.join(', ')} · tap to mark Done or Not needed`,go:['offb',p.name]}})})}
+     items:ob.sort((a,b)=>pdn(a.term)-pdn(b.term)).map(p=>{const left=offbItems(p).filter(([k])=>!offbDone(p).includes(k)).map(x=>x[1]);return {b:p.name,m:`terminated ${p.term} · left: ${left.join(', ')} · tap to mark Done or Not needed`,go:['offb',p.name]}})})}
   /* premium earlies: excuses to approve, overdue (3+ days), and payroll coming */
   {const op=peOpen().filter(i=>A||peCan(i)),pp=A?pePend():[],ap=A?op.filter(i=>i.action===PE_PEND):[],ov=op.filter(peOver),dow=new Date().getDay(),thisW=fd(peSat(new Date()));
    const pay=(dow===5||dow===6)?op.filter(i=>!peOver(i)&&i.action!==PE_PEND&&pd(i.date)&&fd(peSat(pd(i.date)))===thisW):[];
@@ -70,7 +70,7 @@ function tdSections(){const L=[],today=todayStr(),cut=new Date();cut.setHours(0,
     if(s9.due.length)L.push({k:'st191',t:'Staff T-191 due (out 3+ days)',n:s9.due.length,bad:true,go:['tab','staff','Open Staff Attendance'],note:'From Staff Attendance. Clears when the T-191 is made or logged as done, or one of the days is marked Excused.',items:s9.due.map(x=>({b:x.p.name,m:t191Txt(x.r)+' · tap to make or log it',go:['st191','out|'+x.p.name+'|'+x.r.days[0].date]}))});
     if(s9.rtw.length)L.push({k:'strtw',t:'Staff T-191 return to work due',n:s9.rtw.length,bad:true,go:['tab','staff','Open Staff Attendance'],note:'Clears when Section C is logged as done.',items:s9.rtw.map(x=>({b:x.p.name,m:`Back ${x.r.back.date} after ${t191Span(x.r)} · physician release + Section C · tap to open or log it`,go:['st191','rtw|'+x.p.name+'|'+x.r.days[0].date]}))})}
   /* old open issues */
-  const old=S.issues.filter(i=>i.open==='Open'&&tdDays(i.date)>14&&mine(i.name)).sort((a,b)=>pd(a.date)-pd(b.date));
+  const old=S.issues.filter(i=>i.open==='Open'&&tdDays(i.date)>14&&mine(i.name)).sort((a,b)=>pdn(a.date)-pdn(b.date));
   if(old.length)L.push({k:'iss',t:'Driver Issues open 14+ days',n:old.length,go:['tab','issues','Open Driver Issues'],items:old.map(i=>({b:i.name,m:`${i.type}: ${i.what} · open since ${i.date} (${tdDays(i.date)} days)`,go:['who',i.name]})),note:'Clears when the issue is closed on Driver Issues (or their Driver Lookup page).'});
   /* resource sheet */
   if(R.res){const its=syncBuild().filter(x=>!['info','sched'].includes(x.kind)&&(A||mine(x.name)));if(its.length)L.push({k:'res',t:'Resource sheet',n:its.length,go:['sync','','Sync with resource sheet'],note:'Checking People against '+R.res.title+'. Each line clears when People and the resource sheet agree: fix whichever one is wrong.',src:R.res.title,items:its.map(x=>({b:x.name,m:x.what+(x.kind==='chg'?`: People ${x.ppl}, resource sheet ${x.res}`:''),go:['sync']}))})}
@@ -207,7 +207,7 @@ function tdNdDone(id){const d=todayStr();if(!confirm('Route '+id+': a driver is 
   const L=tdNdOk(d);if(!L.includes(id))L.push(id);setCfg('No driver ok '+d,JSON.stringify(L)).then(()=>{S.cfg['no driver ok '+d.toLowerCase()]=JSON.stringify(L);toast('Taken off for today.');tdRedraw(true)}).catch(e=>toast('Not saved: '+e.message))}
 /* Termination review (HR 5.00): decide here. Terminate opens their People record; Keep recodes or excuses one of the days, with a reason. */
 function trDecide(name){const s=stepState(name),p=person(name);if(!p){toast(name+' is not on People.');return}
-  const days=(s.occ||[]).filter(a=>a.code==='No Call / No Show'||(s.last&&pd(a.date)>pd(s.last.date))).sort((a,b)=>pd(b.date)-pd(a.date)).slice(0,6);
+  const days=(s.occ||[]).filter(a=>a.code==='No Call / No Show'||(s.last&&pd(a.date)>pd(s.last.date))).sort((a,b)=>pdn(b.date)-pdn(a.date)).slice(0,6);
   const codes=CODES.map(c=>`<option>${esc(c)}</option>`).join('');
   openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop style="max-width:540px"><h2>Termination review: ${esc(name)}</h2>
     <p class="sub" style="margin:0 0 10px">${esc(s.term||'')}. HR 5.00. This stays on the to-do until you decide.</p>

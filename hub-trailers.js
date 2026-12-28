@@ -69,7 +69,7 @@ function trCard(name){if(!TR.rows){trLoad().then(()=>{if(view.tab==='lookup')ren
   ${L.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.label||x.rid)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b>${rcTag(x)}</td><td>${esc(x.spot)}</td><td>${esc(x.bird)}</td><td>${esc(x.coffin)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub" style="margin:0">None on THD\'s check-in sheet for this range.</p>'}</section>`}
 function trRoutesCard(){if(!TR.rows){trLoad().then(()=>{if(view.tab==='routes')render()});return ''}
   if(mailOn()&&!PREVIEW&&!TR.busy&&Date.now()-TR.last>15*60000)setTimeout(()=>trPull(false),0);
-  const q=TR.q.trim(),hits=q?trAll().filter(x=>x.trailer&&x.trailer.includes(q)).sort((a,b)=>pd(b.date)-pd(a.date)).slice(0,40):[];
+  const q=TR.q.trim(),hits=q?trAll().filter(x=>x.trailer&&x.trailer.includes(q)).sort((a,b)=>pdn(b.date)-pdn(a.date)).slice(0,40):[];
   const d=rDate(),day=trAll().filter(x=>x.date===d),nd=TR.rows.length?TR.rows.map(x=>x.date).sort((a,b)=>pd(b)-pd(a))[0]:'';
   return `<section class="card blk"><h3>Trailers (THD check-in)</h3><p class="sub" style="margin:0 0 8px">From THD's morning check-in sheet. Changes made later in the system (rescues, turn 2s, trailer swaps) may not show here.</p>
   <div class="bar"><input class="in" id="trQ" placeholder="Who had trailer… (type a number)" value="${esc(TR.q)}" style="max-width:260px"><span class="sub" style="margin:0">${TR.rows.length?`Latest check-in sheet: ${esc(nd)}`:'No check-in sheets read yet.'}</span><span class="spacer" style="flex:1"></span>${mailOn()?`<button class="btn ghost sm" data-tr="pull">${TR.busy?'Checking…':'Check now'}</button>`:''}${mailOn()&&isAdmin()?(TR.bf?`<span class="sub" style="margin:0">${esc(TR.bf)}</span>`:`<button class="btn ghost sm" data-tr="bf" title="Only Dave and Erik see this">Fill in past days</button>`):''}</div>
@@ -95,7 +95,7 @@ async function trBackfill(){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;T
     const best={};tabs.forEach(t=>{let dt=new Date(today.getFullYear(),t.mo-1,t.d);if(dt>today)dt.setFullYear(dt.getFullYear()-1);
       const back=(today-dt)/864e5,exp=ref.med-back*8300;if(Math.abs(t.med-exp)>Math.max(150000,back*8300*0.35))return;
       const k=fd(dt);if(!best[k]||t.med>best[k].med)best[k]={...t,date:k}});
-    const have=new Set(TR.rows.map(x=>x.date)),days=Object.values(best).filter(t=>!have.has(t.date)).sort((a,b)=>pd(a.date)-pd(b.date));
+    const have=new Set(TR.rows.map(x=>x.date)),days=Object.values(best).filter(t=>!have.has(t.date)).sort((a,b)=>pdn(a.date)-pdn(b.date));
     let rows=[];days.forEach(t=>t.out.forEach(o=>{o[0]=t.date;o[2]=trWho(o[1],o[3]);rows.push(o)}));
     for(let i=0;i<rows.length;i+=1500){TR.bf=`Saving ${Math.min(i+1500,rows.length)} of ${rows.length} rows…`;render();await appendRows('Trailers!A:K',rows.slice(i,i+1500),{log:false})}
     await trLoad(true);TR.bf='';toast(days.length?`Filled in ${days.length} past days`:'Past days were already filled in')}
@@ -208,4 +208,4 @@ document.addEventListener('change',e=>{if(e.target.id!=='rcT')return;const f=RC.
   if(t==='Both'){i.value='';i.disabled=true;i.placeholder='Pick turn 1 or 2 to change a trailer'}else{const x=f.L.find(y=>y.turn===+t);i.disabled=false;i.placeholder='Trailer number';i.value=x?x.trailer:''}});
 /* to-do popup (Dave and Erik): trailers swapped off in the last 7 days; red when the same trailer came off twice */
 function rcSwaps(){const cut=new Date();cut.setHours(0,0,0,0);cut.setDate(cut.getDate()-7);
-  const L=RC.rows.filter(c=>c.thd&&c.trailer&&c.trailer!==c.thd&&pd(c.date)>=cut).sort((a,b)=>pd(b.date)-pd(a.date)),n={};L.forEach(c=>n[c.thd]=(n[c.thd]||0)+1);return {L,n}}
+  const L=RC.rows.filter(c=>c.thd&&c.trailer&&c.trailer!==c.thd&&pd(c.date)>=cut).sort((a,b)=>pdn(b.date)-pdn(a.date)),n={};L.forEach(c=>n[c.thd]=(n[c.thd]||0)+1);return {L,n}}

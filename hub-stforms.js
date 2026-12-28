@@ -21,7 +21,7 @@ const ST9_OUT=['Call Out','No Call / No Show','Sick'],ST9_SKIP=['Scheduled Off',
 const st9Out=a=>a.code==='FMLA'||(ST9_OUT.includes(a.code)&&!a.exc);
 function st9Off(name,date){const p=(ST.staff||[]).find(x=>x.name===name),d=pd(date);if(!p||!d)return false;const offs=String(p.off||'').split(/[,;\s]+/).map(x=>x.slice(0,3).toLowerCase()).filter(Boolean);
   return offs.includes(['sun','mon','tue','wed','thu','fri','sat'][d.getDay()])}
-function st9Runs(name){const rows=(ST.att||[]).filter(a=>a.name===name&&pd(a.date)).sort((a,b)=>pd(a.date)-pd(b.date)),out=[];let run=[],prev=null;
+function st9Runs(name){const rows=(ST.att||[]).filter(a=>a.name===name&&pd(a.date)).sort((a,b)=>pdn(a.date)-pdn(b.date)),out=[];let run=[],prev=null;
   const end=back=>{if(run.length>=3)out.push({days:run,back:back||null});run=[]};
   rows.forEach(a=>{if(prev&&run.length){const d=new Date(pd(prev));d.setDate(d.getDate()+1);const to=pd(a.date);let n=0;
       while(d<to&&n<14){if(!st9Off(name,fd(d))){end();break}d.setDate(d.getDate()+1);n++}if(n>=14)end()}

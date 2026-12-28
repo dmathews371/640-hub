@@ -63,6 +63,8 @@ function mailFix(u){u=String(u||'');if(!/^mailto:/i.test(u))return u;const i=u.i
   return 'mailto:'+j(to)+(out.length?'?'+out.join('&'):'')}
 function mailGo(u){location.href=mailFix(u)}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+/* speed (Dave 12/28): a date string's time in ms, worked out once (for sorting and comparing) */
+const PDN=new Map();function pdn(s){if(s instanceof Date)return s.getTime();const k=String(s||'');let v=PDN.get(k);if(v===undefined){const d=pd(k);v=d?d.getTime():0;if(PDN.size>20000)PDN.clear();PDN.set(k,v)}return v}
 function pd(s){if(s instanceof Date)return s; const m=String(s||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m?new Date(+m[3],m[1]-1,+m[2]):null}
 function fd(d){return d?(d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear():''}
 function todayStr(){return fd(new Date())}

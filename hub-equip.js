@@ -32,13 +32,16 @@ function eqParse(text){
 function eqAlias(){const F=EQ.fleet||[];if(EQ._al&&EQ._alN===F.length)return EQ._al;const m={},dup=new Set();
   F.forEach(x=>{const k=(x.unit.match(/^[A-Z]{1,4}(\d{4,}[A-Z]?)$/)||[])[1];if(k){if(m[k]&&m[k]!==x.unit)dup.add(k);else m[k]=x.unit}});dup.forEach(k=>delete m[k]);
   const have=new Set(F.map(x=>x.unit));Object.keys(m).forEach(k=>{if(have.has(k))delete m[k]});EQ._al=m;EQ._alN=F.length;return m}
-function eqUse(){const U={},al=eqAlias(),add=(u,date,name,src)=>{u=String(u||'').trim().toUpperCase();u=al[u]||u;if(!u||!date)return;(U[u]=U[u]||[]).push({date,name,src})};
+let EQ_UC=null;function eqUse(){const tr=typeof TR!=='undefined'?TR.rows:null,ci=typeof CI!=='undefined'?CI.rows:null,st=[tr,tr&&tr.length,ci,ci&&ci.length,(EQ.fleet||[]).length];
+  if(EQ_UC&&EQ_UC.st.every((x,i)=>x===st[i])&&Date.now()-EQ_UC.t<10000)return EQ_UC.U;const U=eqUse0();EQ_UC={st,U,t:Date.now()};return U}  /* speed: same inputs, same answer (Dave 12/28) */
+function eqUse0(){const U={},al=eqAlias(),add=(u,date,name,src)=>{u=String(u||'').trim().toUpperCase();u=al[u]||u;if(!u||!date)return;(U[u]=U[u]||[]).push({date,name,src})};
   (typeof trAll==='function'&&TR.rows?trAll():[]).forEach(x=>{if(x.trailer&&!x.note)add(x.trailer,x.date,x.name,'THD')});
   (CI.rows||[]).forEach(x=>{['tractor','trailer','trailer2','moffett','box'].forEach(k=>add(x[k],x.date,x.name,'Check-in'))});
-  Object.values(U).forEach(L=>L.sort((a,b)=>pd(b.date)-pd(a.date)));return U}
+  Object.values(U).forEach(L=>L.sort((a,b)=>pdn(b.date)-pdn(a.date)));return U}
 function eqNote(unit,issue){const L=(EQ.notes||[]).filter(x=>x.unit===unit&&x.issue===issue);return L[L.length-1]||null}
-function eqData(){const F=EQ.fleet||[],by=Object.fromEntries(F.map(x=>[x.unit,x])),U=eqUse(),now=Date.now(),cut=new Date();cut.setHours(0,0,0,0);cut.setDate(cut.getDate()-EQ_DAYS);
-  const recent=u=>(U[u]||[]).filter(x=>pd(x.date)>=cut),repDay=EQ.at?new Date(EQ.at):null,handled=(u,iss)=>{const n=eqNote(u,iss);return n&&repDay&&pd(n.date)>=new Date(repDay.getFullYear(),repDay.getMonth(),repDay.getDate())?n:null};
+const eqData=memoT(eqData0,2000,()=>[EQ.fleet,(EQ.fleet||[]).length,(EQ.notes||[]).length,EQ.at,typeof CI!=='undefined'?(CI.rows||[]).length:0,typeof TR!=='undefined'?(TR.rows||[]).length:0,S.people.length]);
+function eqData0(){const F=EQ.fleet||[],by=Object.fromEntries(F.map(x=>[x.unit,x])),U=eqUse(),now=Date.now(),cut=new Date();cut.setHours(0,0,0,0);cut.setDate(cut.getDate()-EQ_DAYS);
+  const cutN=cut.getTime(),recent=u=>(U[u]||[]).filter(x=>pdn(x.date)>=cutN),repDay=EQ.at?new Date(EQ.at):null,handled=(u,iss)=>{const n=eqNote(u,iss);return n&&repDay&&pd(n.date)>=new Date(repDay.getFullYear(),repDay.getMonth(),repDay.getDate())?n:null};
   const grpOf=n=>{const p=byName(n);return p?p.group:''};
   /* 1. used at FDC but Fleetio has it with a DFS driver or a store */
   /* trailers and moffetts are an FDC pool (nobody assigned); tractors are assigned to drivers, so only a DFS operator counts there */
@@ -131,7 +134,7 @@ function eqPanel(u,D){const x=D.by[u],L=[],P_=n=>n?`<button type="button" class=
   (CI.defs||[]).filter(y=>y.unit===u).forEach(y=>L.push({d:y.date,t:'Defect at check-in',w:`${y.sev} · ${y.what}${y.name?' ('+y.name+')':''}`,bad:y.sev==='Out of service'}));
   (EQ.notes||[]).filter(y=>y.unit===u).forEach(y=>L.push({d:y.date,t:'Marked: '+y.action,w:[y.note,y.by].filter(Boolean).join(' · ')}));
   const tk=(T.trk||[]).filter(o=>String(o['Unit #']).toUpperCase()===u);tk.forEach(o=>L.push({d:o['Date Down'],t:'Down on the Loves tracker',w:[o['Repair Category'],o['Reason / Complaint']].filter(Boolean).join(' · '),bad:1}));
-  L.sort((a,b)=>pd(b.d)-pd(a.d));const kv=(k,v)=>v?`<span>${k}</span><span>${v}</span>`:'';
+  L.sort((a,b)=>pdn(b.d)-pdn(a.d));const kv=(k,v)=>v?`<span>${k}</span><span>${v}</span>`:'';
   return `<div class="eqpanel" role="dialog" aria-label="Unit ${esc(u)}"><div style="display:flex;align-items:center;gap:8px"><span class="sub" style="margin:0;flex:1">${x?esc(eqKind(x.type)):'Not in Fleetio'}</span><button class="btn red sm" data-rp="addu" data-u="${esc(u)}">Report a problem</button><button class="btn ghost sm" data-eq="closeu">Close</button></div>
     <h2 style="margin:2px 0 0">${esc(u)}</h2><p class="sub" style="margin:0 0 8px">${x?esc(x.ymm):'Used by 640 but not on Fleetio\'s 640 list'}</p>
     <div class="trkro">${x?kv('Fleetio',`<span class="tag ${eqDown(x.status)?'bad':'ok'}">${esc(x.status)}</span>`)+kv('Driver',x.op?`${P_(x.op)} ${eqGTag(eqGrp(x,D))}`:'FDC pool (no driver)')+kv('Home',esc(x.loc))+kv('Manager',esc(x.mgr))+kv('Owned',esc([x.own,x.rent].filter(Boolean).join(' · ')))+kv('Fleetio note',esc(x.oos)):''}
