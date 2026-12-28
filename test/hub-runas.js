@@ -32,3 +32,13 @@ function ranGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.
 /* routes run in a group today: worked, not a trainee, counted where they ran */
 function ranIn(g,date,skip){const pv=typeof nightDay==='function'?nightDay(date):date;return S.att.filter(a=>{if(a.arch||!raWorked(a.code))return false;const p=person(a.name);if(!p||/trainee/i.test(p.position||'')||(skip&&skip.has(a.name)))return false;
   if(typeof preStart==='function'&&preStart(a,p))return false;if(isNight(p)?a.date!==pv:a.date!==date)return false;return ranGroup(a.name,a.date)===g})}  /* night shifts: the row is on the night before */
+
+/* a manager on the resource sheet (e.g. "Finch, Mitchell") isn't a planned driver: no attendance row can ever cover it (Dave 12/28) */
+function resIsStaff(x){try{if(!x||!x.name)return false;if(typeof byName==='function'&&byName(x.name))return false;const nm=(typeof staffNames==='function'?staffNames():[]).concat(typeof STF!=='undefined'&&STF.rows?STF.rows.map(r=>r.name||''):[]).filter(Boolean);return nm.some(n=>nameMatch(n,x.name))}catch(e){return false}}
+
+/* the plan for a group on a day, the same way the attendance paste counts it: each day start time uses the resource sheet's own plan number
+   when it has one, else the names at that time; night shifts count the names (last night's sheet day, else this one). Managers on the sheet don't count. */
+function resPlan(g,date,RS0){const RS=RS0||(typeof R!=='undefined'&&R.res);if(!RS||!RS.map)return null;const rows=d=>((RS.map[d])||[]).filter(x=>tabGroup(x.tab)===g&&normTime(x.val)&&!resIsStaff(x));
+  const day=rows(date);if(!day.length)return null;const starts=[...new Set(day.map(x=>normTime(x.val)).filter(t=>!isNight({start:t})))];
+  let n=0;starts.forEach(t=>{const pp=RS.plan&&RS.plan[date],v=pp&&pp[g]&&pp[g][t];n+=v?+v:day.filter(x=>normTime(x.val)===t).length});
+  const nc=d=>rows(d).filter(x=>isNight({start:normTime(x.val)})).length;n+=(typeof nightDay==='function'&&nc(nightDay(date)))||nc(date);return n}

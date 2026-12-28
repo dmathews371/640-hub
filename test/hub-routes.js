@@ -200,7 +200,7 @@ function resView(g){
     if(a&&rs&&!rt&&codesOf('present').includes(a.code))flags.push(['warn',`${a.code} in Attendance, ${val||'blank'} on resource sheet`]);
     if(a&&a.code&&rt&&codesOf('out','away','gone').includes(a.code))flags.push(['bad',`Attendance: ${a.code}`]);
     rows.push({p,name:p.name,res:rs?(normTime(val)||val||'blank'):'Not listed',note:rs?rs.note:'',rt,att:a&&a.code||'',flags})});
-  day.filter(x=>!used.has(x)).forEach(x=>{const p=byName(x.name),fl=[];
+  day.filter(x=>!used.has(x)&&!resIsStaff(x)).forEach(x=>{const p=byName(x.name),fl=[];
     if(!p)fl.push(['bad','Not on People']);else if(p.status!=='Active')fl.push([normTime(x.val)?'bad':'warn',`${p.status} on People`]);else fl.push(['warn',`${p.group} on People`]);{const b=resBoth(x.name,date);if(b)fl.push(['warn',b])}
     rows.push({p,name:x.name,res:normTime(x.val)||x.val||'blank',note:x.note,rt:normTime(x.val),att:'',flags:fl})});
   const shown=rows.filter(x=>posOk(x.p));
@@ -218,8 +218,9 @@ function resView(g){
       let NF=new Set();if(date===todayStr()&&typeof hmRc==='function'&&typeof hmToday==='function'){try{NF=new Set(((hmRc(hmToday())||{}).list||[]).filter(x=>x.go&&x.go[0]==='rcfix'&&x.go[1]&&x.go[1].k==='nf').map(x=>x.b))}catch(e){}}
       /* routes run on this side = worked, counted where they ran (shared rule, hub-runas.js), not a trainee, not flagged off Routing */
       const own=ranIn(g,date,NF).length;
-      const rt=own,pl=working.length,coded=working.filter(x=>x.att).length,sh=pl-rt;
-      return `<div class="stat" style="border-top-color:${sh>0&&coded===pl?'var(--red)':'var(--line)'}"><div class="k">Routed</div><div class="v">${rt} <span style="font-size:16px;color:var(--mute)">of ${pl}</span></div>${coded<pl?`<div class="sub" style="margin:0">${pl-coded} not coded yet</div>`:sh>0?`<div class="sub" style="margin:0;color:var(--red)">${sh} short</div>`:'<div class="sub" style="margin:0">On plan</div>'}</div>`})()}
+      const rt=own,pl=resPlan(g,date)??working.length,  /* same plan as the attendance paste (hub-runas.js) */
+      coded=working.filter(x=>x.att).length,sh=pl-rt;
+      return `<div class="stat" style="border-top-color:${sh>0&&coded===working.length?'var(--red)':'var(--line)'}"><div class="k">Routed</div><div class="v">${rt} <span style="font-size:16px;color:var(--mute)">of ${pl}</span></div>${coded<working.length?`<div class="sub" style="margin:0">${working.length-coded} not coded yet</div>`:sh>0?`<div class="sub" style="margin:0;color:var(--red)">${sh} short</div>`:sh<0?`<div class="sub" style="margin:0;color:#9A4A00">${-sh} over</div>`:'<div class="sub" style="margin:0">On plan</div>'}</div>`})()}
     <div class="stat"><div class="k">Working</div><div class="v">${working.length}</div><div class="sub" style="margin:0">on the resource sheet</div></div>
     <div class="stat"><div class="k">Off or out</div><div class="v">${off.length}</div></div>
     <div class="stat" style="border-top-color:var(--red)"><div class="k">Problems</div><div class="v">${nBad}</div></div>

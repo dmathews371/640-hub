@@ -93,7 +93,7 @@ async function copyEmail(opt){
   const covIn=a=>{const t=a._cov;if(!t)return false;if(!multi&&t.group!==view.show)return false;if(view.off.has(String(t.start||'')))return false;if(t.group==='FDC'&&view.fdcOff&&view.fdcOff.has(attSet(t)))return false;return true};
   if(multi){groups.length=0;[...new Set(base.map(grpOf))].sort((x,y)=>((gOrd.indexOf(x)+9)%9)-((gOrd.indexOf(y)+9)%9)).forEach(g=>groups.push(g))}
   groups.forEach(g=>{const G=base.filter(a=>grpOf(a)===g&&!(a._other&&(!a._cov||!covIn(a)))).map(a=>a._cov?Object.assign({},a,{p:Object.assign({},a.p,{group:a._cov.group,start:a._cov.start||a.p.start,position:a._cov.position||a.p.position})}):a);if(!G.length)return;
-    const resDay=d=>((RS&&RS.map&&RS.map[d])||[]).filter(x=>tabGroup(x.tab)===g);
+    const resDay=d=>((RS&&RS.map&&RS.map[d])||[]).filter(x=>tabGroup(x.tab)===g&&!resIsStaff(x));
     const planAt=(st,n)=>{if(!RS)return null;if(!n){const pp=RS.plan&&RS.plan[view.date],v=pp&&pp[g]&&pp[g][normTime(st)];if(v)return v}
       const cnt=d=>{const day=resDay(d);return day.filter(x=>{const t=normTime(x.val);if(!t)return false;return n?isNight({start:t}):!isNight({start:t})&&mins(t)===mins(st)}).length};if(n){const c1=cnt(nightDay(view.date))||cnt(view.date);return c1||null}const d=view.date,day=resDay(d);if(!day.length)return null;const c=day.filter(x=>{const t=normTime(x.val);if(!t)return false;return n?isNight({start:t}):!isNight({start:t})&&mins(t)===mins(st)}).length;return c||null};
     /* FDC "Other" people who start with a shift (e.g. a floater at 6:00 with the relays) go in that shift's block, so each start time is counted once against the plan */
