@@ -218,7 +218,9 @@ function resView(g){
       const RAN=/^(Routed|Late|Other - Pay)$/,own=working.filter(x=>RAN.test(x.att||'')&&!(x.p&&/trainee/i.test(x.p.position||''))&&!(x.p&&NF.has(x.p.name))).length;
       /* someone covering an out driver's route (any group, note names them) counts as that route run */
       const outN=shown.filter(x=>x.p&&x.res&&normTime(x.res)&&!RAN.test(x.att||'')).map(x=>x.p.name),cov=outN.filter(n=>{const f=n.split(' ')[0],l=n.split(' ').slice(-1)[0];return S.att.some(a=>a.date===date&&RAN.test(a.code||'')&&new RegExp('\\b(cover(ed|ing)?|for|ran|run)\\b[^.]*\\b'+f+'\\b[^.]*'+l.slice(0,4),'i').test(a.note||''))||(typeof rcFor==='function'&&false)}).length;
-      const rt=own+cov,pl=working.length,coded=working.filter(x=>x.att).length,sh=pl-rt;
+      /* a store covered by another group's driver ("Covering Roanoke Store") is a route run here too (Dave 12/28) */
+      const stc=(typeof hmRunGroup==='function'&&g&&g!=='All')?S.att.filter(a=>a.date===date&&RAN.test(a.code||'')&&/\bcover(?:ing|ed|s)?\s+[A-Za-z' ]+\s+store\b/i.test(a.note||'')&&(person(a.name)||{}).group!==g&&hmRunGroup(a.name,date)===g).length:0;
+      const rt=own+cov+stc,pl=working.length,coded=working.filter(x=>x.att).length,sh=pl-rt;
       return `<div class="stat" style="border-top-color:${sh>0&&coded===pl?'var(--red)':'var(--line)'}"><div class="k">Routed</div><div class="v">${rt} <span style="font-size:16px;color:var(--mute)">of ${pl}</span></div>${coded<pl?`<div class="sub" style="margin:0">${pl-coded} not coded yet</div>`:sh>0?`<div class="sub" style="margin:0;color:var(--red)">${sh} short</div>`:'<div class="sub" style="margin:0">On plan</div>'}</div>`})()}
     <div class="stat"><div class="k">Working</div><div class="v">${working.length}</div><div class="sub" style="margin:0">on the resource sheet</div></div>
     <div class="stat"><div class="k">Off or out</div><div class="v">${off.length}</div></div>
