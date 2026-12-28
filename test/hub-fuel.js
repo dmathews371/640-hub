@@ -69,8 +69,8 @@ function fuWho0(card4,card){const by4=S.people.filter(p=>String(p.fuel||'').trim
   const act=byN.filter(p=>p.status!=='Terminated'&&p.status!=='Never started'),pick=act.length===1?act:byN;return {by4,byN:pick,staff:fuStaff(card)}}
 /* fill blank last 4 on People when the name matches one person and nobody else has that card (Dave 12/24: back fill what lines up) */
 async function fuFill(){if(!FUEL.rows||!isAdmin()||PREVIEW)return;const seen={},data=[],done=[];
-  FUEL.rows.slice().sort((a,b)=>a.d<b.d?1:-1).forEach(r=>{const k=r.card4;if(seen[k])return;seen[k]=1;const w=fuWho(r.card4,r.card_name);
-    if(w.staff||w.by4.length||w.byN.length!==1)return;const p=w.byN[0];if(String(p.fuel||'').trim())return;if(!p.row)return;
+  FUEL.rows.slice().sort((a,b)=>a.d<b.d?1:-1).forEach(r=>{const k=r.card4+'|'+r.card_name;if(seen[k])return;seen[k]=1;const w=fuWho(r.card4,r.card_name);
+    if(w.staff||w.byN.length!==1||w.by4.some(q=>q.name===w.byN[0].name))return;  /* someone else can have the same last 4 on a different card (Dave 12/28) */const p=w.byN[0];if(String(p.fuel||'').trim())return;if(!p.row)return;
     data.push({range:`People!V${p.row}`,values:[[r.card4]]});done.push([p,r.card4])});
   if(!data.length){FUEL.filled=FUEL.filled||[];return}
   try{await write(data);done.forEach(([p,c])=>p.fuel=c);FUEL.filled=done.map(([p,c])=>p.name+' · '+c);
@@ -78,9 +78,11 @@ async function fuFill(){if(!FUEL.rows||!isAdmin()||PREVIEW)return;const seen={},
 /* ---------- last 4 that don't line up ---------- */
 function fuCards(){if(!FUEL.rows)return [];const seen={},out=[];
   FUEL.rows.slice().sort((a,b)=>a.d<b.d?1:-1).forEach(r=>{const key=r.card4+'|'+r.card_name;if(seen[key])return;seen[key]=1;const w=fuWho(r.card4,r.card_name);if(w.staff)return;
-    const k='fuel4:'+key;if(fuIsOk(k))return;const p4=w.by4[0],pn=w.byN;
-    if(p4&&pn.some(x=>x.name===p4.name))return;
-    if(p4)out.push({k,card4:r.card4,cn:r.card_name,d:r.d,b:'Card '+r.card4+': People has '+p4.name+', Comdata says '+r.card_name,m:pn.length===1?'Comdata\'s name matches '+pn[0].name+' on People':'Comdata\'s name isn\'t on People',fix:pn.length===1?{to:pn[0].name,from:p4.name,c:r.card4}:null,who:pn.length===1?pn[0].name:p4.name});
+    const k='fuel4:'+key;if(fuIsOk(k))return;const pn=w.byN;
+    /* the same last 4 can be on more than one card (Dave 12/28): fine when anyone holding that last 4 matches the name on the card */
+    if(w.by4.some(q=>pn.some(x=>x.name===q.name)||fuNameHit(r.card_name,q.name)))return;const p4=w.by4[0];
+    if(p4&&pn.length===1&&!String(pn[0].fuel||'').trim()){out.push({k,card4:r.card4,cn:r.card_name,d:r.d,b:pn[0].name+' has no card on People; Comdata used one ending '+r.card4,m:'Same last 4 as '+w.by4.map(q=>q.name).join(', ')+' — a different card. Add it to '+pn[0].name+'; '+p4.name+' keeps theirs.',fix:{to:pn[0].name,c:r.card4},who:pn[0].name});return}
+    if(p4)out.push({k,card4:r.card4,cn:r.card_name,d:r.d,b:'Card '+r.card4+': People has '+p4.name+', Comdata says '+r.card_name,m:(pn.length===1?'Comdata\'s name matches '+pn[0].name+' on People':'Comdata\'s name isn\'t on People')+' · it may be a different card with the same last 4',fix:pn.length===1?{to:pn[0].name,c:r.card4}:null  /* never clears the other person's card: they may hold a different card with the same last 4 (Dave 12/28) */,who:pn.length===1?pn[0].name:p4.name});
     else if(pn.length===1&&String(pn[0].fuel||'').trim())out.push({k,card4:r.card4,cn:r.card_name,d:r.d,b:pn[0].name+': People has card '+pn[0].fuel+', Comdata used '+r.card4,m:'A new card, or the wrong one on People',fix:{to:pn[0].name,c:r.card4},who:pn[0].name});
     else if(pn.length>1)out.push({k,card4:r.card4,cn:r.card_name,d:r.d,b:'Card '+r.card4+' ('+r.card_name+') matches '+pn.length+' people',m:pn.map(x=>x.name).join(', '),fix:null,who:''});
     else if(!pn.length)out.push({k,card4:r.card4,cn:r.card_name,d:r.d,b:'Card '+r.card4+' ('+r.card_name+') isn\'t anyone on People',m:'Last used '+fuMdy(r.d)+' · a typo on the card, someone not added yet, or a card to cancel',fix:null,who:''})});
