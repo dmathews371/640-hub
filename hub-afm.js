@@ -32,7 +32,7 @@ function afCard(){if(!AF.rows){if(!AF.busy)afLoad().then(()=>{if(view.pstat==='i
 /* to-do sections */
 function afSections(){const L=[];if(!AF.rows){if(!AF.busy&&!PREVIEW)afLoad().then(()=>{if(document.getElementById('tdBox'))tdRedraw()});return L}
   const A=isAdmin(),mine=n=>A||mgIsMine(n),t=todayStr(),h=(R&&R.hist||{})[t],onFile=new Set(((h&&h.routes)||[]).map(r=>{const p=byKey(r.key)||byName(r.name);return p?p.name:''}).filter(Boolean));
-  const bad=S.people.filter(p=>p.status!=='Terminated'&&afDrugPending(p)&&mine(p.name)).map(p=>{const a=S.att.find(x=>!x.arch&&x.date===t&&x.name===p.name),c=a&&a.code||'';
+  const bad=S.people.filter(p=>p.status!=='Terminated'&&afDrugPending(p)&&mine(p.name)).map(p=>{const td=isNight(p)&&typeof nightDay==='function'?nightDay(t):t,a=S.att.find(x=>!x.arch&&x.date===td&&x.name===p.name),c=a&&a.code||'';  /* shuttles: last night's row */
     return c!=='Training'&&(/^(Routed|Available|Late)$/.test(c)||onFile.has(p.name))?{p,c,file:onFile.has(p.name)}:null}).filter(Boolean);
   if(bad.length)L.push({k:'afmdrive',t:'Driving before the drug test passed',n:bad.length,bad:true,go:['tab','att','Open Attendance'],note:'Drug test still pending: train only. Tap a name to change today\'s code to Training; that clears it. Take them off the route in Route Planner too.',
     items:bad.map(x=>({b:x.p.name,m:[x.c&&'coded '+x.c,x.file&&'on today\'s route file'].filter(Boolean).join(' and ')+' · drug test pending · tap to code Training',go:['afmtrain',x.p.name]}))});

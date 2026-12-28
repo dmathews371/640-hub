@@ -405,7 +405,7 @@ async function ensureToday(){
   const days=dayList(); if(!days.length)return;
   // Rows already there but still blank on someone's day off: mark them off too
   const dset=new Set(days.map(fd)), fix=S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&(offByRule(person(a.name),pd(a.date))||offByPerson(person(a.name),pd(a.date))));
-  S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&!fix.includes(a)&&!(person(a.name).status==='On leave')&&holOff(person(a.name),pd(a.date))).forEach(a=>{a.note=a.note||('Holiday: '+holOn(a.date).n);fix.push(a)});
+  S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&!fix.includes(a)&&!(person(a.name).status==='On leave')&&holOff(person(a.name),pd(a.date))).forEach(a=>{const h=holOff(person(a.name),pd(a.date));a.note=a.note||('Holiday: '+(h?h.n:'holiday'));fix.push(a)});
   if(fix.length){fix.forEach(a=>{a.code='Scheduled Off';a.by='Schedule'});
     if(!PREVIEW)await write(fix.map(a=>({range:`Attendance!E${a.row}:J${a.row}`,values:[['Scheduled Off','',a.exc,a.doc,a.note,'Schedule']]})),{log:false});}
   /* blank rows on a leave day: fill them like a new row would be (Dave 12/24) */
@@ -459,8 +459,10 @@ function payFor(name,weekEnd){
   const worked=c('worked'),train=c('train'),compDays=c('comp');
   const lost=S.issues.filter(i=>{const pw=String(i.what||'').match(/taken from pay week ending (\d{1,2}\/\d{1,2}\/\d{4})/),d=pw?pd(pw[1]):pd(i.date);return i.name===name&&i.type==='Compliance'&&d&&d>=start&&d<=end}).reduce((a,i)=>a+compDaysLost(i),0);
   const p=person(name)||{},estes=p.via==='Estes';
+  /* position decides (Dave 12/28): a trainee gets no compliance pay, whatever the code */
+  const trn=/trainee/i.test(p.position||'');
   const rt=rateFor(p);
-  const flat=estes?Math.min(rt.base,worked*rt.base/6):0, comp=estes?Math.min(rt.comp,Math.max(0,compDays-lost)*rt.comp/6):0, tr=estes?train*L.train:0;
+  const flat=estes?Math.min(rt.base,worked*rt.base/6):0, comp=estes&&!trn?Math.min(rt.comp,Math.max(0,compDays-lost)*rt.comp/6):0, tr=estes?train*L.train:0;
   return {name,group:p.group,position:p.position||'',via:p.via,worked,train,compDays,lost,flat,comp,tr,total:flat+comp+tr,blank:rows.filter(a=>!a.code&&!notStarted(a)&&!(typeof preStart==='function'&&preStart(a,p))).length};
 }
 const num=v=>+String(v??'').replace(/[$,\s]/g,'')||0;

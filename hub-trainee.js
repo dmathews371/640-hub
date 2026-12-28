@@ -11,7 +11,7 @@ async function trnSave(p,fn){return onbSave(p,o=>{const t=o._trn&&typeof o._trn=
 const trnWho=()=>[...new Set(S.people.filter(p=>p.status==='Active'&&!trnIs(p)).map(p=>p.name).concat(typeof staffNames==='function'?staffNames():[]))].filter(Boolean).sort();
 const trnMd=d=>String(d||'').replace(/\/\d{4}$/,'');
 function trnDays(p){const L=S.att.filter(a=>a.name===p.name&&a.code==='Training').sort((x,y)=>pd(x.date)-pd(y.date));
-  const who=[...new Set(L.map(a=>(String(a.note||'').match(/Trained with ([^·;]+)/i)||[])[1]).filter(Boolean).map(s=>s.trim()))];return {n:L.length,who,first:L[0]&&L[0].date}}
+  const who=[...new Set(L.map(a=>(String(a.note||'').match(/Trained with ([^·;]+)/i)||[])[1]).filter(Boolean).map(s=>s.trim()).filter(s=>/^[A-Z]/.test(s)&&((typeof byName==='function'&&byName(s))||(typeof staffNames==='function'&&staffNames().some(n=>n.toLowerCase()===s.toLowerCase())))))];return {n:L.length,who,first:L[0]&&L[0].date}}  /* only real people: "Trained with last day of training" isn't a trainer */
 let TRX=null;
 
 /* ---------- 1. coding a trainee's day ---------- */
