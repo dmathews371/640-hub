@@ -33,6 +33,10 @@ function hmGroupOf(n){return (person(n)||{}).group||''}
 function hmRunGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.position||''))return 'ADL';
   try{const day=R&&R.res&&R.res.map&&R.res.map[t];if(day){const hit=day.filter(x=>nameMatch(x.name,p.name)&&normTime(x.val));const other=hit.find(x=>tabGroup(x.tab)!==p.group);if(other&&!hit.some(x=>tabGroup(x.tab)===p.group))return tabGroup(other.tab)}}catch(e){}
   /* no resource sheet loaded: the attendance note can say it ("Covering Roanoke Store DFS side") */
+  /* covering another group's driver or store (Dave 12/28): "Covering Austin White" (DFS) or "Covering Roanoke Store" runs on that side */
+  try{const a=S.att.find(x=>!x.arch&&x.name===p.name&&x.date===t),nt=String(a&&a.note||'');const m=nt.match(/\b[Cc]over(?:ing|ed|s)?\s+(?:[Ff]or\s+)?([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){1,2})/);
+    if(m){const q=byName(m[1].replace(/\s+(route|store)$/i,'').trim())||S.people.find(y=>nameMatch(y.name,m[1].trim()));if(q&&q.group&&q.group!==p.group)return q.group}
+    if(/\bcover(?:ing|ed|s)?\s+[A-Za-z' ]+\s+store\b/i.test(nt)&&p.group!=='DFS'&&groupsAll().includes('DFS'))return 'DFS'}catch(e){}
   try{const a=S.att.find(x=>!x.arch&&x.name===p.name&&x.date===t),nt=String(a&&a.note||'');for(const g of groupsAll())if(g!==p.group&&new RegExp('\\b'+g+'\\b','i').test(nt)&&/cover|side|ran|running|for/i.test(nt))return g}catch(e){}
   return p.group}
 /* what someone ran today, by the resource sheet first (managers rotate people; People is what they were hired for):
@@ -123,7 +127,10 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
     {const rt=x.routes.map(r=>shortRoute(r.truck)).join(', ');add(p.group,p.name,`On the route file (${rt}) but coded ${c?c:'nothing yet'}. Who ran the route?`,['rcfix',{n:p.name,k:'off',r:rt}])}})}
   groupsOf('routefile').forEach(g=>{const routed=T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g);
     if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||covd.has(a.name)||(p&&isShut(p)))return;if(RC_EXPL.test(String(a.note||'')))return; /* any note explains it (Dave 12/22) */add(g,a.name,`Coded ${a.code} but not on today's ${g} route file. Where did they run?`,['rcfix',{n:a.name,k:'nf',g}])});return}
-    const pl=plan&&plan[g];if(pl==null||!routed.length)return;const n=T.G[g]?T.G[g].routed:routed.length;
+    const pl=plan&&plan[g];if(pl==null||!routed.length)return;
+     /* people from another group who ran here count here, and ours who ran elsewhere don't (Dave 12/28) */
+     const xin=routed.filter(a=>hmGroupOf(a.name)!==g&&!/trainee/i.test((person(a.name)||{}).position||'')).length,xout=T.A.filter(a=>HM_RAN.test(a.code||'')&&hmGroupOf(a.name)===g&&hmRunGroup(a.name,t)!==g).length;
+     const n=(T.G[g]?T.G[g].routed:routed.length)+xin-xout;
     if(n<pl){const av=T.A.filter(a=>a.code==='Available'&&hmGroupOf(a.name)===g).map(a=>a.name);add(g,`${pl-n} under plan`,`${n} ran, THD planned ${pl}.${av.length?' Available: '+av.join(', ')+'.':''} No ${g} route file today to check names against.`,['grp',g,0])}
     else if(n>pl)add(g,`${n-pl} over plan`,`${n} ran, THD planned ${pl}. No ${g} route file today to check names against.`,['grp',g,0])});
   /* Dave 12/21: routes not on a route file (ProHub, BOPIS; DFS when its file didn't come through) are checked against
@@ -141,7 +148,11 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
       if(r.length===+want)return;if(r.length<want&&mine.some(p=>!codeOf(p.name)&&!hmDue(p.name,t)))return; /* someone still to start: count after they're due */
       if(r.length<want){const notRan=mine.filter(p=>!HM_RAN.test(codeOf(p.name)||'')),noteOf=n=>{const a=T.A.find(y=>y.name===n);return String(a&&a.note||'')};
         /* ran short on purpose (Dave 12/22): a driver who didn't run, with "ran short" in their note, accounts for one missing route */
-        const short=notRan.filter(p=>HM_SHORT.test(noteOf(p.name))||/route run by /i.test(noteOf(p.name))).length,xcov=T.A.filter(a=>HM_RAN.test(a.code||'')&&new RegExp('covered '+g+' '+lbl+'\\b','i').test(String(a.note||''))&&!mine.some(p=>p.name===a.name)).length;const dshort=parseInt(String((S.cfg&&S.cfg[('ran short '+t+' '+g+' '+lbl).toLowerCase()])||'0'))||0;if(r.length+short+xcov+dshort>=+want)return;
+        const short=notRan.filter(p=>HM_SHORT.test(noteOf(p.name))||/route run by /i.test(noteOf(p.name))).length,xcov=T.A.filter(a=>{if(!HM_RAN.test(a.code||'')||mine.some(p=>p.name===a.name))return false;const n=String(a.note||'');if(new RegExp('covered '+g+' '+lbl+'\\b','i').test(n))return true;
+           /* another group's driver covering one of ours (Dave 12/28): "Covering Austin White" (a DFS driver) or "Covering Roanoke Store" (DFS) counts as our route run */
+           const ap=S.people.find(p=>p.name===a.name);if(!ap||ap.group===g)return false;const m=n.match(/\b[Cc]over(?:ing|ed|s)?\s+(?:[Ff]or\s+)?([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){1,2})/);
+           if(m){const q=byName(m[1].replace(/\s+(route|store)$/i,'').trim())||S.people.find(p=>nameMatch(p.name,m[1].trim()));if(q)return q.group===g&&hmRole(q,t)===pos}
+           return g==='DFS'&&/\bcover(?:ing|ed|s)?\s+[A-Za-z' ]+\s+store\b/i.test(n)&&/driver/i.test(pos)}).length;const dshort=parseInt(String((S.cfg&&S.cfg[('ran short '+t+' '+g+' '+lbl).toLowerCase()])||'0'))||0;if(r.length+short+xcov+dshort>=+want)return;
         add(g,`${lbl}: ${r.length+xcov} of ${want} ran`,`${want-r.length-short-xcov-dshort} ${lbl} route${want-r.length-short-xcov-dshort===1?'':'s'} not covered in Attendance.${mine.length<want?` Only ${mine.length} ${lbl} driver${mine.length===1?'':'s'} on People.`:''} If you ran short because someone was out, click Fix it here.`,notRan.length?['rcfix',{k:'short',g,lbl,who:notRan.filter(p=>!HM_SHORT.test(noteOf(p.name))&&!/route run by /i.test(noteOf(p.name))).map(p=>p.name)}]:['grp',g,0])}
       else add(g,`${lbl}: ${r.length} ran, ${want} routes`,`Ran: ${r.map(p=>p.name).join(', ')}. One may belong on another route type, or the route count changed.`,['grp',g,0])})});
   return {list:out,haveFile:!!rc}}

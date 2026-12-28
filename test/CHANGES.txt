@@ -66,3 +66,4 @@
 12/28 07:14 AM test 72: Attendance paste table view (plan/routed/vs plan/working/not on a route/out + detail tables w/ shift); Routing page Routed X of Y card
 12/28 07:45 AM test 73: Paste: covers count under the covered route's group, Other at a set start not added to that set, shuttle plan falls back to page day
 12/28 07:56 AM test 74: Paste: Doesn't match the resource sheet leaves off out drivers whose route was covered
+12/28 08:03 AM test 75: Home: covers of another group's driver or store count on that group's plan check
