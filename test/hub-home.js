@@ -13,6 +13,8 @@ const HM_GRP={forEach:(...a)=>groupsAll().forEach(...a),map:(...a)=>groupsAll().
 /* Dave 12/21: a driver who ran a route counts, whatever the code says about how (late, Other - Pay).
    Attendance and the Routing page are checked against each other; that's where fixes are made. */
 const HM_RAN=/^(Routed|Late|Other - Pay)$/;
+/* a note explains a Routing mismatch only when it says what route they ran (Dave 12/28: "running behind" doesn't) */
+const RC_EXPL=/\b(cover(ed|ing|s)?|route|relay|shuttle|double|2nd|second|turn ?2|ride[- ]?along|train(ed|ing|ee)?|DFS|ProHub|in place of|instead of|ran short|run by|ran for|swap(ped)?)\b/i;
 const HM_SHORT=/ran short|route (was )?not run|not run|route cut/i;
 /* 12/23 (Dave): Home reads the clock. Nobody is "not coded" until 30 minutes after their start time (off the yard, at a store…).
    Start time: their route on today's route file, else the resource sheet, else People. Night shuttles started last night. */
@@ -116,10 +118,10 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
     onFile.add(p.name);fileG.add(p.group);{const cb=rcCov(x);if(cb){cb.forEach(n=>covd.add(n));return}}if(!hmMine(p.name))return;const c=codeOf(p.name);if(HM_RAN.test(c||''))return;
     if(!c&&!hmDue(p.name,t))return; /* not started yet: give them until 30 minutes after their start */
     const cov=(x.flags||[]).find(f=>/covered by/.test(f[1]));if(cov){const m=cov[1].match(/covered by (.+)$/);if(m)covd.add(m[1].trim());return} /* out, and a note says who covered it: fine */
-    {const a=T.A.find(y=>y.name===p.name);if(c&&a&&String(a.note||'').trim())return;} /* coded, with a note saying who ran it: handled (Dave 12/22) */
+    {const a=T.A.find(y=>y.name===p.name);if(c&&a&&RC_EXPL.test(String(a.note||'')))return;} /* coded, with a note saying who ran it: handled (Dave 12/22) */
     {const rt=x.routes.map(r=>shortRoute(r.truck)).join(', ');add(p.group,p.name,`On the route file (${rt}) but coded ${c?c:'nothing yet'}. Who ran the route?`,['rcfix',{n:p.name,k:'off',r:rt}])}})}
   groupsOf('routefile').forEach(g=>{const routed=T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g);
-    if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||covd.has(a.name)||(p&&isShut(p)))return;if(String(a.note||'').trim())return; /* any note explains it (Dave 12/22) */add(g,a.name,`Coded ${a.code} but not on today's ${g} route file. Where did they run?`,['rcfix',{n:a.name,k:'nf',g}])});return}
+    if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||covd.has(a.name)||(p&&isShut(p)))return;if(RC_EXPL.test(String(a.note||'')))return; /* any note explains it (Dave 12/22) */add(g,a.name,`Coded ${a.code} but not on today's ${g} route file. Where did they run?`,['rcfix',{n:a.name,k:'nf',g}])});return}
     const pl=plan&&plan[g];if(pl==null||!routed.length)return;const n=T.G[g]?T.G[g].routed:routed.length;
     if(n<pl){const av=T.A.filter(a=>a.code==='Available'&&hmGroupOf(a.name)===g).map(a=>a.name);add(g,`${pl-n} under plan`,`${n} ran, THD planned ${pl}.${av.length?' Available: '+av.join(', ')+'.':''} No ${g} route file today to check names against.`,['grp',g,0])}
     else if(n>pl)add(g,`${n-pl} over plan`,`${n} ran, THD planned ${pl}. No ${g} route file today to check names against.`,['grp',g,0])});

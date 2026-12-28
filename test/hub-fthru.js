@@ -16,7 +16,7 @@ const ftMeMgr=()=>{if(typeof stfMe!=='function')return null;const r=stfMe();retu
 const ftCan=()=>isAdmin()||(ftMgrOn()&&!!ftMeMgr());
 const ftGrades=()=>{let g={A:90,B:80,C:70};try{g=Object.assign(g,JSON.parse((S.cfg&&S.cfg['follow-through grade %'])||'{}'))}catch(e){}return g};
 /* lines that aren't a manager's own work: data checks the system or Dave/Erik clear, and review lists */
-const FT_NOGRADE=new Set(['pmis','pch','pchk','follow']);
+const FT_NOGRADE=new Set(['pmis','pch','pchk','follow','rcskip']);
 /* a count at the start of a line ("6 down 3+ days" → "14 down 3+ days") is the same line; unit numbers are not */
 const ftNorm=k=>{const [a,b]=String(k||'').split('|');return a+'|'+String(b||'').replace(/^\d+(?=\s)/,'#')};
 /* equipment work a manager logged (notes and repair updates), by day; their direct reports' work counts for them too */
