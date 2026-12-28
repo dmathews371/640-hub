@@ -39,7 +39,8 @@ function eqUse0(){const U={},al=eqAlias(),add=(u,date,name,src)=>{u=String(u||''
   (CI.rows||[]).forEach(x=>{['tractor','trailer','trailer2','moffett','box'].forEach(k=>add(x[k],x.date,x.name,'Check-in'))});
   Object.values(U).forEach(L=>L.sort((a,b)=>pdn(b.date)-pdn(a.date)));return U}
 function eqNote(unit,issue){const L=(EQ.notes||[]).filter(x=>x.unit===unit&&x.issue===issue);return L[L.length-1]||null}
-function eqData(){const F=EQ.fleet||[],by=Object.fromEntries(F.map(x=>[x.unit,x])),U=eqUse(),now=Date.now(),cut=new Date();cut.setHours(0,0,0,0);cut.setDate(cut.getDate()-EQ_DAYS);
+const eqData=memoT(eqData0,2000,()=>[EQ.fleet,(EQ.fleet||[]).length,(EQ.notes||[]).length,EQ.at,typeof CI!=='undefined'?(CI.rows||[]).length:0,typeof TR!=='undefined'?(TR.rows||[]).length:0,S.people.length]);
+function eqData0(){const F=EQ.fleet||[],by=Object.fromEntries(F.map(x=>[x.unit,x])),U=eqUse(),now=Date.now(),cut=new Date();cut.setHours(0,0,0,0);cut.setDate(cut.getDate()-EQ_DAYS);
   const cutN=cut.getTime(),recent=u=>(U[u]||[]).filter(x=>pdn(x.date)>=cutN),repDay=EQ.at?new Date(EQ.at):null,handled=(u,iss)=>{const n=eqNote(u,iss);return n&&repDay&&pd(n.date)>=new Date(repDay.getFullYear(),repDay.getMonth(),repDay.getDate())?n:null};
   const grpOf=n=>{const p=byName(n);return p?p.group:''};
   /* 1. used at FDC but Fleetio has it with a DFS driver or a store */

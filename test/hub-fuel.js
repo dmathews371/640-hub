@@ -92,7 +92,8 @@ function fuShift(p,iso){const d=fuMdy(iso),y=new Date(iso+'T12:00');y.setDate(y.
   const at=dd=>attAt(p.name,dd),cw=a=>!!a&&!!a.code&&!!((S.lists.codes||{})[a.code]||{}).worked;
   const a=at(d),b=typeof isNight==='function'&&isNight(p)?at(dy):null;return {a,b,worked:cw(a)||cw(b),code:(a&&a.code)||(b&&b.code)||'not coded'}}
 function fuMins(t){const m=String(t||'').match(/(\d{1,2}):(\d\d)(?::\d\d)?\s*(AM|PM)?/i);if(!m)return null;let h=+m[1]%12;if(/pm/i.test(m[3]||''))h+=12;else if(!m[3])h=+m[1];return h*60+ +m[2]}
-function fuFlags(){if(!FUEL.rows)return [];const tx={};
+const fuFlags=memoT(fuFlags0,3000,()=>[FUEL.rows,FUEL.rows&&FUEL.rows.length,FUEL.at,S.att.length,Object.keys(FUEL.ok||{}).length,typeof TVS!=='undefined'?TVS.rows:null,typeof TVS!=='undefined'&&TVS.rows?TVS.rows.length:0]);
+function fuFlags0(){if(!FUEL.rows)return [];const tx={};
   FUEL.rows.forEach(r=>{const k=[r.card4,r.d,r.t,r.tx_no].join('|');(tx[k]=tx[k]||{k,card4:r.card4,cn:r.card_name,d:r.d,t:r.t,where:[r.merchant,r.city,r.st].filter(Boolean).join(', '),st:r.st,items:[],net:0,nondisc:false,ds:'',mi:null});
     const x=tx[k];x.items.push(r);x.net+=+r.net||0;if(r.nondisc){x.nondisc=true;x.ds=r.disc_station;x.mi=r.miles}});
   const T=Object.values(tx),out=[],perDay={};

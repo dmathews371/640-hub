@@ -189,7 +189,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ft]');if(!
     else if(g[0]==='lookup'){view.tab='lookup';view.who=g[1];render()}else if(g[0]==='todo'){if(typeof tdOpen==='function')tdOpen()}else if(g[0]==='fuel'){view.tab='settings';view.sg='chk';render()}else{view.tab=g[0];render()}}});
 
 /* ---------- to-do line for Dave and Erik, and a Home tile ---------- */
-function ftOpenLastWeek(){if(!isAdmin()||!FT.at)return null;const o=FT.off;FT.off=0;FT.c=null;const D=ftData();FT.off=o;FT.c=null;return D}
+let FT_LW=null;function ftOpenLastWeek(){if(!isAdmin()||!FT.at)return null;if(FT_LW&&FT_LW.at===FT.at&&FT_LW.n===Object.keys(FT.rev||{}).length&&Date.now()-FT_LW.t<5000)return FT_LW.v;const v=ftOpenLastWeek0();FT_LW={at:FT.at,n:Object.keys(FT.rev||{}).length,t:Date.now(),v};return v}
+function ftOpenLastWeek0(){if(!isAdmin()||!FT.at)return null;const o=FT.off;FT.off=0;FT.c=null;const D=ftData();FT.off=o;FT.c=null;return D}
 {const _td=tdSections;window.tdSectionsRaw=()=>_td();tdSections=function(){const L=_td.apply(this,arguments);try{if(!isAdmin())return L;if(!FT.at&&!FT.busy){setTimeout(ftLoadAll,0);return L}
   const D=ftOpenLastWeek();if(!D||!D.open)return L;const day=new Date().getDay();
   L.push({k:'follow',t:'Weekly follow-through',n:1,bad:day>=3||day===0,go:['tab','follow','Open Follow-through'],note:'Clears when every item for last week is sent back, OK’d or overridden.',

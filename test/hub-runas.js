@@ -47,3 +47,7 @@ function resPlan(g,date,RS0){const RS=RS0||(typeof R!=='undefined'&&R.res);if(!R
    the index rebuilds when rows are added or the list is reloaded. */
 let AT_IX={a:null,n:-1,m:null,t:0};
 function attAt(name,date){const A=S.att;if(AT_IX.a!==A||AT_IX.n!==A.length||Date.now()-AT_IX.t>5000){const m=new Map();for(const r of A){if(r.arch)continue;const k=r.name+'\u0001'+r.date;if(!m.has(k))m.set(k,r)}AT_IX={a:A,n:A.length,m,t:Date.now()}}return AT_IX.m.get(name+'\u0001'+date)}
+
+/* speed (Dave 12/28 "laggy"): one page draw asks the same question hundreds of times; keep the answer for a moment.
+   st() lists what the answer depends on; any change there, or ms passing, works it out fresh. */
+function memoT(fn,ms,st){let c=null;return function(){const s=st?st():[];if(c&&Date.now()-c.t<ms&&c.s.length===s.length&&c.s.every((x,i)=>x===s[i]))return c.v;const v=fn.apply(this,arguments);c={v,s,t:Date.now()};return v}}
