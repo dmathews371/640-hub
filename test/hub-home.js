@@ -59,6 +59,7 @@ function hmToday(){const t=todayStr(),act=S.people.filter(p=>(p.status==='Active
   act.forEach(p=>{if(G[p.group])G[p.group].active++});
   A.forEach(a=>{const g=G[hmGroupOf(a.name)];if(!g)return;g.n++;if(!a.code){if(hmDue(a.name,t))g.blank++;else g.wait=(g.wait||0)+1;return}g.codes[a.code]=(g.codes[a.code]||0)+1;
     if(!HM_RAN.test(a.code))return;const p=person(a.name),rg=hmRunGroup(a.name,t);
+    if(p&&/trainee/i.test(p.position||''))return; /* position decides (Dave 12/28): a trainee is never a route, even coded Late */
     if(rg==='ADL'){g.adl=(g.adl||0)+1;return} /* ADL: not THD routing */
     if(rg&&rg!==g.g&&G[rg]){G[rg].routed++;G[rg].cross=(G[rg].cross||[]).concat(a.name);return}
     if(g.g==='FDC'&&p&&typeof isShut==='function'&&isShut(p)){g.shut=(g.shut||0)+1;return} /* shuttles take trailers to stores: not routes */
@@ -84,15 +85,16 @@ function hmCodes(g){const ord={r:0,a:1,o:2,b:3,w:4},L=Object.entries(g.codes).ma
 function hmGroupCard(g,plan){
   const idle=hmOffDay(g.g,g);if(idle&&plan)plan=Object.assign({},plan,{[g.g]:null});
   if(g.g==='ProHub'){const sl0=hmSlots().ProHub||{},tot=hmTrucks(sl0);plan=Object.assign({},plan||{},{ProHub:idle?null:(tot||null)});g=Object.assign({},g,{routed:g.routed+(g.prr||0)})}
-  const p=plan&&plan[g.g],useR=g.g==='FDC'&&g.routes!=null,big=useR?g.routes:g.routed,unit=g.g==='FDC'?(useR?'routes on the Routing page':'drivers ran'):'drivers ran';
+  const useR=g.g==='FDC'&&g.routes!=null,p0=plan&&plan[g.g],p=g.g==='FDC'&&!useR?null:p0,  /* FDC's plan is routes: drivers can't be held to it until the route file is in (Dave 12/28) */
+    pW=g.g==='FDC'&&!useR&&p0!=null?p0:null,big=useR?g.routes:g.routed,unit=g.g==='FDC'?(useR?'routes on the Routing page':'drivers ran'):'drivers ran';
   const sl=(hmSlots().ProHub)||{},ln=(k,lbl)=>`${lbl} <b>${g.pos[k]||0}</b>${sl[k]!=null&&!idle?` of ${sl[k]}`:''}`;
   const extra=g.g==='FDC'?`<p class="hm-line">${useR?`<b>${g.routed}</b> drivers ran (relays run 2 turns) · `:''}<b>${g.shut||0} shuttle${g.shut===1?'':'s'}</b>${plan&&plan.shut!=null?` (plan ${plan.shut})`:''}${g.adl?` · ${g.adl} ADL (not THD routes)`:''}</p>`:g.g==='ProHub'?`<p class="hm-line">${ln('ProHub Flat','Flat')} · ${ln('PRR','PRR')} · ${ln('ProHub Box','Box')} · ${ln('BOPIS','BOPIS')}</p>`:'';
   return `<div class="hm-card hm-grp"><div class="hm-h"><h2><button type="button" class="lnk" data-hm='["grp","${g.g}",${g.blank?1:0}]'>${g.g}</button></h2><span class="sub">${g.active} active</span></div>
   ${g.g==='ProHub'?(()=>{const sl2=hmSlots().ProHub||{},hw=idle?null:sl2['ProHub Helper'],h=HM_HELP(g),pp=p,thd=(hmPlan()||{}).ProHub,fl=(+sl2['ProHub Flat']||0)+(+sl2['PRR']||0);
     return `<div style="display:flex;gap:28px;flex-wrap:wrap"><div class="hm-big"><b>${big}</b><span>drivers${pp!=null?` · plan ${pp}`:''}${thd!=null&&thd!==fl?` <em class="hm-bad" title="THD's weekly plan counts ProHub flat trucks only; ours are Flat + PRR in Settings › Route slots">THD's sheet: ${thd} flat, ours ${fl}</em>`:''}${pp!=null&&big<pp?` <em class="hm-bad">${pp-big} short</em>`:pp!=null&&big>pp?` <em class="hm-bad">${big-pp} over</em>`:''}</span></div>
     <div class="hm-big"><b>${h}</b><span>helpers${hw!=null?` · plan ${hw}`:''}${hw!=null&&h<hw?` <em class="hm-bad">${hw-h} short</em>`:hw!=null&&h>hw?` <em class="hm-bad">${h-hw} over</em>`:''}</span></div></div>`})():''}
-  ${g.g==='ProHub'?'':`<div class="hm-big"><b>${big}</b><span>${unit}${p!=null?` · plan ${p}`:''}${p!=null&&big<p?` <em class="hm-bad">${p-big} short</em>`:p!=null&&big>p?` <em class="hm-bad">${big-p} over</em>`:''}</span></div>`}${extra}
-  ${g.cross&&g.cross.length?`<p class="hm-line sub">Includes ${hmEsc(g.cross.join(', '))} from another group (on the ${g.g} resource sheet)</p>`:''}${hmBar(g)}<p class="hm-line hm-cds">${hmCodes(g)}</p>
+  ${g.g==='ProHub'?'':`<div class="hm-big"><b>${big}</b><span>${unit}${p!=null?` · plan ${p}`:''}${pW!=null?` · plan ${pW} routes (checked when the route file is in)`:''}${p!=null&&big<p?` <em class="hm-bad">${p-big} short</em>`:p!=null&&big>p?` <em class="hm-bad">${big-p} over</em>`:''}</span></div>`}${extra}
+  ${g.cross&&g.cross.length?`<p class="hm-line sub">Includes ${hmEsc(g.cross.join(', '))} from another group (covering a ${g.g} route or on the ${g.g} resource sheet)</p>`:''}${hmBar(g)}<p class="hm-line hm-cds">${hmCodes(g)}</p>
   ${!g.n?'<p class="hm-line sub">Nobody on today\'s attendance yet</p>':g.blank?`<p class="hm-line hm-bad"><b>${g.blank} still need${g.blank===1?'s':''} a code</b>${g.wait?` <span class="sub">· ${g.wait} not started yet</span>`:''}</p>`:g.wait?`<p class="hm-line sub">${g.wait} not started yet. Everyone past their start time is coded.</p>`:'<p class="hm-line hm-ok"><b>Every driver coded</b></p>'}${hmRcLine(g.g)}</div>`}
 /* ---- routed vs routes: who doesn't line up (Dave 12/21) ----
    FDC / DFS: today's route file against everyone coded Routed (shuttles aren't on the route file, so they're left out).
@@ -119,7 +121,9 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
     {const rt=x.routes.map(r=>shortRoute(r.truck)).join(', ');add(p.group,p.name,`On the route file (${rt}) but coded ${c?c:'nothing yet'}. Who ran the route?`,['rcfix',{n:p.name,k:'off',r:rt}])}})}
   groupsOf('routefile').forEach(g=>{const routed=T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g);
     if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||covd.has(a.name)||(p&&isShut(p)))return;if(RC_EXPL.test(String(a.note||'')))return; /* any note explains it (Dave 12/22) */add(g,a.name,`Coded ${a.code} but not on today's ${g} route file. Where did they run?`,['rcfix',{n:a.name,k:'nf',g}])});return}
-    const pl=plan&&plan[g];if(pl==null||!routed.length)return;
+    /* FDC's plan is ROUTES (relays run 2 turns), not drivers: without today's route file a driver count can't be held to it (Dave 12/28: no false "under plan") */
+     if(g==='FDC')return;
+     const pl=plan&&plan[g];if(pl==null||!routed.length)return;
      const n=T.G[g]?T.G[g].routed:routed.length;  /* T.G counts by the group they ran in (hmRunGroup), so covers of another group's driver or store land there (Dave 12/28) */
     if(n<pl){const av=T.A.filter(a=>a.code==='Available'&&hmGroupOf(a.name)===g).map(a=>a.name);add(g,`${pl-n} under plan`,`${n} ran, THD planned ${pl}.${av.length?' Available: '+av.join(', ')+'.':''} No ${g} route file today to check names against.`,['grp',g,0])}
     else if(n>pl)add(g,`${n-pl} over plan`,`${n} ran, THD planned ${pl}. No ${g} route file today to check names against.`,['grp',g,0])});
@@ -134,14 +138,14 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
     T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g&&!seen.has(a.name)).forEach(a=>{const p=person(a.name);if(p&&isShut(p))return;if(p&&/helper/i.test(p.position||''))return; /* helpers aren't on the resource sheet */if(String(a.note||'').trim()&&a.code!=='Late')return;
       add(g,a.name,`Coded ${a.code} but has no start time on the ${g} resource sheet`)})});
   const SL=hmSlots();Object.entries(SL).forEach(([g,slots])=>{if(!T.G[g]||!T.G[g].n||hmOffDay(g,T.G[g]))return;const ppl=S.people.filter(p=>p.status==='Active'&&p.group===g&&hmMine(p.name));
-    Object.entries(slots).filter(([pos])=>!/helper/i.test(pos)).forEach(([pos,want])=>{const mine=ppl.filter(p=>hmRole(p,t)===pos),r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')),lbl=HM_SLOTLBL[pos]||pos;
+    Object.entries(slots).filter(([pos])=>!/helper/i.test(pos)).forEach(([pos,want])=>{const mine=ppl.filter(p=>hmRole(p,t)===pos),r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')&&!/trainee/i.test(p.position||'')),lbl=HM_SLOTLBL[pos]||pos;
       if(r.length===+want)return;if(r.length<want&&mine.some(p=>!codeOf(p.name)&&!hmDue(p.name,t)))return; /* someone still to start: count after they're due */
       if(r.length<want){const notRan=mine.filter(p=>!HM_RAN.test(codeOf(p.name)||'')),noteOf=n=>{const a=T.A.find(y=>y.name===n);return String(a&&a.note||'')};
         /* ran short on purpose (Dave 12/22): a driver who didn't run, with "ran short" in their note, accounts for one missing route */
         const short=notRan.filter(p=>HM_SHORT.test(noteOf(p.name))||/route run by /i.test(noteOf(p.name))).length,xcov=T.A.filter(a=>{if(!HM_RAN.test(a.code||'')||mine.some(p=>p.name===a.name))return false;const n=String(a.note||'');if(new RegExp('covered '+g+' '+lbl+'\\b','i').test(n))return true;
            /* another group's driver covering one of ours (Dave 12/28), by the shared rule in hub-runas.js */
            const c=coverOf(a);if(!c||c.group!==g)return false;if(c.name==='(store)')return false;const q=person(c.name);return !!q&&hmRole(q,t)===pos}).length;const dshort=parseInt(String((S.cfg&&S.cfg[('ran short '+t+' '+g+' '+lbl).toLowerCase()])||'0'))||0;if(r.length+short+xcov+dshort>=+want)return;
-        add(g,`${lbl}: ${r.length+xcov} of ${want} ran`,`${want-r.length-short-xcov-dshort} ${lbl} route${want-r.length-short-xcov-dshort===1?'':'s'} not covered in Attendance.${mine.length<want?` Only ${mine.length} ${lbl} driver${mine.length===1?'':'s'} on People.`:''} If you ran short because someone was out, click Fix it here.`,notRan.length?['rcfix',{k:'short',g,lbl,who:notRan.filter(p=>!HM_SHORT.test(noteOf(p.name))&&!/route run by /i.test(noteOf(p.name))).map(p=>p.name)}]:['grp',g,0])}
+        const nbk=notRan.filter(p=>!codeOf(p.name)).length;add(g,`${lbl}: ${r.length+xcov} of ${want} ran${nbk?` · ${nbk} not coded yet`:''}`,`${want-r.length-short-xcov-dshort} ${lbl} route${want-r.length-short-xcov-dshort===1?'':'s'} not covered in Attendance.${mine.length<want?` Only ${mine.length} ${lbl} driver${mine.length===1?'':'s'} on People.`:''} If you ran short because someone was out, click Fix it here.`,notRan.length?['rcfix',{k:'short',g,lbl,who:notRan.filter(p=>!HM_SHORT.test(noteOf(p.name))&&!/route run by /i.test(noteOf(p.name))).map(p=>p.name)}]:['grp',g,0])}
       else add(g,`${lbl}: ${r.length} ran, ${want} routes`,`Ran: ${r.map(p=>p.name).join(', ')}. One may belong on another route type, or the route count changed.`,['grp',g,0])})});
   return {list:out,haveFile:!!rc}}
 let HM_RC=null;
