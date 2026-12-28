@@ -91,6 +91,10 @@ async function copyEmail(opt){
     if(!tp&&/\bcover(?:ing|ed|s)?\s+[A-Za-z' ]+\s+store\b/i.test(n)&&(groupsAll()||[]).includes('DFS')&&a.p.group!=='DFS')tp={group:'DFS',start:'6:00 AM',position:'Driver',name:'(store)'};
     if(tp)a._cov=tp});
   const grpOf=a=>a._cov?a._cov.group:(a.p.group||'');
+  /* who is covered today (Dave 12/28): an out driver whose route someone covered is already in Out and Covering, so "Doesn't match the resource sheet" leaves them off */
+  const COVD=new Set();{const all=S.att.filter(x=>x.date===view.date||x.date===nightDay(view.date));
+    all.forEach(x=>{if(!(HERE.includes(x.code)||x.code==='Late'))return;const n=String(x.note||'');const m=n.match(/\b(?:[Cc]over(?:ing|ed|s)?|[Rr]outed|[Rr]an|[Rr]unning)\s+(?:[Ff]or\s+)?([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){1,2})/);if(!m)return;const q=byName(m[1].replace(/('s|’s)?\s+(route|store)$/i,'').replace(/('s|’s)$/,'').trim())||S.people.find(p=>nameMatch(p.name,m[1].replace(/('s|’s)$/,'').trim()));if(q)COVD.add(q.name)});
+    all.forEach(x=>{const m=String(x.note||'').match(/\b(?:run|ran|covered|driven) by ([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){0,2})/);if(m&&x.code&&!IN.includes(x.code))COVD.add(x.name)})}
   /* a cover pulled in from outside the filters shows only if the route it covered passes them (the filter that hid the driver doesn't hide the route) */
   const covIn=a=>{const t=a._cov;if(!t)return false;if(!multi&&t.group!==view.show)return false;if(view.off.has(String(t.start||'')))return false;if(t.group==='FDC'&&view.fdcOff&&view.fdcOff.has(attSet(t)))return false;return true};
   if(multi){groups.length=0;[...new Set(base.map(grpOf))].sort((x,y)=>((gOrd.indexOf(x)+9)%9)-((gOrd.indexOf(y)+9)%9)).forEach(g=>groups.push(g))}
@@ -122,7 +126,7 @@ async function copyEmail(opt){
       else{const dlt=routed-pl;vs=dlt===0?'OK':dlt>0?dlt+' over':(-dlt)+' short';col=dlt===0?'#1E6B36':dlt>0?'#9A4A00':'#C8102E';if(dlt)overall.push(lab.replace(/ \(.*/,'')+' is '+vs);if(started&&nb)vs+=' · '+nb+' not coded'}
       sum.push({lab,pl,routed:started?routed:null,vs,col,work:started?work:null,notOn:started?notOn.length:null,outN:outN||0,adl});
       /* this shift's own lists */
-      const mm=[],seenM=new Set();R0.forEach(a=>{if(adl)return;const r=resOf(a);if(!r)return;const works=HERE.includes(a.code)||a.code==='Available'||isTr(a),att=(a.code||'No code yet');
+      const mm=[],seenM=new Set();R0.forEach(a=>{if(adl)return;if(a.code&&!IN.includes(a.code)&&!isTr(a)&&COVD.has(a.name))return;const r=resOf(a);if(!r)return;const works=HERE.includes(a.code)||a.code==='Available'||isTr(a),att=(a.code||'No code yet');
         let say='';if(r==='none'){if(works)say='Not on the sheet'}
         else{const t=normTime(r.val),off=!t,v=String(r.val||'').trim();
           if(off&&works&&!/^extra$/i.test(v)&&!(/train/i.test(v)&&isTr(a)))say=v||'Blank';else if(t&&a.code&&!IN.includes(a.code)&&!isTr(a))say='Working '+(isNight({start:t})?'shuttle':t);

@@ -65,3 +65,4 @@
 12/28 06:55 AM test 71: Routing pop-up: note names the route (relay counts as Relay); an out driver's 'run by X' note clears X
 12/28 07:14 AM test 72: Attendance paste table view (plan/routed/vs plan/working/not on a route/out + detail tables w/ shift); Routing page Routed X of Y card
 12/28 07:45 AM test 73: Paste: covers count under the covered route's group, Other at a set start not added to that set, shuttle plan falls back to page day
+12/28 07:56 AM test 74: Paste: Doesn't match the resource sheet leaves off out drivers whose route was covered
