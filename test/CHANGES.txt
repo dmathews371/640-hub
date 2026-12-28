@@ -69,3 +69,4 @@
 12/28 08:03 AM test 75: Home: covers of another group's driver or store count on that group's plan check
 12/28 08:06 AM test 76: Home: DFS plan check counts covers once
 12/28 08:09 AM test 77: Routing: store covers by another group count as routed
+12/28 08:27 AM test 78: One shared rule for who ran where (hub-runas.js): Home, Routing, paste and to-do all use it

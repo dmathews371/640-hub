@@ -30,15 +30,7 @@ function hmGroupOf(n){return (person(n)||{}).group||''}
 /* where a Routed driver actually ran today (Dave 12/21):
    ADL doesn't count toward any THD routing (Estes-side only), so ADL is its own bucket.
    A driver on the other group's resource sheet with a start time today (FDC floater running DFS, etc.) counts for that group. */
-function hmRunGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.position||''))return 'ADL';
-  try{const day=R&&R.res&&R.res.map&&R.res.map[t];if(day){const hit=day.filter(x=>nameMatch(x.name,p.name)&&normTime(x.val));const other=hit.find(x=>tabGroup(x.tab)!==p.group);if(other&&!hit.some(x=>tabGroup(x.tab)===p.group))return tabGroup(other.tab)}}catch(e){}
-  /* no resource sheet loaded: the attendance note can say it ("Covering Roanoke Store DFS side") */
-  /* covering another group's driver or store (Dave 12/28): "Covering Austin White" (DFS) or "Covering Roanoke Store" runs on that side */
-  try{const a=S.att.find(x=>!x.arch&&x.name===p.name&&x.date===t),nt=String(a&&a.note||'');const m=nt.match(/\b[Cc]over(?:ing|ed|s)?\s+(?:[Ff]or\s+)?([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){1,2})/);
-    if(m){const q=byName(m[1].replace(/\s+(route|store)$/i,'').trim())||S.people.find(y=>nameMatch(y.name,m[1].trim()));if(q&&q.group&&q.group!==p.group)return q.group}
-    if(/\bcover(?:ing|ed|s)?\s+[A-Za-z' ]+\s+store\b/i.test(nt)&&p.group!=='DFS'&&groupsAll().includes('DFS'))return 'DFS'}catch(e){}
-  try{const a=S.att.find(x=>!x.arch&&x.name===p.name&&x.date===t),nt=String(a&&a.note||'');for(const g of groupsAll())if(g!==p.group&&new RegExp('\\b'+g+'\\b','i').test(nt)&&/cover|side|ran|running|for/i.test(nt))return g}catch(e){}
-  return p.group}
+function hmRunGroup(name,t){return ranGroup(name,t)}  /* one rule for every page: hub-runas.js */
 /* what someone ran today, by the resource sheet first (managers rotate people; People is what they were hired for):
    the row's note / truck type ("Pro Route Recovery" = PRR, "BOPIS", "Box", "Flat"); People position only if the sheet says nothing */
 function hmRole(p,t){try{const day=R&&R.res&&R.res.map&&R.res.map[t||todayStr()];const x=day&&day.find(y=>nameMatch(y.name,p.name)&&tabGroup(y.tab)===p.group);
@@ -147,10 +139,8 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
       if(r.length<want){const notRan=mine.filter(p=>!HM_RAN.test(codeOf(p.name)||'')),noteOf=n=>{const a=T.A.find(y=>y.name===n);return String(a&&a.note||'')};
         /* ran short on purpose (Dave 12/22): a driver who didn't run, with "ran short" in their note, accounts for one missing route */
         const short=notRan.filter(p=>HM_SHORT.test(noteOf(p.name))||/route run by /i.test(noteOf(p.name))).length,xcov=T.A.filter(a=>{if(!HM_RAN.test(a.code||'')||mine.some(p=>p.name===a.name))return false;const n=String(a.note||'');if(new RegExp('covered '+g+' '+lbl+'\\b','i').test(n))return true;
-           /* another group's driver covering one of ours (Dave 12/28): "Covering Austin White" (a DFS driver) or "Covering Roanoke Store" (DFS) counts as our route run */
-           const ap=S.people.find(p=>p.name===a.name);if(!ap||ap.group===g)return false;const m=n.match(/\b[Cc]over(?:ing|ed|s)?\s+(?:[Ff]or\s+)?([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){1,2})/);
-           if(m){const q=byName(m[1].replace(/\s+(route|store)$/i,'').trim())||S.people.find(p=>nameMatch(p.name,m[1].trim()));if(q)return q.group===g&&hmRole(q,t)===pos}
-           return g==='DFS'&&/\bcover(?:ing|ed|s)?\s+[A-Za-z' ]+\s+store\b/i.test(n)&&/driver/i.test(pos)}).length;const dshort=parseInt(String((S.cfg&&S.cfg[('ran short '+t+' '+g+' '+lbl).toLowerCase()])||'0'))||0;if(r.length+short+xcov+dshort>=+want)return;
+           /* another group's driver covering one of ours (Dave 12/28), by the shared rule in hub-runas.js */
+           const c=coverOf(a);if(!c||c.group!==g)return false;if(c.name==='(store)')return false;const q=person(c.name);return !!q&&hmRole(q,t)===pos}).length;const dshort=parseInt(String((S.cfg&&S.cfg[('ran short '+t+' '+g+' '+lbl).toLowerCase()])||'0'))||0;if(r.length+short+xcov+dshort>=+want)return;
         add(g,`${lbl}: ${r.length+xcov} of ${want} ran`,`${want-r.length-short-xcov-dshort} ${lbl} route${want-r.length-short-xcov-dshort===1?'':'s'} not covered in Attendance.${mine.length<want?` Only ${mine.length} ${lbl} driver${mine.length===1?'':'s'} on People.`:''} If you ran short because someone was out, click Fix it here.`,notRan.length?['rcfix',{k:'short',g,lbl,who:notRan.filter(p=>!HM_SHORT.test(noteOf(p.name))&&!/route run by /i.test(noteOf(p.name))).map(p=>p.name)}]:['grp',g,0])}
       else add(g,`${lbl}: ${r.length} ran, ${want} routes`,`Ran: ${r.map(p=>p.name).join(', ')}. One may belong on another route type, or the route count changed.`,['grp',g,0])})});
   return {list:out,haveFile:!!rc}}

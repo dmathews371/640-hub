@@ -85,16 +85,10 @@ async function copyEmail(opt){
   /* a cover counts where the route is (Dave 12/28): "Covering Austin White" (a DFS driver) or "Covering Roanoke Store" (a DFS store) */
   /* one group's paste also gets other groups' people who covered a route in it (an FDC driver covering a DFS route shows on DFS) */
   {const have=new Set(base.map(a=>a.name));S.att.filter(a=>a.date===view.date&&!have.has(a.name)&&(HERE.includes(a.code)||a.code==='Late')&&/\bcover/i.test(a.note||'')).forEach(a=>{const p=person(a.name);if(p&&!isNight(p)&&!preStart(a,p))base.push({...a,p,_other:1})})}
-  base.forEach(a=>{a._cov=null;if(!(HERE.includes(a.code)||a.code==='Late'))return;const n=String(a.note||'');
-    const m=n.match(/\b[Cc]over(?:ing|ed|s)?\s+(?:[Ff]or\s+)?([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){1,2})/);let tp=null;
-    if(m){const q=byName(m[1].replace(/\s+(route|store)$/i,'').trim())||S.people.find(p=>nameMatch(p.name,m[1].trim()));if(q&&q.group&&q.group!==a.p.group)tp=q}
-    if(!tp&&/\bcover(?:ing|ed|s)?\s+[A-Za-z' ]+\s+store\b/i.test(n)&&(groupsAll()||[]).includes('DFS')&&a.p.group!=='DFS')tp={group:'DFS',start:'6:00 AM',position:'Driver',name:'(store)'};
-    if(tp)a._cov=tp});
+  base.forEach(a=>{a._cov=coverOf(a)});  /* shared rule: hub-runas.js */
   const grpOf=a=>a._cov?a._cov.group:(a.p.group||'');
   /* who is covered today (Dave 12/28): an out driver whose route someone covered is already in Out and Covering, so "Doesn't match the resource sheet" leaves them off */
-  const COVD=new Set();{const all=S.att.filter(x=>x.date===view.date||x.date===nightDay(view.date));
-    all.forEach(x=>{if(!(HERE.includes(x.code)||x.code==='Late'))return;const n=String(x.note||'');const m=n.match(/\b(?:[Cc]over(?:ing|ed|s)?|[Rr]outed|[Rr]an|[Rr]unning)\s+(?:[Ff]or\s+)?([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){1,2})/);if(!m)return;const q=byName(m[1].replace(/('s|’s)?\s+(route|store)$/i,'').replace(/('s|’s)$/,'').trim())||S.people.find(p=>nameMatch(p.name,m[1].replace(/('s|’s)$/,'').trim()));if(q)COVD.add(q.name)});
-    all.forEach(x=>{const m=String(x.note||'').match(/\b(?:run|ran|covered|driven) by ([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){0,2})/);if(m&&x.code&&!IN.includes(x.code))COVD.add(x.name)})}
+  const COVD=new Set([...coveredNames(view.date),...coveredNames(nightDay(view.date))]);
   /* a cover pulled in from outside the filters shows only if the route it covered passes them (the filter that hid the driver doesn't hide the route) */
   const covIn=a=>{const t=a._cov;if(!t)return false;if(!multi&&t.group!==view.show)return false;if(view.off.has(String(t.start||'')))return false;if(t.group==='FDC'&&view.fdcOff&&view.fdcOff.has(attSet(t)))return false;return true};
   if(multi){groups.length=0;[...new Set(base.map(grpOf))].sort((x,y)=>((gOrd.indexOf(x)+9)%9)-((gOrd.indexOf(y)+9)%9)).forEach(g=>groups.push(g))}

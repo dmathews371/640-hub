@@ -1,0 +1,34 @@
+/* hub-runas.js — ONE place that decides who ran where (Dave 12/28: "you keep causing these disconnects").
+   Home (plan checks, routing check), Routing (Routed X of Y), the attendance paste and the to-do all read these,
+   so a cover can't count on one page and not another.
+
+   coverOf(a, any)  -> who/what this attendance row covered, from its note:
+                       "Covering Austin White" / "Covered for Austin White" / "Ran Austin White's route" -> that person
+                       "Covering Roanoke Store" -> the DFS side (stores are DFS routes)
+                       Only for someone who worked (on-route code or Late). By default only a cover in ANOTHER group
+                       is returned (it moves where the route counts); any=true returns same-group covers too.
+                       Returns {name, group, start, position} or null.
+   coveredNames(date) -> Set of names whose route someone else ran that day (named in a cover note, or their own
+                       note says "run by X").
+   ranGroup(name, date) -> the group a person's work counts in today: ADL, the resource sheet putting them only on
+                       another group's tab, a cover of another group's driver or store, a note naming the group, else
+                       their People group. */
+const RA_ON=/^(Routed|Late|Other - Pay)$/;
+function raWorked(code){try{const on=typeof codesOf==='function'?codesOf('onroute'):[];return RA_ON.test(code||'')||on.includes(code)}catch(e){return RA_ON.test(code||'')}}
+function raClean(s){return String(s||'').replace(/['’]s\b/g,'').replace(/\s+(route|routes|store)$/i,'').trim()}
+function raFind(nm){nm=raClean(nm);if(!nm)return null;return (typeof byName==='function'&&byName(nm))||S.people.find(p=>typeof nameMatch==='function'&&nameMatch(p.name,nm))||null}
+function coverOf(a,any){if(!a||!raWorked(a.code))return null;const n=String(a.note||''),me=a.p||person(a.name)||{};
+  const m=n.match(/\b(?:[Cc]over(?:ing|ed|s)?(?:\s+for)?|[Rr]an|[Rr]unning|[Rr]outed\s+for|[Ii]n\s+place\s+of|[Ii]nstead\s+of)\s+([A-Z][A-Za-z'’.-]+(?:\s+[A-Z][A-Za-z'’.-]+){1,2})/);
+  if(m){const q=raFind(m[1]);if(q&&q.name!==a.name&&(any||(q.group&&q.group!==me.group)))return {name:q.name,group:q.group,start:q.start,position:q.position}}
+  if(/\bcover(?:ing|ed|s)?\s+(?:for\s+)?[A-Za-z'’ ]+\s+store\b/i.test(n)&&(groupsAll()||[]).includes('DFS')&&(any||me.group!=='DFS'))return {name:'(store)',group:'DFS',start:'6:00 AM',position:'Driver'};
+  return null}
+function coveredNames(date){const out=new Set();S.att.forEach(a=>{if(a.arch||a.date!==date)return;const c=coverOf(a,true);if(c&&c.name!=='(store)')out.add(c.name);
+  if(a.code&&!raWorked(a.code)&&/\b(?:run|ran|covered|driven)\s+by\s+[A-Z]/.test(String(a.note||'')))out.add(a.name)});return out}
+function ranGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.position||''))return 'ADL';
+  try{const day=R&&R.res&&R.res.map&&R.res.map[t];if(day){const hit=day.filter(x=>nameMatch(x.name,p.name)&&normTime(x.val));const other=hit.find(x=>tabGroup(x.tab)!==p.group);if(other&&!hit.some(x=>tabGroup(x.tab)===p.group))return tabGroup(other.tab)}}catch(e){}
+  try{const a=S.att.find(x=>!x.arch&&x.name===p.name&&x.date===t);if(a){const c=coverOf({...a,p});if(c)return c.group;
+    const nt=String(a.note||'');for(const g of groupsAll())if(g!==p.group&&new RegExp('\\b'+g+'\\b','i').test(nt)&&/cover|side|ran|running|for/i.test(nt))return g}}catch(e){}
+  return p.group}
+/* routes run in a group today: worked, not a trainee, counted where they ran */
+function ranIn(g,date,skip){const pv=typeof nightDay==='function'?nightDay(date):date;return S.att.filter(a=>{if(a.arch||!raWorked(a.code))return false;const p=person(a.name);if(!p||/trainee/i.test(p.position||'')||(skip&&skip.has(a.name)))return false;
+  if(typeof preStart==='function'&&preStart(a,p))return false;if(isNight(p)?a.date!==pv:a.date!==date)return false;return ranGroup(a.name,a.date)===g})}  /* night shifts: the row is on the night before */
