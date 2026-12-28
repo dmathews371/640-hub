@@ -62,3 +62,4 @@
 12/28 06:23 AM test 68: Attendance email: trainees never count toward a shift (position decides); drivers who ran another shift count there
 12/28 06:36 AM test 69: Routing check at coding time: pop-up asks what they ran / who ran it; Skip records who skipped; notes must name the route to count
 12/28 06:44 AM test 70: Fix: load crash from holiday note on night-shift rows
+12/28 06:55 AM test 71: Routing pop-up: note names the route (relay counts as Relay); an out driver's 'run by X' note clears X

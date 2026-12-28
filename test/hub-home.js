@@ -118,6 +118,7 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
     onFile.add(p.name);fileG.add(p.group);{const cb=rcCov(x);if(cb){cb.forEach(n=>covd.add(n));return}}if(!hmMine(p.name))return;const c=codeOf(p.name);if(HM_RAN.test(c||''))return;
     if(!c&&!hmDue(p.name,t))return; /* not started yet: give them until 30 minutes after their start */
     const cov=(x.flags||[]).find(f=>/covered by/.test(f[1]));if(cov){const m=cov[1].match(/covered by (.+)$/);if(m)covd.add(m[1].trim());return} /* out, and a note says who covered it: fine */
+    {const a=T.A.find(y=>y.name===p.name),m=String(a&&a.note||'').match(/\b(?:run|ran|covered|driven)\s+by\s+([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){1,2})/);if(m){const who=byName(m[1].trim());if(who)covd.add(who.name)}}
     {const a=T.A.find(y=>y.name===p.name);if(c&&a&&RC_EXPL.test(String(a.note||'')))return;} /* coded, with a note saying who ran it: handled (Dave 12/22) */
     {const rt=x.routes.map(r=>shortRoute(r.truck)).join(', ');add(p.group,p.name,`On the route file (${rt}) but coded ${c?c:'nothing yet'}. Who ran the route?`,['rcfix',{n:p.name,k:'off',r:rt}])}})}
   groupsOf('routefile').forEach(g=>{const routed=T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g);
@@ -276,7 +277,10 @@ function rcFix(o){if(o&&o.k==='short')return rcShort(o);if(!o||!o.n)return;const
       addNote(a,(who==='__cut'?`Ran short - ${o.r} not run`:`${o.r} run by ${who}`)+(extra?' - '+extra:''));saveAtt(attKey(a));
       if(who!=='__cut'){rcFill(who,`Ran ${o.r} for ${o.n}`);if(typeof rcAddCover==='function')rcAddCover(todayStr(),o.n,who,extra||'From Home').catch(e=>toast('Route change not saved: '+e.message))}}
     else{const v=document.getElementById('rcWhat').value;if(!v)return err('Pick what they did.');let txt='';
-      if(v.startsWith('for:')){const n=v.slice(4)||document.getElementById('rcFor').value;if(!n)return err('Pick whose route they ran.');txt=`Ran ${n}'s route`;
+      if(v.startsWith('for:')){const n=v.slice(4)||document.getElementById('rcFor').value;if(!n)return err('Pick whose route they ran.');
+        /* name the route, so a relay or another shift counts there in the email (Dave 12/28) */
+        let rl='';try{const d=hmOnToday(()=>routeCheck().drivers.find(x=>x.p&&x.p.name===n));if(d)rl=d.routes.map(r=>(isRelay(r)&&!/relay/i.test(shortRoute(r.truck))?'Relay ':'')+shortRoute(r.truck)+(r.start&&!isRelay(r)?' '+r.start:'')).join(', ')}catch(e){}
+        txt=`Ran ${n}'s route`+(rl?` (${rl})`:'');
         const b=rcToday(n);if(b&&!String(b.note||'').includes(o.n)){addNote(b,`Route run by ${o.n}`);saveAtt(attKey(b))}
         if(typeof rcAddCover==='function')rcAddCover(todayStr(),n,o.n,extra||'From Home').catch(e=>toast('Route change not saved: '+e.message))}
       else if(v==='DFS'||v==='ProHub')txt=`Covered ${v}`;else if(v==='train'){a.code='Training';a.min='';txt='Training / ride-along'}else{if(!extra)return err('Type what they did in the note.');}
