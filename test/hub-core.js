@@ -405,7 +405,7 @@ async function ensureToday(){
   const days=dayList(); if(!days.length)return;
   // Rows already there but still blank on someone's day off: mark them off too
   const dset=new Set(days.map(fd)), fix=S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&(offByRule(person(a.name),pd(a.date))||offByPerson(person(a.name),pd(a.date))));
-  S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&!fix.includes(a)&&!(person(a.name).status==='On leave')&&holOff(person(a.name),pd(a.date))).forEach(a=>{a.note=a.note||('Holiday: '+holOn(a.date).n);fix.push(a)});
+  S.att.filter(a=>dset.has(a.date)&&!a.code&&!a.by&&person(a.name)&&!fix.includes(a)&&!(person(a.name).status==='On leave')&&holOff(person(a.name),pd(a.date))).forEach(a=>{const h=holOff(person(a.name),pd(a.date));a.note=a.note||('Holiday: '+(h?h.n:'holiday'));fix.push(a)});
   if(fix.length){fix.forEach(a=>{a.code='Scheduled Off';a.by='Schedule'});
     if(!PREVIEW)await write(fix.map(a=>({range:`Attendance!E${a.row}:J${a.row}`,values:[['Scheduled Off','',a.exc,a.doc,a.note,'Schedule']]})),{log:false});}
   /* blank rows on a leave day: fill them like a new row would be (Dave 12/24) */
