@@ -79,3 +79,4 @@
 12/28 03:35 PM test 85: Speed 2: date sorting worked out once, equipment use list remembered, name links parsed once, follow-through week cached
 12/28 03:50 PM test 86: Speed 3: fuel flags, equipment list, last week's follow-through and name lookups kept for a moment instead of redone hundreds of times per page
 12/29 06:21 AM test 87: Hiring reader: Jazmine's daily '640 - ProHub ·' emails no longer listed as unread hiring emails
+12/29 07:11 AM test 88: Routes from Gmail: a bad date in a side email's subject (THD's 'Violations Report 14/28/2026') no longer makes the hub skip that night's route files
