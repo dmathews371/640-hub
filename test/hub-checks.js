@@ -84,7 +84,9 @@ async function fdRefresh(){if(FD.busy||!isAdmin())return;if(PREVIEW){FD.list=FD.
 function fdSkipKey(x){return String(x.t)+'|'+String(x.s).slice(0,60)}
 function fdSkipDone(){try{return JSON.parse((S.cfg&&S.cfg['hiring skip done'])||'[]')}catch(e){return []}}
 function fdSkip(){const h=fdJson('hiring read'),done=new Set(fdSkipDone());
-  return ((h&&h.skip)||[]).filter(x=>{if(done.has(fdSkipKey(x)))return false;try{if(typeof hMsg==='function'&&hMsg({t:x.t,s:String(x.s),p:''},{}))return false}catch(e){}return true})}
+  /* Jazmine's daily ProHub email ("640 - ProHub · Tue, 12/29", replies too) isn't a hiring email: don't list it as one the reader couldn't read (Dave 12/29) */
+  const notHire=t=>/^\s*((re|fw|fwd)\s*:\s*)*640\s*-\s*ProHub\s*·/i.test(String(t||''));
+  return ((h&&h.skip)||[]).filter(x=>{if(done.has(fdSkipKey(x))||notHire(x.s))return false;try{if(typeof hMsg==='function'&&hMsg({t:x.t,s:String(x.s),p:''},{}))return false}catch(e){}return true})}
 async function fdSkipClear(key){const L=fdSkipDone().filter(k=>Date.now()-Date.parse(k.split('|')[0])<30*864e5);if(!L.includes(key))L.push(key);
   await setCfg('Hiring skip done',JSON.stringify(L));toast('Marked handled');render();if(document.getElementById('tdBox'))tdRedraw()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fdskip]');if(!b)return;e.preventDefault();e.stopPropagation();b.disabled=true;fdSkipClear(b.dataset.fdskip).catch(x=>{b.disabled=false;toast(x.message)})},true);
