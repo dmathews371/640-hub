@@ -16,8 +16,12 @@ async function pullGmail(loud){if(PREVIEW||gmPulling)return;gmPulling=true;R.bus
     const msgs=[];for(const id of ids){const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();
       const subj=((m.payload.headers||[]).find(h=>/^subject$/i.test(h.name))||{}).value||'';const dm=subj.match(/(\d{1,2})[\/_](\d{1,2})[\/_](\d{4})/);
       const kind=/lane/i.test(subj)?'lane':/csv/i.test(subj)?'csv':/routes/i.test(subj)?'shots':'other';
-      msgs.push({m,subj,kind,day:dm?new Date(+dm[3],dm[1]-1,+dm[2]).getTime():0,ts:+m.internalDate})}
-    const day=Math.max(...msgs.map(x=>x.day));const pick={};
+      /* a date in the subject only counts if it's a real date near today: THD sent "Violations Report 14/28/2026" on 12/28, which read as
+         February 2027 and made the hub skip that night's route files (Dave 12/29) */
+      const okd=dm&&+dm[1]>=1&&+dm[1]<=12&&+dm[2]>=1&&+dm[2]<=31,dd=okd?new Date(+dm[3],dm[1]-1,+dm[2]).getTime():0;
+      msgs.push({m,subj,kind,day:dd&&Math.abs(dd-Date.now())<10*864e5?dd:0,ts:+m.internalDate})}
+    /* the newest night is set by the route files themselves (CSV, route screenshots), not by side emails like Violations or Special Request */
+    const rk=msgs.filter(x=>x.kind==='csv'||x.kind==='shots');const day=Math.max(...(rk.length?rk:msgs).map(x=>x.day));const pick={};
     msgs.filter(x=>x.day===day).forEach(x=>{if(!pick[x.kind]||x.ts>pick[x.kind].ts)pick[x.kind]=x});
     /* the manifest (Lane Assignments) only adds stops and relay times to the routes with the same Route ID, so the newest one is used
        whatever date its subject says (Dave 12/24: Thursday's email for Saturday's routes still says 12/24) */
