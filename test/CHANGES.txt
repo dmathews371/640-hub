@@ -90,3 +90,4 @@
 12/30 12:54 PM test 97: test 97: missed DVIRs — clear only with a logged issue for that exact DVIR (pre vs post) that has a real note; stay until handled; ProHub attendance emails no longer listed as unread hiring emails
 12/30 03:24 PM test 98: Hiring: skip posting threads; unread hiring emails get their own line
 12/30 04:45 PM test 99: To-do in sections: 7 sections, due-now badges, cleared today, work one section
+12/30 05:04 PM test 102: Claims page (27 items, calls, owner, THDClaims email, chargebacks) + claims to-do lines

@@ -44,7 +44,7 @@ function overN(){const v=parseInt((typeof S!=='undefined'&&S.cfg&&S.cfg['overdue
 function topN(){const v=parseInt((typeof S!=='undefined'&&S.cfg&&S.cfg['goes to dave after'])||'',10);return v>overN()?v:Math.max(5,overN()+1)}
 function codesOf(...k){return CODES.filter(c=>k.some(x=>CODE_KIND[c].includes(x)))}
 const codeIs=(c,k)=>!!(CODE_KIND[c]||[]).includes(k);
-const TABS = [['home','Home'],['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['checkin','Check-in'],['equip','Equipment'],['repairs','Repairs'],['forms','Forms'],['thd','THD FDC Call'],['score','Scorecard'],['dscall','Driver Scorecards'],['plan','Weekly Plan'],['staff','Staff Attendance'],['follow','Follow-through'],['policy','Policies'],['settings','Settings']];
+const TABS = [['home','Home'],['att','Attendance'],['people','People'],['lookup','Driver Lookup'],['issues','Driver Issues'],['claims','Claims'],['points','Points'],['pay','Weekly Pay'],['routes','Routing'],['checkin','Check-in'],['equip','Equipment'],['repairs','Repairs'],['forms','Forms'],['thd','THD FDC Call'],['score','Scorecard'],['dscall','Driver Scorecards'],['plan','Weekly Plan'],['staff','Staff Attendance'],['follow','Follow-through'],['policy','Policies'],['settings','Settings']];
 
 let token = null, me = '', S = {people:[], att:[], issues:[], lists:null}, view = {tab:'home', show:'All', sort:'start', date:todayStr(), q:'', pstat:'current', istat:'Open', who:'', week:thisSat(),off:new Set(),pos:'',rg:'FDC',rpos:'',pg:'',ppos:'',pvia:'',ptab:'pay',left:false};
 const LAUNCH='12/13/2026'; // auto rows start on this day; older days stay as transferred
