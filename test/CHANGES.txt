@@ -88,3 +88,4 @@
 12/30 12:33 PM test 95: test 95: to-do audit follow-up — missed DVIRs and People changes only clear once loaded; position-slot lines keep their age
 12/30 12:50 PM test 96: test 96: missing attendance notes stay on the manager's to-do until fixed (was 14 days)
 12/30 12:54 PM test 97: test 97: missed DVIRs — clear only with a logged issue for that exact DVIR (pre vs post) that has a real note; stay until handled; ProHub attendance emails no longer listed as unread hiring emails
+12/30 03:24 PM test 98: Hiring: skip posting threads; unread hiring emails get their own line
