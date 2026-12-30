@@ -31,7 +31,26 @@ const tvTidy=m=>String(m||'').replace(/\s*·\s*tap to [^·]*$/i,'').replace(/\s*
 const TVS={rows:null,at:0,busy:false,sent:new Set(),err:''};
 let TV_TOP='davemathews',TV_SR='eriktyler';   /* set from Staff (Director / the other Full access) by hub-staffdir.js */               /* chain of command: managers → Erik → Dave */
 const tvDb=()=>typeof DBC!=='undefined'&&((typeof DB_LIVE!=='undefined'&&DB_LIVE)||(typeof DB_TEST!=='undefined'&&DB_TEST));   /* 12/26: the test site uses the test database's to-do state too, so Later, days open and Assign can be tried there */
-const tvKey=(x,i)=>x.k+'|'+i.b+'|'+JSON.stringify(i.go||'');
+/* 12/30 audit: a line can carry a stable id (count lines like "3 down in Fleetio" used to get a new key every time the count moved, so their age and Later reset) */
+const tvKey=(x,i)=>x.k+'|'+(i.id||i.b)+'|'+JSON.stringify(i.go||'');
+/* 12/30 audit: only mark a line gone when this browser actually has the data that section is built from.
+   Lines were "clearing" because one person's hub hadn't loaded the Loves tracker, staff, fuel, follow-through or the resource sheet yet,
+   then coming back on the next person's hub with a fresh start date (age and Later lost). */
+function tvReady(k){const has=v=>typeof v!=='undefined';
+  switch(k){case 'res':return has(R)&&!!R.res;case 'resn':return has(R)&&!!R.resNext;
+    case 'staff':case 'st191':case 'strtw':return has(ST)&&!!ST.loaded;
+    case 'equip':return has(T)&&!!T.trk&&has(EQ)&&!!EQ.fleet&&has(CI)&&!!CI.rows;
+    case 'ci':return has(CM)&&!!CM.rows;
+    case 'feeds':case 'dbsize':case 'dc':case 'names':case 'unl':return has(FD)&&!!FD.list;
+    case 'fuel':case 'fuel4':case 'fueldeact':return has(FUEL)&&!!FUEL.rows&&!FUEL.busy;
+    case 'taback':case 'tamine':case 'taover':return has(TA)&&!!TA.rows;
+    case 'afmdrive':case 'afmmiss':case 'afmstuck':return has(AF)&&!!AF.rows&&!AF.busy;
+    case 'follow':return has(FT)&&!!FT.at&&!FT.busy;
+    case 'plan':return has(PL)&&!!(PL.rows&&PL.rows.length);
+    case 'thd':return has(TD)&&TD.dlmAt!=null;
+    default:return true}}
+/* lines that belong to one person (the Weekly Plan "not looked at" is per person): only that person's hub may mark them gone */
+const tvOthers=k=>{const m=String(k).match(/^plan\|me:([^|:]+):/);return !!m&&m[1]!==String(me||'').toLowerCase()};
 const tvMe=()=>mgK(whoName(me)||'');
 const tvRow=k=>TVS.rows&&TVS.rows[k];
 const tvDay0=d=>{const x=new Date(d);x.setHours(0,0,0,0);return x};
@@ -58,7 +77,7 @@ function tvsTrack(es,full){if(!tvDb()||!TVS.rows)return;const now=new Date().toI
     else if(r.extra&&r.extra.gone){TVS.sent.add(e.key);tvsSave(e.key,{extra:{}},1).catch(()=>{})}});
   if(add.length)DBC.from('todo_state').insert(add).select().then(({data,error})=>{if(error){add.forEach(a=>DBC.from('todo_state').insert(a).select().single().then(({data:d})=>{if(d)TVS.rows[d.item_key]=d}))}else(data||[]).forEach(d=>TVS.rows[d.item_key]=d)});
   if(!full)return;
-  Object.values(TVS.rows).forEach(r=>{if(r.cleared_at||keys.has(r.item_key)||TVS.sent.has('gone|'+r.item_key))return;TVS.sent.add('gone|'+r.item_key);const g=r.extra&&r.extra.gone;
+  Object.values(TVS.rows).forEach(r=>{if(r.cleared_at||keys.has(r.item_key)||TVS.sent.has('gone|'+r.item_key))return;if(!tvReady(String(r.item_key).split('|')[0])||tvOthers(r.item_key))return;TVS.sent.add('gone|'+r.item_key);const g=r.extra&&r.extra.gone;
     if(!g)tvsSave(r.item_key,{extra:{...(r.extra||{}),gone:now}},1).catch(()=>{});else if(Date.now()-new Date(g)>15*60000)tvsSave(r.item_key,{cleared_at:now},1).catch(()=>{})})}
 /* is everything the hub needs loaded? (so a section still loading isn't mistaken for cleared) */
 const tvLoaded=L=>!L.some(x=>x.wait)&&!Object.values(TD.busy||{}).some(Boolean)&&!!(typeof CI==='undefined'||CI.rows)&&!(typeof DB!=='undefined'&&DB.failAt)&&!TVS.err;   /* 12/26: a read that failed (login ran out, network) means this list may be missing lines, so nothing is marked gone */

@@ -84,3 +84,4 @@
 12/30 06:40 AM test 91: test 91: Concentra authorization — no reason for test needed when additional services (DOT physical etc.) are picked
 12/30 06:45 AM test 92: test 92: test copy back in step — v359 live plus test 90 (resource folder fix + copy warning)
 12/30 10:02 AM test 93: test 93: History + Manager activity load the whole range picked (was only the newest 1,000 changes, about one day)
+12/30 12:31 PM test 94: test 94: to-do audit — lines only clear when the data behind them is loaded; count lines keep their age; per-person plan lines; DLM line from the database; attendance/staff blanks no longer drop off after 7 days; feed checks no longer flag normal 15-20 min gaps
