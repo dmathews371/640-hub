@@ -5,13 +5,16 @@
 const TV={area:'',chip:'',q:'',as:''};
 
 /* which card each kind of line counts under */
-const TV_AREA={trn:'att',leave:'att',att:'att',start:'att',ci:'att',termrev:'att',t191:'att',rtw:'att',notes:'att',nodrv:'att',afmdrive:'att',afmmiss:'att',afm:'att',
-  steps:'steps',sci:'steps',scip:'steps',dsrev:'steps',iss:'steps',
-  ppl:'papers',onb:'papers',hire:'papers',term:'papers',ng:'papers',res:'papers',resn:'papers',
-  equip:'equip',eqinuse:'equip',fuel4:'equip',fuel:'equip',fueldeact:'equip',
-  pe:'pay',peov:'pay',pepay:'pay',psmail:'pay',appr:'pay',staff:'pay',
-  tamine:'tasks',taover:'tasks',taback:'tasks'};
-const TV_AREAS=[['att','Attendance and check-in'],['steps','Write-ups and reviews'],['papers','CDL, DOT, hires, paperwork'],['equip','Equipment'],['pay','Pay and approvals'],['sys','Hub and reports']];
+const TV_AREA={trn:'att',leave:'att',att:'att',ci:'att',t191:'att',rtw:'att',notes:'att',staff:'att',st191:'att',strtw:'att',pmis:'att',dvirmiss:'att',
+  steps:'att',sci:'att',iss:'att',dsrev:'att',
+  nodrv:'rte',prem:'rte',pe:'rte',peov:'rte',pepay:'rte',mis:'rte',ot:'rte',pod:'rte',cus:'rte',res:'rte',resn:'rte',plan:'rte',thd:'rte',
+  equip:'eq',eqinuse:'eq',hh:'eq',fuel4:'eq',fuel:'eq',fueldeact:'eq',
+  claim:'clm',cb:'clm',
+  ppl:'hire',onb:'hire',hire:'hire',hscan:'hire',hstuck:'hire',hireskip:'hire',start:'hire',psetup:'hire',pslots:'hire',afm:'hire',afmdrive:'hire',afmmiss:'hire',afmstuck:'hire',dupph:'hire',pch:'hire',term:'hire',termrev:'hire',offb:'hire',ng:'hire',
+  tamine:'task',taover:'task',taback:'task',
+  feeds:'adm',inbox:'adm',dbsize:'adm',dc:'adm',names:'adm',unl:'adm',stfend:'adm',stfout:'adm',follow:'adm',appr:'adm',scip:'adm',psmail:'adm'};
+/* the to-do in sections (Dave 12/30/2026, from the to-do mockup): Dave and Erik see every section, managers only the ones with their group's work */
+const TV_AREAS=[['att','Attendance & drivers'],['rte','Routes & customer'],['eq','Equipment'],['clm','Claims'],['hire','Hiring & people'],['task','My tasks'],['adm','Dave & Erik only']];
 const TV_DUE=[['now','Due now','r'],['today','By end of shift','w'],['payroll','Before payroll',''],['week','This week',''],['later','Coming up','']];
 const TV_DUEK={termrev:'now',ci:'today',pe:'payroll',peov:'payroll',pepay:'payroll',psmail:'payroll',hire:'later',resn:'later'};
 /* the button on each line says what it does */
@@ -19,10 +22,17 @@ const TV_BTN={trn:'Review',leave:'Open',ci:'Decide',termrev:'Decide',ppl:'Update
   att:'Code it',start:'Answer',hire:'Did they start?',t191:'Make it',rtw:'Open it',nodrv:'Handled',appr:'Review',term:'Do paperwork',iss:'Open',
   res:'Fix it',resn:'Fix it',dsrev:'Review',notes:'Add notes',psmail:'Open the email',ng:'Done',staff:'Code it',equip:'Open',eqinuse:'Open',thd:'Open',inbox:'Check',feeds:'Check',hireskip:'Check',onb:'Finish it',fuel4:'Fix it',fuel:'Review',fueldeact:'Deactivate'};
 const TV_BATCH={ci:'Missed check-ins',steps:'Write-up steps due',ppl:'Drivers with CDL, DOT or contingency to update',sci:'Scorecard reviews',att:'Days not coded',start:'Did they start?'};
-const tvArea=k=>TV_AREA[k]||'sys';
+const tvArea=k=>TV_AREA[k]||'adm';
+const tvAreaName=k=>k==='adm'&&!(isAdmin()&&!TV.as)?'Hub and reports':((TV_AREAS.find(a=>a[0]===k)||[])[1]||'Other');
 function tvDue(x,i){if(TV_DUEK[x.k])return TV_DUEK[x.k];if(x.k==='ppl')return /expired/.test(i.m)?'today':'week';
   if(x.k==='equip')return i.bad?'now':/not sent|change in Fleetio/.test(i.b)?'today':'week';
   const t=tdTier(x);return t==='c'?'now':t==='h'?'today':t==='m'?'week':'later'}
+
+/* cleared today, per section: rows in todo_state cleared since midnight. Managers only count lines that were on their own list today (kept in this browser). */
+const tvSeenK=()=>'tvSeen|'+String(me||'').toLowerCase()+'|'+tvToday();
+function tvSeen(keys){try{const k=tvSeenK(),o=new Set(JSON.parse(localStorage.getItem(k)||'[]'));let ch=0;(keys||[]).forEach(x=>{if(!o.has(x)){o.add(x);ch=1}});if(ch)localStorage.setItem(k,JSON.stringify([...o].slice(-3000)));return o}catch(e){return new Set(keys||[])}}
+function tvCleared(all){if(!TVS.rows)return null;const t0=tvDay0(Date.now()).getTime(),seen=all?null:tvSeen([]),c={};
+  Object.values(TVS.rows).forEach(r=>{if(!r.cleared_at||new Date(r.cleared_at).getTime()<t0)return;if(seen&&!seen.has(r.item_key))return;const a=tvArea(String(r.item_key).split('|')[0]);c[a]=(c[a]||0)+1});return c}
 const tvRank=d=>TV_DUE.findIndex(z=>z[0]===d);
 const tvTidy=m=>String(m||'').replace(/\s*·\s*tap to [^·]*$/i,'').replace(/\s*·\s*tap (one|here)[^·]*$/i,'');
 
@@ -146,8 +156,12 @@ function tvBody(){const asEm=TV.as,asP=asEm&&tvAsList().find(p=>p.em===asEm);
   const name=asP?asP.n.split(' ')[0]:(()=>{const loc=String(me||'').split('@')[0],w=typeof whoName==='function'?String(whoName(me)||''):'';const n=(w&&w!==loc&&!w.includes('@')?w:loc.replace(/[._\d]+/g,' ').trim()).split(' ')[0]||'';return n?n[0].toUpperCase()+n.slice(1):''})();
   const h=new Date().getHours(),hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening',n77=L.reduce((s,x)=>s+(+x.n||0),0);
   const inA=l=>!TV.area||l.area===TV.area,inC=l=>!TV.chip||l.grp===TV.chip,show=lines.filter(l=>inA(l)&&inC(l));
-  const areas=TV_AREAS.map(([k,t])=>{const G=lines.filter(l=>l.area===k&&inC(l));if(!G.length&&k==='sys')return '';const c=G.reduce((s,l)=>s+l.es.length,0),nw=G.filter(l=>l.due==='now'||l.due==='today').length;
-    return `<button type="button" class="tvarea${TV.area===k?' on':''}" data-tv="area" data-k="${k}"><span class="n">${esc(t)}</span><span class="tot">${c}</span><span class="m">${nw?`<b>${nw} due today</b>`:'Nothing due today'}</span></button>`}).join('');
+  if(!asEm)tvSeen(all.flatMap(l=>l.es.map(e=>e.key)));
+  const CL=asEm?null:tvCleared(A),secOpen=k=>lines.filter(l=>l.area===k&&inC(l));
+  const areas=TV_AREAS.map(([k])=>{const G=secOpen(k),c=G.reduce((s,l)=>s+l.es.length,0),nw=G.filter(l=>l.due==='now').reduce((s,l)=>s+l.es.length,0),dt=G.filter(l=>l.due==='today').length,cl=CL?(CL[k]||0):0;
+    if(!c&&!cl&&!(A&&k!=='clm')&&TV.area!==k)return '';const pct=c+cl?Math.round(cl/(c+cl)*100):100;
+    return `<button type="button" class="tvarea${TV.area===k?' on':''}${c?'':' clear'}" data-tv="area" data-k="${k}"><span class="n">${esc(tvAreaName(k))}${nw?`<em class="tvhot">${nw} due now</em>`:''}</span><span class="tot">${c}</span><span class="m">${CL?`${cl} of ${c+cl} cleared today`:dt?`<b>${dt} due today</b>`:c?'Nothing due today':'Nothing here'}</span>${CL?`<span class="tvbar2"><i style="width:${pct}%"></i></span>`:''}</button>`}).join('');
+  const secHead=TV.area?(()=>{const G=secOpen(TV.area),c=G.reduce((s,l)=>s+l.es.length,0),cl=CL?(CL[TV.area]||0):0;return `<div class="tvsec"><div><h3>Working: ${esc(tvAreaName(TV.area))}</h3><span>${c} open${CL?` · ${cl} cleared today`:''} · only this section shows until you leave it, soonest due first.</span></div><button type="button" class="btn ghost sm" data-tv="area" data-k="${esc(TV.area)}">Back to all sections</button></div>`})():'';
   const grps=[...new Set(lines.map(l=>l.grp))].sort((a,b)=>[...groupsAll(),'Equipment','Office'].indexOf(a)-[...groupsAll(),'Equipment','Office'].indexOf(b));
   const G0=typeof mgGroups==='function'?mgGroups():{},gl=g=>g==='Office'?'Hub and office':g==='Equipment'?'Equipment':G0[g]?`${g} (${G0[g].map(w=>w.split(' ')[0]).join(', ')})`:g;
   const chips=grps.length>1?`<div class="tvchips"><button type="button" class="chip${!TV.chip?' on':''}" data-tv="chip" data-k="">Everyone</button>${grps.map(g=>`<button type="button" class="chip${TV.chip===g?' on':''}" data-tv="chip" data-k="${esc(g)}">${esc(gl(g))}</button>`).join('')}</div>`:'';
@@ -158,7 +172,7 @@ function tvBody(){const asEm=TV.as,asP=asEm&&tvAsList().find(p=>p.em===asEm);
     <div class="tvhead">${asSel}<div class="tvshrink"><b>${n77}</b><span>items</span><i>→</i><b>${lines.length}</b><span>lines</span><b class="r">${lines.filter(l=>l.due==='now').length}</b><span>due now</span></div><button class="btn ghost sm" data-act="closeDim" aria-label="Close">✕</button></div></div>
     ${typeof taBar==='function'&&!asEm?taBar():''}
     <div class="tvpad">${mine?`<div class="tvmine">${mine}</div>`:''}
-    <div class="tvareas">${areas}</div><div class="tvdue">${due}</div>
+    <div class="tvareas">${areas}</div>${secHead}<div class="tvdue">${due}</div>
     ${cocOff?`<p class="sub" style="margin:6px 0 0">${TV.cocAll?'Showing everything.':`Showing what reached you. ${hidden} line${hidden===1?' is':'s are'} still with the managers.`} <button type="button" class="btn ghost sm" data-coc="all">${TV.cocAll?'Only what reached me':'Show everything'}</button></p>`:''}${A?tvOkBox()+(typeof cocReady==='function'&&cocReady()?cocSitting(all):tvSitting(all)):(typeof stfApprover==='function'&&stfApprover()&&!asEm)?tvOkBox():''}
     <div class="tvbar"><input class="in" id="tvQ" placeholder="Find a driver or unit" value="${esc(TV.q)}" autocomplete="off">${chips}${tvDb()?`<button type="button" class="chip${TV.later?' on':''}" data-tv="later">Later (${later.length})</button>`:''}</div>${TV.later?'<p class="sub" style="margin:4px 0 0">Put off with a reason and a date. Each one comes back on its own on that date.</p>':''}${TVS.err?`<p class="sub tvwait">Days open and Later can't load: ${esc(TVS.err)}</p>`:''}
     ${waits.length?`<p class="sub tvwait">${waits.map(x=>esc(x.t+': '+x.wait)).join(' · ')}</p>`:''}

@@ -80,7 +80,7 @@ function pchFlags(c){const out=[],wk=Date.now()-7*864e5,n=(PCH.rows||[]).filter(
 {const tdSections0=tdSections;tdSections=function(){const L=tdSections0();if(!isAdmin()||!pchDb())return L;if(!PCH.rows&&!PCH.busy)pchLoad().then(()=>{if(typeof tdRedraw==='function')tdRedraw()});
   const T=pchToday();if(!T.length)return L;
   return L.concat([{k:'pch',t:'People changes today',n:T.length,items:T.map(c=>{const fl=pchFlags(c),why=pchReason(c.name,c.id);return {b:c.name,bad:fl.length>0,m:`${PCH_F[c.f][0]}: ${pchFmt(c.was)} → ${pchFmt(c.now)} · by ${pchWho(c.who)} ${pchWhen(c.at)}${why?' · "'+why+'"':''}${fl.length?' · check: '+fl.join(', '):''}`,go:['pch',c.id+'|'+c.f]}})}])}}
-if(typeof TV_AREA!=='undefined'){TV_AREA.pch='papers';TV_BTN.pch='Review';TV_BATCH.pch='People changes to review'}
+if(typeof TV_AREA!=='undefined'){TV_AREA.pch='hire';TV_BTN.pch='Review';TV_BATCH.pch='People changes to review'}
 function pchReview(key){const [id,f]=key.split('|'),c=(PCH.rows||[]).find(x=>String(x.id)===id&&x.f===f);if(!c)return;const why=pchReason(c.name,c.id),fl=pchFlags(c);
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" style="max-width:460px"><h2>${esc(c.name)}: ${esc(PCH_F[f][0])}</h2>
     <p style="margin:6px 0"><b>${esc(pchFmt(c.was))}</b> → <b>${esc(pchFmt(c.now))}</b></p><p class="sub" style="margin:0">by ${esc(pchWho(c.who))} · ${esc(pchWhen(c.at))}${why?`<br>"${esc(why)}"`:''}</p>

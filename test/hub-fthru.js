@@ -195,7 +195,7 @@ function ftOpenLastWeek0(){if(!isAdmin()||!FT.at)return null;const o=FT.off;FT.o
   const D=ftOpenLastWeek();if(!D||!D.open)return L;const day=new Date().getDay();
   L.push({k:'follow',t:'Weekly follow-through',n:1,bad:day>=3||day===0,go:['tab','follow','Open Follow-through'],note:'Clears when every item for last week is sent back, OK’d or overridden.',
     items:[{b:'Week of '+D.w.label,m:D.open+' to review: '+['late','fake','drv','money'].map(s=>{const n=D.items.filter(i=>i.open&&i.sect===s).length;return n?n+' '+({late:'past 24 hours',fake:'not really done',drv:'drivers',money:'money'})[s]:''}).filter(Boolean).join(', '),go:['tab','follow']}]})}catch(e){console.warn('follow todo',e)}return L}}
-if(typeof TV_BTN!=='undefined')TV_BTN.follow='Review';if(typeof TV_AREA!=='undefined')TV_AREA.follow=TV_AREA.sci||'steps';
+if(typeof TV_BTN!=='undefined')TV_BTN.follow='Review';if(typeof TV_AREA!=='undefined')TV_AREA.follow='adm';
 {const _a=typeof hmAdmin==='function'?hmAdmin:null;if(_a)hmAdmin=function(){const h=_a.apply(this,arguments);let s='';try{const D=ftOpenLastWeek();if(D&&D.open)s=`<section class="hm-card"><div class="hm-h"><h2>Weekly follow-through</h2><span class="sub">week of ${esc(D.w.label)}</span></div><p style="margin:0"><b>${D.open}</b> to review · <button type="button" class="lnk" data-ft="home">Open Follow-through</button></p></section>`}catch(e){}
   if(!s)return h;const i=h.lastIndexOf('</div>');return i>0?h.slice(0,i)+s+h.slice(i):h+s}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ft="home"]');if(!b)return;e.preventDefault();view.tab='follow';render();scrollTo(0,0)},true);

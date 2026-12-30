@@ -67,7 +67,7 @@ function gpDvirOpen(){if(typeof DM==='undefined'||!DM.dvir)return [];const from=
       if(have<want)it.push({id:g+': '+pos+' short',b:`${g}: ${want-have} ${pos} short`,m:`${want} a day in Settings, ${have} on People${coming?`, ${coming} coming (Incoming)`:', none coming'}. Hire for it or change the slots in Settings › Rules.`,go:['pstat','incoming','Open Incoming hires'],bad:!coming})});
     if(it.length)L.push({k:'pslots',t:g+' positions to hire',n:it.length,go:['pstat','incoming','Open Incoming hires'],grp:g,note:'Clears when People has enough for the daily slots.',items:it})})
   }catch(e){console.warn('gaps todo',e)}return L}}
-if(typeof TV_BTN!=='undefined'){TV_BTN.dvirmiss='Log it';TV_BTN.pslots='Open'}if(typeof TV_AREA!=='undefined'){TV_AREA.dvirmiss=TV_AREA.sci||'steps';TV_AREA.pslots=TV_AREA.hire||'papers'}
+if(typeof TV_BTN!=='undefined'){TV_BTN.dvirmiss='Log it';TV_BTN.pslots='Open'}if(typeof TV_AREA!=='undefined'){TV_AREA.dvirmiss='att';TV_AREA.pslots='hire'}
 {const _g=tdGo;tdGo=function(g){if(g&&g[0]==='dvirlog'){const [n,d,veh,type]=String(g[1]).split('\u0001');closeDim();
   openDim(issueForm({name:n,date:d,type:'Driver issue',what:`Missed ${String(type||'').toLowerCase()} DVIR ${d}${veh?', truck '+veh:''} (Samsara)`}));
   setTimeout(()=>{const r=document.querySelector('[data-if="reason"]');if(r&&[...r.options].some(o=>o.value==='pretrip')){r.value='pretrip';r.dispatchEvent(new Event('change',{bubbles:true}))}},50);return}return _g.apply(this,arguments)}}
