@@ -350,7 +350,7 @@ button.primary{background:var(--gold)!important;border-color:var(--gold)!importa
       <div><label>CDL #</label><input id="aCdl" autocomplete="off"></div>
       <div><label>SSN</label><input id="aSsn" autocomplete="off" inputmode="numeric" placeholder="###-##-####" spellcheck="false"></div>
       <div><label>Date of birth</label><input id="aDob" placeholder="mm/dd/yyyy" autocomplete="off"></div>
-      <div><label>Reason for test *</label><select id="aReason"><option value=""></option></select></div>
+      <div><label>Reason for test <span class="hint">(not needed for additional services only)</span></label><select id="aReason"><option value=""></option></select></div>
       <div><label>If other</label><input id="aOther"></div>
       <div><label>Observed collection</label><select id="aObserved"><option value="no">No</option><option value="yes">Yes</option></select></div>
     </div>
@@ -875,7 +875,7 @@ if (typeof module !== 'undefined') module.exports = {
 };
 
 </script>
-<script src="hub-pick.js?v=2026-12-22-358"></script>
+<script src="hub-pick.js?v=2026-12-22-359"></script>
 <script>
 
 /* ---------- settings ---------- */
@@ -1749,7 +1749,8 @@ function xChecks() {
     var ssnD = u.ssn.replace(/\D/g, '');
     if (!u.ssn) add('err', p3 + 'SSN is required. Type it in: it prints next to the EID and is never saved.', 'aSsn');
     else if (ssnD.length !== 9) add('err', p3 + 'SSN must be 9 digits.', 'aSsn');
-    pickd('aReason', p3, 'Pick the reason for the test.');
+    /* additional services picked (DOT physical etc.): no reason for test needed. That's the only exception (Dave 12/30) */
+    if (!u.services.length) pickd('aReason', p3, 'Pick the reason for the test.');
     if (u.reason === 'Other' && !u.otherText) add('err', p3 + 'Reason is Other. Say what it is.', 'aOther');
     if (!u.urine && !u.breath && !u.services.length) add('err', p3 + 'Nothing is authorized. Pick a drug test, an alcohol test, or a service.', 'aUrine');
     if ((u.urine === 'reg' || u.breath === 'dot') && !u.cdl) add('warn', p3 + 'DOT test with no CDL #. Add it from his license.', 'aCdl');
@@ -1794,8 +1795,8 @@ function xMail() {
       '\nQuestionable: ' + (j.questionable || '-') + '\n\nWhat happened: ' + (j.description || '-');
   } else if (xform === 'auth') {
     var u = authData();
-    subj = mk + ' - Concentra Authorization - ' + (u.reason || 'Test') + ' - ' + name;
-    body = 'Concentra authorization for ' + name + ' is attached.\n\n' + head + '\nReason: ' + u.reason + (u.reason === 'Other' && u.otherText ? ' - ' + u.otherText : '') +
+    subj = mk + ' - Concentra Authorization - ' + (u.reason || u.services.join(', ') || 'Test') + ' - ' + name;
+    body = 'Concentra authorization for ' + name + ' is attached.\n\n' + head + (u.reason ? '\nReason: ' + u.reason + (u.reason === 'Other' && u.otherText ? ' - ' + u.otherText : '') : '') +
       '\nTests: ' + ([u.urine === 'reg' ? 'DOT urine (' + u.agency + ')' : u.urine === 'nonreg' ? 'Non-DOT urine' : '', u.breath === 'dot' ? 'DOT breath alcohol' : u.breath === 'non' ? 'Non-DOT breath alcohol' : ''].concat(u.services).filter(Boolean).join(', ') || '-') +
       '\nObserved: ' + (u.observed === 'yes' ? 'Yes' : 'No') + '\nCompany: ' + (u.company === 'bige' ? 'Big E Transportation' : 'Universal Logistics of VA');
   } else if (xform === 'mif') {
