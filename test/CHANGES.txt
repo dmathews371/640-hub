@@ -83,3 +83,4 @@
 12/30 06:25 AM test 90: test 89: Resource folder — a sheet link is swapped for its folder; warning on Dave/Erik's to-do when the resource sheet copy stops or falls behind
 12/30 06:40 AM test 91: test 91: Concentra authorization — no reason for test needed when additional services (DOT physical etc.) are picked
 12/30 06:45 AM test 92: test 92: test copy back in step — v359 live plus test 90 (resource folder fix + copy warning)
+12/30 10:02 AM test 93: test 93: History + Manager activity load the whole range picked (was only the newest 1,000 changes, about one day)
