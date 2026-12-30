@@ -42,23 +42,29 @@ function gpFuel(name){if(!isAdmin()||typeof FUEL==='undefined'||typeof fuOn!=='f
 
 /* ---------- G3: missed DVIRs on the to-do ---------- */
 const GP_DV_FROM='12/26/2026';   /* counts from the first report after this went in, so old misses don't flood the list */
-function gpDvirOpen(){if(typeof DM==='undefined'||!DM.dvir)return [];const from=pd(GP_DV_FROM),wk=pd(todayStr());wk.setDate(wk.getDate()-14);
-  const done=(n,d,veh)=>(S.issues||[]).some(i=>i.name===n&&/dvir|pre-?trip/i.test(i.what+' '+(i.reason||''))&&String(i.what).includes(d)&&(!veh||String(i.what).includes(veh)||!/truck/i.test(i.what)));
-  const seen={},out=[];DM.dvir.forEach(r=>{const d=pd(r.date);if(!d||d<from||d<wk||!r.driver||/none missed/i.test(r.driver))return;
+/* 12/30 audit (Dave: close the loopholes): a missed DVIR clears only when a Driver Issue for THAT DVIR (same day, truck, and pre- or post-trip)
+   says what was said or done. One "post-trip" issue was clearing the pre-trip miss too, and issues logged with no note at all were clearing the line.
+   It also stays until it's handled: it used to drop off after 14 days whether anyone talked to the driver or not. */
+const GP_DV_NOTE=i=>{const t=String(i.note||'').replace(/\s+/g,' ').trim();return t.length>=15&&/[a-z]{3,}\s+[a-z]{2,}/i.test(t)};
+function gpDvirMatch(n,d,veh,type){const ty=/post/i.test(type||'')?/post-?trip/i:/pre/i.test(type||'')?/pre-?trip/i:null;
+  return (S.issues||[]).filter(i=>i.name===n&&/dvir|pre-?trip|post-?trip/i.test(i.what+' '+(i.reason||''))&&String(i.what).includes(d)&&(!veh||String(i.what).includes(veh)||!/truck/i.test(i.what))&&(!ty||ty.test(i.what)||!/(pre|post)-?trip/i.test(i.what)))}
+function gpDvirOpen(){if(typeof DM==='undefined'||!DM.dvir)return [];const from=pd(GP_DV_FROM);
+  const seen={},out=[];DM.dvir.forEach(r=>{const d=pd(r.date);if(!d||d<from||!r.driver||/none missed/i.test(r.driver))return;
     const n=typeof dmWho==='function'?dmWho(r.driver,''):'';const p=n&&person(n);if(!p||p.status==='Terminated')return;
-    const k=n+'|'+r.date+'|'+r.veh+'|'+r.type;if(seen[k])return;seen[k]=1;if(done(n,r.date,r.veh))return;out.push({n,date:r.date,veh:r.veh,type:r.type||'DVIR'})});
+    const k=n+'|'+r.date+'|'+r.veh+'|'+r.type;if(seen[k])return;seen[k]=1;const m=gpDvirMatch(n,r.date,r.veh,r.type);if(m.some(GP_DV_NOTE))return;
+    out.push({n,date:r.date,veh:r.veh,type:r.type||'DVIR',nonote:m.length?m[0]:null})});
   return out}
 {const _td=tdSections;tdSections=function(){const L=_td.apply(this,arguments);try{
   if(typeof DM!=='undefined'&&!DM.dvir&&!DM.gpBusy&&typeof dmLoad==='function'){DM.gpBusy=1;dmLoad().finally(()=>{DM.gpBusy=0;if(typeof tdRedraw==='function')tdRedraw()})}
   const A=isAdmin(),mine=n=>A||(typeof mgIsMine==='function'&&mgIsMine(n));
-  const items=gpDvirOpen().filter(o=>mine(o.n)).map(o=>({b:o.n,m:`Missed ${String(o.type).toLowerCase()} DVIR on ${o.date}${o.veh?', truck '+o.veh:''} (Samsara). Talk to them, then log it.`,go:['dvirlog',[o.n,o.date,o.veh,o.type].join('\u0001')]}));
-  if(items.length)L.push({k:'dvirmiss',t:'Missed DVIRs',n:items.length,go:['tab','issues','Open Driver Issues'],note:'From the Samsara DVIR report. Each clears when a Driver Issue for that DVIR is logged: coaching, note only, or excused with why.',items});
+  const items=gpDvirOpen().filter(o=>mine(o.n)).map(o=>({b:o.n,m:o.nonote?`Missed ${String(o.type).toLowerCase()} DVIR on ${o.date}${o.veh?', truck '+o.veh:''}: logged${o.nonote.mgr?' by '+o.nonote.mgr:''} with no note. Add what was said to the driver on the issue.`:`Missed ${String(o.type).toLowerCase()} DVIR on ${o.date}${o.veh?', truck '+o.veh:''} (Samsara). Talk to them, then log it with a note.`,go:o.nonote?['who',o.n]:['dvirlog',[o.n,o.date,o.veh,o.type].join('\u0001')]}));
+  if(items.length)L.push({k:'dvirmiss',t:'Missed DVIRs',n:items.length,go:['tab','issues','Open Driver Issues'],note:'From the Samsara DVIR report. Each clears when a Driver Issue for that DVIR (same day, truck, pre- or post-trip) is logged with a note saying what was said or why it\'s excused.',items});
   /* ProHub (and any group with slots) short of the daily positions: a hiring line */
   const SL=typeof hmSlots==='function'?hmSlots():{},me_=typeof stfMe==='function'&&stfMe();
   Object.entries(SL).forEach(([g,slots])=>{if(!(A||(me_&&(me_.groups||[]).includes(g))))return;
     const ppl=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&p.group===g),inc=typeof incOpen==='function'?incOpen().filter(x=>x.group===g&&x.status!=='Removed'&&!(typeof incOnPeople==='function'&&incOnPeople(x))):[];
     const it=[];Object.entries(slots).forEach(([pos,want])=>{want=+want||0;const have=ppl.filter(p=>p.position===pos).length,coming=inc.filter(x=>x.pos===pos||(typeof POSLABEL!=='undefined'&&POSLABEL[x.pos]===pos)).length;
-      if(have<want)it.push({b:`${g}: ${want-have} ${pos} short`,m:`${want} a day in Settings, ${have} on People${coming?`, ${coming} coming (Incoming)`:', none coming'}. Hire for it or change the slots in Settings › Rules.`,go:['pstat','incoming','Open Incoming hires'],bad:!coming})});
+      if(have<want)it.push({id:g+': '+pos+' short',b:`${g}: ${want-have} ${pos} short`,m:`${want} a day in Settings, ${have} on People${coming?`, ${coming} coming (Incoming)`:', none coming'}. Hire for it or change the slots in Settings › Rules.`,go:['pstat','incoming','Open Incoming hires'],bad:!coming})});
     if(it.length)L.push({k:'pslots',t:g+' positions to hire',n:it.length,go:['pstat','incoming','Open Incoming hires'],grp:g,note:'Clears when People has enough for the daily slots.',items:it})})
   }catch(e){console.warn('gaps todo',e)}return L}}
 if(typeof TV_BTN!=='undefined'){TV_BTN.dvirmiss='Log it';TV_BTN.pslots='Open'}if(typeof TV_AREA!=='undefined'){TV_AREA.dvirmiss=TV_AREA.sci||'steps';TV_AREA.pslots=TV_AREA.hire||'papers'}

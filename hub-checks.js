@@ -53,13 +53,13 @@ async function fdRefresh(){if(FD.busy||!isAdmin())return;if(PREVIEW){FD.list=FD.
   if(typeof ibDb==='function'&&ibDb())try{const {data,error}=await DBC.rpc('hub_db_size');if(!error&&data)FD.db=+data}catch(e){}
   try{const out=[],now=new Date(),day=now.getDay(),mid=new Date(now);mid.setHours(0,0,0,0);
     /* the scripts */
-    const ib=fdJson('inbox status');out.push({k:'ibs',n:'Email fetch script (every 5 min)',last:ib&&ib.at,when:'every 5 min',
-      late:!ib||Date.now()-ib.at>20*60000||!!ib.err,why:!ib?'Never ran':ib.err?'Error: '+ib.err:Date.now()-ib.at>20*60000?'Has not run in '+fdAgo(ib.at).replace(' ago',''):''});
+    const ib=fdJson('inbox status');out.push({k:'ibs',n:'Email fetch script (about every 15 min)',last:ib&&ib.at,when:'every 5 min',
+      late:!ib||Date.now()-ib.at>45*60000||!!ib.err,why:!ib?'Never ran':ib.err?'Error: '+ib.err:Date.now()-ib.at>45*60000?'Has not run in '+fdAgo(ib.at).replace(' ago',''):''});
     const hr=fdJson('hiring read');out.push({k:'hir',n:'Hiring email reader (every 5 min)',last:hr&&hr.at,when:'every 5 min',
-      late:!hr||Date.now()-hr.at>20*60000||!!hr.err,why:!hr?'Never ran':hr.err?'Error: '+hr.err:Date.now()-hr.at>20*60000?'Has not run in '+fdAgo(hr.at).replace(' ago',''):''});
+      late:!hr||Date.now()-hr.at>45*60000||!!hr.err,why:!hr?'Never ran':hr.err?'Error: '+hr.err:Date.now()-hr.at>45*60000?'Has not run in '+fdAgo(hr.at).replace(' ago',''):''});
     /* the backup to the Google Sheet (12/23 audit): the backup script stamps the database every run */
     if(typeof ibDb==='function'&&ibDb())try{const {data}=await DBC.rpc('hub_beats');const ok=data&&data['backup ok'],run=data&&data['backup run'],b=ok||run,at=b?+b.at:0;
-      out.push({k:'bk',n:'Backup to the Google Sheet (every 5 min)',last:at,when:'every 5 min',late:!at||Date.now()-at>20*60000,why:!at?'No backup run recorded yet':Date.now()-at>20*60000?'Has not run in '+fdAgo(at).replace(' ago',''):'',subj:ok&&ok.info?ok.info:''})}catch(e){}
+      out.push({k:'bk',n:'Backup to the Google Sheet (every 5 min)',last:at,when:'every 5 min',late:!at||Date.now()-at>45*60000,why:!at?'No backup run recorded yet':Date.now()-at>45*60000?'Has not run in '+fdAgo(at).replace(' ago',''):'',subj:ok&&ok.info?ok.info:''})}catch(e){}
     /* hiring news: the newest hiring email the reader saved on Incoming (Mon to Fri; quiet 4+ business days is worth a look) */
     try{const ds=(S.inc||[]).map(x=>Date.parse(String(x.last||'').slice(0,10)+'T12:00:00')).filter(Boolean).sort((a,b)=>b-a),last=ds[0]||0;let bd=0;const d=new Date(last);while(last&&d<now){d.setDate(d.getDate()+1);if(d.getDay()>0&&d.getDay()<6)bd++}
       out.push({k:'hmail',n:'Hiring emails (640 Hiring to Gmail flow)',last,when:'when recruiters send them',late:!last||bd>4,why:!last?'None saved yet':bd>4?`No hiring email in ${bd} business days. Check the flow is on, or recruiting is just quiet.`:''})}catch(e){}
@@ -86,7 +86,7 @@ function fdSkipKey(x){return String(x.t)+'|'+String(x.s).slice(0,60)}
 function fdSkipDone(){try{return JSON.parse((S.cfg&&S.cfg['hiring skip done'])||'[]')}catch(e){return []}}
 function fdSkip(){const h=fdJson('hiring read'),done=new Set(fdSkipDone());
   /* Jazmine's daily ProHub email ("640 - ProHub · Tue, 12/29", replies too) isn't a hiring email: don't list it as one the reader couldn't read (Dave 12/29) */
-  const notHire=t=>/^\s*((re|fw|fwd)\s*:\s*)*640\s*-\s*ProHub\s*·/i.test(String(t||''));
+  const notHire=t=>/^\s*((re|fw|fwd)\s*:\s*)*640\s*-\s*ProHub\b[^|]*?(·|\battendance\b)/i.test(String(t||''));   /* 12/30: "640 - ProHub Attendance · Wed, 12/30" too */
   return ((h&&h.skip)||[]).filter(x=>{if(done.has(fdSkipKey(x))||notHire(x.s))return false;try{if(typeof hMsg==='function'&&hMsg({t:x.t,s:String(x.s),p:''},{}))return false}catch(e){}return true})}
 async function fdSkipClear(key){const L=fdSkipDone().filter(k=>Date.now()-Date.parse(k.split('|')[0])<30*864e5);if(!L.includes(key))L.push(key);
   await setCfg('Hiring skip done',JSON.stringify(L));toast('Marked handled');render();if(document.getElementById('tdBox'))tdRedraw()}
