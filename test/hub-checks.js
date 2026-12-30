@@ -76,6 +76,7 @@ async function fdRefresh(){if(FD.busy||!isAdmin())return;if(PREVIEW){FD.list=FD.
     /* Fleetio and the resource sheet (only once those pages have loaded this session) */
     if(typeof EQ!=='undefined'&&(EQ.fleet||EQ.err))out.push({k:'eq',n:'Fleetio vehicle list',last:EQ.at,when:'daily',late:!!EQ.err||(EQ.at&&Date.now()-EQ.at>3*864e5),why:EQ.err||(EQ.at&&Date.now()-EQ.at>3*864e5?'Last one came '+fdAgo(EQ.at):'')});
     if(typeof R!=='undefined'&&R.resState==='err')out.push({k:'res',n:'Resource sheet',late:true,why:R.resMsg||'Could not read it'});
+    try{const rc=await resCopyCheck();if(rc)out.push({k:'rescopy',n:'Resource sheet copy',last:rc.at||0,when:'every 20 min',late:!!rc.why,why:rc.why||''})}catch(e){}
     out.forEach(f=>{const o=FD_MARK.has(f.k)&&fdOkFor(f.k);if(o){f.handled=o;if(f.late){f.late=false;f.wasLate=f.why}}});
     FD.list=out;FD.at=Date.now()}
   catch(e){console.warn('feeds',e)}finally{FD.busy=false}}
@@ -210,8 +211,39 @@ function gdCards(){if(!isAdmin())return '';if(!FD.list&&!FD.busy&&!FD.tried){FD.
 /* where the weekly resource sheets are (was under Pay › Other settings) */
 function rfCard(){return `<div class="card spad" id="sFolder"><h2 class="sh">Resource sheets folder</h2><p class="sub" style="margin:0 0 10px">The Google Drive folder the Resource sheet feed reads from.</p>
   <div class="bar" style="margin:0"><input class="in" id="setFolder" value="${esc((S.cfg&&S.cfg['resource folder'])||'')}" placeholder="Google Drive folder link" style="flex:1;min-width:240px"><button class="btn red sm" data-rf="save">Save</button></div></div>`}
-document.addEventListener('click',async e=>{if(!e.target.closest('[data-rf]'))return;const v=document.getElementById('setFolder').value.trim(),old=(S.cfg&&S.cfg['resource folder'])||'';
-  if(v===old){toast('Nothing changed.');return}try{await write([{range:'Settings!B3',values:[[v]]}]);S.cfg['resource folder']=v;logAdd([['Settings','Resource folder','Resource sheets folder',old,v]]);toast('Saved.')}catch(x){toast('Not saved: '+x.message)}});
+/* Resource folder (Dave 12/30): the copy script only reads a FOLDER. A sheet link here stopped the copy for two days (12/28-12/30) with no warning.
+   A folder link is saved as is. A sheet link is swapped for the folder that sheet sits in. Anything else is refused. */
+async function rfNormalize(v){if(!v)return {v:''};if(/drive\.google\.com\/.*folders\/[\w-]+/.test(v))return {v};
+  const m=v.match(/\/(?:spreadsheets\/d|file\/d|document\/d)\/([\w-]+)/)||v.match(/[?&]id=([\w-]+)/);
+  if(!m)return {err:'That isn\'t a Google Drive folder link. Open the resource folder in Drive and copy the link from the address bar.'};
+  try{const r=await gfetch(`https://www.googleapis.com/drive/v3/files/${m[1]}?fields=name,parents&supportsAllDrives=true`);
+    if(!r.ok)throw new Error(r.status);const j=await r.json(),p=(j.parents||[])[0];if(!p)throw new Error('no folder');
+    let fn='';try{const r2=await gfetch(`https://www.googleapis.com/drive/v3/files/${p}?fields=name&supportsAllDrives=true`);if(r2.ok)fn=(await r2.json()).name||''}catch(e){}
+    return {v:'https://drive.google.com/drive/folders/'+p,note:`That was a link to a sheet (${j.name||'resource sheet'}). Saved the folder it's in${fn?' ("'+fn+'")':''} instead.`}}
+  catch(e){return {err:'That\'s a link to a sheet, not the folder. Paste the folder link (it has /folders/ in it): open the sheet, File › Move shows the folder, or find it in Drive.'}}}
+document.addEventListener('click',async e=>{if(!e.target.closest('[data-rf]'))return;const raw=document.getElementById('setFolder').value.trim(),old=(S.cfg&&S.cfg['resource folder'])||'';
+  const n=await rfNormalize(raw);if(n.err){toast(n.err);return}const v=n.v;
+  if(v===old){toast(n.note?n.note.replace(/ instead\.$/,'')+'. That folder is already set.':'Nothing changed.');document.getElementById('setFolder').value=v;return}
+  try{await write([{range:'Settings!B3',values:[[v]]}]);S.cfg['resource folder']=v;logAdd([['Settings','Resource folder','Resource sheets folder',old,v]]);toast(n.note||'Saved.');RSC.at=0;render()}catch(x){toast('Not saved: '+x.message)}});
+/* Resource sheet copy check (Dave 12/30: warn when the copy fails). The 640 Hub inbox script copies the resource sheets into the database every ~20 min;
+   every page compares against that copy, so a stopped copy means stale numbers everywhere. Flags: no folder set, a non-folder link,
+   a sheet edited in Drive more than an hour after the hub's copy (when this browser can see the folder), or no copy of this week's sheet. */
+const RSC={at:0,res:null,busy:null};
+async function resCopyCheck(){if(PREVIEW||typeof DBC==='undefined')return null;if(RSC.res&&Date.now()-RSC.at<10*60000)return RSC.res;if(RSC.busy)return RSC.busy;
+  RSC.busy=(async()=>{const v=String((S.cfg&&S.cfg['resource folder'])||'');
+    if(!/folders\/[\w-]+/.test(v))return {why:v?'The Resource folder in Settings is a link to a sheet, not the folder, so nothing is being copied. Paste the folder link in Settings › Checks.':'No Resource folder is set in Settings, so nothing is being copied.'};
+    const {data,error}=await DBC.from('resource_sheets').select('file_id,title,week_from,week_to,modified,fetched_at').order('week_from',{ascending:false}).limit(8);if(error)return null;
+    const rows=data||[],now=new Date(),ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),today=ymd(now);
+    const last=Math.max(0,...rows.map(r=>Date.parse(r.fetched_at)||0));
+    let drv=null;try{const fid=folderId();const q=encodeURIComponent(`'${fid}' in parents and trashed=false and mimeType='application/vnd.google-apps.spreadsheet'`);
+      const r=await gfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true`);if(r.ok)drv=(await r.json()).files||[]}catch(e){}
+    if(drv){const by=new Map(rows.map(r=>[r.file_id,r])),t=Date.now(),H=36e5;
+      const bad=drv.map(f=>({f,w:weekOf(f.name),m:Date.parse(f.modifiedTime)||0})).filter(x=>x.w&&x.w.to.getTime()+2*864e5>=t&&x.w.from.getTime()<=t+8*864e5&&t-x.m>H)
+        .map(x=>{const r=by.get(x.f.id);if(!r)return `${x.f.name}: in the folder but never copied`;return x.m-(+r.modified||0)>H?`${x.f.name}: edited ${fdAgo(x.m)}, hub copy is from ${fdAgo(Date.parse(r.fetched_at))}`:''}).filter(Boolean);
+      return {at:last,why:bad.length?bad.join(' · ')+'. The hub is comparing against an old copy.':''}}
+    if(!rows.some(r=>r.week_from<=today&&r.week_to>=today))return {at:last,why:'This week\'s resource sheet hasn\'t been copied into the hub. Check the Resource folder in Settings › Checks.'};
+    return {at:last,why:''}})();
+  try{RSC.res=await RSC.busy;RSC.at=Date.now();return RSC.res}finally{RSC.busy=null}}
 /* ---------- records that name someone the database couldn't link to a person (12/23: every record carries the person's ID) ---------- */
 const UL={rows:null,busy:false,at:0};
 async function ulLoad(){if(PREVIEW||typeof DBC==='undefined'){UL.rows=UL.rows||[];return}if(!isAdmin()||UL.busy)return;UL.busy=true;try{const {data,error}=await DBC.rpc('hub_unlinked');if(!error)UL.rows=Array.isArray(data)?data:[];UL.at=Date.now()}catch(e){}finally{UL.busy=false}}
@@ -258,4 +290,4 @@ function gdGo(id){view.tab='settings';view.sg='chk';try{localStorage.setItem('hu
 setInterval(()=>{if(isAdmin()&&token&&!document.hidden)fdRefresh()},10*60000);
 setTimeout(function gdBoot(){if(typeof isAdmin!=='function'||!S.people){setTimeout(gdBoot,5000);return}if(!isAdmin())return;
   fdRefresh();if(!S.log&&typeof loadLog==='function'&&!SE_LD.on){SE_LD.on=1;loadLog().catch(()=>{})}},8000);
-document.addEventListener('click',e=>{if(!e.target.closest('[data-fd]'))return;FD.list=null;FD.tried=1;render();fdRefresh().then(render)});
+document.addEventListener('click',e=>{if(!e.target.closest('[data-fd]'))return;FD.list=null;RSC.at=0;FD.tried=1;render();fdRefresh().then(render)});
