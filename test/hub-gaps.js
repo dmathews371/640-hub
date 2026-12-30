@@ -58,7 +58,7 @@ function gpDvirOpen(){if(typeof DM==='undefined'||!DM.dvir)return [];const from=
   Object.entries(SL).forEach(([g,slots])=>{if(!(A||(me_&&(me_.groups||[]).includes(g))))return;
     const ppl=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&p.group===g),inc=typeof incOpen==='function'?incOpen().filter(x=>x.group===g&&x.status!=='Removed'&&!(typeof incOnPeople==='function'&&incOnPeople(x))):[];
     const it=[];Object.entries(slots).forEach(([pos,want])=>{want=+want||0;const have=ppl.filter(p=>p.position===pos).length,coming=inc.filter(x=>x.pos===pos||(typeof POSLABEL!=='undefined'&&POSLABEL[x.pos]===pos)).length;
-      if(have<want)it.push({b:`${g}: ${want-have} ${pos} short`,m:`${want} a day in Settings, ${have} on People${coming?`, ${coming} coming (Incoming)`:', none coming'}. Hire for it or change the slots in Settings › Rules.`,go:['pstat','incoming','Open Incoming hires'],bad:!coming})});
+      if(have<want)it.push({id:g+': '+pos+' short',b:`${g}: ${want-have} ${pos} short`,m:`${want} a day in Settings, ${have} on People${coming?`, ${coming} coming (Incoming)`:', none coming'}. Hire for it or change the slots in Settings › Rules.`,go:['pstat','incoming','Open Incoming hires'],bad:!coming})});
     if(it.length)L.push({k:'pslots',t:g+' positions to hire',n:it.length,go:['pstat','incoming','Open Incoming hires'],grp:g,note:'Clears when People has enough for the daily slots.',items:it})})
   }catch(e){console.warn('gaps todo',e)}return L}}
 if(typeof TV_BTN!=='undefined'){TV_BTN.dvirmiss='Log it';TV_BTN.pslots='Open'}if(typeof TV_AREA!=='undefined'){TV_AREA.dvirmiss=TV_AREA.sci||'steps';TV_AREA.pslots=TV_AREA.hire||'papers'}

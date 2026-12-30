@@ -48,6 +48,7 @@ function tvReady(k){const has=v=>typeof v!=='undefined';
     case 'follow':return has(FT)&&!!FT.at&&!FT.busy;
     case 'plan':return has(PL)&&!!(PL.rows&&PL.rows.length);
     case 'thd':return has(TD)&&TD.dlmAt!=null;
+    case 'dvirmiss':return has(DM)&&!!DM.dvir&&!DM.gpBusy;case 'pch':return has(PCH)&&!!PCH.rows;
     default:return true}}
 /* lines that belong to one person (the Weekly Plan "not looked at" is per person): only that person's hub may mark them gone */
 const tvOthers=k=>{const m=String(k).match(/^plan\|me:([^|:]+):/);return !!m&&m[1]!==String(me||'').toLowerCase()};
