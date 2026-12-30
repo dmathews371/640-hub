@@ -37,7 +37,7 @@ function ncWhy(a){const raw=String(a.note||'').trim();if(!raw)return 'blank';
 
 /* entries needing a note. mode 'adm' = all (rolling lookback); 'mgr' = mine, last 14 days */
 function ncList(mode){const L=S.lists||{},ok=ncOkSet(),now=Date.now(),from=new Date();from.setHours(0,0,0,0);
-  from.setDate(from.getDate()-(mode==='adm'?(L.lookback||365):14));const lc=pd(LAUNCH);
+  from.setDate(from.getDate()-(L.lookback||365));   /* 12/30 (Dave): a missing note stays on the manager's to-do until it's fixed, not just 14 days */const lc=pd(LAUNCH);
   return S.att.filter(a=>ncDue(a)&&(!a.exc||!String(a.note||'').trim())&&pd(a.date)&&pd(a.date)>=from&&(mode==='adm'||(pd(a.date)>=lc&&(isAdmin()||mgIsMine(a.name))))&&now>attDue(a.date)&&!ok.has(ncKey(a)))
     .map(a=>({a,why:a.exc&&!String(a.note||'').trim()?'blank':ncWhy(a)})).filter(x=>x.why).sort((x,y)=>x.a.name.localeCompare(y.a.name)||pd(y.a.date)-pd(x.a.date))}
 

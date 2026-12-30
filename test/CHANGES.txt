@@ -86,3 +86,4 @@
 12/30 10:02 AM test 93: test 93: History + Manager activity load the whole range picked (was only the newest 1,000 changes, about one day)
 12/30 12:31 PM test 94: test 94: to-do audit — lines only clear when the data behind them is loaded; count lines keep their age; per-person plan lines; DLM line from the database; attendance/staff blanks no longer drop off after 7 days; feed checks no longer flag normal 15-20 min gaps
 12/30 12:33 PM test 95: test 95: to-do audit follow-up — missed DVIRs and People changes only clear once loaded; position-slot lines keep their age
+12/30 12:50 PM test 96: test 96: missing attendance notes stay on the manager's to-do until fixed (was 14 days)
