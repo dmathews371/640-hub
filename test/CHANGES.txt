@@ -81,3 +81,4 @@
 12/29 06:21 AM test 87: Hiring reader: Jazmine's daily '640 - ProHub ·' emails no longer listed as unread hiring emails
 12/29 07:11 AM test 88: Routes from Gmail: a bad date in a side email's subject (THD's 'Violations Report 14/28/2026') no longer makes the hub skip that night's route files
 12/30 06:25 AM test 90: test 89: Resource folder — a sheet link is swapped for its folder; warning on Dave/Erik's to-do when the resource sheet copy stops or falls behind
+12/30 06:40 AM test 91: test 91: Concentra authorization — no reason for test needed when additional services (DOT physical etc.) are picked
