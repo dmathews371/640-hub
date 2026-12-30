@@ -87,7 +87,9 @@ function fdSkipDone(){try{return JSON.parse((S.cfg&&S.cfg['hiring skip done'])||
 function fdSkip(){const h=fdJson('hiring read'),done=new Set(fdSkipDone());
   /* Jazmine's daily ProHub email ("640 - ProHub · Tue, 12/29", replies too) isn't a hiring email: don't list it as one the reader couldn't read (Dave 12/29) */
   const notHire=t=>/^\s*((re|fw|fwd)\s*:\s*)*640\s*-\s*ProHub\b[^|]*?(·|\battendance\b)/i.test(String(t||''));   /* 12/30: "640 - ProHub Attendance · Wed, 12/30" too */
-  return ((h&&h.skip)||[]).filter(x=>{if(done.has(fdSkipKey(x))||notHire(x.s))return false;try{if(typeof hMsg==='function'&&hMsg({t:x.t,s:String(x.s),p:''},{}))return false}catch(e){}return true})}
+  /* job-posting threads ("640 ProHub CDL A Flatbed", "640 ProHub (helper position)"): talk about the posting, no person in them (Dave 12/30) */
+  const posThread=t=>/^\s*((re|fw|fwd)\s*:\s*)*640\s*-?\s*pro\s*hub\b[^-·|]*$/i.test(String(t||''));
+  return ((h&&h.skip)||[]).filter(x=>{if(done.has(fdSkipKey(x))||notHire(x.s)||posThread(x.s))return false;try{if(typeof hMsg==='function'&&hMsg({t:x.t,s:String(x.s),p:''},{}))return false}catch(e){}return true})}
 async function fdSkipClear(key){const L=fdSkipDone().filter(k=>Date.now()-Date.parse(k.split('|')[0])<30*864e5);if(!L.includes(key))L.push(key);
   await setCfg('Hiring skip done',JSON.stringify(L));toast('Marked handled');render();if(document.getElementById('tdBox'))tdRedraw()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fdskip]');if(!b)return;e.preventDefault();e.stopPropagation();b.disabled=true;fdSkipClear(b.dataset.fdskip).catch(x=>{b.disabled=false;toast(x.message)})},true);
@@ -277,8 +279,11 @@ const DB_WARN=400*1048576;
 function gdTodo(){if(!isAdmin())return [];const L=[];
   if(FD.db&&FD.db>=DB_WARN)L.push({k:'dbsize',t:'Database almost full',n:1,bad:true,go:['chk','sFeeds','Open Checks'],note:'Free plan limit is 500 MB. Clears when it drops back under 400 MB: clear older data, or move to the paid plan.',items:[{b:Math.round(FD.db/1048576)+' MB of 500 MB',m:'Tell Claude: the hub database is over 400 MB',go:['chk','sFeeds']}]});
   const fl=(FD.list||[]).filter(f=>f.late),sk=fdSkip().filter(x=>Date.now()-Date.parse(x.t)<2*864e5);
-  if(fl.length||sk.length)L.push({k:'feeds',t:'Automatic feeds late or not read',n:fl.length+sk.length,bad:true,go:['chk','sFeeds','Open Checks'],note:'Late feeds clear by themselves when the email or script comes in, or when you mark one Not sent today or Loaded by hand. Hiring emails clear when you tap them and mark handled.',
-    items:[...fl.map(f=>({b:f.n,m:(f.why||'Late')+(FD_MARK.has(f.k)?' · tap if it wasn\'t sent or you loaded it by hand':''),go:FD_MARK.has(f.k)?['fdok',f.k]:['chk','sFeeds']})),...sk.map(x=>({b:'Hiring email not read',m:x.s+' · tap to mark handled',go:['fdskip',fdSkipKey(x)]}))]});
+  if(fl.length)L.push({k:'feeds',t:'Automatic feeds late',n:fl.length,bad:true,go:['chk','sFeeds','Open Checks'],note:'Clears by itself when the email or script comes in, or when you mark one Not sent today or Loaded by hand.',
+    items:fl.map(f=>({b:f.n,m:(f.why||'Late')+(FD_MARK.has(f.k)?' · tap if it wasn\'t sent or you loaded it by hand':''),go:FD_MARK.has(f.k)?['fdok',f.k]:['chk','sFeeds']}))});
+  /* hiring emails about a person that the reader couldn't read: their own line, not a late feed (Dave 12/30) */
+  if(sk.length)L.push({k:'hireskip',t:'Hiring email to check by hand',n:sk.length,bad:false,go:['chk','sFeeds','Open Checks'],note:'The hiring reader couldn\'t pick up the person or stage from these. Update Incoming hires by hand, then tap it and mark handled.',
+    items:sk.map(x=>({b:x.s,m:'Came in '+fdWhen(Date.parse(x.t))+' · tap to mark handled',go:['fdskip',fdSkipKey(x)]}))});
   if(UL.rows&&ulOpen().length)L.push({k:'unl',t:'Records not linked to a person',n:ulOpen().length,bad:true,go:['chk','sUnl','Open Checks'],note:'A record names someone who isn\'t on People. Fix the name or add the person; it links by itself.',items:UL.rows.slice(0,15).map(x=>({b:x.name,m:x.n+' on '+x.t,go:['chk','sUnl']}))});
   else if(!UL.rows&&!UL.busy&&!UL.tried&&!PREVIEW){UL.tried=1;ulLoad().then(()=>{if(UL.rows&&UL.rows.length&&typeof tdRedraw==='function')tdRedraw()})}
   const nl=nlList();if(nl.length)L.push({k:'names',t:'Names that don\'t match People',n:nl.length,bad:false,go:['chk','sNames','Open Checks'],note:'Clears when you pick who each name is on Checks, or mark it Not ours.',items:nl.slice(0,15).map(x=>({b:x.n,m:'Seen on '+([...x.src].join(', ')||'a report'),go:['chk','sNames']}))});

@@ -17,7 +17,7 @@ const TV_DUEK={termrev:'now',ci:'today',pe:'payroll',peov:'payroll',pepay:'payro
 /* the button on each line says what it does */
 const TV_BTN={trn:'Review',leave:'Open',ci:'Decide',termrev:'Decide',ppl:'Update',steps:'Log the step',sci:'Log it',scip:'Approve',pe:'Approve or deny',peov:'Decide',pepay:'Decide',
   att:'Code it',start:'Answer',hire:'Did they start?',t191:'Make it',rtw:'Open it',nodrv:'Handled',appr:'Review',term:'Do paperwork',iss:'Open',
-  res:'Fix it',resn:'Fix it',dsrev:'Review',notes:'Add notes',psmail:'Open the email',ng:'Done',staff:'Code it',equip:'Open',eqinuse:'Open',thd:'Open',inbox:'Check',feeds:'Check',onb:'Finish it',fuel4:'Fix it',fuel:'Review',fueldeact:'Deactivate'};
+  res:'Fix it',resn:'Fix it',dsrev:'Review',notes:'Add notes',psmail:'Open the email',ng:'Done',staff:'Code it',equip:'Open',eqinuse:'Open',thd:'Open',inbox:'Check',feeds:'Check',hireskip:'Check',onb:'Finish it',fuel4:'Fix it',fuel:'Review',fueldeact:'Deactivate'};
 const TV_BATCH={ci:'Missed check-ins',steps:'Write-up steps due',ppl:'Drivers with CDL, DOT or contingency to update',sci:'Scorecard reviews',att:'Days not coded',start:'Did they start?'};
 const tvArea=k=>TV_AREA[k]||'sys';
 function tvDue(x,i){if(TV_DUEK[x.k])return TV_DUEK[x.k];if(x.k==='ppl')return /expired/.test(i.m)?'today':'week';
@@ -41,7 +41,7 @@ function tvReady(k){const has=v=>typeof v!=='undefined';
     case 'staff':case 'st191':case 'strtw':return has(ST)&&!!ST.loaded;
     case 'equip':return has(T)&&!!T.trk&&has(EQ)&&!!EQ.fleet&&has(CI)&&!!CI.rows;
     case 'ci':return has(CM)&&!!CM.rows;
-    case 'feeds':case 'dbsize':case 'dc':case 'names':case 'unl':return has(FD)&&!!FD.list;
+    case 'feeds':case 'hireskip':case 'dbsize':case 'dc':case 'names':case 'unl':return has(FD)&&!!FD.list;
     case 'fuel':case 'fuel4':case 'fueldeact':return has(FUEL)&&!!FUEL.rows&&!FUEL.busy;
     case 'taback':case 'tamine':case 'taover':return has(TA)&&!!TA.rows;
     case 'afmdrive':case 'afmmiss':case 'afmstuck':return has(AF)&&!!AF.rows&&!AF.busy;
