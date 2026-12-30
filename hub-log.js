@@ -1,5 +1,6 @@
 /* ===== Change log: filters + paging on Settings, and the History sub-tab on Driver Lookup =====
    Loads only when someone opens the Change log tab or a driver's History. Default: last 7 days, 100 at a time. */
+const LOGC={want:(()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-7);return d.getTime()})(),since:null};   // log loaded from (ms; 0 = all)
 const LG={page:'',who:'',rng:'7',q:'',n:100,from:'',to:''};      // Settings › Change log
 const LH={page:'',rng:'7',n:50};                                   // Driver Lookup › History
 function logWhen(x){const d=new Date(String(x.when||'').replace(',',''));return isNaN(d)?null:d}
@@ -25,7 +26,16 @@ function logInRange(st){const now=new Date();let a=null,b=null;
   else if(st.rng==='7'||st.rng==='30'){a=new Date(now);a.setDate(a.getDate()-(+st.rng));a.setHours(0,0,0,0)}
   else if(st.rng==='pick'){a=st.from?new Date(st.from+'T00:00'):null;b=st.to?new Date(st.to+'T23:59:59'):null}
   return x=>{if(st.rng==='all')return true;const d=logWhen(x);return !!d&&(!a||d>=a)&&(!b||d<=b)}}
-function logNeedLoad(st){if(S.log)return false;if(!st.ld){st.ld=1;st.err='';loadLog().then(()=>{st.ld=0;render()}).catch(e=>{st.ld=0;st.err=e.message;render()})}return true}
+/* how far back a range needs the log: ms of its first day, 0 = everything */
+function logSince(st){const d=new Date();d.setHours(0,0,0,0);
+  if(st.rng==='today')return d.getTime();if(st.rng==='7'||st.rng==='30'){d.setDate(d.getDate()-(+st.rng));return d.getTime()}
+  if(st.rng==='pick')return st.from?new Date(st.from+'T00:00').getTime():0;return 0}
+/* loads (or widens) the log so the range picked is all there, not just the newest rows */
+function logNeedLoad(st){const want=logSince(st);
+  if(S.log&&LOGC.since!=null&&(LOGC.since===0||(want&&LOGC.since<=want)))return false;
+  if(LOGC.busy){LOGC.busy.then(()=>render(),()=>{});return true}
+  if(!st.ld){st.ld=1;st.err='';LOGC.want=Math.min(want===0?0:want,S.log&&LOGC.since?LOGC.since:Infinity);if(LOGC.want===Infinity)LOGC.want=want;
+    S.log=null;LOGC.busy=loadLog();LOGC.busy.then(()=>{if(LOGC.since==null)LOGC.since=0;LOGC.busy=null;st.ld=0;render()}).catch(e=>{LOGC.busy=null;st.ld=0;st.err=e.message;render()})}return true}
 const LG_RNG=[['today','Today'],['7','Last 7 days'],['30','Last 30 days'],['all','All time'],['pick','Pick dates']];
 function logRngCtl(st,k){return `<select class="in" data-${k}="rng">${LG_RNG.map(([v,l])=>`<option value="${v}" ${st.rng===v?'selected':''}>${l}</option>`).join('')}</select>${st.rng==='pick'?` <input class="in" type="date" data-${k}="from" value="${esc(st.from||'')}"> to <input class="in" type="date" data-${k}="to" value="${esc(st.to||'')}">`:''}`}
 function logChange(x){const w=String(x.was||''),n=String(x.now||'');if(!w&&!n)return '';
@@ -111,7 +121,7 @@ function maStats(){
   return Object.values(P).map(s=>({...s,n:s.acts.size,nd:s.days.size,hr:hrRange(s.hrs),lagM:med(s.lag),adm:adm.includes(s.em)}))
     .sort((a,b)=>(a.adm-b.adm)||(b.n-a.n))}
 function actCard(){
-  if(logNeedLoad(LG))return `<div class="card spad"><h2 class="sh">Manager activity</h2><p class="sub">${LG.err?'Could not load the change log: '+esc(LG.err):'Loading…'}</p></div>`;
+  if(logNeedLoad(MA))return `<div class="card spad"><h2 class="sh">Manager activity</h2><p class="sub">${MA.err?'Could not load the change log: '+esc(MA.err):'Loading…'}</p></div>`;
   const R=maStats(),c=v=>v?`<b>${v}</b>`:'<span class="ma0">0</span>',rngTxt=(LG_RNG.find(x=>x[0]===MA.rng)||[])[1]||'';
   const lag=h=>h==null?'<span class="ma0">-</span>':h<1?'under 1 hr':h<24?Math.round(h)+' hrs':(Math.round(h/24*10)/10)+' days';
   const row=s=>`<tr class="${s.adm?'maadm':''}"><td><b>${esc(maName(s.em))}</b>${MA.edit===s.em?`<div style="margin-top:4px;display:flex;gap:4px"><input class="in" id="maNm" value="${esc(maNames()[s.em]||'')}" placeholder="Name" style="width:140px"><button class="btn sm" data-ma="savename" data-em="${esc(s.em)}">Save</button></div>`:''}<div class="sub" style="margin:0;font-size:11px">${esc(s.em)}</div>${!s.n?'<span class="tag bad">Nothing '+(MA.rng==='all'?'yet':esc(rngTxt.toLowerCase()))+'</span>':''}</td>

@@ -104,7 +104,13 @@ async function dbRead(range){const R=dbRange(range);
   if(R.r2!==null){list=list.filter(x=>x.h>=R.r1&&x.h<=R.r2);if(!hot)await dbFresh(R.sheet,list)}else list=list.filter(x=>x.h>=R.r1);
   const out=[];list.forEach(x=>{const row=[];for(let c=R.c1;c<=Math.min(R.c2,T.cols.length);c++)row.push(cellOut(T.cols[c-1],x.rec));while(row.length&&(row[row.length-1]===''||row[row.length-1]===null))row.pop();out[x.h-R.r1]=row});
   for(let i=0;i<out.length;i++)if(!out[i])out[i]=[];return out}
-async function dbReadLog(R){let {data,error}=await DBC.from('change_log').select('*').order('at',{ascending:false}).limit(5000);if(error)throw new Error(error.message);data=(data||[]).reverse();
+/* Change log in full for the range asked (Dave 12/30): the database hands back 1,000 rows per call, so this pages until the range is in.
+   It was one call of 1,000 = only ~1 day, so History and Manager activity undercounted any range past today. */
+async function dbReadLog(R){const since=LOGC.want||0,P=1000,base=()=>{let q=DBC.from('change_log');return q};
+  let hq=DBC.from('change_log').select('id',{count:'exact',head:true});if(since)hq=hq.gte('at',new Date(since).toISOString());const {count,error:ce}=await hq;if(ce)throw new Error(ce.message);
+  const pages=Math.min(Math.ceil((count||0)/P),200),got=await Promise.all(Array.from({length:pages},(_,i)=>{let q=DBC.from('change_log').select('*').order('at',{ascending:false}).order('id',{ascending:false}).range(i*P,i*P+P-1);if(since)q=q.gte('at',new Date(since).toISOString());return q}));
+  const seen=new Set();let data=[];for(const g of got){if(g.error)throw new Error(g.error.message);for(const r of g.data||[])if(!seen.has(r.id)){seen.add(r.id);data.push(r)}}
+  data.sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:0);LOGC.since=since;
   const fmt=x=>x==null?'':/^\d{4}-\d{2}-\d{2}$/.test(String(x))?usd(String(x)):String(x);   /* dates read like the sheet: 12/21/2026 */
   const tabOf=t=>t==='staff'||t==='app_users'?'People & access':(Object.keys(DBT).find(k=>DBT[k].t===t&&!DBT[k].arch)||t).replace(/^S\|/,'Staff '),out=[];
   /* column names from the live sheet's header row, and names for records this page hasn't loaded */
@@ -112,7 +118,7 @@ async function dbReadLog(R){let {data,error}=await DBC.from('change_log').select
   if(tabs.length){try{const got=await _batchGet(tabs.map(t=>`'${t}'!${DBT[t].start-1}:${DBT[t].start-1}`));tabs.forEach((t,i)=>DB.heads[t]=((got[i]||[])[0]||[]).map(String))}catch(e){}}
   const known=new Map(Object.values(DB.rows).flat().map(x=>[x.id,x.rec])),need={};
   (data||[]).forEach(e=>{if(e.record_id&&!known.has(e.record_id)&&DBT[tabOf(e.tbl)])(need[e.tbl]=need[e.tbl]||new Set()).add(e.record_id)});
-  for(const [t,ids] of Object.entries(need)){const {data:r}=await DBC.from(t).select('*').in('id',[...ids]);(r||[]).forEach(x=>known.set(x.id,x))}
+  for(const [t,ids] of Object.entries(need)){const a=[...ids];for(let i=0;i<a.length;i+=150){const {data:r}=await DBC.from(t).select('*').in('id',a.slice(i,i+150));(r||[]).forEach(x=>known.set(x.id,x))}}
   (data||[]).forEach(e=>{const tab=tabOf(e.tbl),T=DBT[tab],r0=known.get(e.record_id),rec=r0?dbLabel(tab,r0):(e.label||'');
     const when=new Date(e.at).toLocaleString('en-US',{month:'numeric',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
     const head=f=>{if(!T)return f;const i=T.cols.findIndex(s=>s.split(':')[0]===f);return i>=0?(DB.heads[tab]&&DB.heads[tab][i])||f:f};
