@@ -14,6 +14,7 @@ const HM_GRP={forEach:(...a)=>groupsAll().forEach(...a),map:(...a)=>groupsAll().
    Attendance and the Routing page are checked against each other; that's where fixes are made. */
 const HM_RAN=/^(Routed|Late|Other - Pay)$/;
 /* a note explains a Routing mismatch only when it says what route they ran (Dave 12/28: "running behind" doesn't) */
+const RC_EXTRA=/\bextra\b/i; /* Dave 12/31: 'extra' in the note = didn't run a route today: no flag, not counted as ran */
 const RC_EXPL=/\b(cover(ed|ing|s)?|route|relay|shuttle|double|2nd|second|turn ?2|ride[- ]?along|train(ed|ing|ee)?|DFS|ProHub|in place of|instead of|ran short|run by|ran for|swap(ped)?)\b/i;
 const HM_SHORT=/ran short|route (was )?not run|not run|route cut/i;
 /* 12/23 (Dave): Home reads the clock. Nobody is "not coded" until 30 minutes after their start time (off the yard, at a store…).
@@ -86,7 +87,7 @@ function hmGroupCard(g,plan){
   const idle=hmOffDay(g.g,g);if(idle&&plan)plan=Object.assign({},plan,{[g.g]:null});
   if(g.g==='ProHub'){const sl0=hmSlots().ProHub||{},tot=hmTrucks(sl0);plan=Object.assign({},plan||{},{ProHub:idle?null:(tot||null)});g=Object.assign({},g,{routed:g.routed+(g.prr||0)})}
   /* Dave 12/31: coded Late/Routed but not on the route file and not explained = most likely an extra today: not counted as ran until a route is picked (same as Routing) */
-  if(g.g==='FDC'&&g.routes!=null&&HM_RC&&HM_RC.list){const nf=HM_RC.list.filter(x=>x.g==='FDC'&&x.go&&x.go[0]==='rcfix'&&x.go[1]&&x.go[1].k==='nf').length;if(nf)g=Object.assign({},g,{routed:Math.max(0,g.routed-nf)})}
+  if(g.g==='FDC'&&g.routes!=null&&HM_RC&&HM_RC.list){const nf=HM_RC.list.filter(x=>x.g==='FDC'&&x.go&&x.go[0]==='rcfix'&&x.go[1]&&x.go[1].k==='nf').length+(HM_RC.xtra||[]).filter(x=>x.g==='FDC').length;if(nf)g=Object.assign({},g,{routed:Math.max(0,g.routed-nf)})}
   const useR=g.g==='FDC'&&g.routes!=null,p0=plan&&plan[g.g],p=g.g==='FDC'&&!useR?null:p0,  /* FDC's plan is routes: drivers can't be held to it until the route file is in (Dave 12/28) */
     pW=g.g==='FDC'&&!useR&&p0!=null?p0:null,big=useR?g.routes:g.routed,unit=g.g==='FDC'?(useR?'routes on the Routing page':'drivers ran'):'drivers ran';
   const sl=(hmSlots().ProHub)||{},ln=(k,lbl)=>`${lbl} <b>${g.pos[k]||0}</b>${sl[k]!=null&&!idle?` of ${sl[k]}`:''}`;
@@ -106,7 +107,7 @@ const HM_SLOTS={ProHub:{'ProHub Flat':6,'PRR':2,'ProHub Box':3,'BOPIS':1,'ProHub
 const hmTrucks=o=>Object.entries(o||{}).filter(([k])=>!/helper/i.test(k)).reduce((a,[,v])=>a+(+v||0),0);
 function hmSlots(){try{const j=JSON.parse((S.cfg&&S.cfg['route slots'])||'null');if(j&&typeof j==='object')return j}catch(e){}return HM_SLOTS}
 const HM_SLOTLBL={'ProHub Helper':'helpers','ProHub Flat':'flat','ProHub Box':'box truck','BOPIS':'BOPIS','PRR':'PRR'};
-function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,m,go:go||['who',b]});
+function hmRc(T){const xtra=[],out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,m,go:go||['who',b]});
   const codeOf=n=>{const a=T.A.find(x=>x.name===n);return a?a.code||'':null};
   let rc=null,haveFile=false;try{rc=hmOnToday(()=>{haveFile=typeof R!=='undefined'&&R.date===t&&R.routes&&R.routes.length&&typeof routeCheck==='function';return haveFile?routeCheck():null})}catch(e){rc=null}
   const onFile=new Set(),fileG=new Set(),covd=new Set();
@@ -122,7 +123,7 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
     {const a=T.A.find(y=>y.name===p.name);if(c&&a&&RC_EXPL.test(String(a.note||'')))return;} /* coded, with a note saying who ran it: handled (Dave 12/22) */
     {const rt=x.routes.map(r=>shortRoute(r.truck)).join(', ');add(p.group,p.name,`On the route file (${rt}) but coded ${c?c:'nothing yet'}. Who ran the route?`,['rcfix',{n:p.name,k:'off',r:rt}])}})}
   groupsOf('routefile').forEach(g=>{const routed=T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g);
-    if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||covd.has(a.name)||(p&&isShut(p)))return;if(RC_EXPL.test(String(a.note||'')))return; /* any note explains it (Dave 12/22) */add(g,a.name,`Coded ${a.code} but not on today's ${g} route file. Where did they run?`,['rcfix',{n:a.name,k:'nf',g}])});return}
+    if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||covd.has(a.name)||(p&&isShut(p)))return;if(RC_EXTRA.test(String(a.note||''))&&!/\b(ran|covered|run)\b/i.test(String(a.note||''))){xtra.push({g,n:a.name});return}if(RC_EXPL.test(String(a.note||'')))return; /* any note explains it (Dave 12/22) */add(g,a.name,`Coded ${a.code} but not on today's ${g} route file. Where did they run?`,['rcfix',{n:a.name,k:'nf',g}])});return}
     /* FDC's plan is ROUTES (relays run 2 turns), not drivers: without today's route file a driver count can't be held to it (Dave 12/28: no false "under plan") */
      if(g==='FDC')return;
      const pl=plan&&plan[g];if(pl==null||!routed.length)return;
@@ -150,7 +151,7 @@ function hmRc(T){const out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.push({g,b,
            const c=coverOf(a);if(!c||c.group!==g)return false;if(c.name==='(store)')return false;const q=person(c.name);return !!q&&hmRole(q,t)===pos}).length;const dshort=parseInt(String((S.cfg&&S.cfg[('ran short '+t+' '+g+' '+lbl).toLowerCase()])||'0'))||0;if(r.length+short+xcov+dshort>=+want)return;
         const nbk=notRan.filter(p=>!codeOf(p.name)).length;add(g,`${lbl}: ${r.length+xcov} of ${want} ran${nbk?` · ${nbk} not coded yet`:''}`,`${want-r.length-short-xcov-dshort} ${lbl} route${want-r.length-short-xcov-dshort===1?'':'s'} not covered in Attendance.${mine.length<want?` Only ${mine.length} ${lbl} driver${mine.length===1?'':'s'} on People.`:''} If you ran short because someone was out, click Fix it here.`,notRan.length?['rcfix',{k:'short',g,lbl,who:notRan.filter(p=>!HM_SHORT.test(noteOf(p.name))&&!/route run by /i.test(noteOf(p.name))).map(p=>p.name)}]:['grp',g,0])}
       else add(g,`${lbl}: ${r.length} ran, ${want} routes`,`Ran: ${r.map(p=>p.name).join(', ')}. One may belong on another route type, or the route count changed.`,['grp',g,0])})});
-  return {list:out,haveFile:!!rc}}
+  return {list:out,xtra,haveFile:!!rc}}
 let HM_RC=null;
 /* managers see checks only for the groups their own people are in (Dave 12/22) */
 function hmRcMine(){const L=HM_RC&&HM_RC.list||[];if(isAdmin())return L;const my=new Set(S.people.filter(p=>p.status==='Active'&&hmMine(p.name)).map(p=>p.group));return L.filter(x=>my.has(x.g))}
@@ -188,7 +189,7 @@ function rHome(){
   const T=hmToday(),now=new Date(),L=hmTd(),A=isAdmin(),time=new Date(HM.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   const day=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
   try{HM_RC=hmRc(T)}catch(e){console.warn('home routed check',e);HM_RC=null}
-  const groups=HM_GRP.map(g=>T.G[g]).filter(g=>g.active||g.n),routed=groups.reduce((s,g)=>s+g.routed+(g.g==='ProHub'?(g.prr||0):0),0)-(g0=>{/* Dave 12/31: the header is the sum of the group cards (PRR in ProHub; FDC leaves out Late/Routed with no route) */const L=(HM_RC&&HM_RC.list)||[];return T.G.FDC&&T.G.FDC.routes!=null?L.filter(x=>x.g==='FDC'&&x.go&&x.go[0]==='rcfix'&&x.go[1]&&x.go[1].k==='nf').length:0})(),shuts=groups.reduce((s,g)=>s+(g.shut||0),0),blank=groups.reduce((s,g)=>s+g.blank,0);
+  const groups=HM_GRP.map(g=>T.G[g]).filter(g=>g.active||g.n),routed=groups.reduce((s,g)=>s+g.routed+(g.g==='ProHub'?(g.prr||0):0),0)-(g0=>{/* Dave 12/31: the header is the sum of the group cards (PRR in ProHub; FDC leaves out Late/Routed with no route) */const L=(HM_RC&&HM_RC.list)||[];return T.G.FDC&&T.G.FDC.routes!=null?L.filter(x=>x.g==='FDC'&&x.go&&x.go[0]==='rcfix'&&x.go[1]&&x.go[1].k==='nf').length+((HM_RC&&HM_RC.xtra)||[]).filter(x=>x.g==='FDC').length:0})(),shuts=groups.reduce((s,g)=>s+(g.shut||0),0),blank=groups.reduce((s,g)=>s+g.blank,0);
   const ci=typeof CI!=='undefined'&&CI.rows?CI.rows.filter(x=>x.date===T.t&&hmMine(x.name)).length:null;
   HM.shuts=shuts;return A?hmAdmin(T,L,groups,routed,blank,day,time,ci):hmMgr(T,L,groups,routed,blank,day,ci)}
 const HM={plTry:0,at:Date.now()};
@@ -269,7 +270,7 @@ function rcFix(o){if(o&&o.k==='short')return rcShort(o);if(!o||!o.n)return;const
    :`<p class="sub" style="margin:0 0 10px"><b>${esc(o.n)}</b> is coded <b>${esc(a.code)}</b> but isn't on today's ${esc(o.g||'FDC')} route file.</p>
     <label class="rclbl">What did they do today?<select class="in" id="rcWhat"><option value="">Pick one…</option>
       ${off.length?`<optgroup label="Ran someone else's route">${off.filter(n=>n!==o.n).map(n=>`<option value="for:${esc(n)}">Ran ${esc(n)}'s route</option>`).join('')}</optgroup>`:''}
-      <option value="for:">Ran another driver's route (pick below)</option><option value="DFS">Covered DFS</option><option value="ProHub">Covered ProHub</option><option value="train">Training / ride-along (changes the code to Training)</option><option value="other">Something else</option></select></label>
+      <option value="for:">Ran another driver's route (pick below)</option><option value="DFS">Covered DFS</option><option value="ProHub">Covered ProHub</option><option value="xtra">Extra today: didn't run a route</option><option value="train">Training / ride-along (changes the code to Training)</option><option value="other">Something else</option></select></label>
     <label class="rclbl" id="rcForL" style="display:none">Whose route?<select class="in" id="rcFor"><option value="">Pick one…</option>${opt(others,'FDC')}</select></label>`;
   openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop style="max-width:520px"><h2>Fix: ${esc(o.n)}</h2>${body}
     <label class="rclbl">Note (added to their attendance note)<input class="in" id="rcNote" placeholder="Optional" value=""></label>
@@ -289,7 +290,7 @@ function rcFix(o){if(o&&o.k==='short')return rcShort(o);if(!o||!o.n)return;const
         txt=`Ran ${n}'s route`+(rl?` (${rl})`:'');
         const b=rcToday(n);if(b&&!String(b.note||'').includes(o.n)){addNote(b,`Route run by ${o.n}`);saveAtt(attKey(b))}
         if(typeof rcAddCover==='function')rcAddCover(todayStr(),n,o.n,extra||'From Home').catch(e=>toast('Route change not saved: '+e.message))}
-      else if(v==='DFS'||v==='ProHub')txt=`Covered ${v}`;else if(v==='train'){a.code='Training';a.min='';txt='Training / ride-along'}else{if(!extra)return err('Type what they did in the note.');}
+      else if(v==='xtra')txt='Extra today - no route';else if(v==='DFS'||v==='ProHub')txt=`Covered ${v}`;else if(v==='train'){a.code='Training';a.min='';txt='Training / ride-along'}else{if(!extra)return err('Type what they did in the note.');}
       addNote(a,[txt,extra].filter(Boolean).join(' - '));saveAtt(attKey(a))}
     closeDim();toast('Saved to Attendance.');setTimeout(()=>{if(typeof render==='function')render()},300)})}
 
