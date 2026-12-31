@@ -100,3 +100,4 @@
 12/30 09:22 PM test 111: Dismiss: same match for Dave and managers
 12/30 09:33 PM test 112: Each no-note DVIR and each old Driver Issue gets its own to-do item, so Dismiss sticks
 12/30 09:49 PM test 113: Setup: missing fields marked on the record; Follow-through: Override all fixed, Dismiss counted the same way
+12/31 08:17 AM test 114: Claims: check the database before opening a new card (no double chargebacks); age never shows -1

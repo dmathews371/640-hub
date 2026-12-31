@@ -57,7 +57,7 @@ const clRetry=c=>{const s=clNRSent(c);if(!s||!clNR(c))return null;const last=clT
 const clBadNo=c=>{const a=clTries(c);return a.length&&a[a.length-1].res==='bad'};
 const clCbDone=c=>{const I=c.items||{};return [!!I.cb1,!!(I.cb2||c.cb_no),!!I.cb3]};
 const clOpen=c=>c.status==='open';
-const clAgeD=c=>{const t=c.tender_date||c.created_at;if(!t)return 0;return Math.floor((Date.now()-new Date(String(t).slice(0,10)+'T12:00'))/864e5)};
+const clAgeD=c=>{const t=c.tender_date||c.created_at;if(!t)return 0;const d=c.tender_date?new Date(c.tender_date+'T00:00'):new Date(c.created_at),n=new Date();d.setHours(0,0,0,0);n.setHours(0,0,0,0);return Math.max(0,Math.round((n-d)/864e5))};   /* 12/31: whole days in Dallas time (a card made this morning said -1 days) */
 function clTag(c){if(c.status==='closed')return ['Closed','g'];if(c.status==='submitted')return ['Submitted','g'];if(!c.owner)return ['Needs owner','r'];
   if(c.kind==='cb'){const n=clCbDone(c).filter(x=>!x).length;return [n?n+' of 3 left':'Done','b']}if(clNR(c))return ['Not responding','r'];return [clLeft(c)+' left','b']}
 const CL_F=[['open','Open',c=>clOpen(c)],['owner','Needs owner',c=>clOpen(c)&&!c.owner],['nr','Not responding',c=>clOpen(c)&&c.kind==='claim'&&clNR(c)],['mine','Mine',c=>clOpen(c)&&clMine(c)],
@@ -260,6 +260,10 @@ const CL_RE={desk:/thdclaims|sedgwick/i,packet:/claim\.docx|\bmif\b|investigatio
   paid:/check (was|has been) (mailed|sent)|paid and closed|has already been paid|claim (is now |has been )?closed|claim closed|customer (has )?cancel+ed|customer accepted the gift card/i,
   payreq:/check request submitted|payment has (already )?been requested|check has been requested|process for payment/i,tender:/tender letter attached|see tender/i,cb:/CB#\s*(640-\d{3,6})/i};
 async function clMailLoad(){if(!clDb()||CLM.busy)return;CLM.busy=true;try{const {data,error}=await DBC.from('claim_mail').select('*').order('ts').limit(400);if(!error)CLM.rows=data||[]}catch(e){}finally{CLM.busy=false;CLM.at=Date.now()}}
+/* the newest copy of a card from the database (by claim #, CB# or order #), added to this hub's list if it wasn't there */
+async function clFresh(kind,no,ord){try{let q=DBC.from('claims').select('*').eq('kind',kind);
+  if(kind==='claim'){if(!no)return null;q=q.eq('claim_no',no)}else{const f=[];if(no)f.push('cb_no.eq.'+no);if(ord)f.push('order_no.eq.'+ord);if(!f.length)return null;q=q.or(f.join(','))}
+  const {data}=await q.order('id').limit(1);const r=data&&data[0];if(!r)return null;const i=CL.rows.findIndex(x=>x.id===r.id);if(i>=0)CL.rows[i]=r;else CL.rows.push(r);return r}catch(e){return null}}
 async function clMailSync(){if(!clDb()||!CL.rows||CLM.busy||Date.now()-CLM.at<5*60000)return;await clMailLoad();if(!CLM.rows)return;let ch=0;
   for(const m of CLM.rows.filter(x=>!x.done_at)){try{const r=await clMailOne(m);if(r)ch++}catch(e){console.warn('claim mail',e)}}
   if(ch&&typeof render==='function'&&view.tab==='claims')render()}
@@ -278,15 +282,21 @@ async function clMailOne(m){const from=m.mfrom||'',to=(m.mto||'')+';'+(m.mcc||''
   /* chargeback with the CB# */
   const cbm=all.match(CL_RE.cb);if(/chargeback/i.test(m.subj)||cbm){const ord=(all.match(/\b(H\d{4}-\d{6})\b/)||[])[1];let c=CL.rows.find(x=>x.kind==='cb'&&(cbm&&x.cb_no===cbm[1]||ord&&String(x.claimant+' '+(x.order_no||'')).includes(ord)));
     if(!(await clTake(m,'chargeback')))return 0;
+    if(!c)c=await clFresh('cb',cbm&&cbm[1],ord);   /* 12/31: check the database too: this hub's list can be older than a card another hub just made (made a second card for H0542-576220) */
     if(!c){const row={kind:'cb',claimant:'Chargeback '+(ord||m.subj.replace(/^\s*((re|fw|fwd)\s*:\s*)+/i,'').slice(0,60)),order_no:ord||null,cb_no:cbm?cbm[1]:null,loss_date:when.slice(0,10),created_by:'Claims email',updated_by:'Claims email',items:cbm?{cb1:true,cb2:true}:(CL_RE.desk.test(to)?{cb1:true}:{}),log:[{at:when,by:who,what:'Email: '+short}]};
       const {data,error}=await DBC.from('claims').insert(row).select();if(!error&&data)CL.rows.push(data[0]);return 1}
     const I={...(c.items||{})};if(CL_RE.desk.test(to)&&!CL_RE.desk.test(from))I.cb1=true;if(cbm)I.cb2=true;await clSave(c,{items:I,...(cbm&&!c.cb_no?{cb_no:cbm[1]}:{})},who+': '+(cbm?'CB# '+cbm[1]:short));return 1}
   const {c,no,P}=clFind(m);
   if(!no){await clTake(m,'no claim #');return 0}   /* stays listed under Emails to match (done_note = no claim #) */
+  let cf=c;if(!cf)cf=await clFresh('claim',no);if(!c&&cf){if(!(await clTake(m,'→ '+no)))return 0;return clMailOne2(m,cf)}
   if(!c){/* a new claim: open a card from the tender, or from the first email that names it */
     if(!(await clTake(m,'opened card')))return 0;const row={kind:'claim',claim_no:no,claimant:P.name||'(name from tender)',loss_date:P.dol,tender_date:when.slice(0,10),created_by:'Claims email',updated_by:'Claims email',items:(()=>{const I={};if(CL_RE.tender.test(body))I[1]={at:when,by:'Hub',res:'Tender received',note:'THDClaims email. Log it once you have read it.',auto:1};clAutoItems(I,m,when,who,body,files);return I})(),log:[{at:when,by:who,what:(CL_RE.tender.test(body)?'Tender: ':'Email: ')+short+(files?' · files: '+files.slice(0,160):'')}]};
     const {data,error}=await DBC.from('claims').insert(row).select();if(!error&&data)CL.rows.push(data[0]);return 1}
   if(!(await clTake(m,'→ '+no)))return 0;
+  return clMailOne2(m,c)}
+/* an email for a claim that already has a card */
+async function clMailOne2(m,c){const from=m.mfrom||'',to=(m.mto||'')+';'+(m.mcc||''),body=m.body||m.preview||'',files=(m.files||[]).join('; '),who=clWho(from),when=new Date(+m.ts).toISOString();
+  const short=String(body).replace(/\s+/g,' ').replace(/^(this message is from an external sender.*?report suspicious\s*)/i,'').slice(0,140);
   const ours=!CL_RE.desk.test(from),toDesk=CL_RE.desk.test(to),p={},I={...(c.items||{})};let what=who+': '+short;
   if(ours&&toDesk&&(CL_RE.packet.test(files)||CL_RE.form.test(body)&&CL_RE.form2.test(body))){if(c.status==='open'){p.status='submitted'}what='Sent up to THDClaims by '+who+(files?' · '+files.slice(0,160):'');delete I.ask}
   else if(!ours&&CL_RE.paid.test(body)){p.status='closed';p.closed_at=when;what='THDClaims: '+short}
