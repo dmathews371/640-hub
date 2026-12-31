@@ -97,7 +97,7 @@ function clContacts(c){const o={phones:[],emails:[],addr:'',from:''},no=c.claim_
   const ms=CLM.rows.filter(m=>/thdclaims|sedgwick/i.test(m.mfrom||'')&&String(m.subj+'\n'+(m.body||'')).includes(no)).sort((a,b)=>a.ts-b.ts);
   ms.forEach(m=>{const t=String(m.body||'');(t.match(/\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g)||[]).forEach(x=>{const d=x.replace(/\D/g,'');if(d.length===10&&!SG.has(d)&&!o.phones.some(p=>p.replace(/\D/g,'')===d))o.phones.push('('+d.slice(0,3)+') '+d.slice(3,6)+'-'+d.slice(6))});
     (t.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g)||[]).forEach(x=>{if(!/estes|homedepot|sedgwick|idelic|thdclaims/i.test(x)&&!SG.has(x.toLowerCase())&&!o.emails.includes(x.toLowerCase()))o.emails.push(x.toLowerCase())});
-    if(!o.addr){const a=t.match(/\b\d{2,6}\s+[A-Za-z0-9 .'-]{3,40}\b(St|Street|Ave|Avenue|Dr|Drive|Rd|Road|Ln|Lane|Blvd|Ct|Court|Way|Pkwy|Cir|Trl|Hwy|Pl)\b\.?[^\n]{0,60}/i);if(a)o.addr=a[0].trim()}
+    if(!o.addr){const a=t.match(/\b\d{2,6}\s+[A-Za-z0-9 .'-]{3,40}\b(St|Street|Ave|Avenue|Dr|Drive|Rd|Road|Ln|Lane|Blvd|Ct|Court|Way|Pkwy|Cir|Trl|Hwy|Pl)\b\.?[^\n]{0,60}/i);if(a)o.addr=a[0].split(/\.\s|\s{2,}|\t/)[0].replace(/(\b\d{5}(-\d{4})?\b).*$/,'$1').trim()}
     if(!o.from)o.from='THDClaims email '+clMd(new Date(+m.ts).toISOString())});
   return o}
 const clViaVal=(c,v)=>{const K=clContacts(c);return {tp1:K.phones[0],tp2:K.phones[1],te1:K.emails[0],te2:K.emails[1]}[v]||''};

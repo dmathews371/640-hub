@@ -93,3 +93,4 @@
 12/30 05:04 PM test 102: Claims page (27 items, calls, owner, THDClaims email, chargebacks) + claims to-do lines
 12/30 06:17 PM test 103: Claims: read claim emails (tenders, sent up, paid, update asks, chargebacks, Idelic) - waits for claim_mail table
 12/30 08:16 PM test 104: Claims: customer tries with day/time/note, 3-day not-responding rule, THDClaims email, checklist details, 7-day retry
+12/30 08:20 PM test 105: Claims: tidy address read from THDClaims email
