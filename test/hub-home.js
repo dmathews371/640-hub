@@ -85,6 +85,8 @@ function hmCodes(g){const ord={r:0,a:1,o:2,b:3,w:4},L=Object.entries(g.codes).ma
 function hmGroupCard(g,plan){
   const idle=hmOffDay(g.g,g);if(idle&&plan)plan=Object.assign({},plan,{[g.g]:null});
   if(g.g==='ProHub'){const sl0=hmSlots().ProHub||{},tot=hmTrucks(sl0);plan=Object.assign({},plan||{},{ProHub:idle?null:(tot||null)});g=Object.assign({},g,{routed:g.routed+(g.prr||0)})}
+  /* Dave 12/31: coded Late/Routed but not on the route file and not explained = most likely an extra today: not counted as ran until a route is picked (same as Routing) */
+  if(g.g==='FDC'&&g.routes!=null&&HM_RC&&HM_RC.list){const nf=HM_RC.list.filter(x=>x.g==='FDC'&&x.go&&x.go[0]==='rcfix'&&x.go[1]&&x.go[1].k==='nf').length;if(nf)g=Object.assign({},g,{routed:Math.max(0,g.routed-nf)})}
   const useR=g.g==='FDC'&&g.routes!=null,p0=plan&&plan[g.g],p=g.g==='FDC'&&!useR?null:p0,  /* FDC's plan is routes: drivers can't be held to it until the route file is in (Dave 12/28) */
     pW=g.g==='FDC'&&!useR&&p0!=null?p0:null,big=useR?g.routes:g.routed,unit=g.g==='FDC'?(useR?'routes on the Routing page':'drivers ran'):'drivers ran';
   const sl=(hmSlots().ProHub)||{},ln=(k,lbl)=>`${lbl} <b>${g.pos[k]||0}</b>${sl[k]!=null&&!idle?` of ${sl[k]}`:''}`;
