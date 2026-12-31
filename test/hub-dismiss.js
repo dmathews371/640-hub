@@ -11,7 +11,8 @@ const DSM={open:false,sel:new Set(),exp:{},note:'',busy:false,msg:''};
 const dsOk=x=>!!DS_KINDS[x.k]&&(x.k!=='plan'||/not looked at/i.test(x.t||''));
 const dsDave=()=>typeof TV_TOP!=='undefined'&&mgK(whoName(me)||'')===TV_TOP&&!(typeof TV!=='undefined'&&TV.as);
 /* the same miss: its text without the day counts that change every day */
-const dsSig=i=>(String(i.b||'')+'|'+String(i.m||'')).replace(/\(\s*\d+\s+days?\s*\)/gi,'').replace(/\b\d+\s+days?(\s+open|\s+old)?\b/gi,'').replace(/\s*·\s*(?=·|$)/g,'').replace(/\s+/g,' ').trim();
+/* the same miss: who, plus the first two parts of its text (the parts after that differ between Dave's view and a manager's), without the day counts that change every day */
+const dsSig=i=>String(i.b||'')+'|'+String(i.m||'').split(' · ').slice(0,2).map(x=>x.replace(/\(\s*\d+\s+days?\s*\)/gi,'').replace(/\b\d+\s+days?(\s+open|\s+old)?\b/gi,'').replace(/\s+/g,' ').trim()).filter(Boolean).join(' · ');
 const dsRow=(x,i)=>typeof tvRow==='function'?tvRow(tvKey(x,i)):null;
 const dsGone=(x,i)=>{const r=dsRow(x,i);return !!(r&&r.later_status==='dismissed'&&r.extra&&r.extra.dismiss&&r.extra.dismiss.sig===dsSig(i))};
 /* who it counts against: the driver's manager; a group with more than one manager is "<group> team"; no manager = no one */

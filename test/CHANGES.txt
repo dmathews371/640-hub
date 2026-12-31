@@ -97,3 +97,4 @@
 12/30 09:07 PM test 108: To-do: Dave-only Dismiss with required note; 3+ day dismissals count on the Monday roll-up
 12/30 09:13 PM test 109: Dismiss: panel stays open on clicks, full-width note
 12/30 09:18 PM test 110: Dismiss: own button names (data-ds was taken by the write-up form)
+12/30 09:22 PM test 111: Dismiss: same match for Dave and managers
