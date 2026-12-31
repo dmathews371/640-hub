@@ -106,3 +106,4 @@
 12/31 11:26 AM test 117: Audit 12/31: Routing agrees with Home (cross-group codes, Available on resource sheet, Late with no route, chip counts)
 12/31 12:31 PM test 118: Home: Late/Routed with no route isn't counted as ran until a route is picked
 12/31 12:44 PM test 119: Home header total = sum of group cards
+12/31 01:33 PM test 120: Extra today choice; extra note clears the Routing flag and stays out of ran
