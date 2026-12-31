@@ -10,6 +10,8 @@
    Decisions are saved in follow_review (the database allows an override only from the Director).
    A to-do line for Dave and Erik from Monday until the past week is all handled; red from Wednesday. */
 const FT={off:0,rev:null,busy:false,pick:'',at:0,c:null};
+/* Dave's Dismiss (12/30): a dismissed item 3 days old or less is a free pass here too; older ones stay and say they were dismissed */
+const ftDzFree=r=>r.later_status==='dismissed'&&!(r.extra&&r.extra.dismiss&&r.extra.dismiss.counts);
 const ftDir=()=>{if(typeof stfMe!=='function')return false;const r=stfMe();return !!(r&&r.full&&/director/i.test(r.title||''))};
 const ftMgrOn=()=>/^(on|yes|true|1)$/i.test(String((S.cfg&&S.cfg['follow-through managers'])||'').trim());
 const ftMeMgr=()=>{if(typeof stfMe!=='function')return null;const r=stfMe();return r&&r.role==='Manager'&&!r.full&&r.status!=='Gone'?r:null};
@@ -53,7 +55,7 @@ async function ftRevLoad(){if(PREVIEW||!ftDb()){FT.rev=FT.rev||{};return}try{con
 function ftItems(w){const out=[],today=pd(todayStr()),add=o=>out.push(o);
   /* 1. sat past 24 hours: to-do lines whose first day passed inside this week */
   const late=[],clr={};if(typeof TVS!=='undefined'&&TVS.rows)Object.values(TVS.rows).forEach(r=>{if(!r.first_seen)return;
-    const [sect,b]=String(r.item_key||'').split('|');if(FT_NOGRADE.has(sect))return;const p=person(b);
+    const [sect,b]=String(r.item_key||'').split('|');if(FT_NOGRADE.has(sect))return;if(ftDzFree(r))return;const p=person(b);
     const own=p?ftMgrOf(b):sect==='equip'?(typeof cocOwner==='function'?cocOwner('FDC'):''):'';
     const asg=r.assigned_to&&ftMgrs().some(m=>mgK(m.name)===mgK(r.assigned_to))&&mgK(r.assigned_to)!==mgK(own)?r.assigned_to:'';
     const f0=new Date(r.first_seen),cl=r.cleared_at?new Date(r.cleared_at):null,ha=asg&&r.assigned_at?new Date(r.assigned_at):null;
@@ -65,7 +67,7 @@ function ftItems(w){const out=[],today=pd(todayStr()),add=o=>out.push(o);
   const seen={};late.sort((a,b)=>b.hrs-a.hrs);const late2=late.filter(x=>{const n=x.sect+'|'+String(x.b||'').replace(/^\d+(?=\s)/,'#')+'|'+mgK(x.who);if(seen[n])return false;seen[n]=1;return true});
   let sl0={};try{if(!FT.st&&typeof tdSectionsRaw==='function')FT.st=Object.fromEntries(tdSectionsRaw().map(x=>[x.k,x.t]))}catch(e){}sl0=FT.st||{};
   const sl={...sl0,att:'Attendance',ci:'Missed check-in',steps:'Write-up step',sci:'Scorecard review',equip:'Equipment',ppl:'People record',dvirmiss:'Missed DVIR',pe:'Premium early',peov:'Premium early',hire:'New hire',t191:'T-191',dupph:'Same phone',termrev:'Termination review',trn:'Training check',psetup:'New hire setup',onb:'New hire paperwork',sps:'Staff Attendance'};
-  late2.forEach(x=>add({k:'late|'+x.r.item_key+'|'+w.key+(x.handed?'|h':''),sect:'late',who:x.who,what:(sl[x.sect]||x.sect)+(x.b?': '+x.b:''),sub:x.wk?'Followed up every day (doesn\'t count)':x.handed?'Handed to '+x.handed+' late':x.open?'Still open':'Cleared',age:x.hrs,why:'Sat '+(x.hrs>=48?Math.round(x.hrs/24)+' days':Math.round(x.hrs)+' hours')+(x.open?', still open':''),drv:person(x.b)?x.b:'',go:['todo'],wk:!!x.wk}));
+  late2.forEach(x=>add({k:'late|'+x.r.item_key+'|'+w.key+(x.handed?'|h':''),sect:'late',who:x.who,what:(sl[x.sect]||x.sect)+(x.b?': '+x.b:''),sub:x.r.later_status==='dismissed'?'Dismissed by Dave after '+((x.r.extra.dismiss||{}).age||'')+' days':x.wk?'Followed up every day (doesn\'t count)':x.handed?'Handed to '+x.handed+' late':x.open?'Still open':'Cleared',age:x.hrs,why:'Sat '+(x.hrs>=48?Math.round(x.hrs/24)+' days':Math.round(x.hrs)+' hours')+(x.open?', still open':''),drv:person(x.b)?x.b:'',go:['todo'],wk:!!x.wk}));
   /* 2. cleared, but not really done */
   if(typeof ncList==='function'&&S.archLoaded)ncList('adm').filter(x=>ftIn(x.a.date,w)).forEach(x=>{const a=x.a;add({k:'note|'+a.date+'|'+a.name,sect:'fake',who:ftWho(a.by)||ftMgrOf(a.name),what:a.code+': '+a.name+' '+a.date,sub:a.note?'Note: '+String(a.note).slice(0,70):'No note',why:x.why==='blank'?'No note (attendance SOP)':x.why,drv:a.name,go:['att',a.date]})});
   if(typeof CI!=='undefined'&&CI.defs&&typeof EQ!=='undefined'&&EQ.fleet)CI.defs.filter(d=>d.status==='Fixed'&&d.closedBy&&d.closedBy!=='Loves tracker'&&ftIn(d.closedAt,w)).forEach(d=>{const f=EQ.fleet.find(x=>String(x.unit).toUpperCase()===String(d.unit).toUpperCase());const c=pd(d.closedAt);
@@ -99,7 +101,7 @@ function ftData(){const w=ftWeek(FT.off),key=w.key+'|'+FT.off+'|'+FT.at+'|'+Obje
     /* the manager's real lines this week: one per subject (a count that changes is the same line), worst time kept;
        skips data checks and review lists, and lines someone else marked OK */
     const ems=((m.emails)||[]).map(x=>String(x).toLowerCase()),G={},rev=FT.rev||{},eqd=ftEqDays(m);
-    if(typeof TVS!=='undefined'&&TVS.rows)Object.values(TVS.rows).forEach(r=>{if(!r.first_seen)return;const [sc,b]=String(r.item_key).split('|');if(FT_NOGRADE.has(sc))return;
+    if(typeof TVS!=='undefined'&&TVS.rows)Object.values(TVS.rows).forEach(r=>{if(!r.first_seen)return;const [sc,b]=String(r.item_key).split('|');if(FT_NOGRADE.has(sc))return;if(ftDzFree(r))return;
       /* handed off (assigned on the to-do): the owner is graded up to the hand-off, the person it went to gets 24 hours from then */
       const own=person(b)?ftMgrOf(b):sc==='equip'?(typeof cocOwner==='function'?cocOwner('FDC'):''):'',asg=r.assigned_to&&r.assigned_at&&mgK(r.assigned_to)!==mgK(own)?r.assigned_to:'';
       const isOwn=mgK(own)===mgK(m.name),isAsg=asg&&mgK(asg)===mgK(m.name);if(!(isAsg||(isOwn&&(asg||!r.assigned_to))||(!asg&&r.assigned_to&&mgK(r.assigned_to)===mgK(m.name))))return;
@@ -152,9 +154,10 @@ function rFollow(){if(!ftCan())return '<h1>Follow-through</h1><p class="sub">Onl
 
 /* ---------- decisions ---------- */
 const ftItem=k=>((FT.c&&FT.c.items)||[]).find(i=>i.k===k);
-async function ftSave(i,dec,reason,counts,task){const w=FT.c.w,row={k:i.k,week:w.key,sect:i.sect,decision:dec,counts:dec==='ok'?false:counts!==false,reason:reason||null,task_id:task||null,who:i.who||null,what:i.what,by_name:whoName(me)||me};
+async function ftSave(i,dec,reason,counts,task){const w=(FT.c||FT.cw).w,row={k:i.k,week:w.key,sect:i.sect,decision:dec,counts:dec==='ok'?false:counts!==false,reason:reason||null,task_id:task||null,who:i.who||null,what:i.what,by_name:whoName(me)||me};
   if(!PREVIEW&&ftDb()){const {error}=await DBC.from('follow_review').insert(row);if(error)throw error}
-  (FT.rev=FT.rev||{})[i.k]={...row,at:new Date().toISOString()};FT.c=null;if(typeof logAdd==='function')logAdd([['Follow-through',i.what,dec==='sent'?'Sent back':dec==='ok'?"It's fine":'Override','',reason||'']])}
+  (FT.rev=FT.rev||{})[i.k]={...row,at:new Date().toISOString()};if(FT.c)FT.cw=FT.c;FT.c=null;   /* 12/30: keep the week, so Override all can save the next item (it stopped after the first) */
+  if(typeof logAdd==='function')logAdd([['Follow-through',i.what,dec==='sent'?'Sent back':dec==='ok'?"It's fine":'Override','',reason||'']])}
 async function ftUndo(k){const r=(FT.rev||{})[k];if(!r)return;if(r.decision==='override'&&!ftDir())return toast('Only Dave can undo an override.');
   if(!PREVIEW&&ftDb()){const {error}=await DBC.from('follow_review').delete().eq('k',k);if(error)return toast('Not saved: '+error.message)}
   delete FT.rev[k];FT.c=null;render();toast('Back on the list'+(r.task_id?'. The task you sent stays on their list; cancel it there if needed.':'.'))}

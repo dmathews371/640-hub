@@ -683,7 +683,7 @@ function rPay(){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pblank]');if(!b)return;e.stopPropagation();if(b.dataset.pblank==='1'){view.pblank=true;view.ptab='week'}else view.pblank=false;render();if(view.pblank)window.scrollTo(0,0)},true);
 /* the "This is right" / "not needed" pop-up: says what it is, asks why, or opens the record to fix it instead */
 function pcForm(name,what){const p=byName(name),setup=/^setup:/.test(what),lbl=setup?((setupItems(p||{}).find(x=>'setup:'+x[0]===what)||[])[1]||what.replace('setup:',''))+' not needed':what;
-  openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" style="max-width:480px"><h2>${esc(name)}</h2>${setup&&p?`<p class="sub" style="margin:4px 0 4px">Missing setup. Tick what isn't needed for them:</p>${setupMissing(p).map(x=>`<label class="axcb"><input type="checkbox" data-pcitem="setup:${x[0]}" ${'setup:'+x[0]===what?'checked':''}> ${esc(x[1])}</label>`).join('')}`:`<p style="margin:4px 0 10px"><b>${esc(what)}</b></p>`}
+  openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" style="max-width:480px"><h2>${esc(name)}</h2>${setup&&p?`<p style="margin:4px 0 4px"><b>Still missing for setup:</b> ${esc(setupMissing(p).map(x=>x[1]).join(', '))}</p><p class="sub" style="margin:0 0 6px">These are the real gaps on their record, not a default list. Fill them in with <b>Open their record</b> (the missing ones are marked in red there). Only tick one below if it isn't needed for this driver:</p>${setupMissing(p).map(x=>`<label class="axcb"><input type="checkbox" data-pcitem="setup:${x[0]}"> ${esc(x[1])} isn't needed</label>`).join('')}`:`<p style="margin:4px 0 10px"><b>${esc(what)}</b></p>`}
   <p class="sub" style="margin:0 0 6px">Fix it on their record, or say why it's right as it is. "This is right" takes it off the list; it's saved in History and can be undone on People.</p>
   <label class="sub" for="pcWhy">${setup?'Why it isn\'t needed':'Why this is right'}</label><textarea class="in" id="pcWhy" rows="2" style="width:100%" placeholder="${setup?'e.g. rides with another driver, no login needed':'e.g. term date is right, the attendance row is a covered day'}"></textarea>
   <div class="actions">${p?`<button class="btn ghost" data-person="${p.row}" data-act="closeDim">Open their record</button>`:''}<button class="btn red" data-pcsave="${esc(name)}" data-w="${esc(what)}">${setup?'Not needed':'This is right'}</button><button class="btn ghost" data-act="closeDim">Cancel</button></div></div></div>`);
@@ -695,3 +695,20 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pck],[data
   const name=b.dataset.pcsave,w=b.dataset.w,setup=/^setup:/.test(w),ws=setup?[...document.querySelectorAll('[data-pcitem]:checked')].map(c=>c.dataset.pcitem):[w];
   if(!ws.length){toast('Tick at least one');return}b.disabled=true;
   (async()=>{for(const x of ws)await pcKeep(name,x,why.trim(),setup?'Setup not needed: '+x.replace('setup:',''):'This is right: '+x)})().then(()=>{closeDim();toast('Taken off the list');render();if(typeof tdRedraw==='function')tdRedraw()}).catch(er=>{b.disabled=false;toast('Not saved: '+er.message)})},true);
+
+/* ===== New hire setup: show what's still missing on the record (Dave 12/30) =====
+   When a new hire's setup isn't done, the record opens with a yellow box listing what's missing (tap one to jump to it),
+   and each missing field is outlined in red until it's filled in. Items marked "not needed" aren't shown. */
+{const _pf=personForm;personForm=function(p){let h=_pf.apply(this,arguments);try{if(!p||!p.name||typeof setupOpen!=='function'||!setupOpen(p))return h;
+  const miss=setupMissing(p);if(!miss.length)return h;
+  miss.forEach(([k])=>{h=h.replace(new RegExp('data-pf="'+k+'"'),'data-pf="'+k+'" data-pfmiss="1"')});
+  const box=`<div class="pfmissbox"><b>Still missing for setup:</b> ${miss.map(([k,l])=>`<button type="button" class="pfmissgo" data-pfgo="${esc(k)}">${esc(l)}</button>`).join('')}<span class="sub">Tap one to go to it. If one isn't needed for them, mark it on the to-do (Not needed).</span></div>`;
+  return h.replace('<div class="pfmain">','<div class="pfmain">'+box)}catch(e){console.warn('setup highlight',e);return h}}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pfgo]');if(!b)return;e.preventDefault();e.stopPropagation();
+  const f=document.querySelector('[data-pf="'+b.dataset.pfgo+'"]');if(!f)return;const t=f.closest('label')||f;t.scrollIntoView({block:'center',behavior:'smooth'});setTimeout(()=>{try{f.focus()}catch(x){}},300)},true);
+/* the outline goes away as soon as the field gets something */
+document.addEventListener('input',e=>{const f=e.target.closest&&e.target.closest('[data-pfmiss]');if(f)f.classList.toggle('pffilled',f.type==='checkbox'?f.checked:!!String(f.value||'').trim())},true);
+document.addEventListener('change',e=>{const f=e.target.closest&&e.target.closest('[data-pfmiss]');if(f)f.classList.toggle('pffilled',f.type==='checkbox'?f.checked:!!String(f.value||'').trim())},true);
+(function(){const st=document.createElement('style');st.textContent=`.pfmissbox{background:#FFF4D6;border:1px solid #f0dca0;border-radius:8px;padding:8px 10px;margin:0 0 12px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.pfmissbox .sub{flex-basis:100%;margin:2px 0 0}
+.pfmissgo{font:inherit;font-size:12.5px;border:1px solid var(--red);color:var(--red);background:#fff;border-radius:999px;padding:2px 10px;cursor:pointer}
+input[data-pfmiss]:not(.pffilled):not([type=checkbox]){border:2px solid var(--red);background:#fff8f8}label.cb:has(input[data-pfmiss]:not(.pffilled)){color:var(--red);font-weight:600;outline:2px solid var(--red);outline-offset:2px;border-radius:6px;padding:2px 6px}`;document.head.appendChild(st)})();
