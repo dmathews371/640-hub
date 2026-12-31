@@ -34,11 +34,12 @@ function dsPanel(){const L=tdSections().filter(x=>dsOk(x)&&x.items&&x.items.leng
   <div class="tvpad">${lines||'<p class="sub">Nothing on the list that can be dismissed.</p>'}
   <p class="sub" style="margin-top:10px">Never here: drug test, T-191s, terminations and offboarding, access, fuel card deactivation, People Source payroll email, premium earlies before payroll, approvals, write-up steps, claims, routes with no driver, new hire setup, CDL and People lines.</p>
   ${picked.length?`<div class="dssum${old.length?'':' g'}">${picked.length} picked. ${old.length?`<b>${old.length} over 3 days old count against:</b> ${esc(Object.entries(by).map(([n,c])=>n+' ('+c+')').join(', '))}.`:'None are over 3 days old, so nothing counts against anyone.'}</div>`:''}
-  <label class="cltxt" style="display:block;margin-top:8px"><b>Note (required)</b><textarea class="in" id="dsNote" rows="2" placeholder="Why, like: Year-end reset. Drivers already coached at the safety meeting.">${esc(DSM.note)}</textarea></label>
+  <label for="dsNote" style="display:block;margin-top:10px;font-weight:600">Note (required)</label><textarea class="in" id="dsNote" rows="2" style="width:100%;margin-top:4px" placeholder="Why, like: Year-end reset. Drivers already coached at the safety meeting.">${esc(DSM.note)}</textarea>
   <div class="clacts"><button class="btn red" data-ds="go"${picked.length&&!DSM.busy?'':' disabled'}>${DSM.busy?'Dismissing…':'Dismiss '+(picked.length||'')+' item'+(picked.length===1?'':'s')}</button>${DSM.msg?`<span class="sub">${esc(DSM.msg)}</span>`:''}</div></div>`}
 {const _tb=tvBody;tvBody=function(){if(DSM.open&&dsDave())return dsPanel();const h=_tb.apply(this,arguments);if(!dsDave())return h;
   return h.replace('<div class="tvhead">','<div class="tvhead"><button class="btn ghost sm" data-ds="open" title="Only you see this">Dismiss…</button>')}}
-const dsDraw=()=>{const t=document.getElementById('dsNote');if(t)DSM.note=t.value;if(typeof tdRedraw==='function')tdRedraw(true)};
+/* redraw after the click finishes, so the to-do's own click handlers still see the button inside the box (redrawing first made them close it) */
+const dsDraw=()=>{const t=document.getElementById('dsNote');if(t)DSM.note=t.value;setTimeout(()=>{if(typeof tdRedraw==='function')tdRedraw(true)},0)};
 async function dsGo(){const note=DSM.note.trim();if(note.length<3){toast('Put in a note first.');return}if(!dsDave())return;
   const L=tdSections().filter(dsOk),es=[];L.forEach(x=>(x.items||[]).forEach(i=>{const k=tvKey(x,i);if(DSM.sel.has(k))es.push({x,i,k})}));if(!es.length)return;
   DSM.busy=true;DSM.msg='';dsDraw();const now=new Date().toISOString(),by=whoName(me)||me;let n=0,bad=0;
