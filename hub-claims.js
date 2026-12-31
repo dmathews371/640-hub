@@ -1,8 +1,20 @@
 /* ===== Claims (Dave 12/30/2026, from the claims mockup v2) =====
    One card per Sedgwick claim # (or chargeback). The checklist is the 27 What's Left items from Dave's Estes Claims program.
    Idelic stays the system of record: no dollars from Idelic here, the hub never writes to Idelic and never sends email.
-   Customer address, phone and email are not stored here (items 12, 13, 19 are a check that they're in the email). */
-const CL={rows:null,busy:false,err:'',sel:'',filter:'open',mail:0,adding:0};
+   Customer address, phone and email are not stored here: the hub reads them from the THDClaims emails each time it needs them (items 12, 13, 19 record only that we have them). */
+const CL={rows:null,busy:false,err:'',sel:'',filter:'open',mail:0,adding:0,nrm:0,ck:0,typed:{}};
+/* Dave 12/30: every try and every tick keeps when, who, what came of it and a note */
+const CL_RES={reached:'Reached',cb:'Called back',vm:'Left voicemail',text:'Texted',email:'Emailed',ring:'No answer, no voicemail',no:'No answer',bad:'Bad number'};
+const CL_RBTN={cus:['reached','cb','vm','text','email','ring','bad'],drv:['reached','vm','text','no']};
+const clHitR=r=>r==='reached'||r==='cb';
+const CL_CH={1:['Reviewed','Wrong market (642)','Info missing, asked THDClaims'],2:['Pulled from Route Planner','Not found in Route Planner','Asked THDClaims for the order #'],
+  12:['Have it: from the tender','Have it: from the customer','Have it: from Sedgwick','Still need it'],13:['Have it: from the tender','Have it: from the customer','Have it: from Sedgwick','Bad number','Still need it'],
+  19:['Have it: from the tender','Have it: from the customer','Have it: from Sedgwick','Still need it'],20:['Named on the tender','Got it from THDClaims','Still need it'],
+  25:['Received from customer','Received from driver','Pulled from POD','Asked, not received'],27:['Received','Customer has no quote yet','Asked, not received']};
+const clBadRes=r=>/still need|not received|no quote|not found|asked|bad number|wrong market|missing/i.test(String(r||''));
+const clIt=(c,n)=>{const v=(c.items||{})[n];return v===true?{res:'Done',note:'(checked before details were kept)'}:v&&typeof v==='object'?v:null};
+const clTm=s=>{const d=s&&new Date(s);return d&&!isNaN(d)?d.toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):''};
+const clNowL=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())};
 const CL_ITEMS=[['Review the tender letter','auto'],['Get the order details (POD pictures, route, notes)','auto'],['Call the driver','call'],['Call the customer','call'],
   ["Driver's Name",'auto'],['Type','auto'],['Market','auto'],['Date of incident','auto'],['Customer Order Number','auto'],['Work Order Number','auto'],["Customer's Name",'auto'],
   ["Customer's Mailing Address",'check'],["Customer's Phone Number",'check'],['Damage Claim Description','text'],['Summary of Incident','text'],['Total Amount of Claim','text'],
@@ -28,14 +40,21 @@ async function clSave(c,patch,what){const p={...patch,updated_by:clMe()};if(what
   if(!data||!data.length){await clLoad(true);throw new Error('someone else just changed this claim, try again')}const i=CL.rows.findIndex(x=>x.id===c.id);CL.rows[i]=data[0];return data[0]}
 
 /* which of the 27 are done: filled-in fields count by themselves; the rest are ticked */
-function clDone(c){const I=c.items||{},V=c.inv||{},cl=c.calls||{},hit=a=>(a||[]).some(x=>x.res==='reached'),d={};
+function clDone(c){const I=c.items||{},V=c.inv||{},cl=c.calls||{},hit=a=>(a||[]).some(x=>clHitR(x.res)),d={},tk=n=>{const v=clIt(c,n);return !!v&&!clBadRes(v.res)};
   const has=v=>!!String(v||'').trim();
-  d[1]=has(c.tender_date)||!!I[1];d[2]=!!I[2]||has(c.order_no)&&!!I[2];d[3]=hit(cl.drv);d[4]=hit(cl.cus);d[5]=has(c.driver);d[6]=has(c.driver_type);d[7]=has(c.market);d[8]=has(c.loss_date);
+  d[1]=tk(1)&&!(clIt(c,1)||{}).auto;d[2]=tk(2);d[3]=hit(cl.drv);d[4]=hit(cl.cus);d[5]=has(c.driver);d[6]=has(c.driver_type);d[7]=has(c.market);d[8]=has(c.loss_date);
   d[9]=has(c.order_no);d[10]=has(c.wo_no);d[11]=has(c.claimant);
   Object.entries(CL_TXT).forEach(([n,k])=>d[n]=has(V[k]));d[23]=has(V.prev)&&has(V.cb);
-  [2,12,13,19,20,25,27].forEach(n=>d[n]=!!I[n]);d[26]=d[21]&&d[22]&&d[23]&&d[24];return d}
+  [12,13,19,20,25,27].forEach(n=>d[n]=tk(n));d[26]=d[21]&&d[22]&&d[23]&&d[24];return d}
 const clLeft=c=>{const d=clDone(c);return CL_ITEMS.filter((_,i)=>!d[i+1]).length};
-const clNR=c=>{const a=(c.calls||{}).cus||[];return !a.some(x=>x.res==='reached')&&a.filter(x=>x.res==='no').length>=3};
+/* not responding (Dave 12/30): tries on 3 different days, at least one voicemail or text left, never reached and no callback */
+const clTries=c=>((c.calls||{}).cus||[]);
+const clNR=c=>{const a=clTries(c);if(a.some(x=>clHitR(x.res)))return false;const t=a.filter(x=>x.res!=='bad');
+  return new Set(t.map(x=>String(x.at).slice(0,10))).size>=3&&t.some(x=>x.res==='vm'||x.res==='text')};
+const clNRSent=c=>{const v=(c.items||{}).nrSent;return v&&v.at?v:null};
+/* the day the owner should try the customer again: 7 days after the email to THDClaims or the last try after it */
+const clRetry=c=>{const s=clNRSent(c);if(!s||!clNR(c))return null;const last=clTries(c).map(x=>x.at).filter(a=>a>s.at).sort().pop();return new Date(new Date(last||s.at).getTime()+7*864e5)};
+const clBadNo=c=>{const a=clTries(c);return a.length&&a[a.length-1].res==='bad'};
 const clCbDone=c=>{const I=c.items||{};return [!!I.cb1,!!(I.cb2||c.cb_no),!!I.cb3]};
 const clOpen=c=>c.status==='open';
 const clAgeD=c=>{const t=c.tender_date||c.created_at;if(!t)return 0;return Math.floor((Date.now()-new Date(String(t).slice(0,10)+'T12:00'))/864e5)};
@@ -44,7 +63,7 @@ function clTag(c){if(c.status==='closed')return ['Closed','g'];if(c.status==='su
 const CL_F=[['open','Open',c=>clOpen(c)],['owner','Needs owner',c=>clOpen(c)&&!c.owner],['nr','Not responding',c=>clOpen(c)&&c.kind==='claim'&&clNR(c)],['mine','Mine',c=>clOpen(c)&&clMine(c)],
   ['claims','Claims',c=>clOpen(c)&&c.kind==='claim'],['cb','Chargebacks',c=>clOpen(c)&&c.kind==='cb'],['sub','Submitted',c=>c.status==='submitted'],['closed','Closed',c=>c.status==='closed']];
 
-function rClaims(){if(PREVIEW&&!CL.rows)CL.rows=[{id:1,kind:'claim',market:'640',claim_no:'20260000001',claimant:'Sample customer',loss_date:'2026-12-01',tender_date:'2026-12-03',driver:'',owner:'',status:'open',items:{},calls:{drv:[],cus:[]},inv:{},log:[],version:1}];
+function rClaims(){if(clDb()&&typeof CLM!=='undefined'&&!CLM.rows&&!CLM.busy)clMailLoad().then(()=>{if(view.tab==='claims')render()});if(PREVIEW&&!CL.rows)CL.rows=[{id:1,kind:'claim',market:'640',claim_no:'20260000001',claimant:'Sample customer',loss_date:'2026-12-01',tender_date:'2026-12-03',driver:'',owner:'',status:'open',items:{},calls:{drv:[],cus:[]},inv:{},log:[],version:1}];
   if(!clDb()&&!PREVIEW)return '<div class="empty">Claims need the hub database.</div>';
   if(!CL.rows){clLoad().then(()=>{if(view.tab==='claims')render()});return '<div class="empty">Loading claims…</div>'}
   const R=CL.rows,F=CL_F.find(f=>f[0]===CL.filter)||CL_F[0],list=R.filter(F[2]).sort((a,b)=>(a.owner?1:0)-(b.owner?1:0)||clAgeD(b)-clAgeD(a));
@@ -66,6 +85,63 @@ function clAddForm(){return `<div class="card spad"><h3 style="margin:0 0 8px">A
   <datalist id="clPeople">${(S.people||[]).filter(p=>p.status==='Active').map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>
   <div class="actions"><button class="btn ghost" data-cl="addx">Cancel</button><button class="btn red" data-cl="addsave">Add it</button></div></div>`}
 
+/* ===== customer tries, contacts and the not-responding email (Dave 12/30) ===== */
+const clViaName=v=>({tp1:'Phone 1 from the tender',tp2:'Phone 2 from the tender',te1:'Email from the tender',te2:'Email 2 from the tender',other:'Another number or email'})[v]||'';
+/* phone, email and address come from the THDClaims emails each time; they are never saved on the claim (Dave 12/30) */
+/* numbers and emails seen on 2+ different claims are someone's signature, not the customer's */
+let CL_SIG=null,CL_SIGN=-1;function clSig(){if(CL_SIG&&CL_SIGN===CLM.rows.length)return CL_SIG;const by={};
+  CLM.rows.filter(m=>/thdclaims|sedgwick/i.test(m.mfrom||'')).forEach(m=>{const t=m.subj+'\n'+(m.body||''),nos=new Set(t.match(/\b20\d{9}\b/g)||[]);if(!nos.size)return;
+    [...(t.match(/\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g)||[]).map(x=>x.replace(/\D/g,'')),...(t.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g)||[]).map(x=>x.toLowerCase())].forEach(k=>{by[k]=by[k]||new Set();nos.forEach(n=>by[k].add(n))})});
+  CL_SIG=new Set(Object.keys(by).filter(k=>by[k].size>=2));CL_SIGN=CLM.rows.length;return CL_SIG}
+function clContacts(c){const o={phones:[],emails:[],addr:'',from:''},no=c.claim_no;if(!no||typeof CLM==='undefined'||!CLM.rows)return o;const SG=clSig();
+  const ms=CLM.rows.filter(m=>/thdclaims|sedgwick/i.test(m.mfrom||'')&&String(m.subj+'\n'+(m.body||'')).includes(no)).sort((a,b)=>a.ts-b.ts);
+  ms.forEach(m=>{const t=String(m.body||'');(t.match(/\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g)||[]).forEach(x=>{const d=x.replace(/\D/g,'');if(d.length===10&&!SG.has(d)&&!o.phones.some(p=>p.replace(/\D/g,'')===d))o.phones.push('('+d.slice(0,3)+') '+d.slice(3,6)+'-'+d.slice(6))});
+    (t.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g)||[]).forEach(x=>{if(!/estes|homedepot|sedgwick|idelic|thdclaims/i.test(x)&&!SG.has(x.toLowerCase())&&!o.emails.includes(x.toLowerCase()))o.emails.push(x.toLowerCase())});
+    if(!o.addr){const a=t.match(/\b\d{2,6}\s+[A-Za-z0-9 .'-]{3,40}\b(St|Street|Ave|Avenue|Dr|Drive|Rd|Road|Ln|Lane|Blvd|Ct|Court|Way|Pkwy|Cir|Trl|Hwy|Pl)\b\.?[^\n]{0,60}/i);if(a)o.addr=a[0].split(/\.\s|\s{2,}|\t/)[0].replace(/(\b\d{5}(-\d{4})?\b).*$/,'$1').trim()}
+    if(!o.from)o.from='THDClaims email '+clMd(new Date(+m.ts).toISOString())});
+  return o}
+const clViaVal=(c,v)=>{const K=clContacts(c);return {tp1:K.phones[0],tp2:K.phones[1],te1:K.emails[0],te2:K.emails[1]}[v]||''};
+function clCallSum(c,k){const a=((c.calls||{})[k])||[];if(!a.length)return k==='drv'?'Not called yet':'Not tried yet';const h=a.find(x=>clHitR(x.res)),l=a[a.length-1];
+  return esc(h?CL_RES[h.res]+' '+clTm(h.at):a.length+' tr'+(a.length===1?'y':'ies')+' · last '+clTm(l.at)+' '+CL_RES[l.res])}
+function clCallsUI(c,can){const K=clContacts(c);
+  return ['drv','cus'].map(k=>{const a=((c.calls||{})[k])||[];
+    const rows=a.map((x,i)=>`<tr><td>${esc(clTm(x.at))}</td><td class="${clHitR(x.res)?'ok':x.res==='bad'?'bad':''}">${esc(CL_RES[x.res]||x.res)}</td>${k==='cus'?`<td>${esc(clViaName(x.via)||'')}</td>`:''}<td>${esc(x.note||'')}</td><td>${esc(String(x.by||'').split(' ')[0])}</td><td>${can?`<button class="clx" data-cl="calldel" data-k="${k}" data-i="${i}" aria-label="Remove this try">✕</button>`:''}</td></tr>`).join('');
+    const vias=k==='cus'?[...K.phones.slice(0,2).map((p,i)=>['tp'+(i+1),'Phone from the tender · '+p]),...K.emails.slice(0,2).map((e,i)=>['te'+(i+1),'Email from the tender · '+e]),...(CL.typed[c.id]||[]).map(t=>['other','Typed · '+t]),['other','Another number or email']]:[];
+    const add=can?`<div class="clta"><input class="in" type="datetime-local" id="clTAt${k}" value="${clNowL()}" aria-label="Day and time">${k==='cus'?`<select class="in" id="clTVia${k}" aria-label="Number or email used">${vias.map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join('')}</select><button class="btn ghost sm" data-cl="typed" title="Not saved on the claim; used for the THDClaims email">+ number</button>`:''}<input class="in" id="clTNote${k}" placeholder="Brief note (optional)" style="flex:1;min-width:160px"></div>
+      <div class="cltb">${CL_RBTN[k].map(r=>`<button class="btn ${clHitR(r)?'dark':'ghost'} sm" data-cl="call" data-k="${k}" data-r="${r}">${CL_RES[r]}</button>`).join('')}</div>`:'';
+    return `<div class="clcall2"><b>${k==='drv'?'Driver'+(c.driver?' · '+esc(c.driver):''):'Customer · '+esc(c.claimant||'')}</b>${k==='cus'&&!K.phones.length&&!K.emails.length?' <span class="sub">No phone or email found in the THDClaims emails yet. Use + number.</span>':''}
+      ${a.length?`<table class="cltt"><tr><th>Day and time</th><th>How</th>${k==='cus'?'<th>Used</th>':''}<th>Note</th><th>Who</th><th></th></tr>${rows}</table>`:`<div class="sub">${k==='drv'?'Not called yet.':'Not tried yet.'}</div>`}${add}</div>`}).join('')}
+function clOwnerMail(c){const o=String(c.owner||'');if(!o)return '';try{for(const [lg,e] of Object.entries(workEmails()))if(e&&mgK(whoName(lg))===mgK(o))return e}catch(e){}
+  try{for(const g of egLoad())for(const p of (g.people||[]))if(p.e&&mgK(p.n)===mgK(o))return p.e}catch(e){}return ''}
+function clDesk(){try{for(const g of egLoad())for(const p of (g.people||[]))if(/thdclaims/i.test(p.e||''))return p.e}catch(e){}return ''}
+/* the THDClaims email that came in for this claim, so the reply stays on that thread */
+function clThread(c){if(typeof CLM==='undefined'||!CLM.rows||!c.claim_no)return null;return CLM.rows.filter(m=>/thdclaims|sedgwick/i.test(m.mfrom||'')&&String(m.subj+'\n'+(m.body||'')).includes(c.claim_no)).sort((a,b)=>a.ts-b.ts)[0]||null}
+function clNRMail(c){const K=clContacts(c),V=c.inv||{},a=clTries(c),t=a.filter(x=>!clHitR(x.res)),days=new Set(t.map(x=>String(x.at).slice(0,10))).size,th=clThread(c);
+  const used=[...new Set(a.map(x=>clViaVal(c,x.via)||(x.via==='other'?'':'')).filter(Boolean)),...(CL.typed[c.id]||[])];
+  const contacts=[...new Set([...used,...K.phones,...K.emails])];
+  const subj=th?'RE: '+String(th.subj).replace(/^\s*((re|fw|fwd)\s*:\s*)+/i,''):`640 - Claim # ${c.claim_no||''} - ${c.claimant||''} - Unable to reach customer`;
+  const facts=[['Claim #',c.claim_no],['Customer',c.claimant],['Date of loss',clMd(c.loss_date)],['Tendered',clMd(c.tender_date)],['Order #',c.order_no],['Work order #',c.wo_no],['Driver',c.driver?(c.driver+(c.driver_type?' ('+c.driver_type+')':'')):''],['Idelic #',c.idelic_no?c.idelic_no+(c.idelic_status?' ('+c.idelic_status+')':''):''],['Address on file',K.addr],['What happened',V.desc],['What we found',V.summary]].filter(x=>String(x[1]||'').trim());
+  const tl=x=>`${clTm(x.at)}  ${CL_RES[x.res]||x.res}${clViaVal(c,x.via)?'  '+clViaVal(c,x.via):''}${x.note?'  ('+x.note+')':''}  (${x.by||''})`;
+  const n=(r)=>t.filter(x=>x.res===r).length,me=clMe();
+  const intro=`We have not been able to reach the customer on this claim. We tried on ${days} different days and left ${n('vm')} voicemail${n('vm')===1?'':'s'} and ${n('text')} text${n('text')===1?'':'s'}. No answer and no callback.`;
+  const close='Please send another number or email for the customer if you have one, or let us know if this claim should be closed.';
+  const text=`THDClaims,\n\n${intro}\n\nCONTACTS WE TRIED\n${contacts.length?contacts.map(x=>'  • '+x).join('\n'):'  • (put the number or email here)'}\n\nTRIES\n${t.map(x=>'  • '+tl(x)).join('\n')}\n\nCLAIM\n${facts.map(([k,v])=>'  '+(k+':').padEnd(18)+v).join('\n')}\n\n${close}\n\nThank you,\n${me}\nEstes Logistics · 640 Dallas`;
+  const td='style="padding:3px 10px 3px 0;vertical-align:top"';
+  const html=`<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">THDClaims,<br><br>${esc(intro)}<br><br><b>Contacts we tried</b><ul style="margin:4px 0">${(contacts.length?contacts:['(put the number or email here)']).map(x=>`<li>${esc(x)}</li>`).join('')}</ul><b>Tries</b><table style="border-collapse:collapse;margin:4px 0 10px">${t.map(x=>`<tr><td ${td}>${esc(clTm(x.at))}</td><td ${td}><b>${esc(CL_RES[x.res]||x.res)}</b></td><td ${td}>${esc(clViaVal(c,x.via))}</td><td ${td}>${esc(x.note||'')}</td><td ${td}>${esc(x.by||'')}</td></tr>`).join('')}</table><b>Claim</b><table style="border-collapse:collapse;margin:4px 0 10px">${facts.map(([k,v])=>`<tr><td ${td}><b>${esc(k)}</b></td><td ${td}>${esc(v)}</td></tr>`).join('')}</table>${esc(close)}<br><br>Thank you,<br>${esc(me)}<br>Estes Logistics · 640 Dallas</div>`;
+  const desk=clDesk(),own=clOwnerMail(c);
+  const cc=addrList(ccBoss(own,desk)).map(x=>x.replace(/^.*<|>$/g,''));
+  return {to:desk?[desk]:[],cc,subj,text,html,thread:th}}
+async function clClip(m){try{if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([m.html],{type:'text/html'}),'text/plain':new Blob([m.text],{type:'text/plain'})})]);return true}}catch(e){}
+  try{await navigator.clipboard.writeText(m.text);return true}catch(e){return false}}
+function clNRBox(c,can){const nr=clNR(c),sent=clNRSent(c);if(!nr&&!sent)return '';
+  if(!nr)return `<div class="clnr ok">Customer reached after the not-responding email to THDClaims (${esc(clTm(sent.at))}).</div>`;
+  const rt=clRetry(c),m=CL.nrm?clNRMail(c):null,th=clThread(c);
+  const head=sent?`<div class="clnr b"><b>Not responding · THDClaims emailed ${esc(clTm(sent.at))} by ${esc(String(sent.by||'').split(' ')[0])}</b>${rt?` · try the customer again by ${esc(clMd(rt.toISOString()))}`:''}</div>`:`<div class="clnr r"><b>Customer not responding. Email THDClaims.</b> Tries on 3 different days, a voicemail or text left, never reached.</div>`;
+  const how=th?`Reply on the THDClaims email from ${esc(clMd(new Date(+th.ts).toISOString()))} (subject: ${esc(th.subj)}). In Outlook, search the claim # <b>${esc(c.claim_no||'')}</b>, open that email, click Reply all, and paste.`:`No THDClaims email on file for this claim, so this is a new email. "Open a new email" fills in To, Cc and the subject; paste the text.`;
+  const box=m?`<div class="clmail"><div class="sub" style="margin-bottom:6px">${how}</div><div class="clmh"><b>To</b> ${esc(m.to.join(', ')||'THDClaims is missing from the email groups (Settings › Access)')}<br><b>Cc</b> ${esc(m.cc.join(', '))}<br><b>Subject</b> ${esc(m.subj)}</div><pre>${esc(m.text)}</pre>
+    <div class="clacts"><button class="btn red sm" data-cl="nrcopy">Copy the email</button>${th?'':`<button class="btn ghost sm" data-cl="nropen">Open a new email</button>`}${can&&!sent?`<button class="btn ghost sm" data-cl="nrsent">I sent it</button>`:''}</div><div class="sub">The hub doesn't send it. When the claims email feed sees it go to THDClaims, it logs it here and clears the to-do. "I sent it" is the backup.</div></div>`:'';
+  return head+`<div class="clacts"><button class="btn ${sent?'ghost':'red'} sm" data-cl="nrm">${CL.nrm?'Hide the email':(sent?'Show the THDClaims email again':'Build the THDClaims email')}</button></div>`+box}
+
 function clCard(c){const A=isAdmin(),can=clCan(c),d=clDone(c),V=c.inv||{},I=c.items||{};
   const owners=['',...new Set([...(typeof mgPeople==='function'?mgPeople():[]),...(c.owner?[c.owner]:[])])];
   const own=A?`<label class="clown">Owner (Dave or Erik pick)<select class="in" data-cl="owner">${owners.map(o=>`<option value="${esc(o)}"${o===(c.owner||'')?' selected':''}>${esc(o||'Pick an owner')}</option>`).join('')}</select></label>`:`<div class="clown"><span class="sub">Owner</span><b>${esc(c.owner||'Not picked yet')}</b></div>`;
@@ -76,10 +152,13 @@ function clCard(c){const A=isAdmin(),can=clCan(c),d=clDone(c),V=c.inv||{},I=c.it
   if(c.kind==='cb'){const D=clCbDone(c);return `<div class="card spad">${head}<div class="clcb">${CB_STEPS.map(([t,h],i)=>`<div class="clit${D[i]?' ok':''}"><button type="button" class="clbox" data-cl="cbt" data-k="${i+1}"${can?'':' disabled'} aria-label="Mark ${esc(t)} done">${D[i]?'✓':''}</button><div><b>${esc(t)}</b><div class="sub">${esc(h)}</div></div></div>`).join('')}
     ${can?`<label class="cltxt">CB# from the claims desk<input class="in" data-cl="fld" data-k="cb_no" value="${esc(c.cb_no||'')}" placeholder="640-24347"></label>`:''}</div>${status}${log}</div>`}
   const left=clLeft(c),pct=Math.round((27-left)/27*100);
-  const calls=['drv','cus'].map(k=>{const a=(c.calls||{})[k]||[];return `<div class="clcall"><div><b>${k==='drv'?'Driver':'Customer'}${k==='drv'&&c.driver?' · '+esc(c.driver):k==='cus'?' · '+esc(c.claimant):''}</b><div class="sub">${a.length?a.map(x=>esc(clMd(x.at).replace(/\/\d{4}$/,'')+' '+(x.res==='reached'?'reached':'no answer')+(x.by?' ('+String(x.by).split(' ')[0]+')':''))).join(' · '):'not called yet'}</div></div>${can?`<button class="btn ghost sm" data-cl="call" data-k="${k}" data-r="no">No answer</button><button class="btn dark sm" data-cl="call" data-k="${k}" data-r="reached">Reached</button>`:''}</div>`}).join('');
+  const calls=clCallsUI(c,can);
   const val=n=>{const k=CL_TXT[n];if(k)return V[k]||'';return {5:c.driver,6:c.driver_type,7:c.market,8:clMd(c.loss_date),9:c.order_no,10:c.wo_no,11:c.claimant,1:c.tender_date?'received '+clMd(c.tender_date):'',23:V.prev||V.cb?`Preventable: ${V.prev||'?'} · Chargeback: ${V.cb||'?'}`:'',26:d[26]?'built from 21 to 24':''}[n]||''};
-  const items=CL_ITEMS.map(([t,kind],i)=>{const n=i+1,ok=d[n],tick=kind==='check'||n===1||n===2;
-    return `<div class="clit${ok?' ok':''}${kind==='auto'||kind==='call'?' hub':''}">${tick&&can?`<button type="button" class="clbox" data-cl="tick" data-k="${n}" aria-label="Mark item ${n} done">${ok?'✓':''}</button>`:`<span class="clbox ro">${ok?'✓':''}</span>`}<div><b>${n}. ${esc(t)}</b><div class="sub">${esc(val(n)||CL_HELP[n]||'')}</div></div></div>`}).join('');
+  const items=CL_ITEMS.map(([t,kind],i)=>{const n=i+1,ok=d[n],tick=!!CL_CH[n],v=tick?clIt(c,n):null;
+    const det=v?`<div class="cldet"><span>${esc(clTm(v.at))}</span><span>${esc(String(v.by||'').split(' ')[0])}${v.auto?' <i class="clauto">Auto</i>':''}</span><b class="${clBadRes(v.res)?'bad':'ok'}">${esc(v.res||'')}</b>${v.note?`<span>${esc(v.note)}</span>`:''}</div>`:'';
+    const sub=n===3||n===4?clCallSum(c,n===3?'drv':'cus'):esc(val(n)||CL_HELP[n]||'');
+    const frm=tick&&can&&CL.ck===n?`<div class="clckf"><input class="in" type="datetime-local" id="clCkAt" value="${esc(v&&v.at&&!v.auto?String(v.at).slice(0,16):clNowL())}" aria-label="Day and time"><select class="in" id="clCkRes" aria-label="What came of it">${CL_CH[n].map(o=>`<option${v&&v.res===o?' selected':''}>${esc(o)}</option>`).join('')}</select>${n===20?`<input class="in" id="clCkX" placeholder="Adjuster name">`:''}<input class="in" id="clCkNote" placeholder="Brief note" value="${esc(v&&!v.auto?v.note||'':'')}"><button class="btn red sm" data-cl="cks" data-k="${n}">Save</button>${v?`<button class="btn ghost sm" data-cl="ckdel" data-k="${n}">Clear</button>`:''}<button class="btn ghost sm" data-cl="ckx">Cancel</button></div>`:'';
+    return `<div class="clit${ok?' ok':''}${kind==='auto'||kind==='call'?' hub':''}${frm?' open':''}"><span class="clbox ro">${ok?'✓':''}</span><div style="flex:1;min-width:0"><b>${n}. ${esc(t)}</b><div class="sub">${sub}</div>${det}${tick&&can&&CL.ck!==n?`<button class="btn ghost sm clckb" data-cl="ck" data-k="${n}">${v?'Change':'Log it'}</button>`:''}${frm}</div></div>`}).join('');
   const fld=(k,lab,ph,area)=>`<label class="cltxt">${lab}${area?`<textarea class="in" rows="2" data-cl="inv" data-k="${k}" placeholder="${esc(ph||'')}"${can?'':' disabled'}>${esc(V[k]||'')}</textarea>`:`<input class="in" data-cl="inv" data-k="${k}" value="${esc(V[k]||'')}" placeholder="${esc(ph||'')}"${can?'':' disabled'}>`}</label>`;
   const yn=(k,lab)=>`<label class="cltxt">${lab}<select class="in" data-cl="inv" data-k="${k}"${can?'':' disabled'}>${['','Yes','No'].map(o=>`<option${(V[k]||'')===o?' selected':''}>${o}</option>`).join('')}</select></label>`;
   const facts=`<div class="clform"><label class="cltxt">Driver<input class="in" data-cl="fld" data-k="driver" list="clPeople" value="${esc(c.driver||'')}"${can?'':' disabled'}></label><label class="cltxt">Type<select class="in" data-cl="fld" data-k="driver_type"${can?'':' disabled'}>${['','Employee','Contractor'].map(o=>`<option${(c.driver_type||'')===o?' selected':''}>${o}</option>`).join('')}</select></label><label class="cltxt">Customer order #<input class="in" data-cl="fld" data-k="order_no" value="${esc(c.order_no||'')}"${can?'':' disabled'}></label><label class="cltxt">Work order #<input class="in" data-cl="fld" data-k="wo_no" value="${esc(c.wo_no||'')}"${can?'':' disabled'}></label></div><datalist id="clPeople">${(S.people||[]).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>`;
@@ -87,8 +166,8 @@ function clCard(c){const A=isAdmin(),can=clCan(c),d=clDone(c),V=c.inv||{},I=c.it
     <h3 class="clh3">Investigation · items 21 to 24 (fills the MIF)</h3><div class="clform">${fld('cause','21. Cause','What made the damage happen',1)}${fld('should','22. What the driver should have done','The step that would have prevented it',1)}${yn('prev','23. Preventable')}${yn('cb','23. Chargeback')}${fld('ca','24. Corrective action','What will be trained, by whom, by when, follow-up date',1)}</div>
     <p class="sub" style="margin:4px 0 0">Log the coaching or write-up step for this on the driver's Driver Lookup page too.</p>`;
   return `<div class="card spad">${head}
-    <div class="clprog"><b>What's left: ${left} of 27</b><span class="clbar"><i style="width:${pct}%"></i></span><span class="sub">Gray rows fill from the claim's facts and calls. Ticks are for what the hub can't see.</span></div>
-    <h3 class="clh3">Calls · items 3 and 4</h3><p class="sub" style="margin:0 0 4px">Every try is logged with the date. 3 tries with no answer from the customer = "Not responding".</p>${calls}
+    <div class="clprog"><b>What's left: ${left} of 27</b><span class="clbar"><i style="width:${pct}%"></i></span><span class="sub">Gray rows fill from the claim's facts and calls. For the rest, click Log it: pick what came of it, the day and time, and a short note. Rows marked Auto were filled from the claims emails.</span></div>
+    <h3 class="clh3">Calls · items 3 and 4</h3><p class="sub" style="margin:0 0 4px">Log every try when you make it. Not responding = tries on 3 different days, at least one voicemail or text left, and never reached.</p>${calls}${clNRBox(c,can)}
     <h3 class="clh3">Facts</h3>${facts}${form}
     <h3 class="clh3">The 27 items</h3><div class="clgrid">${items}</div>
     <div class="clacts"><button class="btn red" data-cl="mail">${CL.mail?'Hide the email':'Build the THDClaims email'}</button><span class="sub">Copy it into Outlook with the photos, tender, MIF and quotes attached. The hub doesn't send it.</span></div>
@@ -104,7 +183,10 @@ function clMailTxt(c){const V=c.inv||{},b=v=>String(v||'').trim()||'[ ]',dol=clM
   const asg=A?open.filter(c=>!c.owner):[];if(asg.length)L.push({k:'claim',t:'Claims to assign',n:asg.length,bad:true,go:['claims','','Open Claims'],note:'Clears when you pick an owner on the Claims page.',items:asg.map(c=>({id:'asg'+c.id,b:nm(c),m:(c.kind==='cb'?'Chargeback':'#'+(c.claim_no||''))+' · '+clAgeD(c)+' days',bad:clAgeD(c)>=2,go:['claims',String(c.id)]}))});
   const mine=open.filter(c=>c.owner&&(clMine(c)||A&&clAgeD(c)>=14));if(mine.length)L.push({k:'claim',t:A?'Claims open 14+ days':'Your claims',n:mine.length,bad:mine.some(c=>clNR(c)||clAgeD(c)>=14),go:['claims','','Open Claims'],note:'Each clears when the claim is marked sent to THDClaims.',
     items:mine.map(c=>({id:'own'+c.id,b:nm(c),m:(c.kind==='cb'?clCbDone(c).filter(x=>!x).length+' of 3 left':clLeft(c)+' of 27 left'+(clNR(c)?' · customer not responding':''))+' · '+clAgeD(c)+' days'+(A?' · '+c.owner:''),bad:clNR(c)||clAgeD(c)>=14,go:['claims',String(c.id)]}))});
-  const nr=A?open.filter(c=>c.kind==='claim'&&clNR(c)&&!(clAgeD(c)>=14)):[];if(nr.length)L.push({k:'claim',t:'Customer not responding',n:nr.length,bad:false,go:['claims','','Open Claims'],note:'3 tries with no answer. Clears when the customer is reached.',items:nr.map(c=>({id:'nr'+c.id,b:nm(c),m:c.owner+' · 3 tries',go:['claims',String(c.id)]}))});
+  const vis=c=>A||clMine(c);
+  const nr=open.filter(c=>c.kind==='claim'&&vis(c)&&clNR(c)&&!clNRSent(c));if(nr.length)L.push({k:'claim',t:'Customer not responding: email THDClaims',n:nr.length,bad:true,go:['claims','','Open Claims'],note:'Tries on 3 different days, a voicemail or text left, never reached. The email is built for you on the claim. Clears when it goes to THDClaims.',items:nr.map(c=>({id:'nr'+c.id,b:nm(c),m:'#'+(c.claim_no||'')+' · '+new Set(clTries(c).map(x=>String(x.at).slice(0,10))).size+' days of tries'+(A?' · '+(c.owner||'no owner'):''),bad:true,go:['claims',String(c.id)]}))});
+  const rt=open.filter(c=>c.kind==='claim'&&vis(c)&&clRetry(c)&&clRetry(c)<=new Date());if(rt.length)L.push({k:'claim',t:'Try the customer again',n:rt.length,bad:false,go:['claims','','Open Claims'],note:'7 days since THDClaims was told the customer is not responding (or since the last try). Clears when you log a new try.',items:rt.map(c=>({id:'rt'+c.id,b:nm(c),m:'#'+(c.claim_no||'')+' · due '+clMd(clRetry(c).toISOString())+(A?' · '+(c.owner||'no owner'):''),go:['claims',String(c.id)]}))});
+  const bn=open.filter(c=>c.kind==='claim'&&vis(c)&&clBadNo(c));if(bn.length)L.push({k:'claim',t:'Bad number: ask THDClaims for a good one',n:bn.length,bad:false,go:['claims','','Open Claims'],note:'The last customer try was a bad number. Clears when the next try is logged.',items:bn.map(c=>({id:'bn'+c.id,b:nm(c),m:'#'+(c.claim_no||'')+(A?' · '+(c.owner||'no owner'):''),go:['claims',String(c.id)]}))});
 }catch(e){console.warn('claims todo',e)}return L}}
 if(typeof TV_BTN!=='undefined')TV_BTN.claim='Open';
 if(typeof tvReady==='function'){const _r=tvReady;tvReady=function(k){return k==='claim'?!!CL.rows:_r(k)}}
@@ -123,9 +205,21 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-cl]'
     if(a==='mail'){CL.mail=CL.mail?0:1;render();return}
     if(a==='copy'){try{await navigator.clipboard.writeText(clMailTxt(c));toast('Copied. Paste it into the email to THDClaims.')}catch(er){toast('Select the text and copy it')}return}
     if(!clCan(c))return toast('Only the owner, Dave or Erik can change this claim.');
-    if(a==='tick'){const I={...(c.items||{})},on=!I[k];I[k]=on;await clSave(c,{items:I},(on?'Checked ':'Unchecked ')+k+'. '+CL_ITEMS[k-1][0]);render();return}
+    if(a==='ck'){CL.ck=+k;render();return}if(a==='ckx'){CL.ck=0;render();return}
+    if(a==='cks'){const g=id=>(document.getElementById(id)||{}).value||'',at=g('clCkAt'),x=g('clCkX').trim(),res=g('clCkRes')+(x?': '+x:''),note=g('clCkNote').trim();
+      const I={...(c.items||{})};I[k]={at:at?new Date(at).toISOString():new Date().toISOString(),by:clMe(),res,note};CL.ck=0;
+      await clSave(c,{items:I},k+'. '+CL_ITEMS[k-1][0]+': '+res+(note?' · '+note:''));render();return}
+    if(a==='ckdel'){const I={...(c.items||{})};delete I[k];CL.ck=0;await clSave(c,{items:I},'Cleared '+k+'. '+CL_ITEMS[k-1][0]);render();return}
+    if(a==='nrm'){CL.nrm=CL.nrm?0:1;render();return}
+    if(a==='nrcopy'){const m=clNRMail(c);const ok=await clClip(m);toast(ok?'Copied. Paste it into the email to THDClaims.':'Select the text and copy it');return}
+    if(a==='nropen'){const m=clNRMail(c);await clClip(m);mailGo('mailto:'+m.to.join(';')+'?'+(m.cc.length?'cc='+m.cc.join(';')+'&':'')+'subject='+encodeURIComponent(m.subj));toast('New email opened. The text is copied: paste it in (Ctrl+V).',8000);return}
+    if(a==='nrsent'){const I={...(c.items||{})};I.nrSent={at:new Date().toISOString(),by:clMe(),how:'marked by hand'};await clSave(c,{items:I},'Emailed THDClaims: customer not responding (marked by hand)');render();return}
+    if(a==='typed'){const v=prompt('The number or email you used (it is not saved on the claim)');if(!v||!v.trim())return;(CL.typed[c.id]=CL.typed[c.id]||[]).push(v.trim());render();return}
     if(a==='cbt'){const I={...(c.items||{})},on=!I['cb'+k];I['cb'+k]=on;await clSave(c,{items:I},(on?'Done: ':'Not done: ')+CB_STEPS[k-1][0]);render();return}
-    if(a==='call'){const C={drv:[],cus:[],...(c.calls||{})},r=b.dataset.r;C[k]=[...(C[k]||[]),{at:new Date().toISOString(),by:clMe(),res:r}];await clSave(c,{calls:C},(k==='drv'?'Driver':'Customer')+' call: '+(r==='reached'?'reached':'no answer'));render();return}
+    if(a==='call'){const C={drv:[],cus:[],...(c.calls||{})},r=b.dataset.r,g=id=>(document.getElementById(id+k)||{}).value||'',at=g('clTAt'),note=g('clTNote').trim(),via=g('clTVia');
+      const t={at:at?new Date(at).toISOString():new Date().toISOString(),by:clMe(),res:r};if(note)t.note=note;if(via)t.via=via;
+      C[k]=[...(C[k]||[]),t].sort((x,y)=>String(x.at).localeCompare(String(y.at)));await clSave(c,{calls:C},(k==='drv'?'Driver':'Customer')+': '+CL_RES[r]+(via?' · '+clViaName(via):'')+(note?' · '+note:''));render();return}
+    if(a==='calldel'){const C={drv:[],cus:[],...(c.calls||{})},i=+b.dataset.i,x=(C[k]||[])[i];if(!x)return;C[k]=C[k].filter((_,j)=>j!==i);await clSave(c,{calls:C},'Removed a '+(k==='drv'?'driver':'customer')+' try: '+clTm(x.at)+' '+CL_RES[x.res]);render();return}
     if(a==='st'){if(k==='closed'&&!isAdmin())return;await clSave(c,{status:k,closed_at:k==='closed'?new Date().toISOString():null},k==='submitted'?'Marked sent to THDClaims':k==='closed'?'Closed':'Back to open');render();return}
   }catch(er){toast('Not saved: '+er.message)}},true);
 /* typed boxes save when you leave them; the owner list saves on pick */
@@ -143,7 +237,7 @@ setInterval(()=>{if(clDb()&&typeof view!=='undefined'&&view.tab==='claims'&&!doc
 .clkind{font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;background:#E8EEF6}.clkind.cb{background:var(--yel)}.cltag{margin-left:auto;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:#EEF2F7;color:#2F4A6B}.cltag.r{background:var(--pink);color:var(--red2)}.cltag.g{background:var(--grn);color:#2E7D32}
 .clhead{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:flex-start;margin-bottom:10px}.clown{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:var(--mute);min-width:220px}
 .clprog{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#F7F6F3;border-radius:10px;padding:10px 12px}.clbar{flex:1 1 160px;height:10px;background:#E3E0DA;border-radius:999px;overflow:hidden}.clbar i{display:block;height:10px;background:#2E7D32}
-.clh3{margin:14px 0 6px;font-size:14px}.clcall{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)}.clcall>div{flex:1 1 200px}
+.clh3{margin:14px 0 6px;font-size:14px}.clcall2{padding:8px 0 10px;border-bottom:1px dashed var(--line)}.cltt{width:100%;border-collapse:collapse;margin:6px 0;font-size:13px}.cltt th{text-align:left;font-size:11.5px;color:#777;font-weight:600;padding:3px 6px;border-bottom:1px solid var(--line)}.cltt td{padding:4px 6px;border-bottom:1px solid #f0f0f0;vertical-align:top}.cltt td.ok{color:#1f7a3a;font-weight:600}.cltt td.bad{color:var(--red);font-weight:600}.clx{border:0;background:none;color:#999;cursor:pointer;padding:0 2px}.clta{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.clta .in{font-size:13px;padding:5px 7px}.cltb{display:flex;flex-wrap:wrap;gap:5px}.cldet{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px;margin-top:3px;color:#555}.cldet b.ok{color:#1f7a3a}.cldet b.bad{color:var(--red)}.clauto{font-style:normal;font-size:10.5px;background:#e6f4ea;color:#1f7a3a;border-radius:8px;padding:0 6px;font-weight:600}.clckb{margin-top:4px}.clckf{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;padding:6px;background:#fffdf3;border:1px dashed #e8dca8;border-radius:6px}.clckf .in{font-size:13px;padding:4px 6px}.clit.open{grid-column:1/-1}.clnr{margin:8px 0 4px;padding:8px 10px;border-radius:7px;font-size:13px}.clnr.r{background:#fde8eb;color:var(--red)}.clnr.b{background:#eef2f7;color:#2c4a6b}.clnr.ok{background:#e6f4ea;color:#1f7a3a}.clmh{font-size:13px;margin-bottom:6px;line-height:1.6}.clcall{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line)}.clcall>div{flex:1 1 200px}
 .clform{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}.cltxt{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:600}.cltxt textarea{font:inherit}
 .clgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px}.clit{display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13px}.clit.hub{background:#F3F2EF}.clit.ok{background:var(--grn)}
 .clbox{width:26px;height:26px;flex:none;border-radius:6px;border:2px solid #B9B3AA;background:#fff;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}.clit.ok .clbox{background:#2E7D32;border-color:#2E7D32}.clbox.ro{cursor:default}
@@ -190,7 +284,7 @@ async function clMailOne(m){const from=m.mfrom||'',to=(m.mto||'')+';'+(m.mcc||''
   const {c,no,P}=clFind(m);
   if(!no){await clTake(m,'no claim #');return 0}   /* stays listed under Emails to match (done_note = no claim #) */
   if(!c){/* a new claim: open a card from the tender, or from the first email that names it */
-    if(!(await clTake(m,'opened card')))return 0;const row={kind:'claim',claim_no:no,claimant:P.name||'(name from tender)',loss_date:P.dol,tender_date:when.slice(0,10),created_by:'Claims email',updated_by:'Claims email',items:CL_RE.tender.test(body)?{1:true}:{},log:[{at:when,by:who,what:(CL_RE.tender.test(body)?'Tender: ':'Email: ')+short+(files?' · files: '+files.slice(0,160):'')}]};
+    if(!(await clTake(m,'opened card')))return 0;const row={kind:'claim',claim_no:no,claimant:P.name||'(name from tender)',loss_date:P.dol,tender_date:when.slice(0,10),created_by:'Claims email',updated_by:'Claims email',items:(()=>{const I={};if(CL_RE.tender.test(body))I[1]={at:when,by:'Hub',res:'Tender received',note:'THDClaims email. Log it once you have read it.',auto:1};clAutoItems(I,m,when,who,body,files);return I})(),log:[{at:when,by:who,what:(CL_RE.tender.test(body)?'Tender: ':'Email: ')+short+(files?' · files: '+files.slice(0,160):'')}]};
     const {data,error}=await DBC.from('claims').insert(row).select();if(!error&&data)CL.rows.push(data[0]);return 1}
   if(!(await clTake(m,'→ '+no)))return 0;
   const ours=!CL_RE.desk.test(from),toDesk=CL_RE.desk.test(to),p={},I={...(c.items||{})};let what=who+': '+short;
@@ -198,8 +292,17 @@ async function clMailOne(m){const from=m.mfrom||'',to=(m.mto||'')+';'+(m.mcc||''
   else if(!ours&&CL_RE.paid.test(body)){p.status='closed';p.closed_at=when;what='THDClaims: '+short}
   else if(!ours&&CL_RE.payreq.test(body)){what='THDClaims (payment): '+short;delete I.ask}
   else if(!ours&&CL_RE.ask.test(body)){I.ask=when;what=who+' asked for an update: '+short}
+  else if(ours&&toDesk&&/(unable|not been able|could not|couldn.t|can.t) (to )?(reach|contact|get (a )?hold of)/i.test(body)){if(!I.nrSent)I.nrSent={at:when,by:who,how:'email'};delete I.ask;what=who+' told THDClaims the customer is not responding'}
   else if(ours&&toDesk&&I.ask){delete I.ask;what=who+' answered THDClaims: '+short}
-  p.items=I;await clSave(c,p,what);return 1}
+  clAutoItems(I,m,when,who,body,files);p.items=I;await clSave(c,p,what);return 1}
+/* Auto rows on the checklist (Dave 12/30): only fills an item nobody has logged yet; the manager can change it */
+function clAutoItems(I,m,when,who,body,files){const set=(n,res,note)=>{if(!I[n])I[n]={at:when,by:'Hub',res,note,auto:1}};const desk=/thdclaims|sedgwick/i.test(m.mfrom||'');
+  if(desk&&(CL_RE.tender.test(body)||/tender/i.test(m.subj||''))){if(/\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/.test(body))set(13,'Have it: from the tender','Phone in the THDClaims email');
+    if(/[\w.+-]+@(?!.*(estes|homedepot|sedgwick|idelic))[\w-]+(\.[\w-]+)+/i.test(body))set(19,'Have it: from the tender','Email in the THDClaims email');
+    if(/\b\d{2,6}\s+[A-Za-z0-9 .'-]{3,40}\b(St|Street|Ave|Avenue|Dr|Drive|Rd|Road|Ln|Lane|Blvd|Ct|Court|Way|Pkwy|Cir|Trl|Hwy|Pl)\b/i.test(body))set(12,'Have it: from the tender','Address in the THDClaims email');
+    const adj=body.match(/adjuster\s*(name)?\s*[:\-]\s*([A-Z][a-z]+(?:\s+[A-Z][a-z'.-]+){1,2})/);if(adj)set(20,'Named on the tender: '+adj[2],'From the THDClaims email')}
+  const fl=String(files||'');if(/pic|photo|image|\.jpe?g|\.png|\.heic/i.test(fl.replace(/\bimage\d+\.(png|jpe?g|gif)\b/gi,'')))set(25,/thdclaims|sedgwick/i.test(m.mfrom||'')?'Received from customer':'Received from driver',fl.slice(0,120)+' · from '+who);
+  if(/estimate|quote|invoice|repair bill/i.test(fl))set(27,'Received',fl.slice(0,120)+' · from '+who)}
 /* THDClaims asked for an update and nobody answered: a to-do line for the owner (and Dave/Erik) */
 {const _cl2=tdSections;tdSections=function(){const L=_cl2.apply(this,arguments);try{if(!clDb()||!CL.rows)return L;clMailSync();const A=isAdmin();
   const ask=CL.rows.filter(c=>c.status!=='closed'&&(c.items||{}).ask&&(A||clMine(c)));if(ask.length)L.push({k:'claim',t:'THDClaims asked for an update',n:ask.length,bad:true,go:['claims','','Open Claims'],note:'Clears when someone on our side answers THDClaims on that claim.',items:ask.map(c=>({id:'ask'+c.id,b:c.claimant,m:'#'+(c.claim_no||'')+' · asked '+clMd((c.items||{}).ask).replace(/\/\d{4}$/,'')+(A?' · '+(c.owner||'no owner'):''),bad:true,go:['claims',String(c.id)]}))});
