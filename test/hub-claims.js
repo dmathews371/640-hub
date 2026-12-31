@@ -14,7 +14,7 @@ const CL_HELP={2:'Route, stop and POD pictures for that day',12:'In the tender l
   14:'What the customer says happened',15:'What you found',17:'Usually the customer',18:'Never fills itself: checks often go somewhere else',19:'In the tender letter; goes in the email, not kept in the hub',
   20:'From the tender letter',21:'What made the damage happen (not a retelling)',22:'The step that would have prevented it',23:'Yes or no on each',24:'What will be trained, by whom, by when, follow-up date',
   25:'Must show the damage, not the delivery',26:'Built from 21 to 24 once all four are in',27:'If the customer sent one'};
-const CB_STEPS=[['Chargeback email to THDClaims','Order #, what happened, who the driver was'],['CB# received','Georgia replies with CB# 640-xxxxx'],['Driver talked to','Logged on the driver\'s Driver Lookup']];
+const CB_STEPS=[['Chargeback email to THDClaims','Order #, what happened, who the driver was'],['CB# received','The claims desk replies with CB# 640-xxxxx'],['Driver talked to','Logged on the driver\'s Driver Lookup']];
 const clDb=()=>typeof DBC!=='undefined'&&!PREVIEW;
 const clMe=()=>whoName(me)||me;
 const clMine=c=>!!c.owner&&mgK(c.owner)===mgK(clMe());
@@ -74,7 +74,7 @@ function clCard(c){const A=isAdmin(),can=clCan(c),d=clDone(c),V=c.inv||{},I=c.it
   const log=`<details class="cllog"><summary>History (${(c.log||[]).length})</summary>${(c.log||[]).slice().reverse().map(l=>`<div class="sub">${esc(new Date(l.at).toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))} · ${esc(l.by)} · ${esc(l.what)}</div>`).join('')||'<div class="sub">Nothing yet.</div>'}</details>`;
   const status=can?`<div class="clacts">${c.status==='open'?`<button class="btn ghost sm" data-cl="st" data-k="submitted">Mark sent to THDClaims</button>`:`<button class="btn ghost sm" data-cl="st" data-k="open">Back to open</button>`}${A&&c.status!=='closed'?`<button class="btn ghost sm" data-cl="st" data-k="closed">Close (Idelic shows it closed)</button>`:''}</div>`:'';
   if(c.kind==='cb'){const D=clCbDone(c);return `<div class="card spad">${head}<div class="clcb">${CB_STEPS.map(([t,h],i)=>`<div class="clit${D[i]?' ok':''}"><button type="button" class="clbox" data-cl="cbt" data-k="${i+1}"${can?'':' disabled'} aria-label="Mark ${esc(t)} done">${D[i]?'✓':''}</button><div><b>${esc(t)}</b><div class="sub">${esc(h)}</div></div></div>`).join('')}
-    ${can?`<label class="cltxt">CB# from Georgia<input class="in" data-cl="fld" data-k="cb_no" value="${esc(c.cb_no||'')}" placeholder="640-24347"></label>`:''}</div>${status}${log}</div>`}
+    ${can?`<label class="cltxt">CB# from the claims desk<input class="in" data-cl="fld" data-k="cb_no" value="${esc(c.cb_no||'')}" placeholder="640-24347"></label>`:''}</div>${status}${log}</div>`}
   const left=clLeft(c),pct=Math.round((27-left)/27*100);
   const calls=['drv','cus'].map(k=>{const a=(c.calls||{})[k]||[];return `<div class="clcall"><div><b>${k==='drv'?'Driver':'Customer'}${k==='drv'&&c.driver?' · '+esc(c.driver):k==='cus'?' · '+esc(c.claimant):''}</b><div class="sub">${a.length?a.map(x=>esc(clMd(x.at).replace(/\/\d{4}$/,'')+' '+(x.res==='reached'?'reached':'no answer')+(x.by?' ('+String(x.by).split(' ')[0]+')':''))).join(' · '):'not called yet'}</div></div>${can?`<button class="btn ghost sm" data-cl="call" data-k="${k}" data-r="no">No answer</button><button class="btn dark sm" data-cl="call" data-k="${k}" data-r="reached">Reached</button>`:''}</div>`}).join('');
   const val=n=>{const k=CL_TXT[n];if(k)return V[k]||'';return {5:c.driver,6:c.driver_type,7:c.market,8:clMd(c.loss_date),9:c.order_no,10:c.wo_no,11:c.claimant,1:c.tender_date?'received '+clMd(c.tender_date):'',23:V.prev||V.cb?`Preventable: ${V.prev||'?'} · Chargeback: ${V.cb||'?'}`:'',26:d[26]?'built from 21 to 24':''}[n]||''};
@@ -148,3 +148,60 @@ setInterval(()=>{if(clDb()&&typeof view!=='undefined'&&view.tab==='claims'&&!doc
 .clgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px}.clit{display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13px}.clit.hub{background:#F3F2EF}.clit.ok{background:var(--grn)}
 .clbox{width:26px;height:26px;flex:none;border-radius:6px;border:2px solid #B9B3AA;background:#fff;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}.clit.ok .clbox{background:#2E7D32;border-color:#2E7D32}.clbox.ro{cursor:default}
 .clacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.clmail{margin-top:8px;background:#F7F6F3;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.clmail pre{white-space:pre-wrap;font:13px/1.5 inherit;margin:0 0 8px}.cllog{margin-top:12px}.clcb{display:flex;flex-direction:column;gap:6px}`;document.head.appendChild(st)})();
+
+/* ===== claim emails (Dave 12/30): the "640 Claims to Gmail" flow + the Claims script fill claim_mail; the hub reads each new one once =====
+   tender → opens a card · sent to THDClaims with the packet → Submitted · THDClaims/Sedgwick asking for an update → owner's to-do
+   paid / closed / cancelled → Closed · the CB# → chargeback card · 640 Idelic alert → Idelic # and status (no dollars)
+   Emails with no claim # they can be tied to wait on the Claims page under "Emails to match". */
+const CLM={rows:null,at:0,busy:false};
+const clNorm=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');
+const clWho=s=>{const m=String(s||'').match(/^\s*"?([^"<]+?)"?\s*</);let n=(m?m[1]:String(s||'').split('@')[0]).trim();if(/,/.test(n)){const [l,f]=n.split(',');n=(f||'').trim().split(/\s+/)[0]+' '+l.trim()}return n.replace(/\s+[A-Z]\.$/,'')};
+const clName=s=>{s=String(s||'').trim();if(/,/.test(s)){const [l,f]=s.split(',');s=(f||'').trim()+' '+l.trim()}return s.split(/\s+/).map(w=>/^[A-Z'.-]+$/.test(w)||/^[a-z]/.test(w)?w.charAt(0).toUpperCase()+w.slice(1).toLowerCase():w).join(' ').trim()};
+function clParseSubj(s){s=String(s||'').replace(/^\s*((re|fw|fwd)\s*:\s*|\[external\]\s*)+/gi,'');const no=(s.match(/\b(20\d{9})\b/)||[])[1]||'';
+  const dol=(s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/)||[]);const rest=s.replace(/\^?1889\^?/g,' ').replace(/[\^]/g,' ').replace(/\b20\d{9}\b/,' ').replace(/^\s*640\s*[-:]?\s*/,'').replace(/^\s*(tender|claim|home depot claim|dallas\s*-\s*claim)\s*[:#-]?\s*/i,'');
+  const nm=rest.split(/\s+-\s+|\s+–\s+/).map(x=>x.trim()).find(x=>/[a-z]{2}/i.test(x)&&!/date of loss|escalation|tender|notice|items left|^gl$|^\d/i.test(x))||'';
+  return {no,name:clName(nm.replace(/\s*\d{1,2}\/\d{1,2}\/\d{4}.*/,'')),dol:dol.length?`${dol[3]}-${String(dol[1]).padStart(2,'0')}-${String(dol[2]).padStart(2,'0')}`:null}}
+const CL_RE={desk:/thdclaims|sedgwick/i,packet:/claim\.docx|\bmif\b|investigation|pictures\.pdf/i,form:/driver.?s name\s*:/i,form2:/total amount|check payable|summary of incident/i,
+  ask:/need (a|an) update|update on (this|the above) claim|has (this|the) customer been contacted|emailing for an update|no one has (contacted|reached)/i,
+  paid:/check (was|has been) (mailed|sent)|paid and closed|has already been paid|claim (is now |has been )?closed|claim closed|customer (has )?cancel+ed|customer accepted the gift card/i,
+  payreq:/check request submitted|payment has (already )?been requested|check has been requested|process for payment/i,tender:/tender letter attached|see tender/i,cb:/CB#\s*(640-\d{3,6})/i};
+async function clMailLoad(){if(!clDb()||CLM.busy)return;CLM.busy=true;try{const {data,error}=await DBC.from('claim_mail').select('*').order('ts').limit(400);if(!error)CLM.rows=data||[]}catch(e){}finally{CLM.busy=false;CLM.at=Date.now()}}
+async function clMailSync(){if(!clDb()||!CL.rows||CLM.busy||Date.now()-CLM.at<5*60000)return;await clMailLoad();if(!CLM.rows)return;let ch=0;
+  for(const m of CLM.rows.filter(x=>!x.done_at)){try{const r=await clMailOne(m);if(r)ch++}catch(e){console.warn('claim mail',e)}}
+  if(ch&&typeof render==='function'&&view.tab==='claims')render()}
+async function clTake(m,note){const {data}=await DBC.from('claim_mail').update({done_at:new Date().toISOString(),done_by:clMe(),done_note:note}).eq('id',m.id).is('done_at',null).select();if(data&&data.length){Object.assign(m,data[0]);return true}return false}
+function clFind(m){const P=clParseSubj(m.subj),txt=(m.subj+'\n'+(m.body||'')),no=P.no||(txt.match(/\b(20\d{9})\b/)||[])[1]||'';if(no){const c=CL.rows.find(x=>x.claim_no===no);return {c,no,P}}return {c:null,no:'',P}}
+async function clMailOne(m){const from=m.mfrom||'',to=(m.mto||'')+';'+(m.mcc||''),body=m.body||m.preview||'',all=m.subj+'\n'+body,files=(m.files||[]).join('; '),who=clWho(from),when=new Date(+m.ts).toISOString();
+  const short=String(body).replace(/\s+/g,' ').replace(/^(this message is from an external sender.*?report suspicious\s*)/i,'').slice(0,140);
+  /* not 640: a 642 subject with no 640 */
+  if(/\b642\b/.test(m.subj)&&!/\b640\b/.test(m.subj)){await clTake(m,'other market');return 0}
+  /* Idelic alert */
+  if(/idelic/i.test(from)){const row=String(body).match(/(CL\d{6,})\s+4-640-\d+\s+HD-Dallas\s+(.+?)\s+(?:(.+?)\s+\(\d+\)\s+)?(\d{1,2}\/\d{1,2}\/\d{4})\s+(THD Claim|Physical Damage|GL|General Liability|Cargo|[A-Z][\w ]+?)\s+(Open|Closed|Reopened)/i);if(!row){await clTake(m,'idelic, not 640');return 0}
+    const [,cl,claimant,drv,dol,,status]=row,d=dol.split('/'),iso=`${d[2]}-${d[0].padStart(2,'0')}-${d[1].padStart(2,'0')}`,chg=(String(body).match(/Cost Center\s+(.+?)\s+(Payment Requested|Ready To Process|Closed|Paid)/i)||[])[2];
+    const c=CL.rows.find(x=>x.idelic_no===cl)||CL.rows.find(x=>x.kind==='claim'&&x.loss_date===iso&&clNorm(x.claimant)&&(clNorm(x.claimant)===clNorm(clName(claimant))||clNorm(claimant).includes(clNorm(x.claimant).slice(-5))));
+    if(!(await clTake(m,c?'idelic → '+c.claim_no:'idelic, no card yet')))return 0;if(!c)return 0;
+    const st=chg||status;await clSave(c,{idelic_no:cl,idelic_status:st+' ('+clMd(when).replace(/\/\d{4}$/,'')+')',...(drv&&!c.driver?{driver:drv}:{})},'Idelic: '+(/created/i.test(m.subj)?'record created':'changed')+' · '+st);return 1}
+  /* chargeback with the CB# */
+  const cbm=all.match(CL_RE.cb);if(/chargeback/i.test(m.subj)||cbm){const ord=(all.match(/\b(H\d{4}-\d{6})\b/)||[])[1];let c=CL.rows.find(x=>x.kind==='cb'&&(cbm&&x.cb_no===cbm[1]||ord&&String(x.claimant+' '+(x.order_no||'')).includes(ord)));
+    if(!(await clTake(m,'chargeback')))return 0;
+    if(!c){const row={kind:'cb',claimant:'Chargeback '+(ord||m.subj.replace(/^\s*((re|fw|fwd)\s*:\s*)+/i,'').slice(0,60)),order_no:ord||null,cb_no:cbm?cbm[1]:null,loss_date:when.slice(0,10),created_by:'Claims email',updated_by:'Claims email',items:cbm?{cb1:true,cb2:true}:(CL_RE.desk.test(to)?{cb1:true}:{}),log:[{at:when,by:who,what:'Email: '+short}]};
+      const {data,error}=await DBC.from('claims').insert(row).select();if(!error&&data)CL.rows.push(data[0]);return 1}
+    const I={...(c.items||{})};if(CL_RE.desk.test(to)&&!CL_RE.desk.test(from))I.cb1=true;if(cbm)I.cb2=true;await clSave(c,{items:I,...(cbm&&!c.cb_no?{cb_no:cbm[1]}:{})},who+': '+(cbm?'CB# '+cbm[1]:short));return 1}
+  const {c,no,P}=clFind(m);
+  if(!no){await clTake(m,'no claim #');return 0}   /* stays listed under Emails to match (done_note = no claim #) */
+  if(!c){/* a new claim: open a card from the tender, or from the first email that names it */
+    if(!(await clTake(m,'opened card')))return 0;const row={kind:'claim',claim_no:no,claimant:P.name||'(name from tender)',loss_date:P.dol,tender_date:when.slice(0,10),created_by:'Claims email',updated_by:'Claims email',items:CL_RE.tender.test(body)?{1:true}:{},log:[{at:when,by:who,what:(CL_RE.tender.test(body)?'Tender: ':'Email: ')+short+(files?' · files: '+files.slice(0,160):'')}]};
+    const {data,error}=await DBC.from('claims').insert(row).select();if(!error&&data)CL.rows.push(data[0]);return 1}
+  if(!(await clTake(m,'→ '+no)))return 0;
+  const ours=!CL_RE.desk.test(from),toDesk=CL_RE.desk.test(to),p={},I={...(c.items||{})};let what=who+': '+short;
+  if(ours&&toDesk&&(CL_RE.packet.test(files)||CL_RE.form.test(body)&&CL_RE.form2.test(body))){if(c.status==='open'){p.status='submitted'}what='Sent up to THDClaims by '+who+(files?' · '+files.slice(0,160):'');delete I.ask}
+  else if(!ours&&CL_RE.paid.test(body)){p.status='closed';p.closed_at=when;what='THDClaims: '+short}
+  else if(!ours&&CL_RE.payreq.test(body)){what='THDClaims (payment): '+short;delete I.ask}
+  else if(!ours&&CL_RE.ask.test(body)){I.ask=when;what=who+' asked for an update: '+short}
+  else if(ours&&toDesk&&I.ask){delete I.ask;what=who+' answered THDClaims: '+short}
+  p.items=I;await clSave(c,p,what);return 1}
+/* THDClaims asked for an update and nobody answered: a to-do line for the owner (and Dave/Erik) */
+{const _cl2=tdSections;tdSections=function(){const L=_cl2.apply(this,arguments);try{if(!clDb()||!CL.rows)return L;clMailSync();const A=isAdmin();
+  const ask=CL.rows.filter(c=>c.status!=='closed'&&(c.items||{}).ask&&(A||clMine(c)));if(ask.length)L.push({k:'claim',t:'THDClaims asked for an update',n:ask.length,bad:true,go:['claims','','Open Claims'],note:'Clears when someone on our side answers THDClaims on that claim.',items:ask.map(c=>({id:'ask'+c.id,b:c.claimant,m:'#'+(c.claim_no||'')+' · asked '+clMd((c.items||{}).ask).replace(/\/\d{4}$/,'')+(A?' · '+(c.owner||'no owner'):''),bad:true,go:['claims',String(c.id)]}))});
+  const um=A&&CLM.rows?CLM.rows.filter(x=>x.done_note==='no claim #'):[];if(um.length)L.push({k:'claim',t:'Claim emails to match',n:um.length,bad:false,go:['claims','','Open Claims'],note:'These had no Sedgwick claim # the hub could read. Match each to a claim on the Claims page, or mark it not a claim.',items:um.slice(0,10).map(x=>({id:'um'+x.id,b:String(x.subj).slice(0,70),m:clWho(x.mfrom)+' · '+clMd(new Date(+x.ts).toISOString()),go:['claims','um']}))});
+}catch(e){console.warn('claims ask',e)}return L}}
