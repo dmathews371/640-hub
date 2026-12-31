@@ -103,3 +103,4 @@
 12/31 08:17 AM test 114: Claims: check the database before opening a new card (no double chargebacks); age never shows -1
 12/31 08:54 AM test 115: Claims: search box
 12/31 10:42 AM test 116: THD FDC Call: CSAT table full width, POD and pre-calls below it
+12/31 11:26 AM test 117: Audit 12/31: Routing agrees with Home (cross-group codes, Available on resource sheet, Late with no route, chip counts)

@@ -178,7 +178,7 @@ function dayBar(){const days=routeDays();if(!days.length)return '';const i=days.
   <button class="btn ghost sm" data-rday="${esc(i>0?days[i-1]:'')}" ${i<=0?'disabled':''} aria-label="Later day">›</button>
   ${R.pin?`<span class="tag warn">Looking back at ${esc(lbl(R.date))}</span><button class="btn ghost sm" data-rday="${esc(days[0])}">Back to latest</button>`:''}
   <span class="sub" style="margin:0 0 0 auto">Every night is kept, starting 12/14.</span></div>`}
-function routeChips(){const act=S.people.filter(p=>p.status==='Active'&&fvOk(p)&&fpOk(p)),c=g=>act.filter(p=>p.group===g).length;
+function routeChips(){const act=S.people.filter(p=>(p.status==='Active'||p.status==='On leave')&&fvOk(p)&&fpOk(p)) /* audit 12/31: same count as Home and Attendance (on leave included) */,c=g=>act.filter(p=>p.group===g).length;
   return `<div class="bar">${groupsAll().map(g=>`<button class="chip ${view.rg===g?'on':''}" data-rg="${g}">${g}<span class="n">${c(g)}</span></button>`).join('')}
     <span class="sub" style="margin:0 0 0 6px">${view.rg==='FDC'?'Tonight\'s routes checked against People, attendance and the resource sheet.':'What the resource sheet has for '+esc(view.rg)+' on '+esc(rDate())+', checked against People and attendance.'}</span></div>`}
 function rPosRow(list){const g=view.rg;if(!POSORDER[g])return '';const c={};list.forEach(p=>{if(!p)return;const k=posKey(p)||'No position';c[k]=(c[k]||0)+1});
@@ -199,12 +199,16 @@ function resView(g){
     if(!rs)flags.push(['warn','Not on resource sheet']);
     else if(/Term/i.test(val))flags.push(['bad','Terminated on resource sheet, Active on People']);
     else if(rt&&p.start&&mins(rt)!==mins(p.start))flags.push(['warn',`People says ${p.start}`]);
-    if(a&&rs&&!rt&&codesOf('present').includes(a.code))flags.push(['warn',`${a.code} in Attendance, ${val||'blank'} on resource sheet`]);
+    /* audit 12/31: same rules as Home. Available with Extra or @FDC is normal (spares, helpers at the FDC); only a code that ran needs a look */
+    if(a&&rs&&!rt&&a.code&&/^(Routed|Late|Other - Pay)$/.test(a.code)&&!rcNotRoutedTag(p.name))flags.push(['warn',`${a.code} in Attendance, ${val||'blank'} on resource sheet`]);
     if(a&&a.code&&rt&&codesOf('out','away','gone').includes(a.code))flags.push(['bad',`Attendance: ${a.code}`]);
+    else if(a&&a.code&&rt&&!/^(Routed|Late|Other - Pay)$/.test(a.code)&&!String(a.note||'').trim())flags.push(['warn',`On the resource sheet at ${rt} but coded ${a.code}. Add a note saying why they didn't run`]);
     rows.push({p,name:p.name,res:rs?(normTime(val)||val||'blank'):'Not listed',note:rs?rs.note:'',rt,att:a&&a.code||'',flags})});
   day.filter(x=>!used.has(x)&&!resIsStaff(x)).forEach(x=>{const p=byName(x.name),fl=[];
-    if(!p)fl.push(['bad','Not on People']);else if(p.status!=='Active')fl.push([normTime(x.val)?'bad':'warn',`${p.status} on People`]);else fl.push(['warn',`${p.group} on People`]);{const b=resBoth(x.name,date);if(b)fl.push(['warn',b])}
-    rows.push({p,name:x.name,res:normTime(x.val)||x.val||'blank',note:x.note,rt:normTime(x.val),att:'',flags:fl})});
+    /* audit 12/31: someone from another group (covering here) shows their real attendance code, so "not coded yet" stays right */
+    const ad=p&&isNight(p)&&typeof nightDay==='function'?nightDay(date):date,a=p?S.att.find(y=>y.date===ad&&y.name===p.name):null,ac=a&&a.code||'';
+    if(!p)fl.push(['bad','Not on People']);else if(p.status!=='Active')fl.push([normTime(x.val)?'bad':'warn',`${p.status} on People`]);else if(!(normTime(x.val)&&/^(Routed|Late|Other - Pay)$/.test(ac)))fl.push(['warn',`${p.group} on People`]);{const b=resBoth(x.name,date);if(b)fl.push(['warn',b])}
+    rows.push({p,name:x.name,res:normTime(x.val)||x.val||'blank',note:x.note||(p&&p.status==='Active'&&p.group!==g?`From ${p.group}`:''),rt:normTime(x.val),att:ac,flags:fl})});
   const shown=rows.filter(x=>posOk(x.p));
   const working=shown.filter(x=>x.rt),off=shown.filter(x=>!x.rt);
   const nBad=shown.filter(x=>x.flags.some(f=>f[0]==='bad')).length,nWarn=shown.filter(x=>x.flags.length&&!x.flags.some(f=>f[0]==='bad')).length;
@@ -268,7 +272,7 @@ function rRoutes(){
   <div class="card scroll"><table class="t rt"><thead><tr><th>Name</th><th>Position</th><th>People start</th><th>Attendance</th><th>Resource sheet</th><th>Check</th></tr></thead><tbody>
   ${notRouted.map(x=>`<tr class="${rcDouble(x.p.name)?'rbad':rcNotRoutedTag(x.p.name)?'':x.expected?'rbad':''}"><td><b><span class="lnk" data-look="${esc(x.p.name)}">${esc(x.p.name)}</span></b></td><td>${esc(x.p.position)}</td><td>${esc(x.p.start)}</td>
     <td>${x.att?`<span class="tag ${CODECLS[x.att]||''}">${esc(x.att)}</span>`:'—'}</td><td>${esc(x.res||'—')}</td>
-    <td>${rcNotRoutedTag(x.p.name)||(x.cross?`<span class="tag ok">Routed on the other side</span>${x.note?` <span class="sub" style="margin:0">${esc(x.note)}</span>`:''}`:x.expected?'<span class="tag bad">On the resource sheet but not routed</span>':x.att?'<span class="tag off">Accounted for</span>':'<span class="tag off">Not routed</span>')}${x.both?` <span class="tag warn">${esc(x.both)}</span>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Everyone is routed.</td></tr>'}</tbody></table></div>`;
+    <td>${rcNotRoutedTag(x.p.name)||(x.cross?`<span class="tag ok">Routed on the other side</span>${x.note?` <span class="sub" style="margin:0">${esc(x.note)}</span>`:''}`:x.expected?'<span class="tag bad">On the resource sheet but not routed</span>':/^(Routed|Late|Other - Pay)$/.test(x.att||'')?`<span class="tag warn">Coded ${esc(x.att)} but no route. Where did they run?</span>`:x.att?'<span class="tag off">Accounted for</span>':'<span class="tag off">Not routed</span>')}${x.both?` <span class="tag warn">${esc(x.both)}</span>`:''}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">Everyone is routed.</td></tr>'}</tbody></table></div>`;
 }
 async function takeRouteFiles(files){if(!files||!files.length)return;R.busy='Reading files…';render();
   try{await readRouteFiles([...files]);if(!PREVIEW){await shareRoutes();R.res=null;R.resState='';await loadRes()}}catch(e){toast('Could not read: '+e.message)}R.busy='';render()}
