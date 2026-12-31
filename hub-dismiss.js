@@ -51,7 +51,8 @@ async function dsGo(){const note=DSM.note.trim();if(note.length<3){toast('Put in
       try{await tvsSave(e.k,{cleared_at:now,later_status:'dismissed',later_why:note,later_by:by,later_at:now,later_until:null,ok_by:null,ok_at:null,assigned_to:null,assigned_by:null,assigned_at:null,
         extra:{dismiss:{sig:dsSig(e.i),age,mgrs,counts:age>3&&mgrs.length>0,line:e.x.t,b:e.i.b,m:String(e.i.m||'').slice(0,200)}}});n++}catch(er){bad++}}
     if(typeof logAdd==='function'){const g={};es.forEach(e=>g[e.x.t]=(g[e.x.t]||0)+1);logAdd(Object.entries(g).map(([t,c])=>['To-do','Dismissed by '+by,t,c+' item'+(c===1?'':'s'),note]))}
-    DSM.sel.clear();DSM.note='';DSM.msg=bad?`Dismissed ${n}. ${bad} didn't save, try those again.`:`Dismissed ${n}.`;toast(DSM.msg)}
+    DSM.sel.clear();DSM.note='';if(typeof FT!=='undefined')FT.c=null;   /* Follow-through recounts with the dismissals */
+    DSM.msg=bad?`Dismissed ${n}. ${bad} didn't save, try those again.`:`Dismissed ${n}.`;toast(DSM.msg)}
   catch(er){DSM.msg='Not saved: '+(er.message||er)}finally{DSM.busy=false;dsDraw()}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-dz]');if(!b||b.tagName==='TEXTAREA')return;const a=b.dataset.dz;if(b.tagName==='INPUT'&&a!=='all'&&a!=='one')return;
   if(a==='all'||a==='one')return;   /* checkboxes handled on change */
