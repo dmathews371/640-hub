@@ -28,16 +28,16 @@ function dsPanel(){const L=tdSections().filter(x=>dsOk(x)&&x.items&&x.items.leng
   const valid=new Set(all.map(e=>e.key));[...DSM.sel].forEach(k=>{if(!valid.has(k))DSM.sel.delete(k)});
   const picked=all.filter(e=>DSM.sel.has(e.key)),old=picked.filter(e=>dsAge(e.x,e.i)>3),by={};old.forEach(e=>{const m=dsMgrs(e.i);(m.length?m:['no one']).forEach(n=>by[n]=(by[n]||0)+1)});
   const lines=L.map(x=>{const es=all.filter(e=>e.x===x),o=es.filter(e=>dsAge(e.x,e.i)>3).length,on=es.every(e=>DSM.sel.has(e.key)),k=x.k;
-    return `<div class="dsln"><div class="dsh"><input type="checkbox" data-ds="all" data-k="${esc(k)}"${on?' checked':''} aria-label="All of ${esc(x.t)}"><button type="button" class="dstog" data-ds="exp" data-k="${esc(k)}"><b>${esc(x.t)}</b><span>${es.length} item${es.length===1?'':'s'}</span>${o?`<em>${o} over 3 days</em>`:''}<span>${DSM.exp[k]?'▾':'▸'}</span></button></div>
-      ${DSM.exp[k]?`<div class="dsrows">${es.map(e=>{const a=dsAge(e.x,e.i),m=dsMgrs(e.i);return `<label class="dsrow"><input type="checkbox" data-ds="one" data-key="${esc(e.key)}"${DSM.sel.has(e.key)?' checked':''}><span><b>${esc(e.i.b)}</b> · ${esc(typeof tvTidy==='function'?tvTidy(e.i.m):e.i.m)}</span><span class="${a>3?'dsold':''}">${a} day${a===1?'':'s'} old${a>3?' · counts':''}</span><span class="sub">${esc(m.join(', ')||'no one')}</span></label>`}).join('')}</div>`:''}</div>`}).join('');
-  return `<div class="tvtop"><div><h2>Dismiss items</h2><p class="sub">Only you see this. Only these lines can be dismissed. Dismissed is gone for good; new ones still show up.</p></div><div class="tvhead"><button class="btn ghost sm" data-ds="close">Back to the to-do</button></div></div>
+    return `<div class="dsln"><div class="dsh"><input type="checkbox" data-dz="all" data-k="${esc(k)}"${on?' checked':''} aria-label="All of ${esc(x.t)}"><button type="button" class="dstog" data-dz="exp" data-k="${esc(k)}"><b>${esc(x.t)}</b><span>${es.length} item${es.length===1?'':'s'}</span>${o?`<em>${o} over 3 days</em>`:''}<span>${DSM.exp[k]?'▾':'▸'}</span></button></div>
+      ${DSM.exp[k]?`<div class="dsrows">${es.map(e=>{const a=dsAge(e.x,e.i),m=dsMgrs(e.i);return `<label class="dsrow"><input type="checkbox" data-dz="one" data-key="${esc(e.key)}"${DSM.sel.has(e.key)?' checked':''}><span><b>${esc(e.i.b)}</b> · ${esc(typeof tvTidy==='function'?tvTidy(e.i.m):e.i.m)}</span><span class="${a>3?'dsold':''}">${a} day${a===1?'':'s'} old${a>3?' · counts':''}</span><span class="sub">${esc(m.join(', ')||'no one')}</span></label>`}).join('')}</div>`:''}</div>`}).join('');
+  return `<div class="tvtop"><div><h2>Dismiss items</h2><p class="sub">Only you see this. Only these lines can be dismissed. Dismissed is gone for good; new ones still show up.</p></div><div class="tvhead"><button class="btn ghost sm" data-dz="close">Back to the to-do</button></div></div>
   <div class="tvpad">${lines||'<p class="sub">Nothing on the list that can be dismissed.</p>'}
   <p class="sub" style="margin-top:10px">Never here: drug test, T-191s, terminations and offboarding, access, fuel card deactivation, People Source payroll email, premium earlies before payroll, approvals, write-up steps, claims, routes with no driver, new hire setup, CDL and People lines.</p>
   ${picked.length?`<div class="dssum${old.length?'':' g'}">${picked.length} picked. ${old.length?`<b>${old.length} over 3 days old count against:</b> ${esc(Object.entries(by).map(([n,c])=>n+' ('+c+')').join(', '))}.`:'None are over 3 days old, so nothing counts against anyone.'}</div>`:''}
   <label for="dsNote" style="display:block;margin-top:10px;font-weight:600">Note (required)</label><textarea class="in" id="dsNote" rows="2" style="width:100%;margin-top:4px" placeholder="Why, like: Year-end reset. Drivers already coached at the safety meeting.">${esc(DSM.note)}</textarea>
-  <div class="clacts"><button class="btn red" data-ds="go"${picked.length&&!DSM.busy?'':' disabled'}>${DSM.busy?'Dismissing…':'Dismiss '+(picked.length||'')+' item'+(picked.length===1?'':'s')}</button>${DSM.msg?`<span class="sub">${esc(DSM.msg)}</span>`:''}</div></div>`}
+  <div class="clacts"><button class="btn red" data-dz="go"${picked.length&&!DSM.busy?'':' disabled'}>${DSM.busy?'Dismissing…':'Dismiss '+(picked.length||'')+' item'+(picked.length===1?'':'s')}</button>${DSM.msg?`<span class="sub">${esc(DSM.msg)}</span>`:''}</div></div>`}
 {const _tb=tvBody;tvBody=function(){if(DSM.open&&dsDave())return dsPanel();const h=_tb.apply(this,arguments);if(!dsDave())return h;
-  return h.replace('<div class="tvhead">','<div class="tvhead"><button class="btn ghost sm" data-ds="open" title="Only you see this">Dismiss…</button>')}}
+  return h.replace('<div class="tvhead">','<div class="tvhead"><button class="btn ghost sm" data-dz="open" title="Only you see this">Dismiss…</button>')}}
 /* redraw after the click finishes, so the to-do's own click handlers still see the button inside the box (redrawing first made them close it) */
 const dsDraw=()=>{const t=document.getElementById('dsNote');if(t)DSM.note=t.value;setTimeout(()=>{if(typeof tdRedraw==='function')tdRedraw(true)},0)};
 async function dsGo(){const note=DSM.note.trim();if(note.length<3){toast('Put in a note first.');return}if(!dsDave())return;
@@ -52,14 +52,14 @@ async function dsGo(){const note=DSM.note.trim();if(note.length<3){toast('Put in
     if(typeof logAdd==='function'){const g={};es.forEach(e=>g[e.x.t]=(g[e.x.t]||0)+1);logAdd(Object.entries(g).map(([t,c])=>['To-do','Dismissed by '+by,t,c+' item'+(c===1?'':'s'),note]))}
     DSM.sel.clear();DSM.note='';DSM.msg=bad?`Dismissed ${n}. ${bad} didn't save, try those again.`:`Dismissed ${n}.`;toast(DSM.msg)}
   catch(er){DSM.msg='Not saved: '+(er.message||er)}finally{DSM.busy=false;dsDraw()}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-ds]');if(!b||b.tagName==='TEXTAREA')return;const a=b.dataset.ds;if(b.tagName==='INPUT'&&a!=='all'&&a!=='one')return;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-dz]');if(!b||b.tagName==='TEXTAREA')return;const a=b.dataset.dz;if(b.tagName==='INPUT'&&a!=='all'&&a!=='one')return;
   if(a==='all'||a==='one')return;   /* checkboxes handled on change */
   e.preventDefault();e.stopPropagation();
   if(a==='open'){DSM.open=true;DSM.msg='';dsDraw()}else if(a==='close'){DSM.open=false;dsDraw()}else if(a==='exp'){DSM.exp[b.dataset.k]=!DSM.exp[b.dataset.k];dsDraw()}else if(a==='go')dsGo()},true);
-document.addEventListener('change',e=>{const b=e.target.closest('[data-ds]');if(!b)return;const a=b.dataset.ds;
+document.addEventListener('change',e=>{const b=e.target.closest('[data-dz]');if(!b)return;const a=b.dataset.dz;
   if(a==='one'){b.checked?DSM.sel.add(b.dataset.key):DSM.sel.delete(b.dataset.key);dsDraw()}
   else if(a==='all'){tdSections().filter(x=>x.k===b.dataset.k&&dsOk(x)).forEach(x=>(x.items||[]).forEach(i=>{const k=tvKey(x,i);b.checked?DSM.sel.add(k):DSM.sel.delete(k)}));dsDraw()}},true);
-document.addEventListener('input',e=>{if(e.target&&e.target.id==='dsNote'){DSM.note=e.target.value;const g=document.querySelector('[data-ds="go"]');if(g&&!DSM.busy)g.title=DSM.note.trim().length<3?'Put in a note first':''}},true);
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='dsNote'){DSM.note=e.target.value;const g=document.querySelector('[data-dz="go"]');if(g&&!DSM.busy)g.title=DSM.note.trim().length<3?'Put in a note first':''}},true);
 
 /* Monday roll-up: items left for Dave to dismiss that were over 3 days old, per manager, in that week */
 if(typeof tvRollupWk==='function'){const _rw=tvRollupWk;tvRollupWk=function(sit,f){const by=_rw.apply(this,arguments);try{if(typeof TVS==='undefined'||!TVS.rows)return by;
