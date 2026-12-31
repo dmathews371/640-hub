@@ -187,8 +187,8 @@ function rHome(){
   if(typeof PL!=='undefined'&&!PL.rows&&!PL.busy&&!HM.plTry&&typeof planLoad==='function'){HM.plTry=1;planLoad().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}
   const T=hmToday(),now=new Date(),L=hmTd(),A=isAdmin(),time=new Date(HM.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   const day=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
-  const groups=HM_GRP.map(g=>T.G[g]).filter(g=>g.active||g.n),routed=groups.reduce((s,g)=>s+g.routed,0),shuts=groups.reduce((s,g)=>s+(g.shut||0),0),blank=groups.reduce((s,g)=>s+g.blank,0);
   try{HM_RC=hmRc(T)}catch(e){console.warn('home routed check',e);HM_RC=null}
+  const groups=HM_GRP.map(g=>T.G[g]).filter(g=>g.active||g.n),routed=groups.reduce((s,g)=>s+g.routed+(g.g==='ProHub'?(g.prr||0):0),0)-(g0=>{/* Dave 12/31: the header is the sum of the group cards (PRR in ProHub; FDC leaves out Late/Routed with no route) */const L=(HM_RC&&HM_RC.list)||[];return T.G.FDC&&T.G.FDC.routes!=null?L.filter(x=>x.g==='FDC'&&x.go&&x.go[0]==='rcfix'&&x.go[1]&&x.go[1].k==='nf').length:0})(),shuts=groups.reduce((s,g)=>s+(g.shut||0),0),blank=groups.reduce((s,g)=>s+g.blank,0);
   const ci=typeof CI!=='undefined'&&CI.rows?CI.rows.filter(x=>x.date===T.t&&hmMine(x.name)).length:null;
   HM.shuts=shuts;return A?hmAdmin(T,L,groups,routed,blank,day,time,ci):hmMgr(T,L,groups,routed,blank,day,ci)}
 const HM={plTry:0,at:Date.now()};
