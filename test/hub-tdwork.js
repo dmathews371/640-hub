@@ -27,7 +27,7 @@ function tdwClose(){tdwPanelClose();document.querySelectorAll('.dim.keep').forEa
 {const _r=render;render=function(){if(TDW.open&&TDW.pend&&TDW.sync){clearTimeout(TDW.pend);TDW.pend=0}if(TDW.arm&&!TDW.open&&(document.getElementById('tdBox')||(TDW.src==='home'&&view.tab!=='home')))tdwPanelOpen();const r=_r.apply(this,arguments);if(TDW.open)tdwHead();return r}}
 
 function tdwPanelOpen(){const app=document.getElementById('app');if(!app)return;
-  TDW.snap=TDW.pre||{view:tdwCopy(view),y:window.scrollY};TDW.pre=null;TDW.home=app.parentNode;TDW.next=app.nextSibling;
+  TDW.snap=TDW.pre||{view:tdwCopy(view),y:window.scrollY};TDW.snap.ciF=typeof CI!=='undefined'?CI.f:undefined;TDW.pre=null;TDW.home=app.parentNode;TDW.next=app.nextSibling;
   const td=document.getElementById('tdBox'),layer=td&&td.parentElement,hm=!td;TDW.src=hm?'home':'td';
   /* from Home: leave a still picture of Home where the page was, so Home stays in view behind the panel */
   if(hm){const g=document.createElement('div');g.id='tdwGhost';g.className=app.className;g.setAttribute('aria-hidden','true');g.innerHTML=app.innerHTML;g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));app.parentNode.insertBefore(g,app)}
@@ -43,7 +43,7 @@ function tdwHead(){const t=document.getElementById('tdwTitle');if(!t)return;cons
 function tdwPanelClose(keepPage){if(!TDW.open)return;const app=document.getElementById('app');
   if(app&&TDW.home)TDW.home.insertBefore(app,TDW.next&&TDW.next.parentNode===TDW.home?TDW.next:null);
   const L=document.getElementById('tdwLayer');if(L)L.remove();const G=document.getElementById('tdwGhost');if(G)G.remove();TDW.open=false;document.body.classList.remove('tdwon');
-  if(!keepPage&&TDW.snap){Object.keys(view).forEach(k=>delete view[k]);Object.assign(view,TDW.snap.view);render();const y=TDW.snap.y;setTimeout(()=>window.scrollTo(0,y),0)}
+  if(!keepPage&&TDW.snap){if(typeof CI!=='undefined'&&TDW.snap.ciF!==undefined)CI.f=TDW.snap.ciF;Object.keys(view).forEach(k=>delete view[k]);Object.assign(view,TDW.snap.view);render();const y=TDW.snap.y;setTimeout(()=>window.scrollTo(0,y),0)}
   TDW.snap=null;tdwSoon()}
 
 /* keep the list current while you work (a save, a closed pop-up) */
