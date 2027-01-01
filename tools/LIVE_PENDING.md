@@ -72,3 +72,8 @@ because they are not in the code and have to be done on live by hand, in this or
 - On test, goes live with the next deploy: relay turn-2 trailer at check-in, Home cards stack on phones, claims email sync admins only.
 - Test only, apply on live with the next deploy: claims_take_function, premium_state_function (see /home/claude/640-hub-review-fixes.md).
 - Known debt (third review): claim owners can write any field of their own claim (log included) through the database; close it by moving claim saves into database functions.
+
+## DONE on live 1/1/2027 ~2:05 AM: v373
+- Live DB: claims_take_function, premium_state_function (4-arg hub_premium), premium_assign_one_step.
+- Site v373: new Home, work panel (Home + to-do), to-do fixes, relay turn-2 trailer, claims take + email recovery, premium earlies in the database, equipment choices/repeat marks.
+- Still to do: two-computer premium test (Dave + Erik). Known debt: claim owners can write their own claim's fields; claims email reprocess if final note fails; backup load into a scratch database.
