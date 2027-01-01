@@ -126,3 +126,4 @@
 01/01 11:11 AM test 146: Home: people not coded yet show only under Still need a code
 01/01 12:25 PM test 147: Attendance cleaned up: needs a code now on top, later starts folded by time, coded folded into counts with exceptions shown, shuttles in their own section, bulk Routed removed, Add a person / Copy for email under More
 01/01 12:37 PM test 148: Attendance: Routed button plain again, rows white with darker text, shift buttons filter everyone by start time (not FDC only)
+01/01 12:46 PM test 149: Attendance: Copy for email button visible again (Add a person under More); Copy for email keeps its old FDC-only shift rule

@@ -57,7 +57,7 @@ async function copyEmail(opt){
   view.show=opt.g;if(opt.all||opt.g!==SV.show)view.fp=[];if(opt.all){view.off=new Set();view.fdcOff=new Set()}
   const fNote=[view.off.size?'start times hidden: '+[...view.off].join(', '):'',view.fp.length?'positions: '+view.fp.map(k=>POSLABEL[k]||k).join(', '):'',(opt.g==='All'||opt.g==='FDC')&&view.fdcOff&&view.fdcOff.size?'FDC shifts hidden: '+[...view.fdcOff].map(k=>({shuttle:'Shuttle',430:'4:30',530:'5:30',relay:'Relay',other:'Other'})[k]||k).join(', '):''].filter(Boolean).join(' · ');
   try{
-  const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p)&&!(typeof attSetOff==='function'&&attSetOff(a))&&a.code!=='Scheduled Off');
+  const {inGroup}=attRows(), base=inGroup.filter(a=>!view.off.has(String(a.p.start||''))&&fpOk(a.p)&&!(typeof attSetOff==='function'&&a.p.group==='FDC'&&attSetOff(a))&&a.code!=='Scheduled Off'); /* email keeps the FDC-only shift rule (1/1: the page's buttons now filter everyone) */
   const nowD=new Date(), now=nowD.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}), isToday=view.date===todayStr(), nowM=nowD.getHours()*60+nowD.getMinutes();
   const HERE=codesOf('onroute'), IN=codesOf('present');
   /* position decides (Dave 12/28): a Trainee who is here counts as training, never as a route, whatever the code (a late trainee stays Late for points) */

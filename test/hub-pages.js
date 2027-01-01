@@ -186,7 +186,8 @@ function rAtt(){
     <input class="in" type="search" id="attQ" placeholder="Find a name" value="${esc(view.q)}" style="width:170px">
     ${attSetBar(inGroup)}
     <span class="spacer"></span>
-    <details class="attmore"><summary class="btn ghost">More ▾</summary><div class="attmenu"><button class="btn ghost" data-act="addAtt">Add a person</button><button class="btn ghost" data-act="copyEmail" title="Copies this view by start time, ready to paste into Outlook">Copy for email</button></div></details>
+    <button class="btn red" data-act="copyEmail" title="Copies this view by start time: who is in, who is out or late, and who is available. Ready to paste into Outlook">Copy for email</button>
+    <details class="attmore"><summary class="btn ghost">More ▾</summary><div class="attmenu"><button class="btn ghost" data-act="addAtt">Add a person</button></div></details>
   </div>
   <div class="aprog ${needN&&pastDue?'bad':''}"><div class="ap1"><b>${codedN} of ${total} coded</b><span class="sub">${needN?needN+' need a code now':'nobody waiting'}${later.length?' · '+later.length+' not started yet':''}${nightR.length?' · '+nightR.length+' shuttle'+(nightR.length===1?'':'s'):''}</span></div>
     <div class="apbar"><i style="width:${pct(codedN)}%"></i><i class="r" style="width:${pct(needN)}%"></i></div></div>
