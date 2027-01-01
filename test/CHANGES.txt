@@ -115,3 +115,4 @@
 12/31 09:21 PM test 134: To-do: lists of the same kind keep their own title and note; claims oldest first; show up to 6 before folding
 01/01 12:36 AM test 136: Check-in: relay turn 2 trailer from the second route; Home group cards stack on phones
 01/01 12:47 AM test 137: Claims: only Dave and Erik process claims emails (database now limits claims to owners)
+01/01 12:56 AM test 138: Claims: managers can take a claim nobody owns

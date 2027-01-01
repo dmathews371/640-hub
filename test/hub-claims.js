@@ -146,7 +146,7 @@ function clNRBox(c,can){const nr=clNR(c),sent=clNRSent(c);if(!nr&&!sent)return '
 
 function clCard(c){const A=isAdmin(),can=clCan(c),d=clDone(c),V=c.inv||{},I=c.items||{};
   const owners=['',...new Set([...(typeof mgPeople==='function'?mgPeople():[]),...(c.owner?[c.owner]:[])])];
-  const own=A?`<label class="clown">Owner (Dave or Erik pick)<select class="in" data-cl="owner">${owners.map(o=>`<option value="${esc(o)}"${o===(c.owner||'')?' selected':''}>${esc(o||'Pick an owner')}</option>`).join('')}</select></label>`:`<div class="clown"><span class="sub">Owner</span><b>${esc(c.owner||'Not picked yet')}</b></div>`;
+  const own=A?`<label class="clown">Owner (Dave or Erik pick)<select class="in" data-cl="owner">${owners.map(o=>`<option value="${esc(o)}"${o===(c.owner||'')?' selected':''}>${esc(o||'Pick an owner')}</option>`).join('')}</select></label>`:`<div class="clown"><span class="sub">Owner</span><b>${esc(c.owner||'Not picked yet')}</b>${c.owner?'':' <button type="button" class="btn red sm" data-cl="take">Take this claim</button>'}</div>`;
   const drv=c.driver?`<span class="lnk" data-look="${esc(c.driver)}">${esc(c.driver)}</span>`:'not named yet';
   const head=`<div class="clhead"><div><h1 style="margin:0;font-size:22px">${esc(c.claimant||'(no name)')}</h1><div class="sub">${c.kind==='cb'?(c.cb_no?'CB# '+esc(c.cb_no):'No CB# yet'):'Sedgwick #'+esc(c.claim_no||'')} · loss ${esc(clMd(c.loss_date))} · driver ${drv}</div><div class="sub">Idelic: ${esc(c.idelic_status||'no alert matched yet')}${c.idelic_no?' · '+esc(c.idelic_no):''} (status only, no dollars)</div></div>${own}</div>`;
   const log=`<details class="cllog"><summary>History (${(c.log||[]).length})</summary>${(c.log||[]).slice().reverse().map(l=>`<div class="sub">${esc(new Date(l.at).toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))} · ${esc(l.by)} · ${esc(l.what)}</div>`).join('')||'<div class="sub">Nothing yet.</div>'}</details>`;
@@ -206,6 +206,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-cl]'
     if(!c)return;
     if(a==='mail'){CL.mail=CL.mail?0:1;render();return}
     if(a==='copy'){try{await navigator.clipboard.writeText(clMailTxt(c));toast('Copied. Paste it into the email to THDClaims.')}catch(er){toast('Select the text and copy it')}return}
+    /* 1/1 (Dave): a manager can take a claim nobody owns yet */
+    if(a==='take'){if(c.owner)return toast('Someone already owns this claim.');await clSave(c,{owner:clMe()},'Took this claim');toast('This claim is yours now.');render();return}
     if(!clCan(c))return toast('Only the owner, Dave or Erik can change this claim.');
     if(a==='ck'){CL.ck=+k;render();return}if(a==='ckx'){CL.ck=0;render();return}
     if(a==='cks'){const g=id=>(document.getElementById(id)||{}).value||'',at=g('clCkAt'),x=g('clCkX').trim(),res=g('clCkRes')+(x?': '+x:''),note=g('clCkNote').trim();
