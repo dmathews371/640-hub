@@ -65,3 +65,8 @@ because they are not in the code and have to be done on live by hand, in this or
 - Live has read-only hub_test_rows / hub_test_count (anon, need a key in private.test_tokens). Test has private.copy_live_table(key, table, page).
 - To refresh: add a key on live, clear the people/staff child tables on test, copy parents first, big tables with small pages
   (inbox_mail page 2, thd_store page 10), reset id sequences, then REVOKE the key on live.
+
+## 1/1/2027 (after the outside review)
+- DONE on live DB: hub_export_more (backup copies claims, follow_review, app_users; backup script updated, backupAll ran OK).
+- DONE on live DB: claims_owner_only (claims: admins all, managers only claims they own; claim_mail admins only).
+- On test, goes live with the next deploy: relay turn-2 trailer at check-in, Home cards stack on phones, claims email sync admins only.
