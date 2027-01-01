@@ -95,11 +95,12 @@ const ATT_OUT=codesOf('out');
 /* FDC shift buttons on Attendance (Dave 12/22): Shuttle, 4:30, 5:30, Relay, Other. FDC only; all on each time the page opens. */
 const ATT_SETS=[['shuttle','Shuttle'],['430','4:30'],['530','5:30'],['relay','Relay'],['other','Other']];
 function attSet(p){if(/relay/i.test(p.position||''))return 'relay';if(isNight(p))return 'shuttle';const m=mins(p.start);return m===270?'430':m===330?'530':'other'}
-function attSetOff(a){return a.p.group==='FDC'&&view.fdcOff&&view.fdcOff.has(attSet(a.p))}
-function attSetBar(inGroup){if(view.show!=='All'&&view.show!=='FDC')return '';if(!view.fdcOff)view.fdcOff=new Set();
-  const f=inGroup.filter(a=>a.p.group==='FDC');
-  return '<span class="attsets" role="group" aria-label="FDC shifts">'+ATT_SETS.map(([k,t])=>{const L=f.filter(a=>attSet(a.p)===k),left=L.filter(a=>!a.code).length,on=!view.fdcOff.has(k);
-    return `<button class="chip ${on?'on':''}" data-attset="${k}" aria-pressed="${on}" title="${on?'Hide':'Show'} FDC ${esc(t)} people${left?' ('+left+' still need a code)':''}">${esc(t)} <span class="attn2">${L.length}</span>${left?` <span class="attleft">${left} left</span>`:''}</button>`}).join('')+'</span>'}
+/* 1/1 (Dave): the shift buttons filter everyone by start time, not FDC only */
+function attSetOff(a){return !!(view.fdcOff&&view.fdcOff.has(attSet(a.p)))}
+function attSetBar(inGroup){if(!view.fdcOff)view.fdcOff=new Set();
+  const f=inGroup;
+  return '<span class="attsets" role="group" aria-label="Shifts">'+ATT_SETS.map(([k,t])=>{const L=f.filter(a=>attSet(a.p)===k),left=L.filter(a=>!a.code).length,on=!view.fdcOff.has(k);
+    return `<button class="chip ${on?'on':''}" data-attset="${k}" aria-pressed="${on}" title="${on?'Hide':'Show'} ${esc(t)} people${left?' ('+left+' still need a code)':''}">${esc(t)} <span class="attn2">${L.length}</span>${left?` <span class="attleft">${left} left</span>`:''}</button>`}).join('')+'</span>'}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-attset]');if(!b)return;e.preventDefault();if(!view.fdcOff)view.fdcOff=new Set();const k=b.dataset.attset;view.fdcOff.has(k)?view.fdcOff.delete(k):view.fdcOff.add(k);render()},true);
 function attRows(){
   const d=view.date, pv=nightDay(d), day=S.att.filter(a=>{const p=person(a.name);return p&&!preStart(a,p)&&(isNight(p)?a.date===pv:a.date===d)}).map(a=>({...a,p:person(a.name)||{}}));
