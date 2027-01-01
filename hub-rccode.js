@@ -22,7 +22,7 @@ function rcqReady(){if(typeof R==='undefined'||typeof routeCheck!=='function')re
 function rcqCheck(){const ks=RCQ.keys.splice(0);if(ks.length!==1||!rcqReady())return;  /* bulk marks: Home catches them */
   const a=typeof attBy==='function'&&attBy(ks[0]);if(!a||a.date!==todayStr()||!a.code)return;
   const p=person(a.name);if(!p||/trainee/i.test(p.position||''))return;
-  if(document.querySelector('.dim'))return;  /* something else is open (a note pop-up): don't stack */
+  if(document.querySelector('.dim:not(.keep)'))return;  /* something else is open (a note pop-up): don't stack */
   const it=rcqItemFor(a.name);if(!it)return;const sig=a.name+'|'+a.code;if(RCQ.asked.has(sig))return;RCQ.asked.add(sig);
   rcFix(Object.assign({},it.go[1],{ask:true}))}
 {const _s=saveAtt;saveAtt=function(key){const r=_s.apply(this,arguments);try{RCQ.keys.push(String(typeof key==='object'?attKey(key):key));clearTimeout(RCQ.t);RCQ.t=setTimeout(rcqCheck,900)}catch(e){}return r}}

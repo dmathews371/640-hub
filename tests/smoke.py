@@ -286,10 +286,10 @@ with sync_playwright() as p:
       const cards=document.querySelectorAll('.hm-grp').length,you=!!document.querySelector('.hm-you');
       document.querySelector('.hm-grp [data-hm]').click();const went=view.tab==='att';
       t.setAdmin(false);view.tab='home';t.render();const m=document.getElementById('app').innerText;t.setAdmin(true);view.tab='att';t.render();
-      return {cards,you,went,a:/routed/.test(a)&&/This week so far/.test(a),m:/Your .* drivers/.test(m)&&!/Needs you/.test(m)}}""")
+      return {cards,you,went,a:/routed/.test(a)&&/This week so far/.test(a),m:/still need a code/.test(m)&&/Out or late today/.test(m)&&!/Needs you/.test(m)}}""")
     ok(r['cards']>=1 and r['you'] and r['a'],'Home (Dave / Erik): group cards, out or late, week, needs you')
     ok(r['went'],'Home: clicking a group card opens Attendance')
-    ok(r['m'],'Home (manager): own drivers view, no Needs you')
+    ok(r['m'],'Home (manager): today view, no Needs you')
     r=pg.evaluate("""async()=>{const t=__t;t.setAdmin(true);closeDim();const out={},m=String(me||'dave@x.com').toLowerCase(),past=new Date(Date.now()-3600e3),soon=new Date(Date.now()+3600e3);
       TA.rows=[{row:2,id:'T-a',at:taStamp(),by:'erik@x.com',to:[m],lbl:'Dave',title:'Code the box drivers',det:'',drv:'',due:taStamp(soon),urg:true,status:'Open',seen:'',dby:'',dat:'',rep:'',why:''},
         {row:3,id:'T-b',at:taStamp(),by:m,to:['mitch@x.com'],lbl:'Mitchell',title:'Fix truck key',det:'',drv:'',due:taStamp(past),urg:false,status:'Open',seen:'',dby:'',dat:'',rep:'',why:''},

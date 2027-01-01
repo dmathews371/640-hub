@@ -63,7 +63,7 @@ function clTag(c){if(c.status==='closed')return ['Closed','g'];if(c.status==='su
 const CL_F=[['open','Open',c=>clOpen(c)],['owner','Needs owner',c=>clOpen(c)&&!c.owner],['nr','Not responding',c=>clOpen(c)&&c.kind==='claim'&&clNR(c)],['mine','Mine',c=>clOpen(c)&&clMine(c)],
   ['claims','Claims',c=>clOpen(c)&&c.kind==='claim'],['cb','Chargebacks',c=>clOpen(c)&&c.kind==='cb'],['sub','Submitted',c=>c.status==='submitted'],['closed','Closed',c=>c.status==='closed']];
 
-function rClaims(){if(clDb()&&typeof CLM!=='undefined'&&!CLM.rows&&!CLM.busy)clMailLoad().then(()=>{if(view.tab==='claims')render()});if(PREVIEW&&!CL.rows)CL.rows=[{id:1,kind:'claim',market:'640',claim_no:'20260000001',claimant:'Sample customer',loss_date:'2026-12-01',tender_date:'2026-12-03',driver:'',owner:'',status:'open',items:{},calls:{drv:[],cus:[]},inv:{},log:[],version:1}];
+function rClaims(){if(isAdmin()&&clDb()&&typeof CLM!=='undefined'&&!CLM.rows&&!CLM.busy)clMailLoad().then(()=>{if(view.tab==='claims')render()});if(PREVIEW&&!CL.rows)CL.rows=[{id:1,kind:'claim',market:'640',claim_no:'20260000001',claimant:'Sample customer',loss_date:'2026-12-01',tender_date:'2026-12-03',driver:'',owner:'',status:'open',items:{},calls:{drv:[],cus:[]},inv:{},log:[],version:1}];
   if(!clDb()&&!PREVIEW)return '<div class="empty">Claims need the hub database.</div>';
   if(!CL.rows){clLoad().then(()=>{if(view.tab==='claims')render()});return '<div class="empty">Loading claims…</div>'}
   const R=CL.rows,F0=CL_F.find(f=>f[0]===CL.filter)||CL_F[0],qq=String(CL.q||'').trim().toLowerCase(),
@@ -146,7 +146,7 @@ function clNRBox(c,can){const nr=clNR(c),sent=clNRSent(c);if(!nr&&!sent)return '
 
 function clCard(c){const A=isAdmin(),can=clCan(c),d=clDone(c),V=c.inv||{},I=c.items||{};
   const owners=['',...new Set([...(typeof mgPeople==='function'?mgPeople():[]),...(c.owner?[c.owner]:[])])];
-  const own=A?`<label class="clown">Owner (Dave or Erik pick)<select class="in" data-cl="owner">${owners.map(o=>`<option value="${esc(o)}"${o===(c.owner||'')?' selected':''}>${esc(o||'Pick an owner')}</option>`).join('')}</select></label>`:`<div class="clown"><span class="sub">Owner</span><b>${esc(c.owner||'Not picked yet')}</b></div>`;
+  const own=A?`<label class="clown">Owner (Dave or Erik pick)<select class="in" data-cl="owner">${owners.map(o=>`<option value="${esc(o)}"${o===(c.owner||'')?' selected':''}>${esc(o||'Pick an owner')}</option>`).join('')}</select></label>`:`<div class="clown"><span class="sub">Owner</span><b>${esc(c.owner||'Not picked yet')}</b>${c.owner?'':' <button type="button" class="btn red sm" data-cl="take">Take this claim</button>'}</div>`;
   const drv=c.driver?`<span class="lnk" data-look="${esc(c.driver)}">${esc(c.driver)}</span>`:'not named yet';
   const head=`<div class="clhead"><div><h1 style="margin:0;font-size:22px">${esc(c.claimant||'(no name)')}</h1><div class="sub">${c.kind==='cb'?(c.cb_no?'CB# '+esc(c.cb_no):'No CB# yet'):'Sedgwick #'+esc(c.claim_no||'')} · loss ${esc(clMd(c.loss_date))} · driver ${drv}</div><div class="sub">Idelic: ${esc(c.idelic_status||'no alert matched yet')}${c.idelic_no?' · '+esc(c.idelic_no):''} (status only, no dollars)</div></div>${own}</div>`;
   const log=`<details class="cllog"><summary>History (${(c.log||[]).length})</summary>${(c.log||[]).slice().reverse().map(l=>`<div class="sub">${esc(new Date(l.at).toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}))} · ${esc(l.by)} · ${esc(l.what)}</div>`).join('')||'<div class="sub">Nothing yet.</div>'}</details>`;
@@ -182,9 +182,9 @@ function clMailTxt(c){const V=c.inv||{},b=v=>String(v||'').trim()||'[ ]',dol=clM
 /* to-do lines: Dave and Erik get claims to assign, not responding and stuck ones; owners get their own open claims */
 {const _cl=tdSections;tdSections=function(){const L=_cl.apply(this,arguments);try{if(!clDb())return L;if(!CL.rows){if(!CL.busy)clLoad().then(()=>{if(typeof tdRedraw==='function')tdRedraw()});return L}
   const A=isAdmin(),open=CL.rows.filter(clOpen),nm=c=>c.claimant+(c.kind==='cb'?' (chargeback)':'');
-  const asg=A?open.filter(c=>!c.owner):[];if(asg.length)L.push({k:'claim',t:'Claims to assign',n:asg.length,bad:true,go:['claims','','Open Claims'],note:'Clears when you pick an owner on the Claims page.',items:asg.map(c=>({id:'asg'+c.id,b:nm(c),m:(c.kind==='cb'?'Chargeback':'#'+(c.claim_no||''))+' · '+clAgeD(c)+' days',bad:clAgeD(c)>=2,go:['claims',String(c.id)]}))});
-  const mine=open.filter(c=>c.owner&&(clMine(c)||A&&clAgeD(c)>=14));if(mine.length)L.push({k:'claim',t:A?'Claims open 14+ days':'Your claims',n:mine.length,bad:mine.some(c=>clNR(c)||clAgeD(c)>=14),go:['claims','','Open Claims'],note:'Each clears when the claim is marked sent to THDClaims.',
-    items:mine.map(c=>({id:'own'+c.id,b:nm(c),m:(c.kind==='cb'?clCbDone(c).filter(x=>!x).length+' of 3 left':clLeft(c)+' of 27 left'+(clNR(c)?' · customer not responding':''))+' · '+clAgeD(c)+' days'+(A?' · '+c.owner:''),bad:clNR(c)||clAgeD(c)>=14,go:['claims',String(c.id)]}))});
+  const clDy=n=>n+' day'+(n===1?'':'s'),byAge=(a,b)=>clAgeD(b)-clAgeD(a);const asg=A?open.filter(c=>!c.owner).sort(byAge):[];if(asg.length)L.push({k:'claim',t:'Claims to assign',n:asg.length,bad:true,go:['claims','','Open Claims'],note:'Clears when you pick an owner on the Claims page.',items:asg.map(c=>({id:'asg'+c.id,b:nm(c),m:(c.kind==='cb'?'Chargeback':'#'+(c.claim_no||''))+' · '+clDy(clAgeD(c)),bad:clAgeD(c)>=2,go:['claims',String(c.id)]}))});
+  const mine=open.filter(c=>c.owner&&(clMine(c)||A&&clAgeD(c)>=14)).sort(byAge);if(mine.length)L.push({k:'claim',t:A?'Claims open 14+ days':'Your claims',n:mine.length,bad:mine.some(c=>clNR(c)||clAgeD(c)>=14),go:['claims','','Open Claims'],note:'Each clears when the claim is marked sent to THDClaims.',
+    items:mine.map(c=>({id:'own'+c.id,b:nm(c),m:(c.kind==='cb'?clCbDone(c).filter(x=>!x).length+' of 3 left':clLeft(c)+' of 27 left'+(clNR(c)?' · customer not responding':''))+' · '+clDy(clAgeD(c))+(A?' · '+c.owner:''),bad:clNR(c)||clAgeD(c)>=14,go:['claims',String(c.id)]}))});
   const vis=c=>A||clMine(c);
   const nr=open.filter(c=>c.kind==='claim'&&vis(c)&&clNR(c)&&!clNRSent(c));if(nr.length)L.push({k:'claim',t:'Customer not responding: email THDClaims',n:nr.length,bad:true,go:['claims','','Open Claims'],note:'Tries on 3 different days, a voicemail or text left, never reached. The email is built for you on the claim. Clears when it goes to THDClaims.',items:nr.map(c=>({id:'nr'+c.id,b:nm(c),m:'#'+(c.claim_no||'')+' · '+new Set(clTries(c).map(x=>String(x.at).slice(0,10))).size+' days of tries'+(A?' · '+(c.owner||'no owner'):''),bad:true,go:['claims',String(c.id)]}))});
   const rt=open.filter(c=>c.kind==='claim'&&vis(c)&&clRetry(c)&&clRetry(c)<=new Date());if(rt.length)L.push({k:'claim',t:'Try the customer again',n:rt.length,bad:false,go:['claims','','Open Claims'],note:'7 days since THDClaims was told the customer is not responding (or since the last try). Clears when you log a new try.',items:rt.map(c=>({id:'rt'+c.id,b:nm(c),m:'#'+(c.claim_no||'')+' · due '+clMd(clRetry(c).toISOString())+(A?' · '+(c.owner||'no owner'):''),go:['claims',String(c.id)]}))});
@@ -193,7 +193,7 @@ function clMailTxt(c){const V=c.inv||{},b=v=>String(v||'').trim()||'[ ]',dol=clM
 if(typeof TV_BTN!=='undefined')TV_BTN.claim='Open';
 if(typeof tvReady==='function'){const _r=tvReady;tvReady=function(k){return k==='claim'?!!CL.rows:_r(k)}}
 /* a to-do button with go ['claims', id] opens that claim */
-{const _go=typeof tdGo==='function'?tdGo:null;if(_go)tdGo=function(g){if(Array.isArray(g)&&g[0]==='claims'){if(g[1])CL.sel=g[1];CL.filter='open';view.tab='claims';if(typeof closeDim==='function')closeDim();render();scrollTo(0,0);return}return _go.apply(this,arguments)}}
+{const _go=typeof tdGo==='function'?tdGo:null;if(_go)tdGo=function(g){if(Array.isArray(g)&&g[0]==='claims'){CL.sel=g[1]||'';CL.filter='open';view.tab='claims';if(typeof closeDim==='function')closeDim();render();scrollTo(0,0);return}return _go.apply(this,arguments)}}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-cl]');if(!b||b.tagName==='SELECT'||b.tagName==='INPUT'||b.tagName==='TEXTAREA')return;const a=b.dataset.cl,k=b.dataset.k,c=(CL.rows||[]).find(x=>String(x.id)===String(CL.sel));
   try{if(a==='f'){CL.filter=k;CL.mail=0;render();return}if(a==='sel'){CL.sel=k;CL.mail=0;render();return}
@@ -206,6 +206,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-cl]'
     if(!c)return;
     if(a==='mail'){CL.mail=CL.mail?0:1;render();return}
     if(a==='copy'){try{await navigator.clipboard.writeText(clMailTxt(c));toast('Copied. Paste it into the email to THDClaims.')}catch(er){toast('Select the text and copy it')}return}
+    /* 1/1 (Dave): a manager can take a claim nobody owns yet */
+    if(a==='take'){if(c.owner)return toast('Someone already owns this claim.');const {data,error}=await DBC.rpc('claim_take',{p_id:c.id});if(error){await clLoad(true);render();return toast(error.message)}const i=CL.rows.findIndex(x=>x.id===c.id);if(i>=0&&data)CL.rows[i]=data;toast('This claim is yours now.');render();return}   /* 1/1: one database function that can only make you the owner (second review) */
     if(!clCan(c))return toast('Only the owner, Dave or Erik can change this claim.');
     if(a==='ck'){CL.ck=+k;render();return}if(a==='ckx'){CL.ck=0;render();return}
     if(a==='cks'){const g=id=>(document.getElementById(id)||{}).value||'',at=g('clCkAt'),x=g('clCkX').trim(),res=g('clCkRes')+(x?': '+x:''),note=g('clCkNote').trim();
@@ -261,17 +263,25 @@ const CL_RE={desk:/thdclaims|sedgwick/i,packet:/claim\.docx|\bmif\b|investigatio
   ask:/need (a|an) update|update on (this|the above) claim|has (this|the) customer been contacted|emailing for an update|no one has (contacted|reached)/i,
   paid:/check (was|has been) (mailed|sent)|paid and closed|has already been paid|claim (is now |has been )?closed|claim closed|customer (has )?cancel+ed|customer accepted the gift card/i,
   payreq:/check request submitted|payment has (already )?been requested|check has been requested|process for payment/i,tender:/tender letter attached|see tender/i,cb:/CB#\s*(640-\d{3,6})/i};
-async function clMailLoad(){if(!clDb()||CLM.busy)return;CLM.busy=true;try{const {data,error}=await DBC.from('claim_mail').select('*').order('ts').limit(400);if(!error)CLM.rows=data||[]}catch(e){}finally{CLM.busy=false;CLM.at=Date.now()}}
+async function clMailLoad(){if(!clDb()||CLM.busy)return;CLM.busy=true;try{const [o,d]=await Promise.all([DBC.from('claim_mail').select('*').is('done_at',null).order('ts').limit(1000),DBC.from('claim_mail').select('*').not('done_at','is',null).order('ts',{ascending:false}).limit(400)]);if(!o.error&&!d.error)CLM.rows=[...(o.data||[]),...(d.data||[]).reverse()].sort((a,b)=>+a.ts-+b.ts)}catch(e){}finally{CLM.busy=false;CLM.at=Date.now()}}
 /* the newest copy of a card from the database (by claim #, CB# or order #), added to this hub's list if it wasn't there */
 async function clFresh(kind,no,ord){try{let q=DBC.from('claims').select('*').eq('kind',kind);
   if(kind==='claim'){if(!no)return null;q=q.eq('claim_no',no)}else{const f=[];if(no)f.push('cb_no.eq.'+no);if(ord)f.push('order_no.eq.'+ord);if(!f.length)return null;q=q.or(f.join(','))}
   const {data}=await q.order('id').limit(1);const r=data&&data[0];if(!r)return null;const i=CL.rows.findIndex(x=>x.id===r.id);if(i>=0)CL.rows[i]=r;else CL.rows.push(r);return r}catch(e){return null}}
 /* search box: redraw as you type and keep the cursor in the box */
 document.addEventListener('input',e=>{if(!e.target||e.target.id!=='clQ')return;CL.q=e.target.value;const pos=e.target.selectionStart;render();const q=document.getElementById('clQ');if(q){q.focus();try{q.setSelectionRange(pos,pos)}catch(x){}}},true);
-async function clMailSync(){if(!clDb()||!CL.rows||CLM.busy||Date.now()-CLM.at<5*60000)return;await clMailLoad();if(!CLM.rows)return;let ch=0;
-  for(const m of CLM.rows.filter(x=>!x.done_at)){try{const r=await clMailOne(m);if(r)ch++}catch(e){console.warn('claim mail',e)}}
+async function clMailSync(){if(!isAdmin()||!clDb()||!CL.rows||CLM.busy||Date.now()-CLM.at<5*60000)return;await clMailLoad();if(!CLM.rows)return;let ch=0;
+  /* 1/1 (second review): the email is taken first so two hubs can't both work it, but if the claim doesn't save it's handed back and tried again next time */
+  for(const m of CLM.rows.filter(x=>!x.done_at||clStale(x))){if(clStale(m))Object.assign(m,{done_at:null});try{const r=await clMailOne(m);await clFinish(m);if(r)ch++}catch(e){console.warn('claim mail',e);await clGiveBack(m)}}
   if(ch&&typeof render==='function'&&view.tab==='claims')render()}
-async function clTake(m,note){const {data}=await DBC.from('claim_mail').update({done_at:new Date().toISOString(),done_by:clMe(),done_note:note}).eq('id',m.id).is('done_at',null).select();if(data&&data.length){Object.assign(m,data[0]);return true}return false}
+async function clGiveBack(m){if(!m.done_at)return;try{const {error}=await DBC.from('claim_mail').update({done_at:null,done_by:null,done_note:null}).eq('id',m.id).eq('done_at',m.done_at);if(!error)Object.assign(m,{done_at:null,done_by:null,done_note:null})}catch(e){}}
+/* 1/1 (third review): an email is taken as "working ..." first and only gets its final note after the claim saves (clMailSync).
+   If the browser closes or loses signal in between, a "working" email older than 10 minutes is free to take again. */
+const CL_WORK='working ',clStale=m=>!!m.done_at&&String(m.done_note||'').startsWith(CL_WORK)&&Date.now()-new Date(m.done_at).getTime()>10*60000;
+async function clTake(m,note){const cut=new Date(Date.now()-10*60000).toISOString();
+  const {data}=await DBC.from('claim_mail').update({done_at:new Date().toISOString(),done_by:clMe(),done_note:CL_WORK+note}).eq('id',m.id).or(`done_at.is.null,and(done_note.like.${CL_WORK.trim()}*,done_at.lt.${cut})`).select();
+  if(data&&data.length){Object.assign(m,data[0]);return true}return false}
+async function clFinish(m){const n=String(m.done_note||'');if(!m.done_at||!n.startsWith(CL_WORK))return;const {data,error}=await DBC.from('claim_mail').update({done_note:n.slice(CL_WORK.length)}).eq('id',m.id).eq('done_at',m.done_at).select();if(!error&&data&&data[0])Object.assign(m,data[0])}
 function clFind(m){const P=clParseSubj(m.subj),txt=(m.subj+'\n'+(m.body||'')),no=P.no||(txt.match(/\b(20\d{9})\b/)||[])[1]||'';if(no){const c=CL.rows.find(x=>x.claim_no===no);return {c,no,P}}return {c:null,no:'',P}}
 async function clMailOne(m){const from=m.mfrom||'',to=(m.mto||'')+';'+(m.mcc||''),body=m.body||m.preview||'',all=m.subj+'\n'+body,files=(m.files||[]).join('; '),who=clWho(from),when=new Date(+m.ts).toISOString();
   const short=String(body).replace(/\s+/g,' ').replace(/^(this message is from an external sender.*?report suspicious\s*)/i,'').slice(0,140);
@@ -288,14 +298,14 @@ async function clMailOne(m){const from=m.mfrom||'',to=(m.mto||'')+';'+(m.mcc||''
     if(!(await clTake(m,'chargeback')))return 0;
     if(!c)c=await clFresh('cb',cbm&&cbm[1],ord);   /* 12/31: check the database too: this hub's list can be older than a card another hub just made (made a second card for H0542-576220) */
     if(!c){const row={kind:'cb',claimant:'Chargeback '+(ord||m.subj.replace(/^\s*((re|fw|fwd)\s*:\s*)+/i,'').slice(0,60)),order_no:ord||null,cb_no:cbm?cbm[1]:null,loss_date:when.slice(0,10),created_by:'Claims email',updated_by:'Claims email',items:cbm?{cb1:true,cb2:true}:(CL_RE.desk.test(to)?{cb1:true}:{}),log:[{at:when,by:who,what:'Email: '+short}]};
-      const {data,error}=await DBC.from('claims').insert(row).select();if(!error&&data)CL.rows.push(data[0]);return 1}
+      const {data,error}=await DBC.from('claims').insert(row).select();if(error)throw error;if(data&&data[0])CL.rows.push(data[0]);return 1}
     const I={...(c.items||{})};if(CL_RE.desk.test(to)&&!CL_RE.desk.test(from))I.cb1=true;if(cbm)I.cb2=true;await clSave(c,{items:I,...(cbm&&!c.cb_no?{cb_no:cbm[1]}:{})},who+': '+(cbm?'CB# '+cbm[1]:short));return 1}
   const {c,no,P}=clFind(m);
   if(!no){await clTake(m,'no claim #');return 0}   /* stays listed under Emails to match (done_note = no claim #) */
   let cf=c;if(!cf)cf=await clFresh('claim',no);if(!c&&cf){if(!(await clTake(m,'→ '+no)))return 0;return clMailOne2(m,cf)}
   if(!c){/* a new claim: open a card from the tender, or from the first email that names it */
     if(!(await clTake(m,'opened card')))return 0;const row={kind:'claim',claim_no:no,claimant:P.name||'(name from tender)',loss_date:P.dol,tender_date:when.slice(0,10),created_by:'Claims email',updated_by:'Claims email',items:(()=>{const I={};if(CL_RE.tender.test(body))I[1]={at:when,by:'Hub',res:'Tender received',note:'THDClaims email. Log it once you have read it.',auto:1};clAutoItems(I,m,when,who,body,files);return I})(),log:[{at:when,by:who,what:(CL_RE.tender.test(body)?'Tender: ':'Email: ')+short+(files?' · files: '+files.slice(0,160):'')}]};
-    const {data,error}=await DBC.from('claims').insert(row).select();if(!error&&data)CL.rows.push(data[0]);return 1}
+    const {data,error}=await DBC.from('claims').insert(row).select();if(error)throw error;if(data&&data[0])CL.rows.push(data[0]);return 1}
   if(!(await clTake(m,'→ '+no)))return 0;
   return clMailOne2(m,c)}
 /* an email for a claim that already has a card */

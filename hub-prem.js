@@ -1,8 +1,42 @@
 /* ===== Premium earlies from the end-of-day reports -> Driver Issues (review) ===== */
 const PE_TYPE='Premium early - review',PE_WHY='Delivered early to a premium / 10-2 window';
-function peSeen(){try{return JSON.parse(localStorage.getItem('peSeen')||'[]')}catch(e){return []}}
-function pePend(){try{return JSON.parse(localStorage.getItem('pePend')||'[]')}catch(e){return []}}
-function peSetPend(a){try{localStorage.setItem('pePend',JSON.stringify(a))}catch(e){}}
+/* 1/1/2027: pending earlies, the report emails already read, and the order numbers already handled (removed or added to
+   Driver Issues) live in the database (Settings: Premium pending / seen / removed). Every change goes through one database
+   function (hub_premium) that locks, merges and saves in one step, so Dave and Erik saving at once can't lose each other's
+   changes, and a handled order number never comes back (third review). A browser's old list is moved in once, and the
+   browser copy is deleted only after the database confirms it. */
+function peJ(k){try{const v=JSON.parse((S.cfg&&S.cfg[k])||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
+function peL(k){try{const v=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
+function peGone(){return new Set(peJ('premium removed'))}
+function peSeen(){return peJ('premium seen')}
+function pePend(){const g=peGone();return peJ('premium pending').filter(x=>x&&!g.has(x.wo))}
+async function pePut(o){if(PREVIEW||typeof DBC==='undefined'){const g0=peGone();PE_CLAIMED=(o.remove||[]).filter(w=>!g0.has(w));(o.unremove||[]).forEach(w=>g0.delete(w));const g=new Set([...g0,...(o.remove||[]).filter(w=>!(o.unremove||[]).includes(w))]),P=[...peJ('premium pending'),...(o.pending||[])].filter((x,i,a)=>x&&x.wo&&!g.has(x.wo)&&a.findIndex(y=>y&&y.wo===x.wo)===i);
+    S.cfg['premium removed']=JSON.stringify([...g]);S.cfg['premium pending']=JSON.stringify(P);S.cfg['premium seen']=JSON.stringify([...new Set([...peSeen(),...(o.seen||[])])]);return true}
+  const {data,error}=await DBC.rpc('hub_premium',{p_pending:o.pending||[],p_remove:o.remove||[],p_seen:o.seen||[],p_unremove:o.unremove||[]});
+  if(error){toast('Premium earlies not saved: '+error.message);return false}
+  if(S.cfg){S.cfg['premium removed']=JSON.stringify(data.removed||[]);S.cfg['premium pending']=JSON.stringify(data.pending||[]);S.cfg['premium seen']=JSON.stringify(data.seen||[])}
+  if(typeof DB!=='undefined'&&DB.grid)delete DB.grid.Settings;PE_CLAIMED=data.claimed||[];return true}
+let PE_CLAIMED=[];
+/* 1/1 (fourth review): only the computer that claims an order number (in the same locked database step) writes the Driver Issue.
+   The other one is told it's already handled. If the write fails, the claim and the pending line are given back. */
+async function peClaim(wo){if(!(await pePut({remove:[wo]})))return false;return PE_CLAIMED.includes(wo)}
+/* 1/1 (fifth review): on the database the whole assignment is one step (premium_assign): check it isn't handled, add the whole
+   Driver Issue, mark the order handled and take it off pending. All of it or none of it, so a closed browser or a failed save
+   can't lose an early or leave half a row. The preview (no database) keeps the old two-step path. */
+async function peAddOnce(x,name){
+  if(PREVIEW||typeof DBC==='undefined'||typeof DB==='undefined'){if(!(await peClaim(x.wo)))return false;try{await peAdd(x,name);return true}catch(e){await pePut({unremove:[x.wo],pending:[x]});throw e}}
+  const d=pd(x.day),iso=d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:null,what=peText(x);
+  const {data,error}=await DBC.rpc('premium_assign',{p_wo:x.wo,p_name:name,p_day:iso,p_what:what,p_type:PE_TYPE});if(error)throw new Error(error.message);
+  await pePut({});   /* pick up the pending and handled lists as the database has them now */
+  if(!data||!data.added)return false;
+  const rec=data.rec,tab='Driver Issues';let L=DB.rows&&DB.rows[tab],e=L&&L.find(z=>z.id===rec.id);
+  if(!e&&L){e={h:L.length?Math.max(...L.map(z=>z.h))+1:2,id:rec.id,version:rec.version,rec};L.push(e);if(DB.ix)DB.ix[tab]=null}
+  if(!e&&typeof dbLoadTab==='function'){L=await dbLoadTab(tab);e=L.find(z=>z.id===rec.id)}
+  if(!S.issues.some(i=>String(i.what||'')===what))S.issues.push({row:e?e.h:null,date:x.day,name,type:PE_TYPE,what,action:'',mgr:'',open:'Open',closed:''});return true}
+/* one time per browser: move what this browser had into the database; forget the browser copy only once that worked */
+async function peMigrate(){try{if(localStorage.getItem('peMoved'))return;const P=peL('pePend').filter(x=>x&&x.wo&&!peHas(x.wo)),Sn=peL('peSeen');
+  if(!P.length&&!Sn.length){localStorage.setItem('peMoved','1');return}
+  if(await pePut({pending:P,seen:Sn})){localStorage.setItem('peMoved','1');localStorage.removeItem('pePend');localStorage.removeItem('peSeen')}}catch(e){}}
 function peHas(wo){const re=new RegExp('order '+String(wo).replace(/[^\w-]/g,'')+'\\b','i');return (S.issues||[]).some(i=>re.test(String(i.what||'')))}
 function peMatch(n){n=String(n||'').trim().toLowerCase().replace(/\s+/g,' ');if(!n)return null;const flip=n.includes(',')?n.split(',').map(x=>x.trim()).reverse().join(' '):n;
   const fl=x=>{const w=x.replace(/[^a-z ]/g,'').split(' ').filter(Boolean);return w.length>1?w[0]+' '+w[w.length-1]:x};
@@ -11,7 +45,7 @@ function peText(x){return `Order ${x.wo} (${x.ord}) · ${x.ch} · arrived ${x.ar
 async function peAdd(x,name){if(peHas(x.wo))return;const r=await appendRows("'Driver Issues'!A:B",[[x.day,name]]);
   const what=peText(x);await write([{range:`'Driver Issues'!D${r}:I${r}`,values:[[PE_TYPE,what,'','','Open','']]}]);
   S.issues.push({row:r,date:x.day,name,type:PE_TYPE,what,action:'',mgr:'',open:'Open',closed:''})}
-async function peScan(force){if(PREVIEW||!isAdmin()||!mailOn()||typeof thdOwner!=='function'||!thdOwner())return;
+async function peScan(force){if(PREVIEW||!isAdmin()||!mailOn()||typeof thdOwner!=='function'||!thdOwner())return;await peMigrate();
   let last=0;try{last=+localStorage.getItem('peLast')||0}catch(e){}if(!force&&Date.now()-last<30*60e3)return;
   try{const q=encodeURIComponent('subject:"640 THD" subject:"End Of Day Report" newer_than:8d');const rr=await mfetch(`${GM}/messages?q=${q}&maxResults=50`);if(!rr.ok)return;const j=await rr.json();
     const seen=new Set(peSeen()),pend=pePend();let added=0;
@@ -22,9 +56,9 @@ async function peScan(force){if(PREVIEW||!isAdmin()||!mailOn()||typeof thdOwner!
       const ch=/Dallas DFS/i.test(subj)?'DFS':'FDC';
       for(const r of d.prem){const a=Date.parse(r.arr),w=Date.parse(r.win);if(!(a&&w&&a<w))continue; /* a premium violation before the window closes = early */
         const x={wo:r.wo,ord:r.ord,arr:r.arr,win:r.win,rc:r.rc,nt:r.nt,day,ch,drv:r.drv};if(peHas(x.wo)||pend.some(p=>p.wo===x.wo))continue;
-        const p=peMatch(r.drv);if(p){await peAdd(x,p.name);added++}else pend.push(x)}
+        if(peGone().has(x.wo))continue;const p=peMatch(r.drv);if(p){if(await peAddOnce(x,p.name))added++}else pend.push(x)}
       seen.add(id)}
-    try{localStorage.setItem('peLast',String(Date.now()));localStorage.setItem('peSeen',JSON.stringify([...seen].slice(-300)))}catch(e){}peSetPend(pend.filter(p=>!peHas(p.wo)));
+    try{localStorage.setItem('peLast',String(Date.now()))}catch(e){}const was=new Set(pePend().map(x=>x.wo));await pePut({seen:[...seen],pending:pend.filter(p=>!peHas(p.wo)&&!was.has(p.wo))});
     if(added){toast(added+' premium earl'+(added>1?'ies':'y')+' added to Driver Issues');render()}}
   catch(e){console.warn('premium scan',e)}}
 /* pick a driver for an early with no (or an unknown) name */
@@ -68,8 +102,8 @@ function peApprove(row){const i=S.issues.find(x=>x.row===row);if(!i)return;const
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-pe]');if(!b)return;e.stopPropagation();const by=whoName(me),d=todayStr();
   try{if(b.dataset.pe==='open'){peDecide(+b.dataset.row);return}
     if(b.dataset.pe==='pick'||b.dataset.pe==='drop'){const wo=b.dataset.wo,P=pePend(),x=P.find(p=>p.wo===wo);if(!x)return;
-      if(b.dataset.pe==='pick'){const p=peMatch(document.getElementById('peDrv').value);if(!p){toast('Pick a name from the list');return}await peAdd(x,p.name)}
-      peSetPend(P.filter(p=>p.wo!==wo));closeDim();toast(b.dataset.pe==='pick'?'Added to Driver Issues':'Removed');render();return}
+      if(b.dataset.pe==='pick'){const p=peMatch(document.getElementById('peDrv').value);if(!p){toast('Pick a name from the list');return}if(!(await peAddOnce(x,p.name))){closeDim();toast('Someone already handled this order.');render();return}}
+      else if(!(await pePut({remove:[wo]})))return;closeDim();toast(b.dataset.pe==='pick'?'Added to Driver Issues':'Removed');render();return}
     const row=+b.dataset.row,i=S.issues.find(x=>x.row===row);if(!i)return;if(!peCan(i)){toast('You can\'t decide this one');return}
     const err=t=>{const el=document.getElementById('peErr');if(el)el.textContent=t};
     if(b.dataset.pe==='exc'){const why=document.getElementById('peWhy').value.trim();if(!why){err('Type the reason it is excused.');return}

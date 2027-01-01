@@ -20,7 +20,7 @@ with sync_playwright() as p:
             t=q.pop(0)
             if t in seen: continue
             seen.add(t);cur['where']=t
-            pg.evaluate("closeDim&&closeDim()")
+            pg.evaluate("(typeof tdwClose==='function'&&tdwClose()),closeDim&&closeDim()")
             # click the menu like a person (open nav on phone first if needed)
             loc=pg.locator(f'[data-tab="{t}"]').first
             if not loc.is_visible():

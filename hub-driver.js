@@ -98,9 +98,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pch]');if(
 const HB={stack:[],skip:false,last:''};
 const hbState=()=>({tab:view.tab,who:view.who||'',y:window.scrollY});
 function hbPush(){if(HB.skip)return;const k=view.tab+'|'+(view.who||'');if(k===HB.last)return;if(HB.last){HB.stack.push({...HB.cur,y:window.scrollY});if(HB.stack.length>30)HB.stack.shift();try{history.pushState({hub:1},'',location.pathname+location.search+'#'+view.tab)}catch(e){}}HB.last=k;HB.cur=hbState();hbBtn()}
-function hbBack(){if(document.querySelector('.dim')){closeDim();return true}const s=HB.stack.pop();if(!s)return false;HB.skip=true;view.tab=s.tab;view.who=s.who;render();HB.skip=false;HB.last=s.tab+'|'+(s.who||'');HB.cur=s;setTimeout(()=>window.scrollTo(0,s.y||0),30);hbBtn();return true}
+function hbBack(){if(document.querySelector('.dim:not(.keep)')){closeDim();return true}const s=HB.stack.pop();if(!s)return false;HB.skip=true;view.tab=s.tab;view.who=s.who;render();HB.skip=false;HB.last=s.tab+'|'+(s.who||'');HB.cur=s;setTimeout(()=>window.scrollTo(0,s.y||0),30);hbBtn();return true}
 function hbBtn(){const b=document.getElementById('hbBack');if(b)b.disabled=!HB.stack.length}
 {const r0=render;render=function(){const out=r0.apply(this,arguments);try{hbPush()}catch(e){}return out}}
-window.addEventListener('popstate',()=>{if(document.querySelector('.dim')){closeDim();try{history.pushState({hub:1},'',location.pathname+location.search+'#'+view.tab)}catch(e){}return}hbBack()});
+window.addEventListener('popstate',()=>{if(document.querySelector('.dim')){if(document.querySelector('.dim:not(.keep)'))closeDim();try{history.pushState({hub:1},'',location.pathname+location.search+'#'+view.tab)}catch(e){}return}hbBack()});
 {const tb=document.getElementById('topbar');if(tb&&!document.getElementById('hbBack')){const b=document.createElement('button');b.id='hbBack';b.className='hbback';b.type='button';b.disabled=true;b.setAttribute('aria-label','Back to the last page');b.textContent='‹ Back';
   b.addEventListener('click',()=>{if(HB.stack.length)history.back()});tb.insertBefore(b,tb.firstChild)}}
