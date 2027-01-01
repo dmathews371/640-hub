@@ -15,32 +15,34 @@ const TDW={pend:0,pre:null,arm:false,open:false,snap:null,home:null,next:null,rm
 closeDim=function(){const L=document.querySelectorAll('.dim:not(.keep)');L.forEach(x=>x.remove());if(L.length){TDW.rm=Date.now();tdwSoon();return}
   /* a bare closeDim() closes the to-do (and panel) as before, but not when a pop-up opens right after (closeDim();openDim(form))
      or, with the work panel open, when the page redraws right after (closeDim();render(): a page's own step) */
-  if(TDW.arm||Date.now()-TDW.rm<400)return;clearTimeout(TDW.pend);TDW.pend=setTimeout(()=>{TDW.pend=0;tdwClose()},0);TDW.sync=true;queueMicrotask(()=>{TDW.sync=false})};
+  if(TDW.arm||Date.now()-TDW.rm<400||!document.getElementById('tdBox'))return;clearTimeout(TDW.pend);TDW.pend=setTimeout(()=>{TDW.pend=0;tdwClose()},0);TDW.sync=true;queueMicrotask(()=>{TDW.sync=false})};
 {const _od=openDim;openDim=function(){if(TDW.pend&&TDW.sync){clearTimeout(TDW.pend);TDW.pend=0}return _od.apply(this,arguments)}}
 function tdwClose(){tdwPanelClose();document.querySelectorAll('.dim.keep').forEach(x=>x.remove())}
 
 /* the to-do is a keep layer; opening it again just refreshes it */
-{const _o=tdOpen;tdOpen=function(){if(document.getElementById('tdBox')){if(TDW.pend){clearTimeout(TDW.pend);TDW.pend=0}if(!tdCan()){tdwClose();return}tdRedraw(true);return}const r=_o.apply(this,arguments);setTimeout(tdwFit,0);const b=document.getElementById('tdBox');if(b&&b.parentElement)b.parentElement.classList.add('keep');return r}}
+{const _o=tdOpen;tdOpen=function(){if(TDW.open&&TDW.src==='home')tdwPanelClose();if(document.getElementById('tdBox')){if(TDW.pend){clearTimeout(TDW.pend);TDW.pend=0}if(!tdCan()){tdwClose();return}tdRedraw(true);return}const r=_o.apply(this,arguments);setTimeout(tdwFit,0);const b=document.getElementById('tdBox');if(b&&b.parentElement)b.parentElement.classList.add('keep');return r}}
 
 /* a click on the to-do: anything that draws a page opens the work panel first */
-{const _g=tdGo;tdGo=function(g){if(!document.getElementById('tdBox'))return _g.apply(this,arguments);TDW.arm=true;if(!TDW.open)TDW.pre={view:tdwCopy(view),y:window.scrollY};try{return _g.apply(this,arguments)}finally{TDW.arm=false;tdwSoon()}}}
-{const _r=render;render=function(){if(TDW.open&&TDW.pend&&TDW.sync){clearTimeout(TDW.pend);TDW.pend=0}if(TDW.arm&&!TDW.open&&document.getElementById('tdBox'))tdwPanelOpen();const r=_r.apply(this,arguments);if(TDW.open)tdwHead();return r}}
+{const _g=tdGo;tdGo=function(g){if(!document.getElementById('tdBox'))return _g.apply(this,arguments);TDW.arm=true;if(!TDW.open){TDW.src='td';TDW.pre={view:tdwCopy(view),y:window.scrollY}}try{return _g.apply(this,arguments)}finally{TDW.arm=false;tdwSoon()}}}
+{const _r=render;render=function(){if(TDW.open&&TDW.pend&&TDW.sync){clearTimeout(TDW.pend);TDW.pend=0}if(TDW.arm&&!TDW.open&&(document.getElementById('tdBox')||(TDW.src==='home'&&view.tab!=='home')))tdwPanelOpen();const r=_r.apply(this,arguments);if(TDW.open)tdwHead();return r}}
 
 function tdwPanelOpen(){const app=document.getElementById('app');if(!app)return;
   TDW.snap=TDW.pre||{view:tdwCopy(view),y:window.scrollY};TDW.pre=null;TDW.home=app.parentNode;TDW.next=app.nextSibling;
-  const td=document.getElementById('tdBox'),layer=td&&td.parentElement;
-  const h=`<div class="dim keep tdw" id="tdwLayer"><div class="tdwbox" id="tdwBox" role="dialog" aria-label="Working from the to-do">
-    <div class="tdwhead"><button class="btn red sm" data-tdw="back">‹ Back to to-do</button><b id="tdwTitle"></b><span class="sub" style="margin:0">Changes save as usual. The to-do updates as you go.</span>
-    <button class="btn ghost sm" data-tdw="stay" title="Close the to-do and stay on this page">Stay on this page</button></div><div id="tdwSlot"></div></div></div>`;
+  const td=document.getElementById('tdBox'),layer=td&&td.parentElement,hm=!td;TDW.src=hm?'home':'td';
+  /* from Home: leave a still picture of Home where the page was, so Home stays in view behind the panel */
+  if(hm){const g=document.createElement('div');g.id='tdwGhost';g.className=app.className;g.setAttribute('aria-hidden','true');g.innerHTML=app.innerHTML;g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));app.parentNode.insertBefore(g,app)}
+  const h=`<div class="dim keep tdw${hm?' tdwhm':''}" id="tdwLayer"><div class="tdwbox" id="tdwBox" role="dialog" aria-label="${hm?'Working from Home':'Working from the to-do'}">
+    <div class="tdwhead"><button class="btn red sm" data-tdw="back">‹ Back to ${hm?'Home':'to-do'}</button><b id="tdwTitle"></b><span class="sub" style="margin:0">Changes save as usual. ${hm?'Home updates when you go back.':'The to-do updates as you go.'}</span>
+    <button class="btn ghost sm" data-tdw="stay" title="${hm?'Go to this page':'Close the to-do and stay on this page'}">Stay on this page</button></div><div id="tdwSlot"></div></div></div>`;
   if(layer)layer.insertAdjacentHTML('afterend',h);else document.body.insertAdjacentHTML('beforeend',h);
   document.getElementById('tdwSlot').appendChild(app);TDW.open=true;document.body.classList.add('tdwon');tdwFit()}
 /* beside the to-do when there's room for the page (900px+), otherwise over it */
-function tdwFit(){const w=document.getElementById('tdwBox'),t=document.getElementById('tdBox');if(!w)return;const left=window.innerWidth-(t?t.getBoundingClientRect().width:0);w.style.width=(left>=900?left:window.innerWidth)+'px'}
+function tdwFit(){const w=document.getElementById('tdwBox'),t=document.getElementById('tdBox');if(!w)return;if(TDW.src==='home'&&!t){const W=window.innerWidth;w.style.width=(W<1100?W:Math.max(900,Math.round(W*.78)))+'px';return}const left=window.innerWidth-(t?t.getBoundingClientRect().width:0);w.style.width=(left>=900?left:window.innerWidth)+'px'}
 window.addEventListener('resize',tdwFit);
 function tdwHead(){const t=document.getElementById('tdwTitle');if(!t)return;const h=document.querySelector('#tdwSlot h1');t.textContent=h?h.textContent.trim():''}
 function tdwPanelClose(keepPage){if(!TDW.open)return;const app=document.getElementById('app');
   if(app&&TDW.home)TDW.home.insertBefore(app,TDW.next&&TDW.next.parentNode===TDW.home?TDW.next:null);
-  const L=document.getElementById('tdwLayer');if(L)L.remove();TDW.open=false;document.body.classList.remove('tdwon');
+  const L=document.getElementById('tdwLayer');if(L)L.remove();const G=document.getElementById('tdwGhost');if(G)G.remove();TDW.open=false;document.body.classList.remove('tdwon');
   if(!keepPage&&TDW.snap){Object.keys(view).forEach(k=>delete view[k]);Object.assign(view,TDW.snap.view);render();const y=TDW.snap.y;setTimeout(()=>window.scrollTo(0,y),0)}
   TDW.snap=null;tdwSoon()}
 
@@ -57,3 +59,12 @@ window.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelecto
   if(TDW.open){e.stopImmediatePropagation();tdwPanelClose()}else if(document.getElementById('tdBox')){e.stopImmediatePropagation();tdwClose()}},true);
 /* the phone's or browser's Back button: same order */
 window.addEventListener('popstate',()=>{if(Date.now()-TDW.rm<80)return;if(TDW.open)tdwPanelClose();else if(document.getElementById('tdBox'))tdwClose()});
+
+/* Work it from Home (Dave 12/31): anything on Home that would take you to another page opens that page in the
+   work panel over Home instead. Forms (Fix it here, this week's lists) still open as pop-ups over Home.
+   Group buttons and Refresh stay on Home. */
+window.addEventListener('click',e=>{if(view.tab!=='home'||TDW.open||document.getElementById('tdBox'))return;const b=e.target.closest('[data-hm],[data-hm2ci]');if(!b||b.closest('.dim'))return;
+  TDW.arm=true;TDW.src='home';TDW.pre={view:tdwCopy(view),y:window.scrollY}},true);
+window.addEventListener('click',()=>{if(TDW.src==='home'&&TDW.arm){TDW.arm=false;if(!TDW.open)TDW.pre=null}});
+/* the grey strip beside the panel: back to Home */
+window.addEventListener('click',e=>{if(TDW.open&&TDW.src==='home'&&e.target&&e.target.id==='tdwLayer'){e.stopPropagation();tdwPanelClose()}},true);
