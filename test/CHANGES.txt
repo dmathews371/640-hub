@@ -124,3 +124,4 @@
 01/01 01:58 AM test 144: Premium earlies: assigning is one database step (premium_assign)
 01/01 11:06 AM test 145: Home refreshes every 5 min while open; covers written on the absent driver count toward that group; feed emails dated today count
 01/01 11:11 AM test 146: Home: people not coded yet show only under Still need a code
+01/01 12:25 PM test 147: Attendance cleaned up: needs a code now on top, later starts folded by time, coded folded into counts with exceptions shown, shuttles in their own section, bulk Routed removed, Add a person / Copy for email under More

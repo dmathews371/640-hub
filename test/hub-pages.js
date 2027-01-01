@@ -121,22 +121,20 @@ function posRow(inGroup){const g=view.show;if(!POSORDER[g])return '';
   return `<div class="pips" role="group" aria-label="Positions"><span class="pl">Positions</span>
     ${list.map(k=>`<button class="pip ${!view.pos||view.pos===k?'on':''}" data-pos="${esc(k)}" aria-pressed="${view.pos===k}"><i></i>${esc(POSLABEL[k]||k)}<span class="n">${c[k]||0}</span></button>`).join('')}
     ${view.pos?`<button class="pipall" data-pos="*">All positions</button>`:''}</div>`}
+/* Attendance, cleaned up (Dave 1/1): what needs a code now on top, later starts folded by time, coded people folded into counts
+   with only the exceptions shown, last night's shift in its own section. Same rows, codes, note prompts and saving as before. */
+function attRf(d){const m=new Map();try{if(typeof R!=='undefined'&&R.date===d&&R.routes&&R.routes.length&&typeof routeCheck==='function')routeCheck().drivers.forEach(x=>{if(x.p)m.set(x.p.name,x.routes.map(r=>shortRoute(r.truck)).join(', '))})}catch(e){}return m}
 function rAtt(){
-  const L=S.lists, d=view.date, {day,inGroup,rows,leftCount}=attRows(), dt=pd(d);
+  view.left=false;view.attF=null;view.dupOnly=false;view.sort='start';if(!view.attOpen)view.attOpen=new Set();if(!view.attLater)view.attLater=new Set();
+  const L=S.lists, d=view.date, {day,inGroup,rows}=attRows(), dt=pd(d);
   const names={};day.forEach(a=>names[a.name]=(names[a.name]||0)+1);
   const isToday=d===todayStr(), pastDue=dt<pd(todayStr())||(isToday&&new Date().getHours()>=L.due);
-  const blank=inGroup.filter(a=>!a.code).length, dups=Object.values(names).filter(n=>n>1).length;
-  const out=inGroup.filter(a=>ATT_OUT.includes(a.code)).length, late=inGroup.filter(a=>a.code==='Late').length;
-  if(!view.col)view.col=new Set();
-  const vis=rows.filter(a=>!(view.sort==='start'&&view.col.has(String(a.p.start||''))));
-  const leftHere=vis.filter(a=>!a.code&&!(typeof trnIs==='function'&&trnIs(a.p))&&!notStarted(a)&&!isOffDay(a.name,a.date)&&!(isDrug(a.p)&&isCont(a.p))).length,notYet=vis.filter(a=>!a.code&&notStarted(a)).length;
   const opts=['',...CODES].map(c=>`<option value="${c}">${c?(typeof lvLbl==='function'?lvLbl(c):c):'Pick a code'}</option>`).join('');
-  const w=dt.getDay(), pvn=pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'long'}), note=(w===0?'Sunday: day shift is off. ':'')+(nightDay(d)===d?`Shuttle rows are tonight's shift (${pvn} night). It switched over at 9 PM.`:`Shuttle rows are last night's shift (${pvn} night), coded the morning after.`)+(w===0?' Saturday night shuttles are off.':'');
   const OUTC=codesOf('excusable');
-  const row=a=>{const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
+  const row=(a,hint)=>{const cls=names[a.name]>1?'dup':!a.code?(pastDue?'late':'blank'):'';
     return `<div class="arow ${cls} g-${esc(a.p.group||'x')}" data-row="${attKey(a)}">
       ${isNight(a.p)?`<div class="c0s sh">Shuttle<small>${esc(pd(a.date).toLocaleDateString('en-US',{weekday:'short'}))} night ${esc(String(a.date).replace(/\/\d{4}$/,''))}</small></div>`:`<div class="c0s">${esc(a.p.start||'—')}</div>`}<div class="c0p">${esc(POSLABEL[posKey(a.p)]||posKey(a.p)||'—')}</div>
-      <div class="c1"><div class="nm"><span class="lnk" data-look="${esc(a.name)}">${esc(a.name)}</span></div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?` · <b style="color:var(--red)">entered twice</b> <button class="btn ghost sm" data-keep="${attKey(a)}" title="Keep this row and remove the other one">Keep this one</button>`:''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&codesOf('drives').includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
+      <div class="c1"><div class="nm"><span class="lnk" data-look="${esc(a.name)}">${esc(a.name)}</span></div><div class="meta"><span class="pill ${esc(a.p.group)}">${esc(a.p.group||'?')}</span><span class="mx">${isNight(a.p)?'Shuttle · ':''}${esc(a.p.start||'')} · ${esc(a.p.position||'')}</span>${names[a.name]>1?` · <b style="color:var(--red)">entered twice</b> <button class="btn ghost sm" data-keep="${attKey(a)}" title="Keep this row and remove the other one">Keep this one</button>`:''}${hint?` · <b class="ahint">${esc(hint)}</b>`:''}${contTag(a.p)}${isDrug(a.p)&&isCont(a.p)&&codesOf('drives').includes(a.code)?' <b style="color:var(--red)">Can\'t drive until the drug test clears. Use Training.</b>':''}</div></div>
       <div class="c3 codes">${QUICK.map(c=>`<button class="q ${a.code===c?'on '+CODECLS[c]:''}" data-q="${c}">${c==='No Call / No Show'?'NCNS':c}</button>`).join('')}
         <select class="in more ${a.code&&!QUICK.includes(a.code)?'on '+(CODECLS[a.code]||''):''}" data-f="code" aria-label="Code for ${esc(a.name)}">${(QUICK.includes(a.code)?opts:opts.replace(`value="${a.code}"`,`value="${a.code}" selected`)).replace('>Pick a code<','>More…<')}</select></div>
       <div class="c4">${a.code==='Late'?`<input class="in" data-f="min" inputmode="numeric" placeholder="min late" value="${esc(a.min)}" style="width:84px" aria-label="Minutes late">`:''}${typeof trnRowBtn==='function'?trnRowBtn(a):''}</div>
@@ -144,31 +142,58 @@ function rAtt(){
       <div class="c6"><input class="in" data-f="note" placeholder="Note" value="${esc(a.note)}" style="width:100%" aria-label="Note"><div class="by">${a.by?'By '+esc(whoName(a.by)):''}${a.code||a.note||a.min||a.exc||a.doc?` <button class="btn ghost sm" data-act="clrAtt" title="Wipe the code, minutes, excused, Dr note and note">Clear</button>`:''}</div></div>
       <div class="c7 st" data-st ${pendFor('att',a.date+'|'+a.name)?'title="Waiting for Dave or Erik to approve"':''}>${pendFor('att',a.date+'|'+a.name)?'⏳':''}</div>
     </div>`};
-  let list='';
-  if(!rows.length)list='<div class="empty">Nobody here for this view.</div>';
-  else if(view.sort!=='start')list=rows.map(row).join('');
-  else{const grp={};rows.forEach(a=>{const k=String(a.p.start||'');(grp[k]=grp[k]||[]).push(a)});
-    list=Object.keys(grp).sort((x,y)=>mins(x)-mins(y)).map(k=>{const g=grp[k],night=g.some(a=>isNight(a.p)),inN=g.filter(a=>codeIs(a.code,'onroute')||codeIs(a.code,'train')).length,todo=g.filter(a=>!a.code).length,open=!view.col.has(k);
-      const lbl=night?`Shuttle · ${pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'short'})} night ${esc(nightDay(d).replace(/\/\d{4}$/,''))}`:(k||'No start time');
-      return `<button class="asec" data-sec="${esc(k)}" aria-expanded="${open}"><span class="t">${esc(lbl)}</span><span class="c">${inN} of ${g.length} in</span>${todo?`<span class="stodo">${todo} need a code</span>`:'<span class="done">Done</span>'}<span class="chev">▾</span></button>${open?g.map(row).join(''):''}`}).join('')}
+  const lbl=c=>typeof lvLbl==='function'?lvLbl(c):c, byStart=(x,y)=>(mins(x.p.start)-mins(y.p.start))||x.name.localeCompare(y.name);
+  const rf=attRf(d), dup=a=>names[a.name]>1, night=a=>isNight(a.p);
+  const hintOf=a=>{if(!rf.size||a.code)return '';const r=rf.get(a.name);return r?'route file: '+r:(a.p.group==='FDC'?'not on the route file':'')};
+  const mini=a=>{const k=attKey(a);if(view.attOpen.has(k))return `<div class="aopen">${row(a)}<button class="btn ghost sm" data-attopen="${k}">Done</button></div>`;
+    const pend=pendFor('att',a.date+'|'+a.name);
+    return `<div class="amini g-${esc(a.p.group||'x')}"><div class="am1"><span class="lnk nm" data-look="${esc(a.name)}">${esc(a.name)}</span> <span class="sub">${esc(a.p.start||'')}${posKey(a.p)?' · '+esc(POSLABEL[posKey(a.p)]||posKey(a.p)):''}</span>
+      <div class="am2"><span class="acode ${CODECLS[a.code]||''}">${esc(lbl(a.code))}</span>${a.min?` ${esc(a.min)} min`:''}${a.exc?' · Excused':''}${a.doc?' · Dr note':''}${a.note?` · “${esc(a.note)}”`:''}</div></div>
+      <div class="sub">${a.by?'by '+esc(whoName(a.by)):''}${pend?' ⏳ waiting on approval':''}</div><button class="btn ghost sm" data-attopen="${k}">Change</button></div>`};
+  const dayR=rows.filter(a=>!night(a)), nightR=rows.filter(night);
+  const need=dayR.filter(a=>dup(a)||(!a.code&&!notStarted(a))).sort(byStart);
+  const later=dayR.filter(a=>!dup(a)&&!a.code&&notStarted(a)).sort(byStart);
+  const coded=dayR.filter(a=>!dup(a)&&a.code).sort(byStart);
+  const nNeed=nightR.filter(a=>!a.code||dup(a)).sort(byStart), nDone=nightR.filter(a=>a.code&&!dup(a)).sort(byStart);
+  const total=rows.length, codedN=rows.filter(a=>a.code).length, needN=need.length+nNeed.length;
+  const pct=n=>total?Math.round(n/total*100):0;
+  const tonight=nightDay(d)===d, nLbl=`${pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'long'})} ${esc(nightDay(d).replace(/\/\d{4}$/,''))}`;
+  /* 1. needs a code now */
+  const sNeed=`<section class="asect attneed ${need.length?'bad':''}"><div class="ashd"><h2>${isToday?'Needs a code now':'Needs a code'} <span class="${need.length?'red':'ok'}">${need.length}</span></h2><span class="sub">${need.length?(isToday?'Their shift has started. Tap what happened.':'No code yet for this day.'):'Nobody is waiting on a code.'}</span></div>${need.map(a=>row(a,hintOf(a))).join('')}</section>`;
+  /* 2. not started yet, folded by start time */
+  const lg={};later.forEach(a=>{const k=String(a.p.start||'');(lg[k]=lg[k]||[]).push(a)});
+  const lk=Object.keys(lg).sort((x,y)=>mins(x)-mins(y));
+  const sLater=lk.length?`<section class="asect"><div class="ashd"><h2>Not started yet <span class="sub2">${later.length}</span></h2><span class="sub">They move up to Needs a code an hour before their start. Tap a time to code someone early.</span></div>
+    <div class="achips">${lk.map(k=>`<button class="chip ${view.attLater.has(k)?'on':''}" data-attlater="${esc(k)}" aria-pressed="${view.attLater.has(k)}">${esc(k||'No start time')} · ${lg[k].length}</button>`).join('')}</div>
+    ${lk.filter(k=>view.attLater.has(k)).map(k=>lg[k].map(a=>row(a)).join('')).join('')}</section>`:'';
+  /* 3. coded: Routed folded into its count, everything else shown */
+  const cnt={};coded.forEach(a=>cnt[a.code]=(cnt[a.code]||0)+1);
+  const shown=view.attAll?coded:coded.filter(a=>a.code!=='Routed'||view.attOpen.has(attKey(a)));
+  const sCoded=coded.length?`<section class="asect"><div class="ashd"><h2>Coded ${isToday?'today':''} <span class="sub2">${coded.length}</span></h2><button class="btn ghost sm" data-act="attAll">${view.attAll?'Hide Routed':'Show everyone'}</button></div>
+    <div class="achips">${Object.entries(cnt).sort((x,y)=>y[1]-x[1]).map(([c,n])=>`<span class="acode ${CODECLS[c]||''}">${esc(lbl(c))} ${n}</span>`).join('')}</div>
+    ${shown.map(mini).join('')}${!view.attAll&&cnt.Routed?`<p class="sub" style="margin:8px 0 0">${cnt.Routed} Routed folded into the count. Show everyone to see or change them.</p>`:''}</section>`:'';
+  /* 4. shuttles (last night's or tonight's) */
+  const sNight=nightR.length?`<section class="asect ${nNeed.length?'bad':''}"><div class="ashd"><h2>${tonight?'Tonight':'Last night'}'s shuttles · ${nLbl} night <span class="${nNeed.length?'red':'sub2'}">${nNeed.length?nNeed.length+' need a code':nightR.length}</span></h2><span class="sub">${tonight?'Switched over to tonight at 9 PM.':'Coded the morning after.'}</span></div>
+    ${nNeed.map(a=>row(a,hintOf(a))).join('')}${nDone.map(mini).join('')}</section>`:'';
   if(dt<archCut()&&!S.archLoaded)loadArchive();
   const lockedDay=attLocked(d)||attLocked(nightDay(d));
-  return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}${fLabel()?' · '+esc(fLabel()):''}</p>${scBanner()}${hsBanner()}
-  ${apprCard()}${lockedDay?`<div class="mwarn">This day is closed (it locks at ${(S.lists.due||10)%12||12} ${(S.lists.due||10)>=12?'PM':'AM'} the next day). Changes you make here go to Dave or Erik for approval. Rows marked ⏳ are waiting.</div>`:''}${dt<archCut()&&!S.archLoaded?'<div class="mwarn">Loading older attendance…</div>':''}
+  const ac=typeof apprCard==='function'?apprCard():'', acN=(S.appr||[]).filter(x=>x.status==='Pending').length;
+  return `<h1>Attendance</h1><p class="sub">${dt.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}${fLabel()?' · '+esc(fLabel()):''}${dt.getDay()===0?' · Sunday: day shift is off':''}</p>${scBanner()}${hsBanner()}
+  ${ac?`<details class="attappr" ${view.attApprOpen?'open':''}><summary>${acN} approval${acN===1?'':'s'} waiting on you</summary>${ac}</details>`:''}${lockedDay?`<div class="mwarn">This day is closed (it locks at ${(S.lists.due||10)%12||12} ${(S.lists.due||10)>=12?'PM':'AM'} the next day). Changes you make here go to Dave or Erik for approval. Rows marked ⏳ are waiting.</div>`:''}${dt<archCut()&&!S.archLoaded?'<div class="mwarn">Loading older attendance…</div>':''}
   <div class="bar">
     <input class="in" type="date" id="attDate" value="${isoOf(d)}" aria-label="Date">
     <input class="in" type="search" id="attQ" placeholder="Find a name" value="${esc(view.q)}" style="width:170px">
     ${attSetBar(inGroup)}
     <span class="spacer"></span>
-    <button class="btn ghost" data-act="addAtt">Add a person</button>
-    <button class="btn red" data-act="copyEmail" title="Copies this view by start time: who is in, who is out or late, and who is available. Ready to paste into Outlook">Copy for email</button>
+    <details class="attmore"><summary class="btn ghost">More ▾</summary><div class="attmenu"><button class="btn ghost" data-act="addAtt">Add a person</button><button class="btn ghost" data-act="copyEmail" title="Copies this view by start time, ready to paste into Outlook">Copy for email</button></div></details>
   </div>
-  <div class="attn ${blank&&pastDue||dups?'bad':''}">${blank?`<b>${blank} still need a code</b>`:'<span class="ok">Everyone coded</span>'}<button class="chip ${view.attF==='out'?'on':''}" data-attf="out" aria-pressed="${view.attF==='out'}" title="Show only who's out (Call Out, Sick, NC/NS)">${out} out</button><button class="chip ${view.attF==='late'?'on':''}" data-attf="late" aria-pressed="${view.attF==='late'}" title="Show only who's late">${late} late</button>${dups?`<button class="chip dupchip ${view.dupOnly?'on':''}" data-act="dupOnly" aria-pressed="${!!view.dupOnly}" title="Show only the people entered twice">${dups} entered twice</button>`:''}<span>· ${esc(note)}</span>
-    <span class="sp"></span><button class="chip ${view.left?'on':''}" data-act="toggleLeft" aria-pressed="${view.left}" title="Hide everyone who already has a code">Only ones left ${leftCount}</button><button class="chip ${view.sort==='start'?'on':''}" data-sort="start">By start time</button><button class="chip ${view.sort==='name'?'on':''}" data-sort="name">A–Z</button></div>
-  ${leftHere?`<div class="bulk"><span>${leftHere} showing still need a code.${notYet?` ${notYet} more start later and are left blank for now.`:''}</span><button class="btn ghost" data-act="bulkRouted">Mark these ${leftHere} Routed</button></div>`:notYet?`<div class="bulk"><span>${notYet} showing start later. Code them once their shift starts.</span></div>`:''}
-  ${rows.length?'<div class="ahead"><span>Start</span><span>Position</span><span>Name</span><span>Code</span><span>Min late</span><span>Excused / Dr note</span><span>Note</span><span></span></div>':''}
-  <div class="list">${list}</div>`;
+  <div class="aprog ${needN&&pastDue?'bad':''}"><div class="ap1"><b>${codedN} of ${total} coded</b><span class="sub">${needN?needN+' need a code now':'nobody waiting'}${later.length?' · '+later.length+' not started yet':''}${nightR.length?' · '+nightR.length+' shuttle'+(nightR.length===1?'':'s'):''}</span></div>
+    <div class="apbar"><i style="width:${pct(codedN)}%"></i><i class="r" style="width:${pct(needN)}%"></i></div></div>
+  ${!rows.length?'<div class="empty">Nobody here for this view.</div>':(nNeed.length?sNeed+sNight+sLater+sCoded:sNeed+sLater+sCoded+sNight)}`;
 }
+document.addEventListener('click',e=>{const o=e.target.closest('[data-attopen],[data-attlater]');if(!o)return;e.preventDefault();
+  if(o.dataset.attopen!=null){const k=o.dataset.attopen;view.attOpen.has(k)?view.attOpen.delete(k):view.attOpen.add(k)}else{const k=o.dataset.attlater;view.attLater.has(k)?view.attLater.delete(k):view.attLater.add(k)}render()},true);
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('attappr'))view.attApprOpen=e.target.open},true);
 
 const INC_READY=['Start date set','Started'],INC_PROC=['Applied','Background','Safety approved','Paperwork sent'];
 /* already with us: on People, or on Staff (Dave 12/23) */
