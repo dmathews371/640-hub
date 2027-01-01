@@ -63,7 +63,7 @@ function clTag(c){if(c.status==='closed')return ['Closed','g'];if(c.status==='su
 const CL_F=[['open','Open',c=>clOpen(c)],['owner','Needs owner',c=>clOpen(c)&&!c.owner],['nr','Not responding',c=>clOpen(c)&&c.kind==='claim'&&clNR(c)],['mine','Mine',c=>clOpen(c)&&clMine(c)],
   ['claims','Claims',c=>clOpen(c)&&c.kind==='claim'],['cb','Chargebacks',c=>clOpen(c)&&c.kind==='cb'],['sub','Submitted',c=>c.status==='submitted'],['closed','Closed',c=>c.status==='closed']];
 
-function rClaims(){if(clDb()&&typeof CLM!=='undefined'&&!CLM.rows&&!CLM.busy)clMailLoad().then(()=>{if(view.tab==='claims')render()});if(PREVIEW&&!CL.rows)CL.rows=[{id:1,kind:'claim',market:'640',claim_no:'20260000001',claimant:'Sample customer',loss_date:'2026-12-01',tender_date:'2026-12-03',driver:'',owner:'',status:'open',items:{},calls:{drv:[],cus:[]},inv:{},log:[],version:1}];
+function rClaims(){if(isAdmin()&&clDb()&&typeof CLM!=='undefined'&&!CLM.rows&&!CLM.busy)clMailLoad().then(()=>{if(view.tab==='claims')render()});if(PREVIEW&&!CL.rows)CL.rows=[{id:1,kind:'claim',market:'640',claim_no:'20260000001',claimant:'Sample customer',loss_date:'2026-12-01',tender_date:'2026-12-03',driver:'',owner:'',status:'open',items:{},calls:{drv:[],cus:[]},inv:{},log:[],version:1}];
   if(!clDb()&&!PREVIEW)return '<div class="empty">Claims need the hub database.</div>';
   if(!CL.rows){clLoad().then(()=>{if(view.tab==='claims')render()});return '<div class="empty">Loading claims…</div>'}
   const R=CL.rows,F0=CL_F.find(f=>f[0]===CL.filter)||CL_F[0],qq=String(CL.q||'').trim().toLowerCase(),
@@ -268,7 +268,7 @@ async function clFresh(kind,no,ord){try{let q=DBC.from('claims').select('*').eq(
   const {data}=await q.order('id').limit(1);const r=data&&data[0];if(!r)return null;const i=CL.rows.findIndex(x=>x.id===r.id);if(i>=0)CL.rows[i]=r;else CL.rows.push(r);return r}catch(e){return null}}
 /* search box: redraw as you type and keep the cursor in the box */
 document.addEventListener('input',e=>{if(!e.target||e.target.id!=='clQ')return;CL.q=e.target.value;const pos=e.target.selectionStart;render();const q=document.getElementById('clQ');if(q){q.focus();try{q.setSelectionRange(pos,pos)}catch(x){}}},true);
-async function clMailSync(){if(!clDb()||!CL.rows||CLM.busy||Date.now()-CLM.at<5*60000)return;await clMailLoad();if(!CLM.rows)return;let ch=0;
+async function clMailSync(){if(!isAdmin()||!clDb()||!CL.rows||CLM.busy||Date.now()-CLM.at<5*60000)return;await clMailLoad();if(!CLM.rows)return;let ch=0;
   for(const m of CLM.rows.filter(x=>!x.done_at)){try{const r=await clMailOne(m);if(r)ch++}catch(e){console.warn('claim mail',e)}}
   if(ch&&typeof render==='function'&&view.tab==='claims')render()}
 async function clTake(m,note){const {data}=await DBC.from('claim_mail').update({done_at:new Date().toISOString(),done_by:clMe(),done_note:note}).eq('id',m.id).is('done_at',null).select();if(data&&data.length){Object.assign(m,data[0]);return true}return false}
