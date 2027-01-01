@@ -103,3 +103,5 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-hm2g],[dat
   if(b.dataset.hm2g!=null){const k=b.dataset.hm2g,mine=hm2Mine();
     HM2.g=k==='*'?(isAdmin()?'':'*'):(!isAdmin()&&mine.length===1&&mine[0]===k?'':k);try{localStorage.setItem('hubHomeG',HM2.g)}catch(x){}render();return}
   if(b.dataset.hm2ci){const n=b.dataset.hm2ci;view.tab='checkin';render();if(typeof ciOpen==='function')ciOpen(n);if(typeof render==='function')render()}});
+
+/* Home refresh: one timer, in hub-home.js (ChatGPT review 1/1: the second one here was removed) */

@@ -165,6 +165,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-act]');if(
   if(k==='addRate'){document.querySelector('#rateTab tbody').insertAdjacentHTML('beforeend',document.getElementById('tplRate').innerHTML)}
   else if(k==='srowDel')a.closest('tr').remove();
   else if(k==='toggleLeft'){view.left=!view.left;render()}
+  else if(k==='attAll'){view.attAll=!view.attAll;render()}
   else if(k==='weekSummary')weekSummary();
   else if(k==='hideHist'){view.logHide=true;render()}
   else if(k==='showHist'){view.logHide=false;toast('Loading changes…');loadLog().then(render).catch(er=>toast('Could not load the change log: '+er.message))}

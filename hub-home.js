@@ -24,7 +24,7 @@ function hmStartM(name,t){t=t||todayStr();const p=person(name);let m=9999;
   try{const h=R&&R.hist&&R.hist[t];if(h&&h.routes)h.routes.forEach(r=>{const rp=byKey(r.key)||byName(r.name)||(typeof ciFlip==='function'?byName(ciFlip(r.name)):null);if(rp&&rp.name===name&&r.start)m=Math.min(m,mins(r.start))})}catch(e){}
   if(m===9999)try{const day=R&&R.res&&R.res.map&&R.res.map[t];const x=day&&day.find(y=>nameMatch(y.name,name)&&normTime(y.val));if(x)m=mins(normTime(x.val))}catch(e){}
   if(m===9999&&p&&p.start)m=mins(p.start);return m}
-function hmDue(name,t){const p=person(name);if(p&&isNight(p))return true;const m=hmStartM(name,t),now=new Date(),nm=now.getHours()*60+now.getMinutes();
+function hmDue(name,t){const p=person(name);if(p&&isNight(p))return nightDueNow(t);const m=hmStartM(name,t),now=new Date(),nm=now.getHours()*60+now.getMinutes();
   return m===9999?nm>=10*60:nm>=m+HM_GRACE}
 function hmMine(n){return isAdmin()||(typeof mgIsMine==='function'&&mgIsMine(n))}
 function hmGroupOf(n){return (person(n)||{}).group||''}
@@ -121,6 +121,7 @@ function hmRc(T){const xtra=[],out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.pu
     const cov=(x.flags||[]).find(f=>/covered by/.test(f[1]));if(cov){const m=cov[1].match(/covered by (.+)$/);if(m)covd.add(m[1].trim());return} /* out, and a note says who covered it: fine */
     {const a=T.A.find(y=>y.name===p.name),m=String(a&&a.note||'').match(/\b(?:run|ran|covered|driven)\s+by\s+([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){1,2})/);if(m){const who=byName(m[1].trim());if(who)covd.add(who.name)}}
     {const a=T.A.find(y=>y.name===p.name);if(c&&a&&RC_EXPL.test(String(a.note||'')))return;} /* coded, with a note saying who ran it: handled (Dave 12/22) */
+    if(!c)return; /* 1/1 (Dave): not coded yet shows only under Still need a code, not here too */
     {const rt=x.routes.map(r=>shortRoute(r.truck)).join(', ');add(p.group,p.name,`On the route file (${rt}) but coded ${c?c:'nothing yet'}. Who ran the route?`,['rcfix',{n:p.name,k:'off',r:rt}])}})}
   groupsOf('routefile').forEach(g=>{const routed=T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g);
     if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||covd.has(a.name)||(p&&isShut(p)))return;if(RC_EXTRA.test(String(a.note||''))&&!/\b(ran|covered|run)\b/i.test(String(a.note||''))){xtra.push({g,n:a.name});return}if(RC_EXPL.test(String(a.note||'')))return; /* any note explains it (Dave 12/22) */add(g,a.name,`Coded ${a.code} but not on today's ${g} route file. Where did they run?`,['rcfix',{n:a.name,k:'nf',g}])});return}
@@ -136,13 +137,13 @@ function hmRc(T){const xtra=[],out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.pu
   if(day)['ProHub','DFS'].forEach(g=>{if(g==='DFS'&&rc&&fileG.has('DFS'))return;
     const onRes=day.filter(x=>tabGroup(x.tab)===g&&normTime(x.val)),seen=new Set();
     onRes.forEach(x=>{const p=byName(x.name);if(!p||!hmMine(p.name))return;seen.add(p.name);const c=codeOf(p.name);if(HM_RAN.test(c||''))return;{const a=T.A.find(y=>y.name===p.name);if(c&&a&&String(a.note||'').trim())return;} /* coded with a note: explained */
-      if(!c){const nm=new Date().getHours()*60+new Date().getMinutes();if(nm<mins(normTime(x.val))+HM_GRACE)return}
+      if(!c)return; /* 1/1 (Dave): not coded yet shows only under Still need a code, not here too */
       add(g,p.name,`On the ${g} resource sheet at ${normTime(x.val)} but coded ${c||'nothing yet'}. Add a note saying why they didn't run.`)});
     T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g&&!seen.has(a.name)).forEach(a=>{const p=person(a.name);if(p&&isShut(p))return;if(p&&/helper/i.test(p.position||''))return; /* helpers aren't on the resource sheet */if(String(a.note||'').trim()&&a.code!=='Late')return;
       add(g,a.name,`Coded ${a.code} but has no start time on the ${g} resource sheet`)})});
   const SL=hmSlots();Object.entries(SL).forEach(([g,slots])=>{if(!T.G[g]||!T.G[g].n||hmOffDay(g,T.G[g]))return;const ppl=S.people.filter(p=>p.status==='Active'&&p.group===g&&hmMine(p.name));
     Object.entries(slots).filter(([pos])=>!/helper/i.test(pos)).forEach(([pos,want])=>{const mine=ppl.filter(p=>hmRole(p,t)===pos&&!/trainee/i.test(p.position||'')),  /* trainees don't fill a route slot (Dave 12/28) */
-      r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')&&!/trainee/i.test(p.position||'')),lbl=HM_SLOTLBL[pos]||pos;
+      r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')&&!/trainee/i.test(p.position||'')&&hmRunGroup(p.name,t)===g),lbl=HM_SLOTLBL[pos]||pos;   /* 1/1: someone who covered another group's route doesn't fill one of ours */
       if(r.length===+want)return;if(r.length<want&&mine.some(p=>!codeOf(p.name)&&!hmDue(p.name,t)))return; /* someone still to start: count after they're due */
       if(r.length<want){const notRan=mine.filter(p=>!HM_RAN.test(codeOf(p.name)||'')),noteOf=n=>{const a=T.A.find(y=>y.name===n);return String(a&&a.note||'')};
         /* ran short on purpose (Dave 12/22): a driver who didn't run, with "ran short" in their note, accounts for one missing route */
@@ -207,10 +208,8 @@ function hmFresh(age){if(document.hidden||typeof token==='undefined'||!token||PR
   HM_RL=loadAll().then(()=>{try{if(typeof R!=='undefined'&&typeof loadRes==='function'&&(R.date===todayStr()||(R.hist&&R.hist[todayStr()])))loadRes().then(()=>{if(hmIdle())render()}).catch(()=>{})}catch(e){}}).catch(()=>{}).finally(()=>{HM_RL=null});return HM_RL}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)hmFresh(2*60000)});
 setInterval(()=>{if(view.tab==='home')return;hmFresh(5*60000)},60000);
-setInterval(()=>{if(view.tab!=='home'||document.hidden||typeof token==='undefined'||!token||PREVIEW)return;
-  if(!hmIdle())return;
-  if(Date.now()-HM.at<5*60000)return;
-  loadAll().then(()=>{try{if(typeof R!=='undefined'&&typeof loadRes==='function'&&(R.date===todayStr()||(R.hist&&R.hist[todayStr()])))loadRes().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}catch(e){}}).catch(()=>{})},60000);
+/* Home reloads itself every 5 minutes while it's open, in front and nobody is typing, in a pop-up or a work panel. hmFresh skips if a reload is already running. */
+setInterval(()=>{if(view.tab!=='home'||(typeof TDW!=='undefined'&&TDW.open))return;hmFresh(5*60000)},60000);
 /* the "as of" line ticks over even when nothing reloads */
 setInterval(()=>{const el=document.getElementById('hmAsOf');if(!el)return;const m=Math.round((Date.now()-HM.at)/60000);el.className=m>30?'hm-bad':'';el.querySelector('b').textContent=m<1?'just now':m+' min ago'},30000);
 function hmAdmin(T,L,groups,routed,blank,day,time,ci){const plan=hmPlan(),W=hmWeek(),c=W.cur,l=W.last;
