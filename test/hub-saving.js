@@ -3,7 +3,7 @@ const pending={};
 /* Attendance and Attendance Archive both number rows from 3, so a row number alone can point at the wrong sheet: use attKey (archive rows get an "a" in front) */
 function attKey(a){return (a.arch?'a':'')+a.row}
 function attBy(k){k=String(k);return S.att.find(x=>attKey(x)===k)}
-function saveAtt(key){
+function saveAtt(key){S._attRev=(S._attRev||0)+1;  /* rebuilds the shared cover list (hub-runas.js) */
   if(typeof key==='object')key=attKey(key);key=String(key);
   const a=attBy(key); if(!a)return;let rowNum=a.row;if(a._pt&&a.code!=='Terminated')termUndo(a);
   clearTimeout(pending[key]);

@@ -26,7 +26,7 @@ const FD_DEF=[
 const FD={list:null,at:0,busy:false,odd:[]};
 /* 1/1 (Dave): an email whose subject carries today's date counts for today even if it came in last night (Driver Check In 01/01 arrives the evening before) */
 function fdForToday(subj,now){const m=String(subj||'').match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/)||String(subj||'').match(/\b(\d{4})-(\d{2})-(\d{2})\b/);if(!m)return false;
-  const iso=m[0].includes('-');const mo=+(iso?m[2]:m[1]),d=+(iso?m[3]:m[2]);return mo===now.getMonth()+1&&d===now.getDate()}
+  const iso=m[0].includes('-');const mo=+(iso?m[2]:m[1]),d=+(iso?m[3]:m[2]);let y=iso?m[1]:m[3];if(y){y=+y;if(y<100)y+=2000;if(y!==now.getFullYear())return false}return mo===now.getMonth()+1&&d===now.getDate()}
 /* ===== a late email feed can be marked "Not sent today" or "Loaded by hand" (audit 12/23 #5). Settings "Feeds handled": [{k,how,why,by,at,until}].
    It clears the feed until it's next due; script problems (backup, email fetch) can't be marked, they need fixing. ===== */
 const FD_MARK=new Set([...FD_DEF.filter(f=>!f.info).map(f=>f.k),'hmail','res']);

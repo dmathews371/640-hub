@@ -208,10 +208,8 @@ function hmFresh(age){if(document.hidden||typeof token==='undefined'||!token||PR
   HM_RL=loadAll().then(()=>{try{if(typeof R!=='undefined'&&typeof loadRes==='function'&&(R.date===todayStr()||(R.hist&&R.hist[todayStr()])))loadRes().then(()=>{if(hmIdle())render()}).catch(()=>{})}catch(e){}}).catch(()=>{}).finally(()=>{HM_RL=null});return HM_RL}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)hmFresh(2*60000)});
 setInterval(()=>{if(view.tab==='home')return;hmFresh(5*60000)},60000);
-setInterval(()=>{if(view.tab!=='home'||document.hidden||typeof token==='undefined'||!token||PREVIEW)return;
-  if(!hmIdle())return;
-  if(Date.now()-HM.at<5*60000)return;
-  loadAll().then(()=>{try{if(typeof R!=='undefined'&&typeof loadRes==='function'&&(R.date===todayStr()||(R.hist&&R.hist[todayStr()])))loadRes().then(()=>{if(view.tab==='home')render()}).catch(()=>{})}catch(e){}}).catch(()=>{})},60000);
+/* Home reloads itself every 5 minutes while it's open, in front and nobody is typing, in a pop-up or a work panel. hmFresh skips if a reload is already running. */
+setInterval(()=>{if(view.tab!=='home'||(typeof TDW!=='undefined'&&TDW.open))return;hmFresh(5*60000)},60000);
 /* the "as of" line ticks over even when nothing reloads */
 setInterval(()=>{const el=document.getElementById('hmAsOf');if(!el)return;const m=Math.round((Date.now()-HM.at)/60000);el.className=m>30?'hm-bad':'';el.querySelector('b').textContent=m<1?'just now':m+' min ago'},30000);
 function hmAdmin(T,L,groups,routed,blank,day,time,ci){const plan=hmPlan(),W=hmWeek(),c=W.cur,l=W.last;

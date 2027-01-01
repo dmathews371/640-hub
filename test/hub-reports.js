@@ -85,7 +85,9 @@ async function copyEmail(opt){
   /* a cover counts where the route is (Dave 12/28): "Covering Austin White" (a DFS driver) or "Covering Roanoke Store" (a DFS store) */
   /* one group's paste also gets other groups' people who covered a route in it (an FDC driver covering a DFS route shows on DFS) */
   {const have=new Set(base.map(a=>a.name));S.att.filter(a=>a.date===view.date&&!have.has(a.name)&&(HERE.includes(a.code)||a.code==='Late')&&/\bcover/i.test(a.note||'')).forEach(a=>{const p=person(a.name);if(p&&!isNight(p)&&!preStart(a,p))base.push({...a,p,_other:1})})}
-  base.forEach(a=>{a._cov=coverOf(a)});  /* shared rule: hub-runas.js */
+  /* 1/1 (ChatGPT review): a cover written on the OUT driver ("FDC 44 run by Antoinette Moore") counts here the same as on Home and Routing */
+  {const have=new Set(base.map(a=>a.name));if(typeof runByWho==='function')runByWho(view.date).forEach((out,nm)=>{if(have.has(nm))return;const a=S.att.find(b=>!b.arch&&b.date===view.date&&b.name===nm),p=person(nm);if(a&&p&&!isNight(p)&&raWorked(a.code)&&!preStart(a,p))base.push({...a,p,_other:1})})}
+  base.forEach(a=>{a._cov=coverOf(a);if(!a._cov&&typeof runByWho==='function'&&raWorked(a.code)){const o=person(runByWho(a.date).get(a.name)||'');if(o&&o.group&&o.group!==a.p.group){a._cov={name:o.name,group:o.group,start:o.start,position:o.position};a._rb=o.name}}});  /* shared rule: hub-runas.js */
   const grpOf=a=>a._cov?a._cov.group:(a.p.group||'');
   /* who is covered today (Dave 12/28): an out driver whose route someone covered is already in Out and Covering, so "Doesn't match the resource sheet" leaves them off */
   const COVD=new Set([...coveredNames(view.date),...coveredNames(nightDay(view.date))]);
@@ -131,7 +133,7 @@ async function copyEmail(opt){
       const covR=/\b(for|in place of|instead of|covering|covered)\b/i;
       const outR=R0.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).sort((x,y)=>x.name.localeCompare(y.name)).map(a=>[esc(a.name),esc(a.code+(a.exc?' (excused)':'')+(a.doc?' (Dr note)':'')),esc(a.note||'')]);
       const late=R0.filter(a=>a.code==='Late').map(a=>[esc(a.name),a.min?esc(a.min+' min'):'',esc(a.note||'')]);
-      const cov=R0.filter(a=>(HERE.includes(a.code)||a.code==='Available')&&!isTr(a)&&covR.test(a.note||'')).map(a=>[esc(a.name),esc(a.code),esc(a.note||'')]);
+      const cov=R0.filter(a=>(HERE.includes(a.code)||a.code==='Available')&&!isTr(a)&&(covR.test(a.note||'')||a._rb)).map(a=>[esc(a.name),esc(a.code),esc([a.note||'',a._rb&&!covR.test(a.note||'')?'Ran '+a._rb+"'s route (noted on "+a._rb+"'s row)":''].filter(Boolean).join(' · '))]);
       const tr=R0.filter(isTr).map(a=>[esc(a.name),esc(a.note||'')]);
       const ex=R0.filter(a=>a.code==='Available'&&!isTr(a)&&!seenM.has(a.name)&&!covR.test(a.note||'')).map(a=>[esc(a.name),esc(a.note||'')]);
       const sh=esc(multi?g+' '+lab:lab);

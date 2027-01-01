@@ -104,8 +104,4 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-hm2g],[dat
     HM2.g=k==='*'?(isAdmin()?'':'*'):(!isAdmin()&&mine.length===1&&mine[0]===k?'':k);try{localStorage.setItem('hubHomeG',HM2.g)}catch(x){}render();return}
   if(b.dataset.hm2ci){const n=b.dataset.hm2ci;view.tab='checkin';render();if(typeof ciOpen==='function')ciOpen(n);if(typeof render==='function')render()}});
 
-/* 1/1 (Dave): Home is "right now", so it refreshes its own numbers every 5 minutes while it's the open page,
-   the window is in front, and nobody is typing, in a pop-up, the to-do or a work panel. Same as clicking Refresh. */
-setInterval(()=>{try{if(typeof token==='undefined'||!token||document.hidden||view.tab!=='home'||typeof HM==='undefined'||Date.now()-HM.at<5*60000)return;
-  if(document.querySelector('.dim')||(typeof TDW!=='undefined'&&TDW.open))return;const f=document.activeElement;if(f&&/INPUT|SELECT|TEXTAREA/.test(f.tagName))return;
-  loadAll()}catch(e){}},60000);
+/* Home refresh: one timer, in hub-home.js (ChatGPT review 1/1: the second one here was removed) */
