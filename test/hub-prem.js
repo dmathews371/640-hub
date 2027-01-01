@@ -1,8 +1,15 @@
 /* ===== Premium earlies from the end-of-day reports -> Driver Issues (review) ===== */
 const PE_TYPE='Premium early - review',PE_WHY='Delivered early to a premium / 10-2 window';
-function peSeen(){try{return JSON.parse(localStorage.getItem('peSeen')||'[]')}catch(e){return []}}
-function pePend(){try{return JSON.parse(localStorage.getItem('pePend')||'[]')}catch(e){return []}}
-function peSetPend(a){try{localStorage.setItem('pePend',JSON.stringify(a))}catch(e){}}
+/* 1/1/2027: pending earlies and the emails already read are saved in the database (Settings), not just this browser,
+   so they follow you to another computer (outside review). The browser copy stays as a fallback and is merged in once. */
+function peJ(k){try{const v=JSON.parse((S.cfg&&S.cfg[k])||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
+function peL(k){try{const v=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
+function peSeen(){return [...new Set([...peJ('premium seen'),...peL('peSeen')])]}
+function pePend(){const a=peJ('premium pending'),have=new Set(a.map(x=>x.wo));return a.concat(peL('pePend').filter(x=>x&&!have.has(x.wo)))}
+function peSave(k,lk,v){const s=JSON.stringify(v);try{localStorage.setItem(lk,s)}catch(e){}if(S.cfg&&S.cfg[k]===s)return;if(S.cfg)S.cfg[k]=s;
+  if(typeof setCfg==='function')setCfg(k==='premium seen'?'Premium seen':'Premium pending',s).catch(e=>toast('Premium earlies not saved: '+e.message))}
+function peSetPend(a){peSave('premium pending','pePend',a)}
+function peSetSeen(a){peSave('premium seen','peSeen',a.slice(-300))}
 function peHas(wo){const re=new RegExp('order '+String(wo).replace(/[^\w-]/g,'')+'\\b','i');return (S.issues||[]).some(i=>re.test(String(i.what||'')))}
 function peMatch(n){n=String(n||'').trim().toLowerCase().replace(/\s+/g,' ');if(!n)return null;const flip=n.includes(',')?n.split(',').map(x=>x.trim()).reverse().join(' '):n;
   const fl=x=>{const w=x.replace(/[^a-z ]/g,'').split(' ').filter(Boolean);return w.length>1?w[0]+' '+w[w.length-1]:x};
@@ -24,7 +31,7 @@ async function peScan(force){if(PREVIEW||!isAdmin()||!mailOn()||typeof thdOwner!
         const x={wo:r.wo,ord:r.ord,arr:r.arr,win:r.win,rc:r.rc,nt:r.nt,day,ch,drv:r.drv};if(peHas(x.wo)||pend.some(p=>p.wo===x.wo))continue;
         const p=peMatch(r.drv);if(p){await peAdd(x,p.name);added++}else pend.push(x)}
       seen.add(id)}
-    try{localStorage.setItem('peLast',String(Date.now()));localStorage.setItem('peSeen',JSON.stringify([...seen].slice(-300)))}catch(e){}peSetPend(pend.filter(p=>!peHas(p.wo)));
+    try{localStorage.setItem('peLast',String(Date.now()))}catch(e){}peSetSeen([...seen]);peSetPend(pend.filter(p=>!peHas(p.wo)));
     if(added){toast(added+' premium earl'+(added>1?'ies':'y')+' added to Driver Issues');render()}}
   catch(e){console.warn('premium scan',e)}}
 /* pick a driver for an early with no (or an unknown) name */

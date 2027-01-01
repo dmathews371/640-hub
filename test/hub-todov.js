@@ -155,14 +155,19 @@ function tvBody(){const asEm=TV.as,asP=asEm&&tvAsList().find(p=>p.em===asEm);
   const hidden=cocOff&&!TV.cocAll?lines0.filter(l=>!reached(l)).length:0,lines=cocOff&&!TV.cocAll?lines0.filter(reached):lines0;
   const name=asP?asP.n.split(' ')[0]:(()=>{const loc=String(me||'').split('@')[0],w=typeof whoName==='function'?String(whoName(me)||''):'';const n=(w&&w!==loc&&!w.includes('@')?w:loc.replace(/[._\d]+/g,' ').trim()).split(' ')[0]||'';return n?n[0].toUpperCase()+n.slice(1):''})();
   const h=new Date().getHours(),hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening',n77=L.reduce((s,x)=>s+(+x.n||0),0);
-  const inA=l=>!TV.area||l.area===TV.area,inC=l=>!TV.chip||l.grp===TV.chip,show=lines.filter(l=>inA(l)&&inC(l));
+  /* 1/1 (outside review): a line can hold items from more than one section or group (a driver with a DVIR and a CDL item; one line for drivers in
+     FDC, DFS and ProHub). A section or group view keeps the line whole but shows and counts only the items that belong there. */
+  const gOf=(l,i)=>l.kind==='b'?((l.ps[i]&&l.ps[i].group)||'Other'):l.grp;
+  const nar=(l,area,chip)=>{if(!area&&!chip)return l;const ix=l.es.map((e,i)=>i).filter(i=>(!area||l.es[i].area===area)&&(!chip||gOf(l,i)===chip));if(!ix.length)return null;if(ix.length===l.es.length&&(!area||l.area===area))return l;
+    const es=ix.map(i=>l.es[i]);return {...l,es,ps:l.ps?ix.map(i=>l.ps[i]):l.ps,area:area||l.area,due:es.reduce((a,e)=>tvRank(e.due)<tvRank(a)?e.due:a,'later'),bad:es.some(e=>e.i.bad||e.x.bad&&e.due==='now')}};
+  const show=lines.map(l=>nar(l,TV.area,TV.chip)).filter(Boolean);
   if(!asEm)tvSeen(all.flatMap(l=>l.es.map(e=>e.key)));
-  const CL=asEm?null:tvCleared(A),secOpen=k=>lines.filter(l=>l.area===k&&inC(l));
-  const areas=TV_AREAS.map(([k])=>{const G=secOpen(k),c=G.reduce((s,l)=>s+l.es.length,0),nw=G.filter(l=>l.due==='now').reduce((s,l)=>s+l.es.length,0),dt=G.filter(l=>l.due==='today').length,cl=CL?(CL[k]||0):0;
+  const CL=asEm?null:tvCleared(A),secOpen=k=>lines.map(l=>nar(l,k,TV.chip)).filter(Boolean);
+  const areas=TV_AREAS.map(([k])=>{const G=secOpen(k),c=G.reduce((s,l)=>s+l.es.length,0),nw=G.reduce((s,l)=>s+l.es.filter(e=>e.due==='now').length,0),dt=G.filter(l=>l.due==='today').length,cl=CL?(CL[k]||0):0;
     if(!c&&!cl&&!(A&&k!=='clm')&&TV.area!==k)return '';const pct=c+cl?Math.round(cl/(c+cl)*100):100;
     return `<button type="button" class="tvarea${TV.area===k?' on':''}${c?'':' clear'}" data-tv="area" data-k="${k}"><span class="n">${esc(tvAreaName(k))}${nw?`<em class="tvhot">${nw} due now</em>`:''}</span><span class="tot">${c}</span><span class="m">${CL?`${cl} of ${c+cl} cleared today`:dt?`<b>${dt} due today</b>`:c?'Nothing due today':'Nothing here'}</span>${CL?`<span class="tvbar2"><i style="width:${pct}%"></i></span>`:''}</button>`}).join('');
   const secHead=TV.area?(()=>{const G=secOpen(TV.area),c=G.reduce((s,l)=>s+l.es.length,0),cl=CL?(CL[TV.area]||0):0;return `<div class="tvsec"><div><h3>Working: ${esc(tvAreaName(TV.area))}</h3><span>${c} open${CL?` · ${cl} cleared today`:''} · only this section shows until you leave it, soonest due first.</span></div><button type="button" class="btn ghost sm" data-tv="area" data-k="${esc(TV.area)}">Back to all sections</button></div>`})():'';
-  const grps=[...new Set(lines.map(l=>l.grp))].sort((a,b)=>[...groupsAll(),'Equipment','Office'].indexOf(a)-[...groupsAll(),'Equipment','Office'].indexOf(b));
+  const grps=[...new Set(lines.flatMap(l=>l.kind==='b'?l.ps.map((p,i)=>gOf(l,i)):[l.grp]))].sort((a,b)=>[...groupsAll(),'Equipment','Office'].indexOf(a)-[...groupsAll(),'Equipment','Office'].indexOf(b));
   const G0=typeof mgGroups==='function'?mgGroups():{},gl=g=>g==='Office'?'Hub and office':g==='Equipment'?'Equipment':G0[g]?`${g} (${G0[g].map(w=>w.split(' ')[0]).join(', ')})`:g;
   const chips=grps.length>1?`<div class="tvchips"><button type="button" class="chip${!TV.chip?' on':''}" data-tv="chip" data-k="">Everyone</button>${grps.map(g=>`<button type="button" class="chip${TV.chip===g?' on':''}" data-tv="chip" data-k="${esc(g)}">${esc(gl(g))}</button>`).join('')}</div>`:'';
   const asSel=isAdmin()&&tvAsList().length?`<label class="tvas">See it as <select class="in" data-tv="as"><option value="">${esc((whoName(me)||'Me').split(' ')[0])} (everything)</option>${tvAsList().map(p=>`<option value="${esc(p.em)}"${p.em===asEm?' selected':''}>${esc(p.n)}</option>`).join('')}</select></label>`:'';

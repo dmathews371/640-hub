@@ -13,6 +13,8 @@ function hm2Pick(){if(HM2.g===null){let v='';try{v=localStorage.getItem('hubHome
 /* the groups shown big: the one picked, else a manager's own, else all */
 function hm2Sel(){const p=hm2Pick();if(p==='*')return null;if(p)return [p];const m=hm2Mine();return m.length?m:null}
 function hm2Today(){HM2.all=true;try{return hmToday()}finally{HM2.all=false}}
+/* 1/1 (outside review): a manager who picks a group that isn't theirs, or All groups, gets that group's real numbers, not their own people filtered down to zero */
+{const _rh=rHome;rHome=function(){if(isAdmin())return _rh.apply(this,arguments);const mine=hm2Mine(),s=hm2Sel();HM2.all=!s||s.some(g=>!mine.includes(g));try{return _rh.apply(this,arguments)}finally{HM2.all=false}}}
 
 function hm2Home(T,L,groups,routed,blank,day,time,ci){
   const A=isAdmin(),plan=hmPlan(),sel=hm2Sel(),inSel=g=>!sel||sel.includes(g),now=new Date(),pm=now.getHours()>=12;
@@ -28,7 +30,7 @@ function hm2Home(T,L,groups,routed,blank,day,time,ci){
     <div class="bar" style="margin:0" role="group" aria-label="Group">${chips}</div>
 </div>`;
   const tot=(n,l,c)=>`<div class="hm2-tot"><b class="${c||''}">${n}</b><span class="sub">${l}</span></div>`;
-  const totals=`<div class="hm2-grid4">${tot(rt,'drivers routed')}${tot(sh,'shuttles last night')}${tot(out.length,'out or late',out.length?'hm-warn':'')}${tot(bl,'still need a code',bl?'hm-bad':'hm-ok')}</div>`;
+  const totals=`<div class="hm2-grid4">${tot(rt,'drivers routed')}${tot(sh,(now.getHours()>=21?'shuttles tonight':'shuttles last night')+' ('+String(nightDay(todayStr())).replace(/\/\d{4}$/,'')+')')}${tot(out.length,'out or late',out.length?'hm-warn':'')}${tot(bl,'still need a code',bl?'hm-bad':'hm-ok')}</div>`;
   return `<div class="hm hm2">${head}${totals}${hm2Feeds(L)}${hm2Pull()}${pm?hm2Back(sel):''}
   <section class="hm-grid3" aria-label="Today by group" style="--hmc:${Math.max(1,big.length)}">${big.map(g=>hmGroupCard(g,plan)).join('')}</section>
   ${others.length?`<div class="hm2-others">${others.map(g=>hm2Slim(g,plan)).join('')}</div>`:''}
