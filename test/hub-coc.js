@@ -61,12 +61,12 @@ function cocCanAssign(l){const c=l.coc;if(!c||TV.as)return false;if(isAdmin())re
 /* who it can go to: anyone in that group or under the owner (not open seats, not people without a sign-in) */
 function cocAssignees(l){const c=l.coc,M=cocById(),own=cocRecOf(c.owner);const under=r=>{let b=cocBoss(r,M),k=0;while(b&&k++<30){if(own&&b.id===own.id)return true;b=cocBoss(b,M)}return false};
   return cocRows().filter(r=>!cocSeat(r)&&!r.full&&(r.emails||[]).length&&((r.groups||[]).includes(c.g)||(r.role==='Clerk'&&under(r)))).map(r=>r.name).sort()}
-function cocAssignForm(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l||!l.coc)return;const c=l.coc,nm=l.kind==='p'?l.p.name:l.kind==='b'?l.ps.length+' '+l.x.t:l.x.t,L=cocAssignees(l);
+function cocAssignForm(k){const l=typeof tvL==='function'?tvL(k):(TV.lines||[]).find(x=>x.key===k);if(!l||!l.coc)return;const c=l.coc,nm=l.kind==='p'?l.p.name:l.kind==='b'?l.ps.length+' '+l.x.t:l.x.t,L=cocAssignees(l);
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" style="max-width:460px"><h2>Assign: ${esc(nm)}</h2>
     <p class="sub">They get 24 hours, then it goes to the person they report to. It stays on ${esc(cocFirst(c.owner))}'s list until it's done.</p>
     <label class="sub" for="cocTo">Give it to</label><select class="in" id="cocTo" style="width:100%"><option value="">${esc(cocFirst(c.owner))} keeps it</option>${L.filter(n=>mgK(n)!==mgK(c.owner)).map(n=>`<option ${c.asg&&mgK(c.asg.to)===mgK(n)?'selected':''}>${esc(n)}</option>`).join('')}</select>
     <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn dark" data-coc="asgsave" data-k="${esc(k)}">Save</button></div></div></div>`)}
-async function cocAssignSave(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l)return;const to=(document.getElementById('cocTo')||{}).value||'',who=whoName(me)||me,now=new Date().toISOString();
+async function cocAssignSave(k){const l=typeof tvL==='function'?tvL(k):(TV.lines||[]).find(x=>x.key===k);if(!l)return;const to=(document.getElementById('cocTo')||{}).value||'',who=whoName(me)||me,now=new Date().toISOString();
   try{await tvsLoad(true);const miss=l.es.filter(e=>!tvRow(e.key));if(miss.length){toast('Not saved: that line is still being set up. Try again in a minute.');return}
     for(const e of l.es)await tvsSave(e.key,to?{assigned_to:to,assigned_by:who,assigned_at:now}:{assigned_to:null,assigned_by:null,assigned_at:null});
     closeDim();toast(to?'Assigned to '+to+'. They have 24 hours.':'Back with '+(l.coc?l.coc.owner:'the owner'));openDimTd()}catch(er){toast('Not saved: '+er.message)}}

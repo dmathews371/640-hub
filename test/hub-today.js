@@ -7,6 +7,11 @@
    this week so far · managers and clerks (admins) · starting today or tomorrow. */
 const HM2={all:false,g:null};
 {const _m=hmMine;hmMine=function(n){return HM2.all||_m(n)}}
+/* 1/1 (second review): "This week so far" and "Starting today or tomorrow" follow the group picked. HM2.only is set only while those draw (and for the week pop-up). */
+const hm2InSel=n=>{const s=HM2.only;if(!s)return true;const g=hmGroupOf(n);return !g||s.includes(g)};
+{const _m=hmMine;hmMine=function(n){return _m(n)&&hm2InSel(n)}}
+{const _wp=hmWeekPop;hmWeekPop=function(){HM2.only=HM2.lastSel||null;try{return _wp.apply(this,arguments)}finally{HM2.only=null}}}
+const hm2Cut=s=>{if(!s||!HM2.only||!s.items)return s;const it=s.items.filter(i=>hm2InSel(i.b));return {...s,items:it,n:it.length}};
 {const _rm=hmRcMine;hmRcMine=function(){const L=_rm.apply(this,arguments);const s=hm2Sel();return s?L.filter(x=>s.includes(x.g)):L}}
 function hm2Mine(){if(isAdmin())return [];return [...new Set(S.people.filter(p=>p.status==='Active'&&hmMine(p.name)).map(p=>p.group))]}
 function hm2Pick(){if(HM2.g===null){let v='';try{v=localStorage.getItem('hubHomeG')||''}catch(e){}HM2.g=v}return HM2.g}
@@ -79,7 +84,7 @@ function hm2Back(sel){if(sel&&!sel.some(g=>g==='FDC'||g==='ProHub'))return '';co
   <div class="hm2-grid3"><div class="hm2-tot hm2-g"><b class="hm-ok">${D.doneN}</b><span class="sub">checked in</span></div><div class="hm2-tot ${D.late&&D.still.length?'hm2-r':''}"><b class="${D.late&&D.still.length?'hm-bad':''}">${D.still.length}</b><span class="sub">${D.late?'not back yet (after 5 PM)':'still out'}</span></div><div class="hm2-tot"><b>${D.exp.length}</b><span class="sub">expected today</span></div></div>
   ${D.still.length?`<div class="scroll"><table class="t hm-t"><thead><tr><th>Driver</th><th>Route</th><th>Status</th><th></th></tr></thead><tbody>${D.still.slice(0,15).map(x=>`<tr><td><b>${hmEsc(typeof ciShow==='function'?ciShow(x.name):x.name)}</b></td><td>${hmEsc(x.routes.map(r=>r.label).join(' + '))}</td><td>${tag}</td><td style="text-align:right"><button type="button" class="btn ghost sm" data-hm2ci="${esc(x.name)}">Check in</button></td></tr>`).join('')}</tbody></table></div>${D.still.length>15?`<button type="button" class="lnk" data-hm='["tab","checkin"]'>All ${D.still.length} on Check-in</button>`:''}`:'<p class="hm2-good">Everyone expected today is checked in.</p>'}</section>`}
 
-function hm2Week(L,ci){const W=hmWeek(),c=W.cur,l=W.last,steps=hmSec(L,'steps'),sci=hmSec(L,'sci'),cis=hmSec(L,'ci');
+function hm2Week(L,ci){HM2.only=hm2Sel();HM2.lastSel=HM2.only;let W,steps,sci,cis;try{W=hmWeek();steps=hm2Cut(hmSec(L,'steps'));sci=hm2Cut(hmSec(L,'sci'));cis=hm2Cut(hmSec(L,'ci'))}finally{HM2.only=null}const c=W.cur,l=W.last;
   return `<section class="hm-card"><div class="hm-h"><h2>This week so far</h2><span class="sub">since Monday vs all of last week</span></div>
   <div class="hm-grid4">${hmStat('Lates',c['Late'],l['Late'],'Late')}${hmStat('Call outs',c['Call Out'],l['Call Out'],'Call Out')}${hmStat('NC / NS',c['No Call / No Show'],l['No Call / No Show'],'No Call / No Show')}${hmStat('Sick',c['Sick'],l['Sick'],'Sick')}</div>
   <div class="hm-grid3 hm-sub3">
@@ -88,7 +93,7 @@ function hm2Week(L,ci){const W=hmWeek(),c=W.cur,l=W.last,steps=hmSec(L,'steps'),
   <button type="button" class="hm-mini" data-hm='["tab","checkin"]'><span class="sub">Check-ins today</span><b>${ci==null?'…':ci}</b>${cis?`<span class="hm-bad">${cis.n} missed earlier</span>`:''}</button></div></section>`}
 
 /* new hires starting today or tomorrow only; otherwise the next one */
-function hm2Starts(L){const h=hmSec(L,'hire'),I=(h&&h.items)||[];const md=d=>(d.getMonth()+1)+'/'+d.getDate(),t=new Date(),tm=new Date();tm.setDate(tm.getDate()+1);
+function hm2Starts(L){HM2.only=hm2Sel();let h;try{h=hm2Cut(hmSec(L,'hire'))}finally{HM2.only=null}const I=(h&&h.items)||[];const md=d=>(d.getMonth()+1)+'/'+d.getDate(),t=new Date(),tm=new Date();tm.setDate(tm.getDate()+1);
   const re=new RegExp('\\b('+md(t)+'|'+md(tm)+')\\b'),soon=I.filter(i=>re.test(String(i.m||''))||/\b(today|tomorrow)\b/i.test(String(i.m||'')));
   const li=i=>`<li><button type="button" class="lnk" data-hm='${hmEsc(JSON.stringify(i.go))}'><b>${hmEsc(i.b)}</b></button> · ${hmEsc(i.m)}</li>`;
   return `<section class="hm-card"><h2>Starting today or tomorrow</h2>${soon.length?`<ul class="hm-hire">${soon.map(li).join('')}</ul>`:`<p class="sub" style="margin:6px 0 0">Nobody.${I[0]?` Next: <button type="button" class="lnk" data-hm='${hmEsc(JSON.stringify(I[0].go))}'><b>${hmEsc(I[0].b)}</b></button> · ${hmEsc(I[0].m)}`:''}</p>`}</section>`}

@@ -161,6 +161,7 @@ function tvBody(){const asEm=TV.as,asP=asEm&&tvAsList().find(p=>p.em===asEm);
   const nar=(l,area,chip)=>{if(!area&&!chip)return l;const ix=l.es.map((e,i)=>i).filter(i=>(!area||l.es[i].area===area)&&(!chip||gOf(l,i)===chip));if(!ix.length)return null;if(ix.length===l.es.length&&(!area||l.area===area))return l;
     const es=ix.map(i=>l.es[i]);return {...l,es,ps:l.ps?ix.map(i=>l.ps[i]):l.ps,area:area||l.area,due:es.reduce((a,e)=>tvRank(e.due)<tvRank(a)?e.due:a,'later'),bad:es.some(e=>e.i.bad||e.x.bad&&e.due==='now')}};
   const show=lines.map(l=>nar(l,TV.area,TV.chip)).filter(Boolean);
+  TV.view=new Map(show.map(l=>[l.key,l]));   /* 1/1 (second review): Later, Bring it back, Hand off and Assign act only on the items this view shows */
   if(!asEm)tvSeen(all.flatMap(l=>l.es.map(e=>e.key)));
   const CL=asEm?null:tvCleared(A),secOpen=k=>lines.map(l=>nar(l,k,TV.chip)).filter(Boolean);
   const areas=TV_AREAS.map(([k])=>{const G=secOpen(k),c=G.reduce((s,l)=>s+l.es.length,0),nw=G.reduce((s,l)=>s+l.es.filter(e=>e.due==='now').length,0),dt=G.filter(l=>l.due==='today').length,cl=CL?(CL[k]||0):0;
@@ -171,10 +172,10 @@ function tvBody(){const asEm=TV.as,asP=asEm&&tvAsList().find(p=>p.em===asEm);
   const G0=typeof mgGroups==='function'?mgGroups():{},gl=g=>g==='Office'?'Hub and office':g==='Equipment'?'Equipment':G0[g]?`${g} (${G0[g].map(w=>w.split(' ')[0]).join(', ')})`:g;
   const chips=grps.length>1?`<div class="tvchips"><button type="button" class="chip${!TV.chip?' on':''}" data-tv="chip" data-k="">Everyone</button>${grps.map(g=>`<button type="button" class="chip${TV.chip===g?' on':''}" data-tv="chip" data-k="${esc(g)}">${esc(gl(g))}</button>`).join('')}</div>`:'';
   const asSel=isAdmin()&&tvAsList().length?`<label class="tvas">See it as <select class="in" data-tv="as"><option value="">${esc((whoName(me)||'Me').split(' ')[0])} (everything)</option>${tvAsList().map(p=>`<option value="${esc(p.em)}"${p.em===asEm?' selected':''}>${esc(p.n)}</option>`).join('')}</select></label>`:'';
-  const due=TV_DUE.map(([k,t,c])=>`<div class="${c}"><b>${show.filter(l=>l.due===k).length}</b><span>${esc(t)}</span></div>`).join('');
+  const due=TV_DUE.map(([k,t,c])=>`<div class="${c}"><b>${show.reduce((n,l)=>n+l.es.filter(e=>e.due===k).length,0)}</b><span>${esc(t)}</span></div>`).join('');   /* 1/1: items, same as the section boxes (second review) */
   const list=TV_DUE.map(([k,t])=>{const G=show.filter(l=>l.due===k);return G.length?`<div class="tvgrp"><h3>${esc(t)}</h3><span>${G.length} line${G.length===1?'':'s'}</span></div>`+G.map(tvLine).join(''):''}).join('');
   return `<div class="tvtop"><div><h2>${hi}${name?', '+esc(name):''}</h2><p class="sub">${asP?`What ${esc(asP.n)} sees right now. Buttons still act as you.`:A?'Everything, for you and Erik. One line per driver or unit, sorted by what\'s due first. Every line clears with its button.':'Your drivers and units, sorted by what\'s due first. Every line clears with its button.'}</p></div>
-    <div class="tvhead">${asSel}<div class="tvshrink"><b>${n77}</b><span>items</span><i>→</i><b>${lines.length}</b><span>lines</span><b class="r">${lines.filter(l=>l.due==='now').length}</b><span>due now</span></div><button class="btn ghost sm" data-act="closeDim" aria-label="Close">✕</button></div></div>
+    <div class="tvhead">${asSel}<div class="tvshrink"><b>${n77}</b><span>items</span><i>→</i><b>${lines.length}</b><span>lines</span><b class="r">${lines.reduce((n,l)=>n+l.es.filter(e=>e.due==='now').length,0)}</b><span>items due now</span></div><button class="btn ghost sm" data-act="closeDim" aria-label="Close">✕</button></div></div>
     ${typeof taBar==='function'&&!asEm?taBar():''}
     <div class="tvpad">${mine?`<div class="tvmine">${mine}</div>`:''}
     <div class="tvareas">${areas}</div>${secHead}<div class="tvdue">${due}</div>
@@ -243,19 +244,21 @@ function tvRollupWk(sit,f){const inW=x=>{const t=pd(x);return t&&t>=f.start&&t<=
   if(cOk)cmOpen(14).filter(x=>inW(x.date)).forEach(x=>ownOf(x.name).forEach(m=>row(m).cim++));
   return by}
 /* Later… / Bring it back / OK / No / Hand off */
-function tvLaterForm(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l)return;const t=new Date();t.setDate(t.getDate()+1);const d=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+/* the line as shown (a section or group view holds only its own items); the whole line when nothing is filtered */
+function tvL(k){return (TV.view&&TV.view.get(k))||(TV.lines||[]).find(x=>x.key===k)}
+function tvLaterForm(k){const l=tvL(k);if(!l)return;const t=new Date();t.setDate(t.getDate()+1);const d=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
   const mk=tvMe(),ap=mk===TV_TOP?'':mk===TV_SR?'Dave':'Erik',nm=l.kind==='p'?l.p.name:l.kind==='b'?l.ps.length+' '+l.x.t:l.x.t;
   openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" style="max-width:460px"><h2>Later: ${esc(nm)}</h2><p class="sub">${ap?`It stays on your list until ${ap} OKs it. Then it comes back on the date you pick, with your note.`:'It leaves the list and comes back on the date you pick, with your note.'}</p>
     <label class="sub" for="tvlWhy">Why</label><input class="in" id="tvlWhy" placeholder="Waiting on her new card" maxlength="200"><label class="sub" for="tvlDate" style="display:block;margin-top:8px">Bring it back on</label><input class="in" id="tvlDate" type="date" value="${d}" min="${tvToday()}">
     <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn dark" data-tvl="save" data-k="${esc(k)}">${ap?'Ask '+ap:'Put it off'}</button></div></div></div>`);setTimeout(()=>{const e=document.getElementById('tvlWhy');e&&e.focus()},50)}
-async function tvLaterSave(k){const l=(TV.lines||[]).find(x=>x.key===k),why=(document.getElementById('tvlWhy')||{}).value||'',until=(document.getElementById('tvlDate')||{}).value||'';
+async function tvLaterSave(k){const l=tvL(k),why=(document.getElementById('tvlWhy')||{}).value||'',until=(document.getElementById('tvlDate')||{}).value||'';
   if(!why.trim()){toast('Add a reason first.');return}if(!until||until<tvToday()){toast('Pick a date from today on.');return}if(!l)return;
   const mk=tvMe(),who=whoName(me)||me,now=new Date().toISOString(),top=mk===TV_TOP,patch={later_until:until,later_why:why.trim(),later_by:who,later_at:now,later_status:top?'ok':'asked',ok_by:top?who:null,ok_at:top?now:null};
   try{await tvsLoad(true);for(const e of l.es)await tvsSave(e.key,patch);closeDim();toast(top?'Put off until '+tvMd(until):'Sent to '+(mk===TV_SR?'Dave':'Erik')+' to OK');openDimTd()}catch(er){toast('Not saved: '+er.message)}}
 async function tvOkSave(k,yes){const g=tvOkGroups().find(x=>x.k===k);if(!g)return;const who=whoName(me)||me,now=new Date().toISOString();
   try{for(const r of g.rows)await tvsSave(r.item_key,{later_status:yes?'ok':'no',ok_by:who,ok_at:now});toast(yes?`OK'd. Back on ${tvMd(g.until)}.`:`${g.by.split(' ')[0]} sees: not OK'd, do it now.`);tdRedraw(true)}catch(er){toast('Not saved: '+er.message)}}
-async function tvBack(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l)return;try{for(const e of l.es)await tvsSave(e.key,{later_status:null,later_until:null});toast('Back on the list');tdRedraw(true)}catch(er){toast('Not saved: '+er.message)}}
-function tvHand(k){const l=(TV.lines||[]).find(x=>x.key===k);if(!l||typeof taForm!=='function')return;const nm=l.kind==='p'?l.p.name:'';
+async function tvBack(k){const l=tvL(k);if(!l)return;try{for(const e of l.es)await tvsSave(e.key,{later_status:null,later_until:null});toast('Back on the list');tdRedraw(true)}catch(er){toast('Not saved: '+er.message)}}
+function tvHand(k){const l=tvL(k);if(!l||typeof taForm!=='function')return;const nm=l.kind==='p'?l.p.name:'';
   const t=new Date();if(t.getHours()>=16)t.setDate(t.getDate()+1);
   TA.f={to:[],title:(nm?nm+': ':'')+l.es.map(e=>e.x.t).join(', ').slice(0,120),det:l.es.map(e=>(l.kind==='b'?e.i.b+' · ':'')+e.x.t+': '+tvTidy(e.i.m)).join('\n').slice(0,900),drv:nm,dd:`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`,dt:'17:00',urg:false,mail:false};
   TD.tab='asg';tdRedraw(true)}
