@@ -108,3 +108,4 @@
 12/31 12:44 PM test 119: Home header total = sum of group cards
 12/31 01:33 PM test 120: Extra today choice; extra note clears the Routing flag and stays out of ran
 12/31 07:12 PM test 123: Work it from the to-do: forms open over the list, pages open in a work panel with Back to to-do
+12/31 07:29 PM test 126: Work panel: a page's own pop-ups no longer close the panel; Open Claims starts on the list

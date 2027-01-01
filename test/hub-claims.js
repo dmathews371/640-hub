@@ -193,7 +193,7 @@ function clMailTxt(c){const V=c.inv||{},b=v=>String(v||'').trim()||'[ ]',dol=clM
 if(typeof TV_BTN!=='undefined')TV_BTN.claim='Open';
 if(typeof tvReady==='function'){const _r=tvReady;tvReady=function(k){return k==='claim'?!!CL.rows:_r(k)}}
 /* a to-do button with go ['claims', id] opens that claim */
-{const _go=typeof tdGo==='function'?tdGo:null;if(_go)tdGo=function(g){if(Array.isArray(g)&&g[0]==='claims'){if(g[1])CL.sel=g[1];CL.filter='open';view.tab='claims';if(typeof closeDim==='function')closeDim();render();scrollTo(0,0);return}return _go.apply(this,arguments)}}
+{const _go=typeof tdGo==='function'?tdGo:null;if(_go)tdGo=function(g){if(Array.isArray(g)&&g[0]==='claims'){CL.sel=g[1]||'';CL.filter='open';view.tab='claims';if(typeof closeDim==='function')closeDim();render();scrollTo(0,0);return}return _go.apply(this,arguments)}}
 
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-cl]');if(!b||b.tagName==='SELECT'||b.tagName==='INPUT'||b.tagName==='TEXTAREA')return;const a=b.dataset.cl,k=b.dataset.k,c=(CL.rows||[]).find(x=>String(x.id)===String(CL.sel));
   try{if(a==='f'){CL.filter=k;CL.mail=0;render();return}if(a==='sel'){CL.sel=k;CL.mail=0;render();return}

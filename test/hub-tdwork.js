@@ -7,21 +7,24 @@
    is moved into the panel while it's open, so every page works there exactly as it does normally. */
 /* copy of view that keeps Sets/Maps (view.off is a Set) */
 function tdwCopy(v){const o={};Object.keys(v).forEach(k=>{const x=v[k];o[k]=x instanceof Set?new Set(x):x instanceof Map?new Map(x):Array.isArray(x)?x.slice():x&&typeof x==='object'&&x.constructor===Object?{...x}:x});return o}
-const TDW={pre:null,arm:false,open:false,snap:null,home:null,next:null,rm:0,t:null};
+const TDW={pend:0,pre:null,arm:false,open:false,snap:null,home:null,next:null,rm:0,t:null};
 
 /* closeDim closes pop-ups, never the to-do or the work panel */
 /* a pop-up open: close just the pop-up. Nothing but the to-do open: close the to-do (as before), unless this is
    the to-do's own click or a pop-up closed a moment ago (a save that closes twice must not close the list) */
 closeDim=function(){const L=document.querySelectorAll('.dim:not(.keep)');L.forEach(x=>x.remove());if(L.length){TDW.rm=Date.now();tdwSoon();return}
-  if(TDW.arm||Date.now()-TDW.rm<400)return;tdwClose()};
+  /* a bare closeDim() closes the to-do (and panel) as before, but not when a pop-up opens right after (closeDim();openDim(form))
+     or, with the work panel open, when the page redraws right after (closeDim();render(): a page's own step) */
+  if(TDW.arm||Date.now()-TDW.rm<400)return;clearTimeout(TDW.pend);TDW.pend=setTimeout(()=>{TDW.pend=0;tdwClose()},0)};
+{const _od=openDim;openDim=function(){if(TDW.pend){clearTimeout(TDW.pend);TDW.pend=0}return _od.apply(this,arguments)}}
 function tdwClose(){tdwPanelClose();document.querySelectorAll('.dim.keep').forEach(x=>x.remove())}
 
 /* the to-do is a keep layer; opening it again just refreshes it */
-{const _o=tdOpen;tdOpen=function(){if(document.getElementById('tdBox')){tdRedraw(true);return}const r=_o.apply(this,arguments);setTimeout(tdwFit,0);const b=document.getElementById('tdBox');if(b&&b.parentElement)b.parentElement.classList.add('keep');return r}}
+{const _o=tdOpen;tdOpen=function(){if(document.getElementById('tdBox')){if(TDW.pend){clearTimeout(TDW.pend);TDW.pend=0}if(!tdCan()){tdwClose();return}tdRedraw(true);return}const r=_o.apply(this,arguments);setTimeout(tdwFit,0);const b=document.getElementById('tdBox');if(b&&b.parentElement)b.parentElement.classList.add('keep');return r}}
 
 /* a click on the to-do: anything that draws a page opens the work panel first */
 {const _g=tdGo;tdGo=function(g){if(!document.getElementById('tdBox'))return _g.apply(this,arguments);TDW.arm=true;if(!TDW.open)TDW.pre={view:tdwCopy(view),y:window.scrollY};try{return _g.apply(this,arguments)}finally{TDW.arm=false;tdwSoon()}}}
-{const _r=render;render=function(){if(TDW.arm&&!TDW.open&&document.getElementById('tdBox'))tdwPanelOpen();const r=_r.apply(this,arguments);if(TDW.open)tdwHead();return r}}
+{const _r=render;render=function(){if(TDW.open&&TDW.pend){clearTimeout(TDW.pend);TDW.pend=0}if(TDW.arm&&!TDW.open&&document.getElementById('tdBox'))tdwPanelOpen();const r=_r.apply(this,arguments);if(TDW.open)tdwHead();return r}}
 
 function tdwPanelOpen(){const app=document.getElementById('app');if(!app)return;
   TDW.snap=TDW.pre||{view:tdwCopy(view),y:window.scrollY};TDW.pre=null;TDW.home=app.parentNode;TDW.next=app.nextSibling;
