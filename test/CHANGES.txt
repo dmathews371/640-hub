@@ -112,3 +112,4 @@
 12/31 08:23 PM test 131: Home redesign: today only, group buttons, managers open on their group, Coming back in the afternoon
 12/31 08:50 PM test 132: Work it from Home: pages open in a panel over Home
 12/31 08:59 PM test 133: Work panel: Back puts an unsaved check-in form away
+12/31 09:21 PM test 134: To-do: lists of the same kind keep their own title and note; claims oldest first; show up to 6 before folding

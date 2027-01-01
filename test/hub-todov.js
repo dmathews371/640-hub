@@ -106,7 +106,7 @@ const tvOwners=l=>l.kind==='p'?(mgrOf(l.p.name).list||[]):l.kind==='b'?[...new S
 function tvLines(L){const by=new Map(),lines=[];
   L.forEach(x=>{if(x.k==='tamine')return;(x.items||[]).forEach(i=>{const p=x.k!=='equip'&&person(i.b);const e={x,i,due:tvDue(x,i),area:tvArea(x.k),key:tvKey(x,i)};
     if(p){if(!by.has(p.name))by.set(p.name,{kind:'p',p,key:'p:'+p.name,es:[]});by.get(p.name).es.push(e)}
-    else{const k='s:'+x.k;let s=lines.find(l=>l.key===k);if(!s){s={kind:'s',x,key:k,es:[]};lines.push(s)}s.es.push(e)}})});
+    else{const k='s:'+x.k+'|'+x.t;let s=lines.find(l=>l.key===k);if(!s){s={kind:'s',x,key:k,es:[]};lines.push(s)}s.es.push(e)}})});
   /* drivers whose one item is on an approved Later stay out of the group line (12/26: the group showed them even though they were on Later) */
   const single={};by.forEach(l=>{if(l.es.length===1&&!tvLaterOn(tvRow(l.es[0].key))){const k=l.es[0].x.k;(single[k]=single[k]||[]).push(l)}});
   Object.entries(single).forEach(([k,G])=>{if(G.length<4)return;G.forEach(l=>by.delete(l.p.name));lines.push({kind:'b',x:G[0].es[0].x,key:'b:'+k,es:G.map(l=>l.es[0]),ps:G.map(l=>l.p)})});
@@ -135,7 +135,7 @@ function tvLine(l){const go=g=>esc(JSON.stringify(g)),cls=l.due==='now'?'now':l.
     side=x.go?`<button type="button" class="btn ghost sm" data-td="go" data-g="${go(x.go)}">${esc(x.go[2]||'Open')}</button>`:''}
   else{const x=l.x;who=`<b>${esc(x.t)}</b>${x.src?`<div class="tvt">${esc(x.src)}</div>`:''}`;
     const row=e=>`<div class="tvit"><div class="tvw"><b>${esc(e.i.b)}</b><span>${esc(tvTidy(e.i.m))}</span></div>${btn(e,e.i.bad||e.due==='now')}</div>`;
-    body=l.es.slice(0,4).map(row).join('')+(l.es.length>4?`<details class="tvmore"><summary>${l.es.length-4} more</summary><div class="tvits">${l.es.slice(4).map(row).join('')}</div></details>`:'')+(x.note?`<div class="tvnote">${esc(x.note)}</div>`:'');
+    const sh=l.es.length>6?4:6;body=l.es.slice(0,sh).map(row).join('')+(l.es.length>sh?`<details class="tvmore"><summary>${l.es.length-sh} more</summary><div class="tvits">${l.es.slice(sh).map(row).join('')}</div></details>`:'')+(x.note?`<div class="tvnote">${esc(x.note)}</div>`:'');
     side=(x.toggle||'')+(x.go?`<button type="button" class="btn ghost sm" data-td="go" data-g="${go(x.go)}">${esc(x.go[2]||'Open')}</button>`:'')}
   const d=TV_DUE.find(z=>z[0]===l.due),lk=esc(l.key),A=isAdmin()&&!TV.as;
   const tags=[l.ask?`<span class="tvtag w">Later asked by ${esc(String(l.ask.later_by||'').split(' ')[0])} · waiting on ${esc(tvApprover(l.ask.later_by)||'Dave')}'s OK</span>`:'',l.part?`<span class="tvtag">${l.part} more put off until later</span>`:'',l.no?`<span class="tvtag r">Later not OK'd by ${esc(String(l.no.ok_by||'').split(' ')[0])}: do it now</span>`:'',
