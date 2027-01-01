@@ -121,6 +121,7 @@ function hmRc(T){const xtra=[],out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.pu
     const cov=(x.flags||[]).find(f=>/covered by/.test(f[1]));if(cov){const m=cov[1].match(/covered by (.+)$/);if(m)covd.add(m[1].trim());return} /* out, and a note says who covered it: fine */
     {const a=T.A.find(y=>y.name===p.name),m=String(a&&a.note||'').match(/\b(?:run|ran|covered|driven)\s+by\s+([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+){1,2})/);if(m){const who=byName(m[1].trim());if(who)covd.add(who.name)}}
     {const a=T.A.find(y=>y.name===p.name);if(c&&a&&RC_EXPL.test(String(a.note||'')))return;} /* coded, with a note saying who ran it: handled (Dave 12/22) */
+    if(!c)return; /* 1/1 (Dave): not coded yet shows only under Still need a code, not here too */
     {const rt=x.routes.map(r=>shortRoute(r.truck)).join(', ');add(p.group,p.name,`On the route file (${rt}) but coded ${c?c:'nothing yet'}. Who ran the route?`,['rcfix',{n:p.name,k:'off',r:rt}])}})}
   groupsOf('routefile').forEach(g=>{const routed=T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g);
     if(rc&&fileG.has(g)){routed.forEach(a=>{const p=person(a.name);if(onFile.has(a.name)||covd.has(a.name)||(p&&isShut(p)))return;if(RC_EXTRA.test(String(a.note||''))&&!/\b(ran|covered|run)\b/i.test(String(a.note||''))){xtra.push({g,n:a.name});return}if(RC_EXPL.test(String(a.note||'')))return; /* any note explains it (Dave 12/22) */add(g,a.name,`Coded ${a.code} but not on today's ${g} route file. Where did they run?`,['rcfix',{n:a.name,k:'nf',g}])});return}
@@ -136,7 +137,7 @@ function hmRc(T){const xtra=[],out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.pu
   if(day)['ProHub','DFS'].forEach(g=>{if(g==='DFS'&&rc&&fileG.has('DFS'))return;
     const onRes=day.filter(x=>tabGroup(x.tab)===g&&normTime(x.val)),seen=new Set();
     onRes.forEach(x=>{const p=byName(x.name);if(!p||!hmMine(p.name))return;seen.add(p.name);const c=codeOf(p.name);if(HM_RAN.test(c||''))return;{const a=T.A.find(y=>y.name===p.name);if(c&&a&&String(a.note||'').trim())return;} /* coded with a note: explained */
-      if(!c){const nm=new Date().getHours()*60+new Date().getMinutes();if(nm<mins(normTime(x.val))+HM_GRACE)return}
+      if(!c)return; /* 1/1 (Dave): not coded yet shows only under Still need a code, not here too */
       add(g,p.name,`On the ${g} resource sheet at ${normTime(x.val)} but coded ${c||'nothing yet'}. Add a note saying why they didn't run.`)});
     T.A.filter(a=>HM_RAN.test(a.code||'')&&hmRunGroup(a.name,t)===g&&!seen.has(a.name)).forEach(a=>{const p=person(a.name);if(p&&isShut(p))return;if(p&&/helper/i.test(p.position||''))return; /* helpers aren't on the resource sheet */if(String(a.note||'').trim()&&a.code!=='Late')return;
       add(g,a.name,`Coded ${a.code} but has no start time on the ${g} resource sheet`)})});
