@@ -17,7 +17,7 @@ function hm2Mine(){if(isAdmin())return [];return [...new Set(S.people.filter(p=>
 function hm2Pick(){if(HM2.g===null){let v='';try{v=localStorage.getItem('hubHomeG')||''}catch(e){}HM2.g=v}return HM2.g}
 /* the groups shown big: the one picked, else a manager's own, else all */
 function hm2Sel(){const p=hm2Pick();if(p==='*')return null;if(p)return [p];const m=hm2Mine();return m.length?m:null}
-function hm2Today(){HM2.all=true;try{return hmToday()}finally{HM2.all=false}}
+function hm2Today(){const was=HM2.all;HM2.all=true;try{return hmToday()}finally{HM2.all=was}}   /* 1/1 (third review): put the switch back as it was, don't turn it off */
 /* 1/1 (outside review): a manager who picks a group that isn't theirs, or All groups, gets that group's real numbers, not their own people filtered down to zero */
 {const _rh=rHome;rHome=function(){if(isAdmin())return _rh.apply(this,arguments);const mine=hm2Mine(),s=hm2Sel();HM2.all=!s||s.some(g=>!mine.includes(g));try{return _rh.apply(this,arguments)}finally{HM2.all=false}}}
 
@@ -84,7 +84,8 @@ function hm2Back(sel){if(sel&&!sel.some(g=>g==='FDC'||g==='ProHub'))return '';co
   <div class="hm2-grid3"><div class="hm2-tot hm2-g"><b class="hm-ok">${D.doneN}</b><span class="sub">checked in</span></div><div class="hm2-tot ${D.late&&D.still.length?'hm2-r':''}"><b class="${D.late&&D.still.length?'hm-bad':''}">${D.still.length}</b><span class="sub">${D.late?'not back yet (after 5 PM)':'still out'}</span></div><div class="hm2-tot"><b>${D.exp.length}</b><span class="sub">expected today</span></div></div>
   ${D.still.length?`<div class="scroll"><table class="t hm-t"><thead><tr><th>Driver</th><th>Route</th><th>Status</th><th></th></tr></thead><tbody>${D.still.slice(0,15).map(x=>`<tr><td><b>${hmEsc(typeof ciShow==='function'?ciShow(x.name):x.name)}</b></td><td>${hmEsc(x.routes.map(r=>r.label).join(' + '))}</td><td>${tag}</td><td style="text-align:right"><button type="button" class="btn ghost sm" data-hm2ci="${esc(x.name)}">Check in</button></td></tr>`).join('')}</tbody></table></div>${D.still.length>15?`<button type="button" class="lnk" data-hm='["tab","checkin"]'>All ${D.still.length} on Check-in</button>`:''}`:'<p class="hm2-good">Everyone expected today is checked in.</p>'}</section>`}
 
-function hm2Week(L,ci){HM2.only=hm2Sel();HM2.lastSel=HM2.only;let W,steps,sci,cis;try{W=hmWeek();steps=hm2Cut(hmSec(L,'steps'));sci=hm2Cut(hmSec(L,'sci'));cis=hm2Cut(hmSec(L,'ci'))}finally{HM2.only=null}const c=W.cur,l=W.last;
+function hm2Week(L,ci0){const s0=hm2Sel(),ci=typeof CI!=='undefined'&&CI.rows?CI.rows.filter(x=>x.date===todayStr()&&hmMine(x.name)&&(!s0||s0.includes(hmGroupOf(x.name)))).length:ci0;   /* check-ins today follow the group too */
+HM2.only=hm2Sel();HM2.lastSel=HM2.only;let W,steps,sci,cis;try{W=hmWeek();steps=hm2Cut(hmSec(L,'steps'));sci=hm2Cut(hmSec(L,'sci'));cis=hm2Cut(hmSec(L,'ci'))}finally{HM2.only=null}const c=W.cur,l=W.last;
   return `<section class="hm-card"><div class="hm-h"><h2>This week so far</h2><span class="sub">since Monday vs all of last week</span></div>
   <div class="hm-grid4">${hmStat('Lates',c['Late'],l['Late'],'Late')}${hmStat('Call outs',c['Call Out'],l['Call Out'],'Call Out')}${hmStat('NC / NS',c['No Call / No Show'],l['No Call / No Show'],'No Call / No Show')}${hmStat('Sick',c['Sick'],l['Sick'],'Sick')}</div>
   <div class="hm-grid3 hm-sub3">

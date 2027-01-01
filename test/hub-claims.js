@@ -272,10 +272,16 @@ async function clFresh(kind,no,ord){try{let q=DBC.from('claims').select('*').eq(
 document.addEventListener('input',e=>{if(!e.target||e.target.id!=='clQ')return;CL.q=e.target.value;const pos=e.target.selectionStart;render();const q=document.getElementById('clQ');if(q){q.focus();try{q.setSelectionRange(pos,pos)}catch(x){}}},true);
 async function clMailSync(){if(!isAdmin()||!clDb()||!CL.rows||CLM.busy||Date.now()-CLM.at<5*60000)return;await clMailLoad();if(!CLM.rows)return;let ch=0;
   /* 1/1 (second review): the email is taken first so two hubs can't both work it, but if the claim doesn't save it's handed back and tried again next time */
-  for(const m of CLM.rows.filter(x=>!x.done_at)){try{const r=await clMailOne(m);if(r)ch++}catch(e){console.warn('claim mail',e);await clGiveBack(m)}}
+  for(const m of CLM.rows.filter(x=>!x.done_at||clStale(x))){if(clStale(m))Object.assign(m,{done_at:null});try{const r=await clMailOne(m);await clFinish(m);if(r)ch++}catch(e){console.warn('claim mail',e);await clGiveBack(m)}}
   if(ch&&typeof render==='function'&&view.tab==='claims')render()}
 async function clGiveBack(m){if(!m.done_at)return;try{const {error}=await DBC.from('claim_mail').update({done_at:null,done_by:null,done_note:null}).eq('id',m.id).eq('done_at',m.done_at);if(!error)Object.assign(m,{done_at:null,done_by:null,done_note:null})}catch(e){}}
-async function clTake(m,note){const {data}=await DBC.from('claim_mail').update({done_at:new Date().toISOString(),done_by:clMe(),done_note:note}).eq('id',m.id).is('done_at',null).select();if(data&&data.length){Object.assign(m,data[0]);return true}return false}
+/* 1/1 (third review): an email is taken as "working ..." first and only gets its final note after the claim saves (clMailSync).
+   If the browser closes or loses signal in between, a "working" email older than 10 minutes is free to take again. */
+const CL_WORK='working ',clStale=m=>!!m.done_at&&String(m.done_note||'').startsWith(CL_WORK)&&Date.now()-new Date(m.done_at).getTime()>10*60000;
+async function clTake(m,note){const cut=new Date(Date.now()-10*60000).toISOString();
+  const {data}=await DBC.from('claim_mail').update({done_at:new Date().toISOString(),done_by:clMe(),done_note:CL_WORK+note}).eq('id',m.id).or(`done_at.is.null,and(done_note.like.${CL_WORK.trim()}*,done_at.lt.${cut})`).select();
+  if(data&&data.length){Object.assign(m,data[0]);return true}return false}
+async function clFinish(m){const n=String(m.done_note||'');if(!m.done_at||!n.startsWith(CL_WORK))return;const {data,error}=await DBC.from('claim_mail').update({done_note:n.slice(CL_WORK.length)}).eq('id',m.id).eq('done_at',m.done_at).select();if(!error&&data&&data[0])Object.assign(m,data[0])}
 function clFind(m){const P=clParseSubj(m.subj),txt=(m.subj+'\n'+(m.body||'')),no=P.no||(txt.match(/\b(20\d{9})\b/)||[])[1]||'';if(no){const c=CL.rows.find(x=>x.claim_no===no);return {c,no,P}}return {c:null,no:'',P}}
 async function clMailOne(m){const from=m.mfrom||'',to=(m.mto||'')+';'+(m.mcc||''),body=m.body||m.preview||'',all=m.subj+'\n'+body,files=(m.files||[]).join('; '),who=clWho(from),when=new Date(+m.ts).toISOString();
   const short=String(body).replace(/\s+/g,' ').replace(/^(this message is from an external sender.*?report suspicious\s*)/i,'').slice(0,140);

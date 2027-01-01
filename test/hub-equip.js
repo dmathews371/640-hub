@@ -250,9 +250,12 @@ function eqWork(mine){const ok=u=>!mine||eqMine(String(u||'').toUpperCase());let
     /* D. same problem twice */
     G('rep','Same problem reported again','Drivers reported the same problem twice in a week. The repair didn\'t happen or didn\'t hold.','Call the vendor that did the repair.',
       /* 1/1 (second review): a mark belongs to one problem on one unit and remembers how many reports it covered, so a new report (even the same day) brings it back */
-      D.rep.map(z=>{const base='rep|'+z.prob+'|',N=(EQ.notes||[]).filter(n=>n.unit===z.u&&String(n.issue).startsWith(base)),last=N[N.length-1],cov=last?+String(last.issue).slice(base.length)||0:0;
-        return {z,last,cov}}).filter(o=>!(o.last&&o.cov>=o.z.L.length)).map(({z,last})=>({u:z.u,label:z.type+' '+z.u,t:`${z.prob}: reported ${z.L.length} times since ${md(z.L[0].date)}.`,
-        again:last&&last.action?`${last.action} by ${whoName(last.by)} on ${md(last.date)}, but it was reported again after that.`:'',ctl:['rep|'+z.prob+'|'+z.L.length,['Called the vendor','Sent it back for repair','Other']]})));
+      /* 1/1 (third review): a mark records the exact defect reports it covered (their IDs). Any report not on that list, even the same day,
+         brings it back. Reports dropping out of the 7-day window can't make it look covered again. */
+      D.rep.map(z=>{const base='rep|'+z.prob+'|',N=(EQ.notes||[]).filter(n=>n.unit===z.u&&String(n.issue).startsWith(base)),last=N[N.length-1],
+        cov=new Set(last?String(last.issue).slice(base.length).split(',').filter(Boolean):[]),ids=z.L.map(y=>String(y.id||y.row));
+        return {z,last,ok:!!last&&ids.every(i=>cov.has(i)),ids}}).filter(o=>!o.ok).map(({z,last,ids})=>({u:z.u,label:z.type+' '+z.u,t:`${z.prob}: reported ${z.L.length} times since ${md(z.L[0].date)}.`,
+        again:last&&last.action?`${last.action} by ${whoName(last.by)} on ${md(last.date)}, but it was reported again after that.`:'',ctl:['rep|'+z.prob+'|'+ids.join(','),['Called the vendor','Sent it back for repair','Other']]})));
     /* E. idle rentals */
     G('idle','Rentals nobody is using','We pay rent on these every day.','Send it back, or put it on a route.',
       D.idle.filter(z=>/rental/i.test(z.x.own)).map(z=>({u:z.x.unit,label:'Rental '+eqKind(z.x.type).toLowerCase()+' '+z.x.unit,t:z.last?`Last used ${md(z.last.date)}${nm(z.last.name)}. Nothing in the last ${EQ_DAYS} days.`:`No check-ins on record in the last ${EQ_DAYS} days.`})))}

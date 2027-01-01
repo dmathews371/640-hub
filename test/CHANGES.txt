@@ -119,3 +119,4 @@
 01/01 01:03 AM test 139: Outside review fixes: premium earlies saved in the database; manager Home shows real numbers for any group; to-do sections and groups count only their own items; shuttles tonight label; equipment choices
 01/01 01:24 AM test 140: Second review: to-do buttons act on shown items; premium earlies database-only with removals kept; claim emails handed back if the claim doesn't save, unprocessed emails load first; repeat-problem marks per problem and report count; Home week and starting soon follow the group; due counts are items
 01/01 01:26 AM test 141: Claims: Take this claim uses the claim_take database function
+01/01 01:36 AM test 142: Third review: premium earlies through one locked database function; claim emails working status with 10-minute recovery; repeat marks cover exact defect reports; Home group switch restored, check-ins follow the group
