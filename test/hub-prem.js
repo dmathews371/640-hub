@@ -20,7 +20,19 @@ let PE_CLAIMED=[];
 /* 1/1 (fourth review): only the computer that claims an order number (in the same locked database step) writes the Driver Issue.
    The other one is told it's already handled. If the write fails, the claim and the pending line are given back. */
 async function peClaim(wo){if(!(await pePut({remove:[wo]})))return false;return PE_CLAIMED.includes(wo)}
-async function peAddOnce(x,name){if(!(await peClaim(x.wo)))return false;try{await peAdd(x,name);return true}catch(e){await pePut({unremove:[x.wo],pending:[x]});throw e}}
+/* 1/1 (fifth review): on the database the whole assignment is one step (premium_assign): check it isn't handled, add the whole
+   Driver Issue, mark the order handled and take it off pending. All of it or none of it, so a closed browser or a failed save
+   can't lose an early or leave half a row. The preview (no database) keeps the old two-step path. */
+async function peAddOnce(x,name){
+  if(PREVIEW||typeof DBC==='undefined'||typeof DB==='undefined'){if(!(await peClaim(x.wo)))return false;try{await peAdd(x,name);return true}catch(e){await pePut({unremove:[x.wo],pending:[x]});throw e}}
+  const d=pd(x.day),iso=d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:null,what=peText(x);
+  const {data,error}=await DBC.rpc('premium_assign',{p_wo:x.wo,p_name:name,p_day:iso,p_what:what,p_type:PE_TYPE});if(error)throw new Error(error.message);
+  await pePut({});   /* pick up the pending and handled lists as the database has them now */
+  if(!data||!data.added)return false;
+  const rec=data.rec,tab='Driver Issues';let L=DB.rows&&DB.rows[tab],e=L&&L.find(z=>z.id===rec.id);
+  if(!e&&L){e={h:L.length?Math.max(...L.map(z=>z.h))+1:2,id:rec.id,version:rec.version,rec};L.push(e);if(DB.ix)DB.ix[tab]=null}
+  if(!e&&typeof dbLoadTab==='function'){L=await dbLoadTab(tab);e=L.find(z=>z.id===rec.id)}
+  if(!S.issues.some(i=>String(i.what||'')===what))S.issues.push({row:e?e.h:null,date:x.day,name,type:PE_TYPE,what,action:'',mgr:'',open:'Open',closed:''});return true}
 /* one time per browser: move what this browser had into the database; forget the browser copy only once that worked */
 async function peMigrate(){try{if(localStorage.getItem('peMoved'))return;const P=peL('pePend').filter(x=>x&&x.wo&&!peHas(x.wo)),Sn=peL('peSeen');
   if(!P.length&&!Sn.length){localStorage.setItem('peMoved','1');return}

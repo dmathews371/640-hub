@@ -121,3 +121,4 @@
 01/01 01:26 AM test 141: Claims: Take this claim uses the claim_take database function
 01/01 01:36 AM test 142: Third review: premium earlies through one locked database function; claim emails working status with 10-minute recovery; repeat marks cover exact defect reports; Home group switch restored, check-ins follow the group
 01/01 01:47 AM test 143: Premium earlies: only the computer that claims the order writes the Driver Issue
+01/01 01:58 AM test 144: Premium earlies: assigning is one database step (premium_assign)
