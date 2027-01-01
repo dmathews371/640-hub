@@ -158,8 +158,8 @@ function rAtt(){
   const coded=dayR.filter(a=>a.code).sort(byStart);
   const tonight=nightDay(d)===d;
   /* tonight's shuttles aren't late yet (they're coded the morning after), so they're not red and not in the "need a code" count (ChatGPT review 1/1) */
-  const nOpen=nightR.filter(a=>!a.code).sort(byStart), nNeed=tonight&&isToday?[]:nOpen, nUp=tonight&&isToday?nOpen:[], nDone=nightR.filter(a=>a.code).sort(byStart);
-  const nm=new Set(rows.map(a=>a.name)), total=nm.size, codedN=new Set(rows.filter(a=>a.code).map(a=>a.name)).size, needN=need.length+nNeed.length, dupN=new Set(dups.map(a=>a.name)).size;
+  const nOpen=nightR.filter(a=>!a.code).sort(byStart), nNeed=nightDueNow(nightDay(d))?nOpen:[], nUp=nightDueNow(nightDay(d))?[]:nOpen, nDone=nightR.filter(a=>a.code).sort(byStart);
+  const nm=new Set(rows.map(a=>a.name)), total=nm.size, codedN=new Set(rows.filter(a=>a.code&&!dup(a)).map(a=>a.name)).size, needN=need.length+nNeed.length, dupN=new Set(dups.map(a=>a.name)).size;
   const pct=n=>total?Math.round(n/total*100):0;
   const nLbl=`${pd(nightDay(d)).toLocaleDateString('en-US',{weekday:'long'})} ${esc(nightDay(d).replace(/\/\d{4}$/,''))}`;
   /* 0. entered twice: their own section, not mixed into the uncoded (ChatGPT review 1/1) */
@@ -179,7 +179,7 @@ function rAtt(){
     <div class="achips">${Object.entries(cnt).sort((x,y)=>y[1]-x[1]).map(([c,n])=>`<span class="acode ${CODECLS[c]||''}">${esc(lbl(c))} ${n}</span>`).join('')}</div>
     ${shown.map(mini).join('')}${!view.attAll&&cnt.Routed?`<p class="sub" style="margin:8px 0 0">${cnt.Routed} Routed folded into the count. Show everyone to see or change them.</p>`:''}</section>`:'';
   /* 4. shuttles (last night's or tonight's) */
-  const sNight=nightR.length?`<section class="asect ${nNeed.length?'bad':''}"><div class="ashd"><h2>${tonight?'Tonight':'Last night'}'s shuttles · ${nLbl} night <span class="${nNeed.length?'red':'sub2'}">${nNeed.length?nNeed.length+' need a code':nightR.length}</span></h2><span class="sub">${tonight&&isToday?'Switched over to tonight at 9 PM. They get coded in the morning, so none of these are late yet.':'Coded the morning after.'}</span></div>
+  const sNight=nightR.length?`<section class="asect ${nNeed.length?'bad':''}"><div class="ashd"><h2>${tonight?'Tonight':'Last night'}'s shuttles · ${nLbl} night <span class="${nNeed.length?'red':'sub2'}">${nNeed.length?nNeed.length+' need a code':nightR.length}</span></h2><span class="sub">${!nightDueNow(nightDay(d))?'Switched over to tonight at 9 PM. They get coded in the morning, so none of these are late yet.':'Coded the morning after.'}</span></div>
     ${nNeed.map(a=>row(a)).join('')}${nUp.map(a=>row(a)).join('')}${nDone.map(mini).join('')}</section>`:'';
   if(dt<archCut()&&!S.archLoaded)loadArchive();
   const lockedDay=attLocked(d)||attLocked(nightDay(d));

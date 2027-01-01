@@ -128,3 +128,4 @@
 01/01 12:37 PM test 148: Attendance: Routed button plain again, rows white with darker text, shift buttons filter everyone by start time (not FDC only)
 01/01 12:46 PM test 149: Attendance: Copy for email button visible again (Add a person under More); Copy for email keeps its old FDC-only shift rule
 01/01 04:04 PM test 150: ChatGPT review fixes: email uses the same run-by cover rule as Home/Routing and rebuilds on save; one Home refresh timer; tonight's shuttles not red; Entered twice section; search opens matches; no route hint on shuttles; feed date checks the year
+01/01 04:41 PM test 151: ChatGPT follow-up: one shared cover answer (coverFor) for Home, Routing and the email; run-by covers in the email Covering table; conflicting notes flagged; one row per person in the email; tonight's shuttles not due on Home, Attendance or the email; unresolved duplicates not counted as coded

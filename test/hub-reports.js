@@ -84,10 +84,12 @@ async function copyEmail(opt){
   const sm=(t,c,b)=>`<span style="color:${c};${b?'font-weight:bold':''}">${esc(String(t))}</span>`;
   /* a cover counts where the route is (Dave 12/28): "Covering Austin White" (a DFS driver) or "Covering Roanoke Store" (a DFS store) */
   /* one group's paste also gets other groups' people who covered a route in it (an FDC driver covering a DFS route shows on DFS) */
-  {const have=new Set(base.map(a=>a.name));S.att.filter(a=>a.date===view.date&&!have.has(a.name)&&(HERE.includes(a.code)||a.code==='Late')&&/\bcover/i.test(a.note||'')).forEach(a=>{const p=person(a.name);if(p&&!isNight(p)&&!preStart(a,p))base.push({...a,p,_other:1})})}
+  {const have=new Set(base.map(a=>a.name));S.att.filter(a=>!a.arch&&a.date===view.date&&!have.has(a.name)&&(HERE.includes(a.code)||a.code==='Late')&&/\bcover/i.test(a.note||'')).forEach(a=>{const p=person(a.name);if(p&&!isNight(p)&&!preStart(a,p)&&!have.has(a.name)){have.add(a.name);base.push({...a,p,_other:1})}})}
   /* 1/1 (ChatGPT review): a cover written on the OUT driver ("FDC 44 run by Antoinette Moore") counts here the same as on Home and Routing */
-  {const have=new Set(base.map(a=>a.name));if(typeof runByWho==='function')runByWho(view.date).forEach((out,nm)=>{if(have.has(nm))return;const a=S.att.find(b=>!b.arch&&b.date===view.date&&b.name===nm),p=person(nm);if(a&&p&&!isNight(p)&&raWorked(a.code)&&!preStart(a,p))base.push({...a,p,_other:1})})}
-  base.forEach(a=>{a._cov=coverOf(a);if(!a._cov&&typeof runByWho==='function'&&raWorked(a.code)){const o=person(runByWho(a.date).get(a.name)||'');if(o&&o.group&&o.group!==a.p.group){a._cov={name:o.name,group:o.group,start:o.start,position:o.position};a._rb=o.name}}});  /* shared rule: hub-runas.js */
+  {const have=new Set(base.map(a=>a.name));if(typeof runByWho==='function')runByWho(view.date).forEach((out,nm)=>{if(have.has(nm))return;const a=S.att.find(b=>!b.arch&&b.date===view.date&&b.name===nm&&b.code)||S.att.find(b=>!b.arch&&b.date===view.date&&b.name===nm),p=person(nm);if(a&&p&&!isNight(p)&&raWorked(a.code)&&!preStart(a,p)){have.add(nm);base.push({...a,p,_other:1})}})}
+  /* one row per person per day (ChatGPT review 1/1): someone entered twice counts once, the coded row wins; the preview says how many to fix on Attendance */
+  let DUPN=0;{const seen=new Map();base.forEach(a=>{const k=a.name+'|'+a.date,o=seen.get(k);if(!o||(!o.code&&a.code))seen.set(k,a)});const keep=new Set(seen.values());DUPN=new Set(base.filter(a=>!keep.has(a)).map(a=>a.name)).size;for(let i=base.length-1;i>=0;i--)if(!keep.has(base[i]))base.splice(i,1)}
+  base.forEach(a=>{a._cov=typeof coverFor==='function'?coverFor(a):coverOf(a);a._rb=a._cov&&a._cov.rb||'';a._cf=a._cov&&a._cov.conflict||''});  /* shared rule: hub-runas.js (same answer as Home and Routing) */
   const grpOf=a=>a._cov?a._cov.group:(a.p.group||'');
   /* who is covered today (Dave 12/28): an out driver whose route someone covered is already in Out and Covering, so "Doesn't match the resource sheet" leaves them off */
   const COVD=new Set([...coveredNames(view.date),...coveredNames(nightDay(view.date))]);
@@ -108,7 +110,7 @@ async function copyEmail(opt){
     const sum=[],overall=[];
     list.forEach(sc=>{const R0=sc.rows,starts=[...new Set((R0.some(a=>!a._ranAt)?R0.filter(a=>!a._ranAt):R0).map(a=>isNight(a.p)?'night':String(a.p.start||'')))];
       const lab=sc.k==='shuttle'||sc.k==='night'?'Shuttle ('+wd+' night)':g==='FDC'?(sc.k==='relay'&&starts.length===1&&starts[0]?'Relay ('+starts[0]+')':ATTL[sc.k]):sc.k==='helpers'?'Helpers':sc.k==='adl'?'ADL':(R0[0].p.start||'No start time');
-      const started=starts.some(st=>st==='night'||!isToday||mins(st)<=nowM);
+      const started=starts.some(st=>st==='night'?(typeof nightDueNow!=='function'||nightDueNow(view.date)):(!isToday||mins(st)<=nowM));
       let pl=null;const shr=g==='FDC'&&sc.k==='other'&&starts.length>0&&starts.every(st=>setStart[String(st)]);  /* Other people at a set's start time (6:00 = Relay): their slots are already in that set's plan, so no second count (Dave 12/28) */
        const adl=sc.k==='adl'||shr;if(adl){}  /* ADL: attendance only, not part of THD's plan or the resource sheet count (Dave 12/26) */
       else if(sc.k==='helpers'){const sl=typeof hmSlots==='function'&&(hmSlots()||{})[g];const hk=sl&&Object.keys(sl).find(x=>/helper/i.test(x));if(hk)pl=+sl[hk]||null}  /* helpers aren't timed on the resource sheet: Route slots in Settings */
@@ -133,7 +135,7 @@ async function copyEmail(opt){
       const covR=/\b(for|in place of|instead of|covering|covered)\b/i;
       const outR=R0.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).sort((x,y)=>x.name.localeCompare(y.name)).map(a=>[esc(a.name),esc(a.code+(a.exc?' (excused)':'')+(a.doc?' (Dr note)':'')),esc(a.note||'')]);
       const late=R0.filter(a=>a.code==='Late').map(a=>[esc(a.name),a.min?esc(a.min+' min'):'',esc(a.note||'')]);
-      const cov=R0.filter(a=>(HERE.includes(a.code)||a.code==='Available')&&!isTr(a)&&(covR.test(a.note||'')||a._rb)).map(a=>[esc(a.name),esc(a.code),esc([a.note||'',a._rb&&!covR.test(a.note||'')?'Ran '+a._rb+"'s route (noted on "+a._rb+"'s row)":''].filter(Boolean).join(' · '))]);
+      const cov=R0.filter(a=>(HERE.includes(a.code)||a.code==='Available')&&!isTr(a)&&covR.test(a.note||'')).map(a=>[esc(a.name),esc(a.code),esc(a.note||'')]);
       const tr=R0.filter(isTr).map(a=>[esc(a.name),esc(a.note||'')]);
       const ex=R0.filter(a=>a.code==='Available'&&!isTr(a)&&!seenM.has(a.name)&&!covR.test(a.note||'')).map(a=>[esc(a.name),esc(a.note||'')]);
       const sh=esc(multi?g+' '+lab:lab);
@@ -141,7 +143,7 @@ async function copyEmail(opt){
       notOn.forEach(a=>{const sk=typeof rcqSkipped==='function'&&rcqSkipped(a.name);LN.noroute.push([sh,esc(a.name),esc(a.code+(a.code==='Late'&&a.min?' '+a.min+' min':'')),esc([a.note||'',sk?'Skipped the Routing question ('+sk.by+' '+new Date(sk.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+')':'Not on Routing'].filter(Boolean).join(' · '))])});
       OFF.filter(x=>R0.some(a=>a.name===x.b)).forEach(x=>{const a=R0.find(y=>y.name===x.b);LN.notrun.push([sh,esc(x.go[1].r||''),esc(x.b),esc((a&&a.code?a.code:'No code')+(a&&a.note?' · '+String(a.note).slice(0,70):''))])});
       if(started&&pl!=null&&routed<pl&&!nb&&sc.k!=='helpers'){const named=OFF.filter(x=>R0.some(a=>a.name===x.b)).length,left=pl-routed-named;if(left>0)LN.notrun.push([sh,'–','–',esc(left+' route'+(left>1?'s':'')+' short'+(sc.n||sc.k==='shuttle'?'':R0[0]&&R0[0].p.group==='FDC'?', no name on the route file':''))])}
-      R0.filter(a=>(HERE.includes(a.code)||a.code==='Available')&&!isTr(a)&&(covR.test(a.note||'')||a._ranAt||/\bran .+'s route|run by/i.test(a.note||''))).forEach(a=>LN.cov.push([sh,esc(a.name),esc(a.code),esc(a._ranAt&&!a.note?'Ran '+(ATTL[a._ranAt]||a._ranAt)+' (normally '+stLabel(a)+')':a.note||'')]));
+      R0.filter(a=>(HERE.includes(a.code)||a.code==='Available')&&!isTr(a)&&(covR.test(a.note||'')||a._ranAt||a._rb||/\bran .+'s route|run by/i.test(a.note||''))).forEach(a=>LN.cov.push([sh,esc(a.name),esc(a.code),esc([a._ranAt&&!a.note?'Ran '+(ATTL[a._ranAt]||a._ranAt)+' (normally '+stLabel(a)+')':a.note||'',a._rb&&!covR.test(a.note||'')?'Ran '+a._rb+"'s route (noted on "+a._rb+"'s row)":'',a._cf?'⚠ Notes disagree: '+a._cf:''].filter(Boolean).join(' · '))]));
       R0.filter(a=>a.code&&!IN.includes(a.code)&&!isTr(a)).sort((x,y)=>x.name.localeCompare(y.name)).forEach(a=>LN.out.push([sh,esc(a.name),sm(a.code+(a.exc?' (excused)':'')+(a.doc?' (Dr note)':''),/No Call/i.test(a.code)?'#C8102E':'#2B2B2B',/No Call/i.test(a.code)),esc(a.note||'')]));
       R0.filter(a=>a.code==='Late'&&!isTr(a)).forEach(a=>LN.out.push([sh,esc(a.name),esc('Late'+(a.min?' '+a.min+' min':'')),esc(a.note||'')]));
       R0.filter(isTr).forEach(a=>LN.out.push([sh,esc(a.name),esc((a.code==='Training'?'Training':a.code+(a.code==='Late'&&a.min?' '+a.min+' min':''))+' · trainee'),esc(a.note||'')]));
@@ -185,7 +187,7 @@ async function copyEmail(opt){
   text=top+'\n'+text+(src?'\n'+src:'');
   window.__mail={html,text};
   const bar=aeBar(opt.g)+(fNote?`<div class="mwarn" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span>Using the page filters (${esc(fNote)}).</span><button class="btn ghost" data-aeall="1" data-g="${esc(opt.g)}">Use everyone</button></div>`:'');
-  const warn=[blank?`${blank} ${blank>1?'people still have':'person still has'} no code`:'',noRes?'No resource sheet plan for some start times, so they show no plan':''].filter(Boolean);
+  const warn=[DUPN?`${DUPN} ${DUPN>1?'people are':'person is'} entered twice. They count once here. Fix it on Attendance (Entered twice).`:'',blank?`${blank} ${blank>1?'people still have':'person still has'} no code`:'',noRes?'No resource sheet plan for some start times, so they show no plan':''].filter(Boolean);
   closeDim();openDim(`<div class="dim ctr" data-act="closeDim"><div class="modal" data-stop role="dialog" aria-label="Check the email before copying"><h2>Check before you copy</h2><p class="sub" style="margin:0 0 10px">This is exactly what pastes into Outlook.</p>
   ${bar}${warn.length?`<div class="mwarn">${warn.map(w=>'<div>'+esc(w)+'</div>').join('')}</div>`:''}
   <div class="mprev">${html}</div>

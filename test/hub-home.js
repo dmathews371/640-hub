@@ -24,7 +24,7 @@ function hmStartM(name,t){t=t||todayStr();const p=person(name);let m=9999;
   try{const h=R&&R.hist&&R.hist[t];if(h&&h.routes)h.routes.forEach(r=>{const rp=byKey(r.key)||byName(r.name)||(typeof ciFlip==='function'?byName(ciFlip(r.name)):null);if(rp&&rp.name===name&&r.start)m=Math.min(m,mins(r.start))})}catch(e){}
   if(m===9999)try{const day=R&&R.res&&R.res.map&&R.res.map[t];const x=day&&day.find(y=>nameMatch(y.name,name)&&normTime(y.val));if(x)m=mins(normTime(x.val))}catch(e){}
   if(m===9999&&p&&p.start)m=mins(p.start);return m}
-function hmDue(name,t){const p=person(name);if(p&&isNight(p))return true;const m=hmStartM(name,t),now=new Date(),nm=now.getHours()*60+now.getMinutes();
+function hmDue(name,t){const p=person(name);if(p&&isNight(p))return nightDueNow(t);const m=hmStartM(name,t),now=new Date(),nm=now.getHours()*60+now.getMinutes();
   return m===9999?nm>=10*60:nm>=m+HM_GRACE}
 function hmMine(n){return isAdmin()||(typeof mgIsMine==='function'&&mgIsMine(n))}
 function hmGroupOf(n){return (person(n)||{}).group||''}

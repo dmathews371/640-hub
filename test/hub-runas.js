@@ -31,11 +31,20 @@ function runByFor(t){const k=t+'|'+S.att.length+'|'+(S._loadedAt||0)+'|'+(S._att
     String(b.note||'').replace(/\brun by ([A-Za-z][A-Za-z'.\- ]+?)(?=\s*(?:[·,;(]|-\s|$))/gi,(x,n)=>{const who=person(n.trim());if(who&&who.name!==q.name){m.set(who.name,q.group);w.set(who.name,q.name)}return x})});RUNBY.k=k;RUNBY.m=m;RUNBY.w=w}return RUNBY.m}
 /* whose route each "run by" person ran (name -> out driver's name) */
 function runByWho(t){runByFor(t);return RUNBY.w||new Map()}
+/* coverFor(a): the ONE answer to "whose route did this person run, in another group" (ChatGPT review 1/1).
+   Same order as ranGroup(): a "run by" note on the out driver first, then the person's own "Covering X" note.
+   If the two notes point to different groups it still picks the run-by one (like Home) and says so in .conflict. */
+function coverFor(a){if(!a||!raWorked(a.code))return null;const me=a.p||person(a.name)||{},own=coverOf({...a,p:me});
+  let o=null;try{o=person(runByWho(a.date).get(a.name)||'')}catch(e){}
+  if(o&&o.group&&o.group!==me.group){const r={name:o.name,group:o.group,start:o.start,position:o.position,rb:o.name};if(own&&own.group!==o.group)r.conflict=`${o.name}'s row says run by ${a.name}, but ${a.name}'s own note says ${own.name==='(store)'?'a store':own.name} (${own.group})`;return r}
+  return own}
+/* night shifts (shuttles): due the morning after. After the 9 PM switch, tonight's shuttles are not due yet (ChatGPT review 1/1: Home, Attendance and the email all use this) */
+function nightDueNow(t){try{const td=todayStr();return !(t===td&&nightDay(td)===td)}catch(e){return true}}
 function ranGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.position||''))return 'ADL';
   try{const day=R&&R.res&&R.res.map&&R.res.map[t];if(day){const hit=day.filter(x=>nameMatch(x.name,p.name)&&normTime(x.val));const other=hit.find(x=>tabGroup(x.tab)!==p.group);if(other&&!hit.some(x=>tabGroup(x.tab)===p.group))return tabGroup(other.tab)}}catch(e){}
-  try{const g0=runByFor(t).get(p.name);if(g0&&g0!==p.group)return g0}catch(e){}
-  try{const a=attAt(p.name,t);if(a){const c=coverOf({...a,p});if(c)return c.group;
+  try{const a=attAt(p.name,t);if(a){const c=coverFor({...a,p});if(c)return c.group;
     const nt=String(a.note||'');for(const g of groupsAll())if(g!==p.group&&new RegExp('\\b'+g+'\\b','i').test(nt)&&/cover|side|ran|running|for/i.test(nt))return g}}catch(e){}
+  try{const g0=runByFor(t).get(p.name);if(g0&&g0!==p.group)return g0}catch(e){}  /* a run-by note on someone not coded yet still moves them */
   return p.group}
 /* routes run in a group today: worked, not a trainee, counted where they ran */
 function ranIn(g,date,skip){const pv=typeof nightDay==='function'?nightDay(date):date;return S.att.filter(a=>{if(a.arch||!raWorked(a.code))return false;const p=person(a.name);if(!p||/trainee/i.test(p.position||'')||(skip&&skip.has(a.name)))return false;
