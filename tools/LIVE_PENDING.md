@@ -70,3 +70,5 @@ because they are not in the code and have to be done on live by hand, in this or
 - DONE on live DB: hub_export_more (backup copies claims, follow_review, app_users; backup script updated, backupAll ran OK).
 - DONE on live DB: claims_owner_only (claims: admins all, managers only claims they own; claim_mail admins only).
 - On test, goes live with the next deploy: relay turn-2 trailer at check-in, Home cards stack on phones, claims email sync admins only.
+- Test only, apply on live with the next deploy: claims_take_function, premium_state_function (see /home/claude/640-hub-review-fixes.md).
+- Known debt (third review): claim owners can write any field of their own claim (log included) through the database; close it by moving claim saves into database functions.
