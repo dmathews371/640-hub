@@ -24,8 +24,14 @@ function coverOf(a,any){if(!a||!raWorked(a.code))return null;const n=String(a.no
   return null}
 function coveredNames(date){const out=new Set();S.att.forEach(a=>{if(a.arch||a.date!==date)return;const c=coverOf(a,true);if(c&&c.name!=='(store)')out.add(c.name);
   if(a.code&&!raWorked(a.code)&&/\b(?:run|ran|covered|driven)\s+by\s+[A-Z]/.test(String(a.note||'')))out.add(a.name)});return out}
+/* 1/1 (Dave): a cover is often written on the driver who was OUT ("FDC 44 run by Antoinette Moore"), not on the one who ran it.
+   Who was named that way today, and for which group. Built once per day and attendance size, so pages stay fast. */
+const RUNBY={k:'',m:null};
+function runByFor(t){const k=t+'|'+S.att.length+'|'+(S._loadedAt||0);if(RUNBY.k!==k){const m=new Map();S.att.forEach(b=>{if(b.arch||b.date!==t)return;const q=person(b.name);if(!q)return;
+    String(b.note||'').replace(/\brun by ([A-Za-z][A-Za-z'.\- ]+?)(?=\s*(?:[·,;(]|-\s|$))/gi,(x,n)=>{const who=person(n.trim());if(who&&who.name!==q.name)m.set(who.name,q.group);return x})});RUNBY.k=k;RUNBY.m=m}return RUNBY.m}
 function ranGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.position||''))return 'ADL';
   try{const day=R&&R.res&&R.res.map&&R.res.map[t];if(day){const hit=day.filter(x=>nameMatch(x.name,p.name)&&normTime(x.val));const other=hit.find(x=>tabGroup(x.tab)!==p.group);if(other&&!hit.some(x=>tabGroup(x.tab)===p.group))return tabGroup(other.tab)}}catch(e){}
+  try{const g0=runByFor(t).get(p.name);if(g0&&g0!==p.group)return g0}catch(e){}
   try{const a=attAt(p.name,t);if(a){const c=coverOf({...a,p});if(c)return c.group;
     const nt=String(a.note||'');for(const g of groupsAll())if(g!==p.group&&new RegExp('\\b'+g+'\\b','i').test(nt)&&/cover|side|ran|running|for/i.test(nt))return g}}catch(e){}
   return p.group}

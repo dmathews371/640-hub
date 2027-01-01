@@ -142,7 +142,7 @@ function hmRc(T){const xtra=[],out=[],t=T.t,plan=hmPlan(),add=(g,b,m,go)=>out.pu
       add(g,a.name,`Coded ${a.code} but has no start time on the ${g} resource sheet`)})});
   const SL=hmSlots();Object.entries(SL).forEach(([g,slots])=>{if(!T.G[g]||!T.G[g].n||hmOffDay(g,T.G[g]))return;const ppl=S.people.filter(p=>p.status==='Active'&&p.group===g&&hmMine(p.name));
     Object.entries(slots).filter(([pos])=>!/helper/i.test(pos)).forEach(([pos,want])=>{const mine=ppl.filter(p=>hmRole(p,t)===pos&&!/trainee/i.test(p.position||'')),  /* trainees don't fill a route slot (Dave 12/28) */
-      r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')&&!/trainee/i.test(p.position||'')),lbl=HM_SLOTLBL[pos]||pos;
+      r=mine.filter(p=>HM_RAN.test(codeOf(p.name)||'')&&!/trainee/i.test(p.position||'')&&hmRunGroup(p.name,t)===g),lbl=HM_SLOTLBL[pos]||pos;   /* 1/1: someone who covered another group's route doesn't fill one of ours */
       if(r.length===+want)return;if(r.length<want&&mine.some(p=>!codeOf(p.name)&&!hmDue(p.name,t)))return; /* someone still to start: count after they're due */
       if(r.length<want){const notRan=mine.filter(p=>!HM_RAN.test(codeOf(p.name)||'')),noteOf=n=>{const a=T.A.find(y=>y.name===n);return String(a&&a.note||'')};
         /* ran short on purpose (Dave 12/22): a driver who didn't run, with "ran short" in their note, accounts for one missing route */

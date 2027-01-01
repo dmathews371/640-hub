@@ -24,6 +24,9 @@ const FD_DEF=[
   {k:'wpl',n:'Weekly FLAT plan (THD)',re:/FLAT Operational Plan/i,maxH:8*24,when:'every week'},
   {k:'h1',n:'Half-year plan or truck change (THD)',re:/\b[12] ?H\b.*(plan|change)/i,info:1,when:'when THD sends one'}];
 const FD={list:null,at:0,busy:false,odd:[]};
+/* 1/1 (Dave): an email whose subject carries today's date counts for today even if it came in last night (Driver Check In 01/01 arrives the evening before) */
+function fdForToday(subj,now){const m=String(subj||'').match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/)||String(subj||'').match(/\b(\d{4})-(\d{2})-(\d{2})\b/);if(!m)return false;
+  const iso=m[0].includes('-');const mo=+(iso?m[2]:m[1]),d=+(iso?m[3]:m[2]);return mo===now.getMonth()+1&&d===now.getDate()}
 /* ===== a late email feed can be marked "Not sent today" or "Loaded by hand" (audit 12/23 #5). Settings "Feeds handled": [{k,how,why,by,at,until}].
    It clears the feed until it's next due; script problems (backup, email fetch) can't be marked, they need fixing. ===== */
 const FD_MARK=new Set([...FD_DEF.filter(f=>!f.info).map(f=>f.k),'hmail','res']);
@@ -68,7 +71,7 @@ async function fdRefresh(){if(FD.busy||!isAdmin())return;if(PREVIEW){FD.list=FD.
     let meta=[];if(typeof inboxOn==='function'&&(ibDb()||inboxOn())){try{meta=await ibMeta()}catch(e){out.push({k:'ib',n:'Hub inbox',late:true,why:e.message})}}
     FD_DEF.forEach(f=>{const hit=meta.filter(m=>f.re.test(m.subj)).sort((a,b)=>b.ts-a.ts),last=hit[0]?hit[0].ts:0;let late=false,why='';
       const hol=typeof holOn==='function'&&holOn(now),holY=typeof holOn==='function'&&holOn(new Date(now.getTime()-864e5));
-      if(f.due&&!hol&&(!f.days||f.days.includes(day))&&now.getHours()>=f.due&&last<mid.getTime()){late=true;why=`Not in yet today (due ${f.when})`}
+      if(f.due&&!hol&&(!f.days||f.days.includes(day))&&now.getHours()>=f.due&&last<mid.getTime()&&!hit.some(m=>fdForToday(m.subj,now))){late=true;why=`Not in yet today (due ${f.when})`}
       if(f.maxH&&Date.now()-last>(f.maxH+(hol||holY?24:0))*3600000){late=true;why=last?'Last one came '+fdAgo(last):'None in the last 2 weeks'}
       out.push({k:f.k,n:f.n,last,when:f.when,late:f.info?false:late,why,subj:hit[0]&&hit[0].subj})});
     /* emails that look like ours but nothing reads */
