@@ -31,6 +31,8 @@ function ciRouted(date){const h=(R.hist||{})[date];if(!h||!h.routes)return [];co
       const o=out.get(name)||{name,p:pp,routes:[],cover:isCov,staff:st};
       o.routes.push({rid,label:shortRoute(r.truck)||rid,start:r.start||'',t1:turns[0]?turns[0].trailer:'',t2:turns[1]?turns[1].trailer:''});out.set(name,o)})});
   return [...out.values()]}
+/* trailers across all of a driver's routes, in order: a relay's two turns can be two routes (DAL3T1 + DAL3T2) (1/1: turn 2 trailer was never saved) */
+function ciTrl(x){const L=[];(x&&x.routes||[]).forEach(r=>[r.t1,r.t2].forEach(t=>{if(t)L.push(t)}));return L}
 function ciLast(name,field){const L=(CI.rows||[]).filter(x=>x.name===name&&x[field]).sort((a,b)=>pd(b.date)-pd(a.date)||String(b.time).localeCompare(String(a.time)));return L[0]?L[0][field]:''}
 function ciLastHolder(field,unit,notName){if(!unit)return null;const L=(CI.rows||[]).filter(x=>x[field]===unit).sort((a,b)=>pd(b.date)-pd(a.date)||String(b.time).localeCompare(String(a.time)));const x=L[0];return x&&x.name!==notName?x:null}
 function ciToday(){const d=todayStr();return (CI.rows||[]).filter(x=>x.date===d)}
@@ -62,13 +64,13 @@ function rCheckin(){if(!CI.rows){ciLoad().then(()=>{if(view.tab==='checkin')rend
   ${out.filter(hit).length?`<div class="cisec">Still out (${out.filter(hit).length})</div>${out.filter(hit).map(card).join('')}`:routed.length&&!q?'<div class="card" style="padding:12px 14px">Everyone routed today is checked in.</div>':''}
   ${others.length?`<div class="cisec">Not routed today</div>${others.map(p=>`<button class="cid" data-ci="open" data-n="${esc(p.name)}"><span><b>${esc(p.name)}</b><span class="sub">${esc(p.group)} · ${esc(p.position)}</span></span></button>`).join('')}`:''}
   ${done.length?`<div class="cisec">Checked in (${done.length})</div>${done.filter(x=>!q||x.name.toLowerCase().includes(q)).sort((a,b)=>String(b.time).localeCompare(String(a.time))).map(x=>`<button class="cid done" data-ci="edit" data-id="${esc(x.id)}" title="Open to change"><span><b>${esc(x.name)}</b><span class="sub">${esc(x.time)} · ${esc(ciBy(x))}${x.trailer?' · Trailer '+esc(x.trailer):''}${x.paper==='Missing'?' · paperwork missing':''}</span></span>${+x.defects?`<span class="tag bad">${x.defects} defect${+x.defects>1?'s':''}</span>`:'<span class="tag ok">In</span>'}${x.edited?'<span class="tag" title="'+esc(x.edited)+'">edited</span>':''}</button>`).join('')}`:''}`}
-function ciEdit(id){const r=(CI.rows||[]).find(x=>x.id===id);if(!r)return;const x=ciRouted(r.date).find(y=>y.name===r.name),rt=x&&x.routes[0],p=person(r.name);
-  CI.f={edit:id,name:r.name,p,x,date:r.date,rid:r.rid,route:r.route,start:rt?rt.start:'',thd1:rt?rt.t1:'',thd2:rt?rt.t2:'',tractor:r.tractor,trailer:r.trailer,trailer2:r.trailer2,moffett:r.moffett,box:r.box,isBox:!!r.box&&!r.tractor,
+function ciEdit(id){const r=(CI.rows||[]).find(x=>x.id===id);if(!r)return;const x=ciRouted(r.date).find(y=>y.name===r.name),rt=x&&x.routes[0],p=person(r.name),tl=ciTrl(x);
+  CI.f={edit:id,name:r.name,p,x,date:r.date,rid:r.rid,route:r.route,start:rt?rt.start:'',thd1:tl[0]||'',thd2:tl[1]||'',tractor:r.tractor,trailer:r.trailer,trailer2:r.trailer2,moffett:r.moffett,box:r.box,isBox:!!r.box&&!r.tractor,
     paper:r.paper||'Turned in',checked:r.checked||'Yes',def:false,defs:[],notes:r.notes||''};render();window.scrollTo(0,0)}
 function ciOpen(name){const d=todayStr(),x=ciRouted(d).find(y=>y.name===name),p=person(name);
-  const r=x&&x.routes[0],box=p&&/box|bopis/i.test(p.position);
+  const r=x&&x.routes[0],box=p&&/box|bopis/i.test(p.position),tl=ciTrl(x);
   CI.f={name,p,x,date:d,rid:r?r.rid:'',route:x?x.routes.map(y=>y.label).join(' + '):'',start:r?r.start:'',
-    thd1:r?r.t1:'',thd2:r?r.t2:'',tractor:box?'':ciLast(name,'tractor'),trailer:r?r.t1:'',trailer2:r?r.t2:'',moffett:box?'':ciLast(name,'moffett'),box:box?ciLast(name,'box'):'',isBox:!!box,
+    thd1:tl[0]||'',thd2:tl[1]||'',tractor:box?'':ciLast(name,'tractor'),trailer:tl[0]||'',trailer2:tl[1]||'',moffett:box?'':ciLast(name,'moffett'),box:box?ciLast(name,'box'):'',isBox:!!box,
     paper:'Turned in',checked:'Yes',def:null,defs:[],notes:''};
   render();window.scrollTo(0,0);if(!T.trk&&!T.trkBusy)thdTracker().then(()=>{if(CI.f&&CI.f.name===name)ciKeep()}).catch(()=>{});if(typeof eqLoad==='function'&&!EQ.fleet)eqLoad().then(()=>{if(CI.f&&CI.f.name===name)ciKeep()})}
 /* redraw the form without losing the box the cursor is in */
@@ -94,7 +96,7 @@ function ciForm(){const f=CI.f,mh=ciLastHolder('moffett',ciNum(f.moffett),f.name
   return `<div class="cihead"><button class="btn ghost sm" data-ci="back">‹ Back</button><h1 style="margin:0">${f.edit?'Change check-in: ':'Check in '}${esc(ciShow(f.name))}</h1></div>${f.edit?(()=>{const r=CI.rows.find(x=>x.id===f.edit)||{};return `<p class="sub">Checked in ${esc(r.time||'')} by ${esc(r.by||'')}${r.edited?' · edited '+esc(r.edited):''}. Defects already reported stay as they are; add new ones below.</p>`})():''}
   <div class="card cicard"><p class="sub" style="margin:0 0 6px">${f.route?`${esc(f.route)}${f.start?' · routed '+esc(f.start):''} · filled from dispatch and THD's check-in sheet`:'Not routed today'}</p>
   ${f.isBox?fld('box','Box truck',''):fld('tractor','Tractor / truck','')}
-  ${f.isBox?'':fld('trailer','Trailer',m(f.trailer,f.thd1))}${f.thd2?fld('trailer2','Trailer turn 2',m(f.trailer2,f.thd2)):''}
+  ${f.isBox?'':fld('trailer','Trailer',m(f.trailer,f.thd1))}${f.thd2||f.trailer2||(f.x&&f.x.routes.length>1)?fld('trailer2','Trailer turn 2',m(f.trailer2,f.thd2)):''}
   ${f.isBox?'':fld('moffett','Moffett',mh?`<span class="tag warn">last: ${esc(mh.name)} ${esc(mh.date.replace(/\/\d{4}$/,''))}</span>`:'')}
   <p class="sub" style="margin:4px 0 0">Change a unit only if it's different: tap the box for the list of 640 units, or type one that isn't listed.${f.thd1?' A different trailer than THD\'s sheet saves as a swap.':''}</p>
   <div class="cil">Paperwork</div>${seg('paper',['Turned in','Missing'])}

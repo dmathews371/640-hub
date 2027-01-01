@@ -30,7 +30,7 @@ function hm2Home(T,L,groups,routed,blank,day,time,ci){
   const tot=(n,l,c)=>`<div class="hm2-tot"><b class="${c||''}">${n}</b><span class="sub">${l}</span></div>`;
   const totals=`<div class="hm2-grid4">${tot(rt,'drivers routed')}${tot(sh,'shuttles last night')}${tot(out.length,'out or late',out.length?'hm-warn':'')}${tot(bl,'still need a code',bl?'hm-bad':'hm-ok')}</div>`;
   return `<div class="hm hm2">${head}${totals}${hm2Feeds(L)}${hm2Pull()}${pm?hm2Back(sel):''}
-  <section class="hm-grid3" aria-label="Today by group" style="grid-template-columns:repeat(${Math.max(1,big.length)},minmax(0,1fr))">${big.map(g=>hmGroupCard(g,plan)).join('')}</section>
+  <section class="hm-grid3" aria-label="Today by group" style="--hmc:${Math.max(1,big.length)}">${big.map(g=>hmGroupCard(g,plan)).join('')}</section>
   ${others.length?`<div class="hm2-others">${others.map(g=>hm2Slim(g,plan)).join('')}</div>`:''}
   <div class="hm2-row"><div class="hm2-wide">${hmRcSec()||`<section class="hm-card"><h2>Doesn't line up with Routing</h2><p class="hm-ok" style="margin:8px 0 0"><b>Attendance and Routing agree.</b></p></section>`}</div>
   <div class="hm2-side">${hm2Codes(T,inSel)}</div></div>
