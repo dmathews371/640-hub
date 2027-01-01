@@ -207,7 +207,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-cl]'
     if(a==='mail'){CL.mail=CL.mail?0:1;render();return}
     if(a==='copy'){try{await navigator.clipboard.writeText(clMailTxt(c));toast('Copied. Paste it into the email to THDClaims.')}catch(er){toast('Select the text and copy it')}return}
     /* 1/1 (Dave): a manager can take a claim nobody owns yet */
-    if(a==='take'){if(c.owner)return toast('Someone already owns this claim.');await clSave(c,{owner:clMe()},'Took this claim');toast('This claim is yours now.');render();return}
+    if(a==='take'){if(c.owner)return toast('Someone already owns this claim.');const {data,error}=await DBC.rpc('claim_take',{p_id:c.id});if(error){await clLoad(true);render();return toast(error.message)}const i=CL.rows.findIndex(x=>x.id===c.id);if(i>=0&&data)CL.rows[i]=data;toast('This claim is yours now.');render();return}   /* 1/1: one database function that can only make you the owner (second review) */
     if(!clCan(c))return toast('Only the owner, Dave or Erik can change this claim.');
     if(a==='ck'){CL.ck=+k;render();return}if(a==='ckx'){CL.ck=0;render();return}
     if(a==='cks'){const g=id=>(document.getElementById(id)||{}).value||'',at=g('clCkAt'),x=g('clCkX').trim(),res=g('clCkRes')+(x?': '+x:''),note=g('clCkNote').trim();
