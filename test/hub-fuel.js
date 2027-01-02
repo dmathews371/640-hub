@@ -45,7 +45,7 @@ async function fuPull(force){if(!fuOn()||typeof mfetch!=='function'||typeof mail
       for(const f of (e&&e.files||[]).filter(x=>/\.xlsx$/i.test(x.name))){try{n+=await fuImport(f.bytes,f.name)}catch(x){}}}
     if(n)FUEL.msg='Read '+n+' purchase lines from the hub inbox.'}catch(e){}}
 /* ---------- what's in the database ---------- */
-async function fuLoad(force){if(!fuOn()||FUEL.busy)return;if(!force&&FUEL.rows&&Date.now()-FUEL.at<15*60000)return;FUEL.busy=true;
+async function fuLoad(force){if(!fuOn()||FUEL.busy)return;if(!force&&FUEL.rows&&Date.now()-FUEL.at<60*60000)return;   /* 1/2/2027 data use: hourly (it was every 15 minutes, ~280 KB each); an import reads it again right away */FUEL.busy=true;
   try{const from=new Date(Date.now()-90*864e5).toISOString().slice(0,10),all=[];
     for(let o=0;;o+=1000){const {data,error}=await DBC.from('fuel_tx').select('*').gte('d',from).order('d',{ascending:false}).range(o,o+999);if(error)throw new Error(error.message);all.push(...data);if(data.length<1000)break}
     const rv=await DBC.from('fuel_review').select('k,why,what,by_name,at').order('at',{ascending:false}).limit(5000);if(rv.error)throw new Error(rv.error.message);FUEL.ok={};(rv.data||[]).forEach(x=>FUEL.ok[x.k]=x);

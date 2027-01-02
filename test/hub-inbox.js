@@ -29,7 +29,8 @@ const IBD=new Map(),IBW=new Map();
 async function ibData(id){if(IBD.has(id)){const v=IBD.get(id);IBD.delete(id);IBD.set(id,v);return {data:v}}if(IBW.has(id))return IBW.get(id);
   const g0=typeof DB!=='undefined'?DB.gen:0;
   const p=(async()=>{const {data,error}=await DBC.from('inbox_mail').select('data').eq('id',id).maybeSingle();if(error)return {error:error.message};
-    const v=(data&&data.data)||'';if(v&&(typeof DB==='undefined'||DB.gen===g0)){IBD.set(id,v);while(IBD.size>12)IBD.delete(IBD.keys().next().value)}return {data:v}})();
+    if(typeof DB!=='undefined'&&DB.gen!==g0)return {error:'signed out'};   /* an answer for the last person is thrown away */
+    const v=(data&&data.data)||'';if(v){IBD.set(id,v);while(IBD.size>12)IBD.delete(IBD.keys().next().value)}return {data:v}})();
   IBW.set(id,p);try{return await p}finally{IBW.delete(id)}}
 async function mfetch(url){if(!ibDb()&&(gmailOn()||!inboxOn()))return gfetch(url);
   try{const u=new URL(url),path=u.pathname.replace(/^.*\/users\/me\//,''),meta=await ibMeta();

@@ -46,30 +46,58 @@ async function trMeta(id){if(TR.ts[id])return TR.ts[id];
     const x={ts:+m.internalDate||0,subj};if(x.ts)TR.ts[id]=x;return x}catch(e){return {ts:0,subj:''}}}
 function trDateOf(subj,ts){const dm=String(subj).match(/CHECK\s*IN\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i);if(!dm)return fd(new Date(ts));
   const dt=trYear(+dm[1],+dm[2],ts,dm[3]);if(!dt||Math.abs(dt-new Date(ts))>7*864e5)return '';return fd(dt)}   /* not a real date, or more than a week from the email: left for a person to look at */
-async function trNewest(mids){let best=null;for(const mid of mids){const t=(await trMeta(mid)).ts||0;if(!best||t>best.ts)best={mid,ts:t}}return best}
+async function trNewest(mids){let best=null,tie=false,unk=false;for(const mid of mids){const t=(await trMeta(mid)).ts||0;if(!t)unk=true;if(best&&t===best.ts)tie=true;if(!best||t>best.ts){best={mid,ts:t};tie=false}}return best?{...best,tie,unk}:null}
 async function trClear(date,keep){const old=TR.rows.filter(x=>x.date===date&&x.mid!==keep);if(old.length)await write(old.map(x=>({range:`Trailers!A${x.row}:K${x.row}`,values:[Array(TR_COLS).fill('')]})),{log:false});return old.length}
-async function trPull(loud){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;TR.last=Date.now();
+/* 1/2/2027 QA (test 167 review): a newer email replaces the day only if it still has every route and turn the saved one had.
+   One that is missing some is held, the saved day is kept, and Dave or Erik can choose to use it (a route THD really took off).
+   THD's "Delivery" / "Delivery Expanded" emails are a different report (no check-in workbook) and are never read as a check-in.
+   An email whose time can't be read, or two with the same time, are never guessed between: they are held too. */
+TR.hold=TR.hold||{};   // date → {id, subj, missing:[...], why}
+const trCover=rows=>new Set(rows.map(r=>String(r.rid??r[1])+'|'+String(r.turn??r[4])));
+async function trPull(loud,force){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;TR.last=Date.now();
   try{await trLoad(true);const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${encodeURIComponent('subject:"DRIVER CHECK IN" newer_than:30d')}&maxResults=40`);if(!r.ok)throw new Error('mail '+r.status);
     const ids=((await r.json()).messages||[]).map(m=>m.id);let added=0,odd=[];
     for(const id of ids.reverse()){if(TRSEEN.has(id)||TR.rows.some(x=>x.mid===id))continue;
-      const meta=await trMeta(id);if(!meta.ts)continue;const date=trDateOf(meta.subj,meta.ts);if(!date){odd.push(meta.subj);TRSEEN.add(id);continue}
+      const meta=await trMeta(id);if(!meta.ts)continue;if(/delivery/i.test(meta.subj)){TRSEEN.add(id);continue}
+      const date=trDateOf(meta.subj,meta.ts);if(!date){odd.push(meta.subj);TRSEEN.add(id);continue}
+      const ok=force&&force.id===id;   /* Dave or Erik chose to use this email */
       const saved=[...new Set(TR.rows.filter(x=>x.date===date&&x.mid).map(x=>x.mid))],nw=saved.length?await trNewest(saved):null;
-      if(nw&&nw.ts&&nw.ts>=meta.ts){TRSEEN.add(id);continue}   /* that day already has a newer email */
-      /* only one open page imports a day at a time (two devices, two emails for the same day) */
-      const lock='trailer import '+date;if(typeof hubClaim==='function'&&!(await hubClaim(lock,30)))continue;
+      if(nw&&nw.unk&&!ok){TR.hold[date]={id,subj:meta.subj,why:"the saved email's time couldn't be read"};TRSEEN.add(id);continue}
+      if(nw&&nw.ts>=meta.ts&&!ok){TRSEEN.add(id);continue}   /* that day already has a newer (or same-time) email */
+      /* only one open page works on a day at a time; every save checks the ticket is still this page's */
+      const lock='trailer import '+date,tok=typeof hubClaim==='function'?await hubClaim(lock,30):'nodb';if(!tok)continue;
       try{const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();
         const e=await gmAttach(m);const f=e&&e.files.find(x=>/\.xlsx$/i.test(x.name));if(!f){TRSEEN.add(id);continue}
         const rows=await trRead(f.bytes,date,id);if(!rows.length){TRSEEN.add(id);continue}
         await trLoad(true);if(TR.rows.some(x=>x.mid===id))continue;
-        const s2=[...new Set(TR.rows.filter(x=>x.date===date&&x.mid).map(x=>x.mid))],n2=s2.length?await trNewest(s2):null;if(n2&&n2.ts&&n2.ts>=meta.ts){TRSEEN.add(id);continue}
-        await appendRows('Trailers!A:K',rows,{log:false});await trLoad(true);await trClear(date,id);added++}
-      finally{if(typeof hubFree==='function')await hubFree(lock)}}
-    /* a day with rows from two emails (a clear that didn't finish): keep the newest email's rows */
-    const cut=Date.now()-31*864e5,byDay={};TR.rows.forEach(x=>{if(x.mid&&pdn(x.date)>=cut)(byDay[x.date]=byDay[x.date]||new Set()).add(x.mid)});
-    for(const [d,set] of Object.entries(byDay)){if(set.size<2)continue;const nw=await trNewest([...set]);if(nw&&nw.ts&&(await trClear(d,nw.mid)))added++}
+        const cur=TR.rows.filter(x=>x.date===date&&x.mid),s2=[...new Set(cur.map(x=>x.mid))],n2=s2.length?await trNewest(s2):null;
+        if(n2&&!ok&&(n2.unk||n2.ts>=meta.ts)){TRSEEN.add(id);continue}
+        const had=trCover(cur.filter(x=>!n2||x.mid===n2.mid)),got=trCover(rows),miss=[...had].filter(k=>!got.has(k));
+        if(miss.length&&!ok){TR.hold[date]={id,subj:meta.subj,missing:miss.map(k=>k.replace('|',' turn ')),why:'it is missing routes the saved one has'};TRSEEN.add(id);continue}
+        if(typeof hubHeld==='function'&&!(await hubHeld(lock,tok)))continue;
+        await appendRows('Trailers!A:K',rows,{log:false});await trLoad(true);
+        /* the new rows are in: clear the older email's rows, only if they did all save and the lock is still ours */
+        if(trCover(TR.rows.filter(x=>x.date===date&&x.mid===id)).size>=got.size&&(typeof hubHeld!=='function'||await hubHeld(lock,tok)))await trClear(date,id);
+        delete TR.hold[date];added++}
+      finally{if(typeof hubFree==='function')await hubFree(lock,tok)}}
+    /* a day with rows from two emails (a clear that didn't finish): under that day's lock, read again, keep the newest email's rows.
+       Times that can't be read or are the same are held for a person, never guessed. */
+    const cut=Date.now()-25*864e5,byDay={};TR.rows.forEach(x=>{if(x.mid&&pdn(x.date)>=cut)(byDay[x.date]=byDay[x.date]||new Set()).add(x.mid)});
+    for(const d of Object.keys(byDay)){if(byDay[d].size<2)continue;const lock='trailer import '+d,tok=typeof hubClaim==='function'?await hubClaim(lock,30):'nodb';if(!tok)continue;
+      try{await trLoad(true);const set=[...new Set(TR.rows.filter(x=>x.date===d&&x.mid).map(x=>x.mid))];if(set.length<2)continue;const nw=await trNewest(set);
+        if(!nw||nw.unk||nw.tie){TR.hold[d]={id:'',subj:'',why:'two check-in emails are saved for this day and which is newer can\'t be told'};continue}
+        const keepN=trCover(TR.rows.filter(x=>x.date===d&&x.mid===nw.mid)).size,oldN=Math.max(...set.filter(m=>m!==nw.mid).map(m=>trCover(TR.rows.filter(x=>x.date===d&&x.mid===m)).size));
+        if(keepN<oldN){TR.hold[d]={id:'',subj:'',why:'the newest email saved for this day has fewer routes than an older one'};continue}
+        if(await hubHeld(lock,tok)&&(await trClear(d,nw.mid)))added++}
+      finally{if(typeof hubFree==='function')await hubFree(lock,tok)}}
     if(odd.length)TR.err='Check-in email with a date that looks wrong, not read: '+odd.slice(0,2).join('; ');
     if(added){await trLoad(true);if(loud)toast('Trailer check-in read');render()}else if(loud)toast('No new check-in emails')}
   catch(e){TR.err=e.message;if(loud)toast('Check-in: '+e.message)}TR.busy=false}
+/* Dave or Erik: use a held email anyway */
+async function trUseHeld(date){const h=TR.hold[date];if(!h||!h.id||!isAdmin())return;TRSEEN.delete(h.id);await trPull(true,{id:h.id});render()}
+function trHoldNote(){const H=Object.entries(TR.hold||{}),er=TR.err&&/looks wrong/.test(TR.err)?`<div class="note warn" style="margin:6px 0">${esc(TR.err)}</div>`:'';if(!H.length)return er;
+  return H.map(([d,h])=>`<div class="note warn" style="margin:6px 0">Check-in for <b>${esc(d)}</b>: a newer email was not used because ${esc(h.why)}${h.missing&&h.missing.length?` (${esc(h.missing.slice(0,6).join(', '))}${h.missing.length>6?'…':''})`:''}. The saved one is kept.${h.id&&isAdmin()?` <button class="btn ghost sm" data-trhold="${esc(d)}">Use the newer one anyway</button>`:''}</div>`).join('')+er}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-trhold]');if(!b)return;e.stopPropagation();trUseHeld(b.dataset.trhold)},true);
 /* ---- views ---- */
 /* rows saved before that day's routes were in the hub have no driver: try again now */
 const trName=x=>x.name||(x._n!==undefined?x._n:(x._n=trWho(x.rid,x.label)));
@@ -102,7 +130,7 @@ function trRoutesCard(){if(!TR.rows){trLoad().then(()=>{if(view.tab==='routes')r
   if(mailOn()&&!PREVIEW&&!TR.busy&&Date.now()-TR.last>15*60000)setTimeout(()=>trPull(false),0);
   const q=TR.q.trim(),hits=q?trAll().filter(x=>x.trailer&&x.trailer.includes(q)).sort((a,b)=>pdn(b.date)-pdn(a.date)).slice(0,40):[];
   const d=rDate(),day=trAll().filter(x=>x.date===d),nd=TR.rows.length?TR.rows.map(x=>x.date).sort((a,b)=>pd(b)-pd(a))[0]:'';
-  return `<section class="card blk"><h3>Trailers (THD check-in)</h3><p class="sub" style="margin:0 0 8px">From THD's morning check-in sheet. Changes made later in the system (rescues, turn 2s, trailer swaps) may not show here.</p>
+  return `<section class="card blk"><h3>Trailers (THD check-in)</h3><p class="sub" style="margin:0 0 8px">From THD's morning check-in sheet. Changes made later in the system (rescues, turn 2s, trailer swaps) may not show here.</p>${trHoldNote()}
   <div class="bar"><input class="in" id="trQ" placeholder="Who had trailer… (type a number)" value="${esc(TR.q)}" style="max-width:260px"><span class="sub" style="margin:0">${TR.rows.length?`Latest check-in sheet: ${esc(nd)}`:'No check-in sheets read yet.'}</span><span class="spacer" style="flex:1"></span>${mailOn()?`<button class="btn ghost sm" data-tr="pull">${TR.busy?'Checking…':'Check now'}</button>`:''}${mailOn()&&isAdmin()?(TR.bf?`<span class="sub" style="margin:0">${esc(TR.bf)}</span>`:`<button class="btn ghost sm" data-tr="bf" title="Only Dave and Erik see this">Fill in past days</button>`):''}</div>
   ${q?(hits.length?`<table class="t"><thead><tr><th>Date</th><th>Driver</th><th>Route</th><th>Turn</th><th>Trailer</th></tr></thead><tbody>${hits.map(x=>`<tr><td>${esc(x.date)}</td><td>${x.name?`<button class="lnk" data-look="${esc(x.name)}"><b>${esc(x.name)}</b></button>`:'<span class="sub" style="margin:0">not matched</span>'}</td><td>${esc(x.label||x.rid)}</td><td>${x.turn}</td><td><b>${esc(x.trailer)}</b>${rcTag(x)}</td></tr>`).join('')}</tbody></table>`:'<p class="sub" style="margin:0">No matches.</p>')
    :day.length?`<details><summary>${esc(d)}: ${day.filter(x=>x.trailer).length} trailers on ${new Set(day.map(x=>x.rid)).size} routes${day.some(x=>x.note)?` · ${day.filter(x=>x.note).length} cancelled`:''}</summary><table class="t"><thead><tr><th>Driver</th><th>Route</th><th>Turn</th><th>Trailer</th><th>Bird box</th><th>Coffin</th><th></th></tr></thead><tbody>

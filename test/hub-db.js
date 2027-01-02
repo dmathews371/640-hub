@@ -77,7 +77,7 @@ async function dbAll(q){const out=[];for(let from=0;;from+=1000){let {data,error
 /* 1/2/2027 data use: Supabase went over its free monthly limit because every refresh re-downloaded whole tables.
    Now: the first load is full; after that only rows saved since the last check come down (removed and archived rows
    drop out of the list). A row count per table is checked each time (a record that appears or disappears, say after an
-   access change, reloads that table in full), and once an hour the ids and versions are compared so nothing can drift.
+   access change, reloads that table in full), and every 6 hours the ids and versions are compared so nothing can drift.
    A copy is kept on this device for the signed-in person only and cleared on sign-out. */
 DB.since=DB.since||{};DB.vAt=DB.vAt||{};DB.hi=DB.hi||{};DB.fullNext=false;
 /* 1/2/2027 QA: a row number is never handed out twice on this page, even after the last record was removed (an open form for the removed one can't land on a new record) */
@@ -86,13 +86,16 @@ const dbHiSet=(tab,list)=>{const m=Math.max(0,...(list||[]).map(x=>x.h));if(m>(D
 function dbFull(){DB.fullNext=true}
 /* a short lock only one open page can hold (1/2/2027: two pages importing the same check-in email). The to-do tracking key
    is unique in the database, so the second insert fails; a lock older than min minutes is taken over. */
-async function hubClaim(key,min){if(typeof DBC==='undefined'||!DB_SESSION)return true;const k='lock|'+key,at=new Date().toISOString();
-  try{const {error}=await DBC.from('todo_state').insert({id:crypto.randomUUID(),item_key:k,item_label:'Import lock',first_seen:at,extra:{}});if(!error)return true;
-    const {data}=await DBC.from('todo_state').select('id,first_seen').eq('item_key',k).is('removed_at',null).maybeSingle();if(!data)return false;
-    if(Date.now()-Date.parse(data.first_seen)<min*60000)return false;
-    const {data:u}=await DBC.from('todo_state').update({first_seen:at}).eq('id',data.id).eq('first_seen',data.first_seen).select();return !!(u&&u.length)}catch(e){return false}}
-/* let the lock go as soon as the work is done (1/2/2027 QA), so lock rows don't pile up */
-async function hubFree(key){if(typeof DBC==='undefined'||!DB_SESSION)return;try{await DBC.from('todo_state').update({removed_at:new Date().toISOString(),removed_by:'import done'}).eq('item_key','lock|'+key).is('removed_at',null)}catch(e){}}
+/* 1/2/2027 QA (test 167 review): the lock hands back a ticket only its holder knows. Letting go, and "do I still hold it?",
+   both need that ticket, so a page that was slow (asleep laptop) and lost the lock to another page can't free or act on the other page's lock. */
+async function hubClaim(key,min){if(typeof DBC==='undefined'||!DB_SESSION)return 'nodb';const k='lock|'+key,at=new Date().toISOString(),tok=crypto.randomUUID();
+  try{const {error}=await DBC.from('todo_state').insert({id:crypto.randomUUID(),item_key:k,item_label:'Import lock',first_seen:at,extra:{tok}});if(!error)return tok;
+    const {data}=await DBC.from('todo_state').select('id,first_seen,extra').eq('item_key',k).is('removed_at',null).maybeSingle();if(!data)return '';
+    if(Date.now()-Date.parse(data.first_seen)<min*60000)return '';
+    const {data:u}=await DBC.from('todo_state').update({first_seen:at,extra:{tok}}).eq('id',data.id).eq('first_seen',data.first_seen).select();return u&&u.length?tok:''}catch(e){return ''}}
+async function hubHeld(key,tok){if(tok==='nodb')return true;if(!tok)return false;try{const {data}=await DBC.from('todo_state').select('id').eq('item_key','lock|'+key).is('removed_at',null).eq('extra->>tok',tok);return !!(data&&data.length)}catch(e){return false}}
+/* let the lock go as soon as the work is done, only if it is still this page's */
+async function hubFree(key,tok){if(typeof DBC==='undefined'||!DB_SESSION||!tok||tok==='nodb')return;try{await DBC.from('todo_state').update({removed_at:new Date().toISOString(),removed_by:'import done'}).eq('item_key','lock|'+key).is('removed_at',null).eq('extra->>tok',tok)}catch(e){}}
 /* idle pause (1/2/2027): after 30 minutes with no mouse, key or touch, background refreshes stop (a tab left open all
    night re-read the database every few minutes). The first touch after that refreshes before anything is trusted. */
 const IDLE={last:Date.now(),paused:false,waking:false};
@@ -102,15 +105,22 @@ function hubIdle(){const i=Date.now()-IDLE.last>30*60000;if(i&&!IDLE.paused){IDL
 function hubHold(on){let c=document.getElementById('hubWakeCover');if(!on){if(c)c.remove();return}if(c)return;c=document.createElement('div');c.id='hubWakeCover';
   c.style.cssText='position:fixed;inset:0;z-index:9995;background:rgba(244,244,242,.55);display:flex;align-items:flex-start;justify-content:center;cursor:progress';
   c.innerHTML='<div style="margin-top:18vh;background:#fff;border:1px solid #d6d6d2;border-radius:8px;padding:12px 18px;font:600 15px system-ui;color:#2B2B2B">Updating after time away…</div>';document.body.appendChild(c)}
-async function hubWake(){if(IDLE.waking)return;IDLE.waking=true;hubHold(true);const t0=Date.now();
-  try{if(typeof loadAll==='function'&&typeof token!=='undefined'&&token)await Promise.race([loadAll(),new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),20000))]);if(typeof render==='function')render()}
-  catch(e){if(typeof toast==='function')toast('Could not refresh. Check the connection, then refresh the page before saving.',6000)}
-  finally{IDLE.waking=false;hubHold(false)}}
+/* 1/2/2027 QA (test 167 review): clicks come back only when the refresh really came in. If it failed (offline, login ran out,
+   slower than 20 s) the cover stays with a Try again button; forms under it keep what was typed. */
+async function hubWake(){if(IDLE.waking)return;IDLE.waking=true;hubHold(true);const t0=Date.now();let ok=false;
+  try{if(typeof loadAll==='function'&&typeof token!=='undefined'&&token){await Promise.race([loadAll(),new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),20000))]);
+      ok=!DB.failAt&&typeof S!=='undefined'&&(S._loadedAt||0)>=t0}
+    else ok=true;
+    if(ok&&typeof render==='function')render()}catch(e){ok=false}
+  finally{IDLE.waking=false;if(ok)hubHold(false);else hubStuck()}}
+function hubStuck(){IDLE.stuck=true;hubHold(true);const c=document.getElementById('hubWakeCover');if(!c)return;
+  c.innerHTML='<div style="margin-top:18vh;background:#fff;border:1px solid #d6d6d2;border-radius:8px;padding:14px 18px;font:15px system-ui;color:#2B2B2B;text-align:center;max-width:360px"><b>Could not refresh.</b><br>Check the connection or sign in again. Nothing can be saved until the page is up to date; what you typed is kept.<br><button id="hubRetry" style="margin-top:10px;background:#C8102E;color:#fff;border:0;border-radius:6px;padding:8px 16px;font-size:15px;cursor:pointer">Try again</button></div>';
+  c.querySelector('#hubRetry').onclick=e=>{e.stopPropagation();IDLE.stuck=false;hubWake()}}
 ['pointerdown','keydown','touchstart','click'].forEach(ev=>addEventListener(ev,e=>{const was=IDLE.paused;IDLE.last=Date.now();
-  if(was||IDLE.waking){e.preventDefault();e.stopImmediatePropagation()}if(was){IDLE.paused=false;hubWake()}},{passive:false,capture:true}));
+  if((was||IDLE.waking||IDLE.stuck)&&!(e.target&&e.target.id==='hubRetry')){e.preventDefault();e.stopImmediatePropagation()}if(was){IDLE.paused=false;hubWake()}},{passive:false,capture:true}));
 ['wheel','mousemove'].forEach(ev=>addEventListener(ev,()=>{const was=IDLE.paused;IDLE.last=Date.now();if(was){IDLE.paused=false;hubWake()}},{passive:true,capture:true}));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&IDLE.paused){IDLE.last=Date.now();IDLE.paused=false;hubWake()}});   /* next load reads every table in full (rows moved, merged, archived, a save conflict) */
-const DB_VERIFY=60*60000,DB_OVERLAP=5000;   /* rows saved within 5 s of the newest one are read again (a save that finished late); rows stamped exactly at the newest time are already here */
+const DB_VERIFY=6*60*60000,DB_OVERLAP=5000;   /* 1/2/2027: the full id/version (and grid row/time) check runs every 6 hours (about 1 MB each time; hourly would be ~3 GB a month across the open screens). The row count is still checked on every refresh. */   /* rows saved within 5 s of the newest one are read again (a save that finished late); rows stamped exactly at the newest time are already here */
 const dbMax=(rows,f)=>rows.reduce((m,r)=>{const v=r&&r[f]||'';return v>m?v:m},'');
 const dbArchOk=(T,rec)=>T.t!=='attendance'||!!(rec.extra&&rec.extra.archived)===T.arch;
 function dbWho(){try{const u=DB_SESSION&&DB_SESSION.user;return u?String(u.id||'')+'|'+String(u.email||'').toLowerCase():''}catch(e){return ''}}
@@ -123,15 +133,15 @@ const HC={db:null,off:false};
 function hcOpen(){if(HC.off)return Promise.resolve(null);if(HC.db)return HC.db;HC.db=new Promise(ok=>{try{const r=indexedDB.open('hub640-'+(DB_LIVE?'live':'test'),1);
   r.onupgradeneeded=()=>{try{r.result.createObjectStore('kv')}catch(e){}};r.onsuccess=()=>{const db=r.result;
     /* copies a test-166 page may have left: private lists and raw emails come off the device */
-    try{const st=db.transaction('kv','readwrite').objectStore('kv'),q=st.getAllKeys();q.onsuccess=()=>(q.result||[]).forEach(k=>{k=String(k);if(/^m:/.test(k)||(/^t:/.test(k)&&HC_PRIVATE.has(k.slice(2))))st.delete(k)})}catch(e){}ok(db)};r.onerror=()=>{HC.off=true;ok(null)}}catch(e){HC.off=true;ok(null)}});return HC.db}
-async function hcGet(k){if(/^m:/.test(k)||(/^t:/.test(k)&&HC_PRIVATE.has(k.slice(2))))return null;const d=await hcOpen();if(!d)return null;return new Promise(ok=>{try{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>{const v=q.result;ok(v&&v.u===dbWho()?v.v:null)};q.onerror=()=>ok(null)}catch(e){ok(null)}})}
-async function hcPut(k,v){if(/^t:(.*)$/.test(k)&&HC_PRIVATE.has(k.slice(2)))return;if(/^m:/.test(k))return;const d=await hcOpen();if(!d||!dbWho())return;try{d.transaction('kv','readwrite').objectStore('kv').put({u:dbWho(),v},k)}catch(e){}}
+    try{const st=db.transaction('kv','readwrite').objectStore('kv'),q=st.getAllKeys();q.onsuccess=()=>(q.result||[]).forEach(k=>{k=String(k);if(k==='log'||/^m:/.test(k)||(/^t:/.test(k)&&HC_PRIVATE.has(k.slice(2))))st.delete(k)})}catch(e){}ok(db)};r.onerror=()=>{HC.off=true;ok(null)}}catch(e){HC.off=true;ok(null)}});return HC.db}
+async function hcGet(k){if(k==='log'||/^m:/.test(k)||(/^t:/.test(k)&&HC_PRIVATE.has(k.slice(2))))return null;const d=await hcOpen();if(!d)return null;return new Promise(ok=>{try{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>{const v=q.result;ok(v&&v.u===dbWho()?v.v:null)};q.onerror=()=>ok(null)}catch(e){ok(null)}})}
+async function hcPut(k,v){if(/^t:(.*)$/.test(k)&&HC_PRIVATE.has(k.slice(2)))return;if(k==='log'||/^m:/.test(k))return;const d=await hcOpen();if(!d||!dbWho())return;try{d.transaction('kv','readwrite').objectStore('kv').put({u:dbWho(),v},k)}catch(e){}}
 async function hcClear(){const d=await hcOpen();if(!d)return;try{d.transaction('kv','readwrite').objectStore('kv').clear()}catch(e){}}
 const hcSave={};function hcLater(k,fn){clearTimeout(hcSave[k]);const g=DB.gen;hcSave[k]=setTimeout(()=>{if(g!==DB.gen)return;try{hcPut(k,fn())}catch(e){}},1500)}
 /* everything this page knows from the database, gone at once (sign-out, or a different person signs in) */
 function hcReset(){DB.gen++;Object.keys(hcSave).forEach(k=>{clearTimeout(hcSave[k]);delete hcSave[k]});hcClear();
-  DB.rows={};DB.grid={};DB.gat={};DB.since={};DB.gsince={};DB.vAt={};DB.hi={};DB.ix={};DB.logC=null;DB.at={};
-  try{if(typeof IBD!=='undefined')IBD.clear()}catch(e){}try{if(typeof TVS!=='undefined'){TVS.rows=null;TVS.since='';TVS.full=0}}catch(e){}}
+  DB.rows={};DB.grid={};DB.gat={};DB.since={};DB.gsince={};DB.gvAt={};DB.vAt={};DB.hi={};DB.ix={};DB.logC=null;DB.at={};
+  try{if(typeof IBD!=='undefined'){IBD.clear();IBW.clear()}}catch(e){}try{if(typeof TVS!=='undefined'){TVS.rows=null;TVS.since='';TVS.full=0}}catch(e){}}
 async function dbCount(t,filt){const {count,error}=await filt(DBC.from(t).select('id',{count:'exact',head:true}));if(error)throw new Error(error.message);return count}
 async function dbLoadTab(tab,full){const T=DBT[tab],g0=DB.gen;
   /* first time on this device: start from the saved copy, then catch up */
@@ -167,7 +177,7 @@ async function dbLoadTab(tab,full){const T=DBT[tab],g0=DB.gen;
   const had=new Map((prev||[]).map(x=>[x.id,x.h]));let next=dbNext(tab,prev,T.start);
   DB.rows[tab]=rows.map((rec,i)=>{let h=had.get(rec.id);if(h==null)h=prev?next++:T.start+i;return {h,id:rec.id,version:rec.version,rec}}).sort((a,b)=>a.h-b.h);dbHiSet(tab,DB.rows[tab]);DB.ix[tab]=null;DB.at[tab]=Date.now();
   if(!DB.lite||T.t!=='people')hcLater('t:'+tab,()=>({rows:DB.rows[tab],since:DB.since[tab],vAt:DB.vAt[tab]}));return DB.rows[tab]}
-/* once an hour: ids and versions only (small), and any record that doesn't match is read again */
+/* every 6 hours: ids and versions only (small), and any record that doesn't match is read again */
 async function dbVerify(tab,list){const T=DBT[tab];const iv=await dbAll(()=>DBC.from(T.t).select('id,version,extra->archived').is('removed_at',null).order('id'));
   const arc=x=>{const a=x.archived!==undefined?x.archived:(x.extra&&x.extra.archived);return a===true||a==='true'};const want=new Map(iv.filter(x=>T.t!=='attendance'||arc(x)===T.arch).map(x=>[x.id,+x.version]));
   const have=new Map(list.map(x=>[x.id,x]));const bad=[];want.forEach((v,id)=>{const h=have.get(id);if(!h||+h.version!==v)bad.push(id)});
@@ -200,7 +210,6 @@ async function dbRead(range){const R=dbRange(range);
    It was one call of 1,000 = only ~1 day, so History and Manager activity undercounted any range past today. */
 async function dbReadLog(R){const since=LOGC.want||0,P=1000,g0=DB.gen;
   /* 1/2/2027 data use: log rows never change, so the rows already read are kept (and on this device); only newer ones come down */
-  if(!DB.logC){const c=await hcGet('log');if(c&&Array.isArray(c.rows))DB.logC=c}
   const C=DB.logC,covers=C&&C.rows.length&&(C.from===0||(since&&C.from<=since));let data;
   if(covers){const mx=C.rows.reduce((m,r)=>r.at>m?r.at:m,''),from=new Date(Date.parse(mx)-DB_OVERLAP).toISOString();
     const add=await dbAll(()=>DBC.from('change_log').select('*').gte('at',from).order('at').order('id'));const ids=new Set(C.rows.map(r=>r.id));add.forEach(r=>{if(!ids.has(r.id)){ids.add(r.id);C.rows.push(r)}});
@@ -209,7 +218,7 @@ async function dbReadLog(R){const since=LOGC.want||0,P=1000,g0=DB.gen;
     const pages=Math.min(Math.ceil((count||0)/P),200),got=await Promise.all(Array.from({length:pages},(_,i)=>{let q=DBC.from('change_log').select('*').order('at',{ascending:false}).order('id',{ascending:false}).range(i*P,i*P+P-1);if(since)q=q.gte('at',new Date(since).toISOString());return q}));
     const seen=new Set();data=[];for(const g of got){if(g.error)throw new Error(g.error.message);for(const r of g.data||[])if(!seen.has(r.id)){seen.add(r.id);data.push(r)}}
     DB.logC={from:since||0,rows:data.slice()}}
-  if(g0!==DB.gen)throw new Error('signed out');hcLater('log',()=>DB.logC);
+  if(g0!==DB.gen)throw new Error('signed out');   /* 1/2/2027 QA: the change log holds before/after values of private fields, so it stays in page memory only */
   data.sort((a,b)=>a.at<b.at?-1:a.at>b.at?1:0);LOGC.since=since;
   const fmt=x=>x==null?'':/^\d{4}-\d{2}-\d{2}$/.test(String(x))?usd(String(x)):String(x);   /* dates read like the sheet: 12/21/2026 */
   const tabOf=t=>t==='staff'||t==='app_users'?'People & access':(Object.keys(DBT).find(k=>DBT[k].t===t&&!DBT[k].arch)||t).replace(/^S\|/,'Staff '),out=[];
@@ -374,9 +383,11 @@ function dbGate(){if(document.getElementById('dbGate'))return;const d=document.c
     <button id="dbIn" style="background:#C8102E;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:15px;cursor:pointer">Sign in to the database</button></div>`;
   document.body.appendChild(d);d.querySelector('#dbIn').onclick=()=>DBC.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}})}
 function dbBar(){const t=document.createElement('div');t.id='dbBar';t.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#FFB81C;color:#2B2B2B;font:600 13px system-ui;padding:5px 12px;display:flex;gap:12px;align-items:center';
-  t.innerHTML=`<span>TEST SITE (test 167, 1/2 6:11 AM): saves go to the test database only (a copy of live). Nothing here changes the real hub, the Loves tracker, Gmail or Drive.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
+  t.innerHTML=`<span>TEST SITE (test 168, 1/2 7:21 AM): saves go to the test database only (a copy of live). Nothing here changes the real hub, the Loves tracker, Gmail or Drive.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
   document.body.appendChild(t);t.querySelector('#dbOut').onclick=async()=>{hcReset();await DBC.auth.signOut();location.reload()}}
-DBC.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'||(s&&DB_SESSION&&DB_SESSION.user&&s.user&&(DB_SESSION.user.id!==s.user.id||DB_SESSION.user.email!==s.user.email)))hcReset();DB_SESSION=s;const w=document.getElementById('dbWho');if(w)w.textContent=s?'Database: '+s.user.email:''});
+/* 1/2/2027 QA: signed out, or a different person: everything is cleared and the page starts over, so nothing the last person
+   loaded (lists on screen, answers still on the way) can show for the new one */
+DBC.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'||(s&&DB_SESSION&&DB_SESSION.user&&s.user&&(DB_SESSION.user.id!==s.user.id||DB_SESSION.user.email!==s.user.email))){hcReset();DB_SESSION=null;document.body.innerHTML='<div style="font:16px system-ui;padding:40px;text-align:center">Signed out. Reloading…</div>';setTimeout(()=>location.reload(),50);return}DB_SESSION=s;const w=document.getElementById('dbWho');if(w)w.textContent=s?'Database: '+s.user.email:''});
 document.addEventListener('DOMContentLoaded',()=>{if(!DB_LIVE)dbBar();DBC.auth.getSession().then(({data})=>{DB_SESSION=data.session;if(!DB_SESSION)dbGate();else{const w=document.getElementById('dbWho');if(w)w.textContent='Database: '+DB_SESSION.user.email}})});
 
 /* ---- load everything at once, draw once ----
@@ -386,7 +397,7 @@ document.addEventListener('DOMContentLoaded',()=>{if(!DB_LIVE)dbBar();DBC.auth.g
 const DB_TTL=20000;
 const dbHot=tab=>!!DB.rows[tab]&&Date.now()-(DB.at[tab]||0)<DB_TTL;
 /* grid tabs the same way (1/2/2027): the saved copy, then only cells saved since; a different row count reloads the tab */
-DB.gsince=DB.gsince||{};
+DB.gsince=DB.gsince||{};DB.gvAt=DB.gvAt||{};
 async function gridAll(tab,full){
   if(!DB.grid[tab]&&!full&&!DB.fullNext){const c=await hcGet('g:'+tab);if(c&&Array.isArray(c.rows)&&c.since){DB.grid[tab]=c.rows;DB.gsince[tab]=c.since}}
   if(!full&&!DB.fullNext&&DB.grid[tab]&&DB.gsince[tab]){try{const since=new Date(Date.parse(DB.gsince[tab])-DB_OVERLAP).toISOString();
@@ -395,10 +406,17 @@ async function gridAll(tab,full){
       if(g0!==DB.gen)throw new Error('signed out');
       const m=new Map(DB.grid[tab].map(x=>[x.r,x]));(data||[]).forEach(x=>m.set(x.r,x));const list=[...m.values()].sort((a,b)=>a.r-b.r);
       const {count,error:e2}=await DBC.from('sheet_grid').select('r',{count:'exact',head:true}).eq('tab',tab);if(e2)throw new Error(e2.message);
-      if(count===list.length){const mx=dbMax(data,'updated_at');if(mx>DB.gsince[tab])DB.gsince[tab]=mx;DB.grid[tab]=list;DB.gat[tab]=Date.now();
+      if(count===list.length){const mx=dbMax(data,'updated_at');if(mx>DB.gsince[tab])DB.gsince[tab]=mx;
+        /* 1/2/2027 QA (test 167 review): every 6 hours, row numbers and save times only (small); any row that doesn't match is read again */
+        if(Date.now()-(DB.gvAt[tab]||0)>DB_VERIFY){const man=[];for(let from=0;;from+=1000){const {data:d,error}=await DBC.from('sheet_grid').select('r,updated_at').eq('tab',tab).order('r').range(from,from+999);if(error)throw new Error(error.message);man.push(...d);if(d.length<1000)break}
+          const have=new Map(list.map(x=>[x.r,x])),bad=man.filter(x=>{const h=have.get(x.r);return !h||h.updated_at!==x.updated_at}).map(x=>x.r),keep=new Set(man.map(x=>x.r));
+          if(bad.length>500||man.length!==list.length)throw new Error('grid drift');
+          for(let i=0;i<bad.length;i+=150){const {data:d,error}=await DBC.from('sheet_grid').select('r,cells,updated_at').eq('tab',tab).in('r',bad.slice(i,i+150));if(error)throw new Error(error.message);d.forEach(x=>have.set(x.r,x))}
+          list.splice(0,list.length,...[...have.values()].filter(x=>keep.has(x.r)).sort((a,b)=>a.r-b.r));DB.gvAt[tab]=Date.now();if(bad.length)data.push(...bad)}
+        if(g0!==DB.gen)throw new Error('signed out');DB.grid[tab]=list;DB.gat[tab]=Date.now();
         if(data.length)hcLater('g:'+tab,()=>({rows:DB.grid[tab],since:DB.gsince[tab]}));return list}}catch(e){if(dbAuthErr(e)||/signed out/.test(e.message))throw e}}
   const out=[],g1=DB.gen;for(let from=0;;from+=1000){const {data,error}=await DBC.from('sheet_grid').select('r,cells,updated_at').eq('tab',tab).order('r').range(from,from+999);if(error){DB.failAt=Date.now();throw new Error(error.message)}out.push(...data);if(data.length<1000)break}
-  if(g1!==DB.gen)throw new Error('signed out');DB.grid[tab]=out;DB.gat[tab]=Date.now();DB.gsince[tab]=dbMax(out,'updated_at');hcLater('g:'+tab,()=>({rows:DB.grid[tab],since:DB.gsince[tab]}));return out}
+  if(g1!==DB.gen)throw new Error('signed out');DB.grid[tab]=out;DB.gat[tab]=Date.now();DB.gvAt[tab]=Date.now();DB.gsince[tab]=dbMax(out,'updated_at');hcLater('g:'+tab,()=>({rows:DB.grid[tab],since:DB.gsince[tab]}));return out}
 async function dbPrefetch(){let bad=0;const full=DB.fullNext;await Promise.all([...Object.keys(DBT).map(t=>dbLoadTab(t).catch(()=>{bad++})),...[...GRID].map(g=>gridAll(g).catch(()=>{bad++}))]);if(full&&!bad)DB.fullNext=false;if(!bad)DB.failAt=0;else DB.failAt=DB.failAt||Date.now()}
 let DB_PEND=0,DB_SETTLED=false;
 for(const f of ['batchGet','api','write','appendRows','gfetch']){const o=window[f];if(typeof o!=='function')continue;window[f]=async function(...a){DB_PEND++;try{return await o.apply(this,a)}finally{DB_PEND--}}}
@@ -409,7 +427,11 @@ function dbCover(on){let c=document.getElementById('dbCover');if(!on){if(c)c.rem
 {const _la=loadAll;loadAll=async function(...a){const first=!DB_SETTLED;if(first)dbCover(true);
   try{await dbReady();await dbPrefetch()}catch(e){}
   try{return await _la.apply(this,a)}
-  finally{if(first){try{const W=[];if(typeof tdFetch==='function'&&tdCan())W.push(tdFetch());if(typeof fdRefresh==='function'&&isAdmin())W.push(fdRefresh().catch(()=>{}));   /* feeds check normally waits 8 s */
+  finally{
+    /* 1/2/2027 QA: this person's access changed while the page was open (pages added or taken away, admin on or off): clear and start over */
+    try{const sig=(typeof isAdmin==='function'&&isAdmin()?'A':'')+'|'+(typeof pagesFor==='function'?pagesFor(me).slice().sort().join(','):'');
+      if(DB.sig&&sig!==DB.sig&&!PREVIEW){hcReset();document.body.innerHTML='<div style="font:16px system-ui;padding:40px;text-align:center">Your access changed. Reloading…</div>';setTimeout(()=>location.reload(),50);return}DB.sig=sig}catch(e){}
+    if(first){try{const W=[];if(typeof tdFetch==='function'&&tdCan())W.push(tdFetch());if(typeof fdRefresh==='function'&&isAdmin())W.push(fdRefresh().catch(()=>{}));   /* feeds check normally waits 8 s */
       await Promise.race([Promise.all(W),new Promise(r=>setTimeout(r,15000))])}catch(e){}   /* the to-do's own sources too, so its count is final before the page shows */
     await dbSettle(15000);
     try{if(typeof fdRefresh==='function'&&isAdmin())await Promise.race([fdRefresh(),new Promise(r=>setTimeout(r,5000))])}catch(e){}   /* once more, after the inbox jobs, so the feeds count is final */DB_SETTLED=true;for(const f of [()=>render(),()=>renderWho(),()=>{if(typeof tdRedraw==='function')tdRedraw(true)}])try{f()}catch(e){console.warn('redraw',e)}dbCover(false)}}}}

@@ -69,15 +69,15 @@ const tvAge=k=>{const r=tvRow(k);if(!r||!r.first_seen||r.cleared_at)return 0;ret
 const tvToday=()=>{const t=new Date();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`};
 const tvLaterOn=r=>r&&r.later_status==='ok'&&r.later_until&&r.later_until>=tvToday()&&!r.cleared_at;
 const tvApprover=by=>mgK(by)===TV_TOP?'':mgK(by)===TV_SR?'Dave':'Erik';
-async function tvsLoad(force){if(!tvDb()||TVS.busy)return;if(!force&&TVS.rows&&Date.now()-TVS.at<60000)return;TVS.busy=true;
+async function tvsLoad(force){if(!tvDb()||TVS.busy)return;if(!force&&TVS.rows&&Date.now()-TVS.at<60000)return;TVS.busy=true;const g0=typeof DB!=='undefined'?DB.gen:0,same=()=>typeof DB==='undefined'||DB.gen===g0;
   try{/* 1/2/2027 data use: after the first read, only rows saved since come down; a different row count reads it all again */
-    if(TVS.rows&&TVS.since&&Date.now()-(TVS.full||0)<60*60000){const since=new Date(Date.parse(TVS.since)-5000).toISOString();
+    if(TVS.rows&&TVS.since&&Date.now()-(TVS.full||0)<6*60*60000){const since=new Date(Date.parse(TVS.since)-5000).toISOString();
       /* 1/2/2027 QA: every page of changes (1,000 a call), oldest first */
       const data=[];for(let from=0;;from+=1000){const {data:d,error}=await DBC.from('todo_state').select('*').gte('updated_at',since).neq('updated_at',TVS.since).order('updated_at').order('id').range(from,from+999);if(error)throw error;data.push(...d);if(d.length<1000)break}
       const m={...TVS.rows};let mx=TVS.since;data.forEach(r=>{if(r.removed_at){if(m[r.item_key]&&m[r.item_key].id===r.id)delete m[r.item_key]}else m[r.item_key]=r;if((r.updated_at||'')>mx)mx=r.updated_at});
       const {count,error:e2}=await DBC.from('todo_state').select('id',{count:'exact',head:true}).is('removed_at',null);
-      if(!e2&&count===Object.keys(m).length){TVS.rows=m;TVS.since=mx;TVS.at=Date.now();TVS.err='';return}}
-    const data=[];for(let from=0;;from+=1000){const {data:d,error}=await DBC.from('todo_state').select('*').is('removed_at',null).order('id').range(from,from+999);if(error)throw error;data.push(...d);if(d.length<1000)break}const m={};let mx='';data.forEach(r=>{m[r.item_key]=r;if((r.updated_at||'')>mx)mx=r.updated_at});TVS.rows=m;TVS.since=mx;TVS.full=Date.now();TVS.at=Date.now();TVS.err=''}
+      if(!same())return;if(!e2&&count===Object.keys(m).length){TVS.rows=m;TVS.since=mx;TVS.at=Date.now();TVS.err='';return}}
+    const data=[];for(let from=0;;from+=1000){const {data:d,error}=await DBC.from('todo_state').select('*').is('removed_at',null).order('id').range(from,from+999);if(error)throw error;data.push(...d);if(d.length<1000)break}if(!same())return;const m={};let mx='';data.forEach(r=>{m[r.item_key]=r;if((r.updated_at||'')>mx)mx=r.updated_at});TVS.rows=m;TVS.since=mx;TVS.full=Date.now();TVS.at=Date.now();TVS.err=''}
   catch(e){TVS.err=e.message||String(e)}finally{TVS.busy=false}}
 async function tvsSave(k,patch,auto){const r=tvRow(k);if(!r)return;let q=DBC.from('todo_state').update(patch).eq('id',r.id);
   /* 12/26 audit: the hub's own bookkeeping (gone / cleared / back) only saves over the row it last read, so a Later or OK someone else just saved is never undone from an old copy */
