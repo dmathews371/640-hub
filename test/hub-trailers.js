@@ -172,10 +172,14 @@ async function rcAttNote(name,date,add,drop){const a=S.att.find(x=>x.name===name
   let n=String(a.note||'');if(drop)n=n.split(' · ').filter(x=>x.trim()&&!x.includes(drop)).join(' · ');if(add&&!n.includes(add))n=[n.trim(),add].filter(Boolean).join(' · ');
   if(n===String(a.note||''))return;a.note=n;try{if(!PREVIEW)await write([{range:`${attSheet(a)}!I${a.row}`,values:[[n]]}])}catch(e){toast(`${a.name}'s attendance note not saved: `+e.message)}}
 /* a cover saved from Home writes the same Route changes row the Routing form does */
-async function rcAddCover(date,orig,driver,note,from){if(!R.routes||!R.routes.length||R.date!==date)return 0;let ck;try{ck=routeCheck()}catch(e){return 0}
+/* routeCheck for any day with a route file loaded, not just the one on screen (test 159) */
+function rcCheckOn(date){if(typeof R==='undefined')return null;if(R.date===date&&R.routes&&R.routes.length)return routeCheck();
+  const h=R.hist&&R.hist[date];if(!h||!h.routes||!h.routes.length)return null;const keep={routes:R.routes,date:R.date,files:R.files,at:R.at,by:R.by};
+  try{R.routes=h.routes;R.date=h.date||date;R.files=h.files||[];R.at=h.at||0;R.by=h.by||'';return routeCheck()}finally{Object.assign(R,keep)}}
+async function rcAddCover(date,orig,driver,note,from){let ck;try{ck=rcCheckOn(date)}catch(e){return 0}if(!ck)return 0;
   const d=ck.drivers.find(x=>x.name===orig);if(!d)return 0;const at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}),by=String(me||'').split('@')[0]||'preview',p=person(driver);let n=0;const left=[];
   for(const r of d.routes){if(!r.id)continue;const rid=String(r.id),label=r.truck||shortRoute(r.truck)||rid;let L=[];try{L=trAt(date,rid)}catch(e){}
-    const c1=rcFor(date,rid,1),c2=rcFor(date,rid,2),split=L.length>1&&((c1&&c1.turn!=='Both')||(c2&&c2.turn!=='Both'));
+    const c1=rcFor(date,rid,1),c2=rcFor(date,rid,2),split=L.some(x=>+x.turn===2)||(rcIdx().get(date+'|'+rid)||[]).some(c=>c.turn!=='Both');   /* a per-turn record in Routing is enough (test 159) */
     for(const t of split?[1,2]:['Both']){const c=t==='Both'?c1:rcFor(date,rid,t),cur=c&&c.driver||orig;if(cur===driver)continue;
       if(cur!==orig&&cur!==from){left.push(label+': '+cur);continue}   /* someone else put there in Routing: leave it (test 157) */
       const row=[date,rid,label,String(t),orig,driver,p?'':'Yes',c&&c.thd||'',c&&c.trailer||'',c&&c.why||'',note||'From Home',by,at];   /* keeps the trailer change (test 157) */

@@ -29,10 +29,20 @@ function covOf(a){const c=covRaw(a);if(!c||c.u||!c.n)return c;const w=covWin().g
 function covPrep(a,o){const prev=covRaw(a);if(!o)return {o,sync:()=>{}};const h=((prev&&prev.h)||[]).slice();
   if(prev&&prev.n&&!prev.u&&!h.some(x=>x.n===prev.n&&x.at===prev.at))h.push({n:prev.n,at:prev.at});
   const o2=h.length?{...o,h:h.slice(-10)}:o,W=covWin(),wNew=o.n?W.get(a.date+'|'+o.n):null,wOld=prev&&prev.n?W.get(a.date+'|'+prev.n):null;
-  const sync=()=>{if(typeof rcAddCover!=='function'||typeof R==='undefined'||R.date!==a.date)return;const bad=e=>toast('Routing\'s route change not saved: '+e.message);
-    if(o.n&&!o.u)rcAddCover(a.date,o.n,a.name,'From Attendance',wNew&&wNew.name).catch(bad);
-    if(prev&&prev.n&&prev.n!==(o.u?'':o.n)&&wOld&&wOld.name===a.name&&wOld.live)rcAddCover(a.date,prev.n,prev.n,'Cover removed in Attendance',a.name).catch(bad)};
-  return {o:o2,sync}}
+  const rs={take:o.n&&!o.u?{n:o.n,from:wNew&&wNew.name||''}:null,give:prev&&prev.n&&prev.n!==(o.u?'':o.n)&&wOld&&wOld.name===a.name&&wOld.live?{n:prev.n}:null};
+  let o3=o2;if((rs.take||rs.give)&&!covCanSync(a.date))o3={...o2,rp:rs};else{const {rp,...x}=o2;o3=x}   /* no route file for that day: Routing waits on the to-do (test 159) */
+  return {o:o3,sync:()=>{if(!o3.rp)covRunSync(a,rs)}}}
+function covCanSync(d){try{return typeof rcCheckOn==='function'&&!!rcCheckOn(d)}catch(e){return false}}
+function covRunSync(a,rs){if(typeof rcAddCover!=='function')return Promise.resolve();const bad=e=>toast('Routing\'s route change not saved: '+e.message),P=[];
+  if(rs.take)P.push(rcAddCover(a.date,rs.take.n,a.name,'From Attendance',rs.take.from).catch(bad));
+  if(rs.give)P.push(rcAddCover(a.date,rs.give.n,rs.give.n,'Cover removed in Attendance',a.name).catch(bad));return Promise.all(P)}
+async function covFixRouting(id,quiet){const a=covFind(id),c=covRaw(a);if(!a||!c||!c.rp)return quiet?0:toast('Already done.');if(!covCanSync(a.date))return quiet?0:toast('Load the route file for '+a.date+' on Routing first.');
+  await covRunSync(a,c.rp);const {rp,...x}=c,val=JSON.stringify(x);try{if(!PREVIEW)await write([{range:`${attSheet(a)}!N${a.row}:N${a.row}`,values:[[val]]}]);a.cover=val;S._attRev=(S._attRev||0)+1;if(!quiet)toast('Routing updated')}catch(e){toast('Not saved: '+e.message)}render()}
+/* when that day's route file shows up, the answerer's waiting changes go to Routing by themselves (test 159) */
+let COV_AS=null;function covAutoSync(){if(COV_AS)return COV_AS;const id=covMeId(),L=(S.att||[]).filter(a=>{const c=covRaw(a);return c&&c.rp&&c.by===id&&covCanSync(a.date)});if(!L.length)return null;
+  COV_AS=L.reduce((p,a)=>p.then(()=>covFixRouting(covId(a),true)),Promise.resolve()).catch(()=>{}).finally(()=>{COV_AS=null});return COV_AS}
+(function(){if(typeof saveRoutesLocal==='function'){const _r=saveRoutesLocal;saveRoutesLocal=function(){const x=_r.apply(this,arguments);setTimeout(covAutoSync,300);return x}}
+  if(typeof loadAll==='function'){const _l=loadAll;loadAll=function(){const p=_l.apply(this,arguments);Promise.resolve(p).then(()=>setTimeout(covAutoSync,300)).catch(()=>{});return p}}})();
 const covMeId=()=>String((typeof me!=='undefined'&&me)||'').split('@')[0];
 const covClosed=d=>{try{return Date.now()>attDue(d)}catch(e){return false}};   /* the real deadline, for everyone (attLocked skips admins) */
 function covDone(a){const c=covOf(a);return !!(c&&c.g&&!c.u)}
@@ -126,7 +136,8 @@ function covWatch(id){const t0=Date.now();const iv=setInterval(()=>{const a=covF
   if(a&&view.tab==='att'&&raWorked(a.code)&&!covOf(a)&&!COV.asked.has(id)&&!attLocked(a.date)&&covSheetOther(a.name,a.date))covWatch(id)}catch(e){}return r}})();
 /* to-do: open questions go to whoever keyed the code; resource sheet mismatches to whoever answered. No time limit. */
 function covTodo(){const A=isAdmin(),id=covMeId(),un=[],ds=[],off=[];
-  S.att.forEach(a=>{const r0=covRaw(a);if(a.code&&!raWorked(a.code)&&r0&&r0.n&&!r0.u&&(A||(a.by||r0.by)===id))off.push({a,r0});});   /* test 158: coded out but still on a route */
+  const rp=[];S.att.forEach(a=>{const r0=covRaw(a);if(r0&&r0.rp&&(A||r0.by===id))rp.push(a);if(!(a.code&&!raWorked(a.code)&&r0&&r0.n&&!r0.u&&(A||(a.by||r0.by)===id)))return;
+    const w=covWin().get(a.date+'|'+r0.n);if(w&&w.name===a.name)off.push({a,r0})});   /* test 158: coded out but still on a route; test 159: only if they're still the one holding it */
   S.att.forEach(a=>{const c=covOf(a);if(!c||!raWorked(a.code))return;
     if(c.u){if(A||(a.by||c.by)===id)un.push(a)}
     else if(c.g&&(A||c.by===id)){const sg=covSheetGroup(a.name,a.date);if(sg&&sg!==c.g)ds.push({a,sg,c})}});
@@ -140,7 +151,10 @@ function covTodo(){const A=isAdmin(),id=covMeId(),un=[],ds=[],off=[];
   if(off.length)L.push({k:'covoff',t:'Coded out but still covering a route',n:off.length,bad:off.some(x=>covClosed(x.a.date)),go:['tab','att','Open Attendance'],
     note:'Routing still shows them on that route. Fix the code, or change the cover and fix Routing. The hub doesn\'t move the route by itself.',
     items:off.map(x=>({b:x.a.name,m:`${x.a.date} · coded ${x.a.code} · still has ${x.r0.n}'s route${A&&(x.a.by||x.r0.by)!==id?' · keyed by '+whoName(x.a.by||x.r0.by):''}`,go:['tab','att','Open Attendance']}))});
+  if(rp.length)L.push({k:'covrp',t:'Routing not updated for a cover change',n:rp.length,bad:rp.some(a=>covClosed(a.date)),go:['tab','att','Open Attendance'],
+    note:'The cover was changed for a day whose route file isn\'t loaded. Load that day\'s route file on Routing, then tap the item to update Routing.',
+    items:rp.map(a=>({b:a.name,m:`${a.date} · ${covLine(a)}${covCanSync(a.date)?' · ready, tap to update Routing':' · route file not loaded'}`,go:['covrp',covId(a)]}))});
   return L}
-(function(){if(typeof TV_AREA!=='undefined'){TV_AREA.cov='att';TV_AREA.covsheet='att';TV_AREA.covoff='att'}
+(function(){if(typeof TV_AREA!=='undefined'){TV_AREA.cov='att';TV_AREA.covsheet='att';TV_AREA.covoff='att';TV_AREA.covrp='att'}
   const _t=tdSections;tdSections=function(){const L=_t.apply(this,arguments);try{covTodo().forEach(x=>L.push(x))}catch(e){}return L};
-  const _g=tdGo;tdGo=function(g){if(g&&g[0]==='cov'){const a=covFind(g[1]);if(!a){toast('That attendance row is gone.');return}closeDim();view.tab='att';view.date=a.date;render();setTimeout(()=>covAsk(g[1]),150);return}return _g.apply(this,arguments)}})();
+  const _g=tdGo;tdGo=function(g){if(g&&g[0]==='covrp'){covFixRouting(g[1]);return}if(g&&g[0]==='cov'){const a=covFind(g[1]);if(!a){toast('That attendance row is gone.');return}closeDim();view.tab='att';view.date=a.date;render();setTimeout(()=>covAsk(g[1]),150);return}return _g.apply(this,arguments)}})();
