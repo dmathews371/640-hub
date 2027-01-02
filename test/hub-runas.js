@@ -57,7 +57,7 @@ function ranGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.
   try{const a0=attAt(p.name,t),cf=a0&&typeof covOf==='function'?covOf(a0):null;if(cf&&cf.g&&!cf.u&&raWorked(a0.code))return cf.g}catch(e){}  /* two-tap answer first */
   try{const day=R&&R.res&&R.res.map&&R.res.map[t];if(day){const hit=day.filter(x=>nameMatch(x.name,p.name)&&normTime(x.val));const other=hit.find(x=>tabGroup(x.tab)!==p.group);if(other&&!hit.some(x=>tabGroup(x.tab)===p.group))return tabGroup(other.tab)}}catch(e){}
   try{const a=attAt(p.name,t);if(a){const c=coverFor({...a,p});if(c)return c.group;
-    const nt=String(a.note||'');for(const g of groupsAll())if(g!==p.group&&new RegExp('\\b'+g+'\\b','i').test(nt)&&/cover|side|ran|running|for/i.test(nt))return g}}catch(e){}
+    const nt=(typeof covHas==='function'&&covHas(a))?'':String(a.note||'');for(const g of groupsAll())if(g!==p.group&&new RegExp('\\b'+g+'\\b','i').test(nt)&&/cover|side|ran|running|for/i.test(nt))return g}}catch(e){}
   try{const g0=runByFor(t).get(p.name);if(g0&&g0!==p.group)return g0}catch(e){}  /* a run-by note on someone not coded yet still moves them */
   return p.group}
 /* routes run in a group today: worked, not a trainee, counted where they ran */

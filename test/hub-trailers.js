@@ -172,12 +172,16 @@ async function rcAttNote(name,date,add,drop){const a=S.att.find(x=>x.name===name
   let n=String(a.note||'');if(drop)n=n.split(' · ').filter(x=>x.trim()&&!x.includes(drop)).join(' · ');if(add&&!n.includes(add))n=[n.trim(),add].filter(Boolean).join(' · ');
   if(n===String(a.note||''))return;a.note=n;try{if(!PREVIEW)await write([{range:`${attSheet(a)}!I${a.row}`,values:[[n]]}])}catch(e){toast(`${a.name}'s attendance note not saved: `+e.message)}}
 /* a cover saved from Home writes the same Route changes row the Routing form does */
-async function rcAddCover(date,orig,driver,note){if(!R.routes||!R.routes.length||R.date!==date)return 0;let ck;try{ck=routeCheck()}catch(e){return 0}
-  const d=ck.drivers.find(x=>x.name===orig);if(!d)return 0;const at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}),by=String(me||'').split('@')[0]||'preview',p=person(driver);let n=0;
-  for(const r of d.routes){if(!r.id)continue;const rid=String(r.id),c=rcFor(date,rid,1);if(c&&c.driver===driver)continue;const label=r.truck||shortRoute(r.truck)||rid;
-    const row=[date,rid,label,'Both',orig,driver,p?'':'Yes','','','',note||'From Home',by,at];if(!PREVIEW)await appendRows("'Route changes'!A:M",[row]);
-    RC.rows.push({row:0,date,rid,route:label,turn:'Both',orig,driver,typed:!p,thd:'',trailer:'',why:'',note:row[10],by,at});n++}
-  if(n)RC.ver++;return n}
+async function rcAddCover(date,orig,driver,note,from){if(!R.routes||!R.routes.length||R.date!==date)return 0;let ck;try{ck=routeCheck()}catch(e){return 0}
+  const d=ck.drivers.find(x=>x.name===orig);if(!d)return 0;const at=new Date().toLocaleString('en-US',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}),by=String(me||'').split('@')[0]||'preview',p=person(driver);let n=0;const left=[];
+  for(const r of d.routes){if(!r.id)continue;const rid=String(r.id),label=r.truck||shortRoute(r.truck)||rid;let L=[];try{L=trAt(date,rid)}catch(e){}
+    const c1=rcFor(date,rid,1),c2=rcFor(date,rid,2),split=L.length>1&&((c1&&c1.turn!=='Both')||(c2&&c2.turn!=='Both'));
+    for(const t of split?[1,2]:['Both']){const c=t==='Both'?c1:rcFor(date,rid,t),cur=c&&c.driver||orig;if(cur===driver)continue;
+      if(cur!==orig&&cur!==from){left.push(label+': '+cur);continue}   /* someone else put there in Routing: leave it (test 157) */
+      const row=[date,rid,label,String(t),orig,driver,p?'':'Yes',c&&c.thd||'',c&&c.trailer||'',c&&c.why||'',note||'From Home',by,at];   /* keeps the trailer change (test 157) */
+      if(!PREVIEW)await appendRows("'Route changes'!A:M",[row]);
+      RC.rows.push({row:0,date,rid,route:label,turn:row[3],orig,driver,typed:!p,thd:row[7],trailer:row[8],why:row[9],note:row[10],by,at});n++}}
+  if(n)RC.ver++;if(left.length)toast('Routing has someone else on '+left.join(', ')+'. Left as is; check the load board.');return n}
 async function rcSave(){const f=RC.f,err=document.getElementById('rcErr');if(!f)return;const v=id=>(document.getElementById(id)||{}).value||'';
   const driver=v('rcD').trim()||f.orig,turn=f.two?(v('rcT')||'Both'):'Both',tsel=turn==='Both'?f.L[0]:f.L.find(x=>x.turn===+turn),thd=tsel?tsel.thdTrailer:'';
   let trailer=trNum(v('rcTr').trim());if(f.two&&turn==='Both')trailer='';

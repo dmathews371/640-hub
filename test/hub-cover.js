@@ -19,8 +19,20 @@ function covFind(id){const [d,...n]=String(id).split('|'),nm=n.join('|');return 
 function covRaw(a){if(!a||!a.cover)return null;try{const o=JSON.parse(a.cover);return o&&typeof o==='object'?o:null}catch(e){return null}}
 /* who holds each route that day: the newest confirmed answer naming it (test 156: a move is one save, nothing half-done) */
 const COVW={k:'',m:null};
-function covWin(){const k=(S._attRev||0)+'|'+S.att.length+'|'+(S._loadedAt||0);if(COVW.k!==k){const m=new Map();S.att.forEach(b=>{const c=covRaw(b);if(!c||c.u||!c.n||!raWorked(b.code))return;const kk=b.date+'|'+c.n,w=m.get(kk);if(!w||String(c.at||'')>String(w.at||''))m.set(kk,{name:b.name,at:c.at})});COVW.k=k;COVW.m=m}return COVW.m}
-function covOf(a){const c=covRaw(a);if(!c||c.u||!c.n)return c;const w=covWin().get(a.date+'|'+c.n);if(w&&w.name!==a.name)return {u:1,moved:w.name,by:c.by,at:c.at,was:c.n};return c}
+function covWin(){const k=(S._attRev||0)+'|'+S.att.length+'|'+(S._loadedAt||0);if(COVW.k!==k){const m=new Map(),put=(kk,v)=>{const w=m.get(kk);if(!w||String(v.at||'')>String(w.at||''))m.set(kk,v)};
+  S.att.forEach(b=>{const c=covRaw(b);if(!c)return;(c.h||[]).forEach(x=>x&&x.n&&put(b.date+'|'+x.n,{name:b.name,at:x.at,live:false}));   /* routes this row held before (test 157) */
+    if(c.n&&!c.u)put(b.date+'|'+c.n,{name:b.name,at:c.at,live:raWorked(b.code)})});COVW.k=k;COVW.m=m}return COVW.m}
+function covOf(a){const c=covRaw(a);if(!c||c.u||!c.n)return c;const w=covWin().get(a.date+'|'+c.n);
+  if(w&&w.name!==a.name)return w.live?{u:1,moved:w.name,by:c.by,at:c.at,was:c.n}:{u:1,freed:w.name,by:c.by,at:c.at,was:c.n};   /* taken later, then let go: never comes back by itself */
+  if(w&&!w.live)return {u:1,by:c.by,at:c.at,was:c.n};return c}
+/* test 157: the record keeps the routes it held before, and Routing follows every change */
+function covPrep(a,o){const prev=covRaw(a);if(!o)return {o,sync:()=>{}};const h=((prev&&prev.h)||[]).slice();
+  if(prev&&prev.n&&!prev.u&&!h.some(x=>x.n===prev.n&&x.at===prev.at))h.push({n:prev.n,at:prev.at});
+  const o2=h.length?{...o,h:h.slice(-10)}:o,W=covWin(),wNew=o.n?W.get(a.date+'|'+o.n):null,wOld=prev&&prev.n?W.get(a.date+'|'+prev.n):null;
+  const sync=()=>{if(typeof rcAddCover!=='function'||typeof R==='undefined'||R.date!==a.date)return;const bad=e=>toast('Routing\'s route change not saved: '+e.message);
+    if(o.n&&!o.u)rcAddCover(a.date,o.n,a.name,'From Attendance',wNew&&wNew.name).catch(bad);
+    if(prev&&prev.n&&prev.n!==(o.u?'':o.n)&&wOld&&wOld.name===a.name&&wOld.live)rcAddCover(a.date,prev.n,prev.n,'Cover removed in Attendance',a.name).catch(bad)};
+  return {o:o2,sync}}
 const covMeId=()=>String((typeof me!=='undefined'&&me)||'').split('@')[0];
 const covClosed=d=>{try{return Date.now()>attDue(d)}catch(e){return false}};   /* the real deadline, for everyone (attLocked skips admins) */
 function covDone(a){const c=covOf(a);return !!(c&&c.g&&!c.u)}
@@ -37,24 +49,24 @@ function covSheetGroup(name,t){try{const p=person(name);const day=R&&R.res&&R.re
 function covSheetOther(name,t){const p=person(name),g=covSheetGroup(name,t);return p&&g&&g!==p.group?g:''}
 function covPend(a){try{return typeof pendFor==='function'&&pendFor('cov',a.date+'|'+a.name)}catch(e){return false}}
 /* save: nothing changes on the page until the database says it saved; a closed day goes to approval */
-async function covSave(a,o){const id=covId(a),val=o?JSON.stringify(o):'';
+async function covSave(a,o0){const id=covId(a),P=covPrep(a,o0),o=P.o,val=o?JSON.stringify(o):'';
   if(typeof attLocked==='function'&&attLocked(a.date)){try{await askAppr('cov',a.date+'|'+a.name,covRaw(a),o);toast('This day is closed. Your answer went to Dave or Erik for approval.')}catch(e){toast('Not sent: '+e.message)}render();return}
   try{if(!PREVIEW)await write([{range:`${attSheet(a)}!N${a.row}:N${a.row}`,values:[[val]]}]);
     const b=covFind(id)||a;b.cover=val;S._attRev=(S._attRev||0)+1;toast(o&&o.u?'Saved as not sure yet. It\'s on the to-do.':'Saved: '+covLine(b));
-    if(o&&o.n&&!o.u&&typeof rcAddCover==='function'&&typeof R!=='undefined'&&R.date===a.date)rcAddCover(a.date,o.n,a.name,'From Attendance').catch(e=>toast('Routing\'s route change not saved: '+e.message))}catch(e){toast('Not saved: '+e.message)}
+    P.sync()}catch(e){toast('Not saved: '+e.message)}
   if(typeof render==='function')render()}
 /* approvals (closed days): Settings shows it, Dave or Erik approve, it's written then */
 function covApprText(x){const [d,...n]=String(x.key).split('|'),nm=n.join('|'),t=o=>{if(!o)return 'nothing';const a={cover:JSON.stringify(o),name:nm};return covLine(a)};
   return `Cover for <b>${esc(nm)}</b> (${esc(d)}, a closed day): ${esc(t(x.from))} → <b>${esc(t(x.to))}</b> · by ${esc(String(x.by).split('@')[0])}`}
 async function covApplyAppr(x){const [d,...n]=String(x.key).split('|'),a=S.att.find(y=>y.name===n.join('|')&&y.date===d);if(!a)throw new Error('that attendance row is gone');
   if(JSON.stringify(covRaw(a)||null)!==JSON.stringify(x.from||null))throw new Error(a.name+'\'s cover changed since this was asked. Reject it, and have them ask again if it still needs changing.');
-  const val=x.to?JSON.stringify({...x.to,ok:String(me||'').split('@')[0]}):'';await write([{range:`${attSheet(a)}!N${a.row}:N${a.row}`,values:[[val]]}]);a.cover=val;S._attRev=(S._attRev||0)+1}
+  const P=covPrep(a,x.to?{...x.to,ok:String(me||'').split('@')[0]}:null),val=P.o?JSON.stringify(P.o):'';await write([{range:`${attSheet(a)}!N${a.row}:N${a.row}`,values:[[val]]}]);a.cover=val;S._attRev=(S._attRev||0)+1;P.sync()}
 /* the small line on the Attendance row */
 function covTag(a){if(!a||!a.code)return '';const k=esc(covId(a));
   if(!raWorked(a.code)){const r=covRunBy(a.name,a.date);return r?` · <span class="covok">Run by ${esc(r)}</span>`:''}
   if(covPend(a))return ` · <span class="covok">⏳ cover answer waiting on Dave or Erik</span>`;
   const c=covOf(a);
-  if(c&&c.u)return ` · <button class="covask" data-cov="${k}">${c.moved?esc(c.was)+'\'s route went to '+esc(c.moved)+'. Who did they cover?':'Who did they cover? Answer'}</button>`;
+  if(c&&c.u)return ` · <button class="covask" data-cov="${k}">${c.moved?esc(c.was)+'\'s route went to '+esc(c.moved)+'. Who did they cover?':c.freed?esc(c.freed)+' took '+esc(c.was)+'\'s route, then that changed. Who did they cover?':c.was?'Check: who did they cover?':'Who did they cover? Answer'}</button>`;
   if(c)return ` · <span class="covok">${esc(covLine(a))}</span> <button class="covlnk" data-cov="${k}">change</button>`;
   const o=covSheetOther(a.name,a.date);if(o)return ` · <button class="covask" data-cov="${k}">Resource sheet has them on ${esc(o)}. Who did they run for?</button>`;
   return ` · <button class="covlnk" data-cov="${k}">Ran for another group?</button>`}
