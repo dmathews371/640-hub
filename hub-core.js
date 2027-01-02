@@ -159,7 +159,7 @@ function initAuth(){
 /* sign in again asking for every permission, with Google's consent screen shown so nothing is left unticked */
 let SCOPE_ASKED=0;
 function scopeFix(){if(Date.now()-SCOPE_ASKED<60000||document.getElementById('scopeFix'))return;SCOPE_ASKED=Date.now();
-  openDim(`<div class="dim" id="scopeFix"><div class="drawer" style="max-width:460px"><h2>Sign in again to save</h2>
+  openDim(`<div class="dim pop" id="scopeFix"><div class="drawer" style="max-width:460px"><h2>Sign in again to save</h2>
   <p>Google signed you in, but the box that lets the hub <b>save to the 640 – Operations sheet</b> wasn't ticked. You can look at everything, but nothing you change will save.</p>
   <p class="sub">On the Google screen, tick <b>every</b> box (or press "Select all"), then Continue.</p>
   <div class="actions"><button class="btn red" data-act="scopeGo">Sign in again</button><button class="btn ghost" data-act="closeDim">Not now</button></div></div></div>`)}
@@ -277,6 +277,7 @@ function renameLocal(from,to){S.att.forEach(a=>{if(a.name===from)a.name=to});S.i
   const lo=from.toLowerCase();if(S.overrides&&S.overrides[lo]){S.overrides[to.toLowerCase()]={...S.overrides[lo],name:to};delete S.overrides[lo]}if(view.who===from)view.who=to}
 async function decideAppr(id,ok){const x=(S.appr||[]).find(y=>y.id===id);if(!x||x.status!=='Pending'||!(typeof isApprover==='function'?isApprover():isAdmin()))return;if(!isAdmin()&&String(x.by||'').toLowerCase()===String(me||'').toLowerCase()){toast('Someone else has to approve your own request');return}const by=(x.by||'').split('@')[0];
   try{if(ok){if(x.type==='att'){const [d,...n]=x.key.split('|'),ch=apprStale(x);if(ch)throw new Error(`${n.join('|')}'s ${d} changed since this was asked (now ${ch}). Reject it, and have them ask again if it still needs changing.`);await applyAtt(n.join('|'),d,x.to,by+' (ok by '+String(me).split('@')[0]+')')}
+      else if(x.type==='cov'&&typeof covApplyAppr==='function')await covApplyAppr(x);
       else if(x.type==='nostart'){const t=x.to||{},p=person(t.name);if(!p)throw new Error(t.name+' is not on People');await scGone(p,t.note||'',by)}
       else if(x.type==='step'){const t=x.to||{},s=stepState(t.name);if(s.last&&pd(t.date)<pd(s.last.date))throw new Error('a later step is already on record for '+t.name);for(const st of (t.steps||[]))await addStep('drv',t.name,t.date,st,t.what,t.mgr,'Entered after the fact by '+by+', approved by '+String(me).split('@')[0])}
       else if(/^ci(step|ours)$/.test(x.type)&&typeof cmApprove==='function')await cmApprove(x);
@@ -287,7 +288,7 @@ async function decideAppr(id,ok){const x=(S.appr||[]).find(y=>y.id===id);if(!x||
 /* 12/23 review: what the day says now, if it isn't what it said when the change was asked for */
 function apprStale(x){if(x.type!=='att')return '';const [d,...n]=x.key.split('|'),a=S.att.find(y=>y.name===n.join('|')&&y.date===d),f=x.from||{},now=a?((a._o?a._o.code:a.code)||''):'';/* last saved code, not an unsaved edit on screen */
   return now!==(f.code||'')?(now||'blank'):''}
-function apprText(x){if(/^ci(step|ours)$/.test(x.type)&&typeof cmApprText==='function')return cmApprText(x);if(x.type==='nostart'){const t=x.to||{};return `Not coming: <b>${esc(t.name)}</b> (start date ${esc(t.start||'')}) · by ${esc(String(x.by).split('@')[0])}${t.note?`<br><span class="sub" style="margin:0">${esc(t.note)}</span>`:''}`}
+function apprText(x){if(x.type==='cov'&&typeof covApprText==='function')return covApprText(x);if(/^ci(step|ours)$/.test(x.type)&&typeof cmApprText==='function')return cmApprText(x);if(x.type==='nostart'){const t=x.to||{};return `Not coming: <b>${esc(t.name)}</b> (start date ${esc(t.start||'')}) · by ${esc(String(x.by).split('@')[0])}${t.note?`<br><span class="sub" style="margin:0">${esc(t.note)}</span>`:''}`}
   if(x.type==='step'){const t=x.to||{};return `Step already done: <b>${esc(t.name)}</b> · <b>${esc((t.steps||[]).join(' + '))}</b> on ${esc(t.date)} by ${esc(t.mgr)}<br><span class="sub" style="margin:0">${esc(t.what||'')}</span>`}
   if(x.type==='rename')return `Change name <b>${esc(x.from.name)}</b> → <b>${esc(x.to.name)}</b>`;
   const [d,...n]=x.key.split('|'),f=x.from||{},t=x.to||{},c=o=>(o.code||'blank')+(o.code==='Late'&&o.min?` (${o.min} min)`:'')+(o.exc?', excused':'')+(o.doc?', Dr note':'');
@@ -300,15 +301,15 @@ function apprCard(){const L=(S.appr||[]).filter(x=>x.status==='Pending'&&(isAdmi
 const ARCH_DAYS=90;
 function archCut(){const d=pd(todayStr());d.setDate(d.getDate()-ARCH_DAYS);return d}
 async function loadArchive(){if(S.archLoaded||S.archBusy)return;S.archBusy=true;
-  try{if(!PREVIEW){const [v]=await batchGet(["'Attendance Archive'!A3:J"]);S.att=S.att.filter(a=>!a.arch);(v||[]).forEach((r,ix)=>{if(!r[1])return;const a={row:ix+3,arch:true,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''};a._o=snap(a);S.att.push(a)})}
+  try{if(!PREVIEW){const [v]=await batchGet(["'Attendance Archive'!A3:N"]);S.att=S.att.filter(a=>!a.arch);(v||[]).forEach((r,ix)=>{if(!r[1])return;const a={row:ix+3,arch:true,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||'',cover:r[13]||''};a._o=snap(a);S.att.push(a)})}
     S.archLoaded=true}catch(e){S.archErr=e.message}finally{S.archBusy=false}
   if(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;render()}
 async function archiveNow(){if(!isAdmin()||PREVIEW)return;const cut=archCut();
-  const [rows]=await batchGet(['Attendance!A3:J']);const old=[];(rows||[]).forEach((r,i)=>{const d=pd(String(r[0]||''));if(r[1]&&d&&d<cut)old.push({r:i+3,v:r})});
+  const [rows]=await batchGet(['Attendance!A3:N']);const old=[];(rows||[]).forEach((r,i)=>{const d=pd(String(r[0]||''));if(r[1]&&d&&d<cut)old.push({r:i+3,v:r})});
   if(!old.length){toast('Nothing older than '+ARCH_DAYS+' days to archive.');return}
   if(!confirm(`Move ${old.length} attendance rows older than ${fd(cut)} to the Attendance Archive tab? They stay in pay, points and Driver Lookup.`))return;
   const r0=await appendRows("'Attendance Archive'!A3:B",old.map(x=>[x.v[0],x.v[1]]),{log:false});
-  const ef=old.map((x,i)=>({range:`'Attendance Archive'!E${r0+i}:J${r0+i}`,values:[[x.v[4]??'',x.v[5]??'',b(x.v[6]),b(x.v[7]),x.v[8]??'',x.v[9]??'']]}));
+  const ef=old.map((x,i)=>({range:`'Attendance Archive'!E${r0+i}:J${r0+i}`,values:[[x.v[4]??'',x.v[5]??'',b(x.v[6]),b(x.v[7]),x.v[8]??'',x.v[9]??'']]})).concat(old.map((x,i)=>x.v[13]?{range:`'Attendance Archive'!N${r0+i}:N${r0+i}`,values:[[x.v[13]]]}:null).filter(Boolean));
   for(let i=0;i<ef.length;i+=500)await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data:ef.slice(i,i+500).map(d=>({...d,values:d.values.map(r=>r.map(safeV))}))})});
   const ss=await api('?fields=sheets(properties(sheetId,title))'),sid=ss.sheets.find(x=>x.properties.title==='Attendance').properties.sheetId;
   const rs=old.map(x=>x.r).sort((a,b)=>b-a),grp=[];rs.forEach(r=>{const g=grp[grp.length-1];if(g&&g.s===r+1)g.s=r;else grp.push({s:r,e:r})});
@@ -351,7 +352,7 @@ const ldGap=ms=>typeof DBC!=='undefined'?30:ms;
 async function loadAll(){
   banner('Loading…');
   try{
-    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AN','Attendance!A3:J',"'Driver Issues'!A2:M",'Lists!A1:V30','Settings!A2:B','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:P500','Approvals!A2:K3000']);
+    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AN','Attendance!A3:N',"'Driver Issues'!A2:M",'Lists!A1:V30','Settings!A2:B','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:P500','Approvals!A2:K3000']);
     S.appr=(ap||[]).map((r,ix)=>({row:ix+2,id:r[0]||'',type:r[1]||'',key:r[2]||'',from:jp(r[3]),to:jp(r[4]),by:r[5]||'',at:String(r[6]||''),status:r[7]||'',dby:r[8]||'',dat:String(r[9]||''),note:r[10]||''})).filter(x=>x.id);S.archLoaded=false;S.archBusy=false;
     S.inc=(inc||[]).map((r,ix)=>({_raw:r,row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||''),ds:String(r[13]||''),conf:String(r[14]||''),hs:String(r[15]||'')})).filter(x=>x.name);
     takeSharedRoutes(rt);
@@ -359,7 +360,7 @@ async function loadAll(){
     S.rates={};(pr||[]).forEach(r=>{if(r[0])S.rates[String(r[0]).trim().toLowerCase()]={label:String(r[0]).trim(),base:num(r[1]),comp:num(r[2])}});
     S.overrides={};(ov||[]).forEach(r=>{if(r[0])S.overrides[String(r[0]).trim().toLowerCase()]={name:String(r[0]).trim(),base:num(r[1]),comp:num(r[2]),note:r[3]||''}});
     S.people=p.map((r,ix)=>[r,ix+2]).filter(x=>x[0][1]).map(([r,row])=>Object.assign(rowToPerson(r,row),{_raw:r})); /* keep the real sheet row: blank rows in the middle must not shift anyone */
-    S._loadedAt=Date.now();S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},ldGap(1500));
+    S._loadedAt=Date.now();S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||'',cover:r[13]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},ldGap(1500));
     S.issues=i.map((r,ix)=>({_raw:r,row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||''),note:String(r[10]||''),reason:String(r[11]||''),signed:String(r[12]||'')})).filter(x=>x.name);
     S.lists=parseLists(l);S.lists.raw=l;
     if(view.tab==='settings'&&!isAdmin())view.tab='att';

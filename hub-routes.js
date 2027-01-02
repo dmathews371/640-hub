@@ -140,7 +140,8 @@ function routeCheck0(){
       if(!x.relay&&p.start&&mins(p.start)!==mins(r0.start))flags.push(['warn',`People says ${p.start}`]);
       const a=S.att.find(y=>y.date===R.date&&y.name===p.name),cd=a&&a.code&&S.lists.codes[a.code];
       /* out today, but someone's note says they covered this route or this driver (route not reassigned in RP) */
-      const cov=a&&a.code&&cd&&!cd.worked?S.att.find(y=>y.date===R.date&&y!==a&&y.note&&(x.routes.some(r=>{const k=shortRoute(r.truck).replace(/^(Relay|FDC)\s*/,'').replace(/T[12]$/,'');return k.length>=3&&y.note.toUpperCase().includes(k.toUpperCase())})||y.note.toLowerCase().includes(p.name.toLowerCase()))):null;
+      const rb=a&&a.code&&cd&&!cd.worked&&typeof covRunBy==='function'?covRunBy(p.name,R.date):'';   /* two-tap answer first (test 155) */
+      const cov=rb?{name:rb}:a&&a.code&&cd&&!cd.worked?S.att.find(y=>y.date===R.date&&y!==a&&y.note&&!(typeof covHas==='function'&&covHas(y))&&(x.routes.some(r=>{const k=shortRoute(r.truck).replace(/^(Relay|FDC)\s*/,'').replace(/T[12]$/,'');return k.length>=3&&y.note.toUpperCase().includes(k.toUpperCase())})||y.note.toLowerCase().includes(p.name.toLowerCase()))):null;
       if(cov)flags.push(['warn',`Attendance: ${a.code} · covered by ${cov.name}`]);
       else if(a&&a.code&&cd&&!cd.worked&&a.code!=='Routed')flags.push(['bad',`Attendance: ${a.code}`]);
       else if(d&&(offByRule(p,d)||offByPerson(p,d))&&!(a&&a.code))flags.push(['warn','Normally off that day']);
@@ -160,7 +161,7 @@ function routeCheck0(){
     /* coded Routed in Attendance but not on this route file: running for the other side (FDC <-> DFS), covering someone */
     const cross=!!(a&&a.code==='Routed'),both=R.res?resBoth(p.name,R.date):'';
     const expected=!cross&&(rs&&rs!=='none'?!!normTime(rv):false);
-    return {p,att:a&&a.code||'',note:a&&a.note||'',cross,both,res:rs==='none'?'Not listed':rv,expected}}).sort((a,b)=>b.expected-a.expected||mins(a.p.start)-mins(b.p.start)||a.p.name.localeCompare(b.p.name));
+    return {p,att:a&&a.code||'',note:(a&&typeof covOf==='function'&&covOf(a)&&!covOf(a).u?covLine(a)+(a.note?' · '+a.note:''):a&&a.note||''),cross,both,res:rs==='none'?'Not listed':rv,expected}}).sort((a,b)=>b.expected-a.expected||mins(a.p.start)-mins(b.p.start)||a.p.name.localeCompare(b.p.name));
   return {drivers,notRouted,groups}}
 function shortRoute(t){return String(t||'').replace(/^FLAT_\d+_ESTES_/,'').replace(/^RELAY_/,'Relay ').replace(/^DALFDC/,'FDC ')}
 

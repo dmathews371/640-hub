@@ -211,7 +211,7 @@ function tdNdDone(id){const d=todayStr();if(!confirm('Route '+id+': a driver is 
 function trDecide(name){const s=stepState(name),p=person(name);if(!p){toast(name+' is not on People.');return}
   const days=(s.occ||[]).filter(a=>a.code==='No Call / No Show'||(s.last&&pd(a.date)>pd(s.last.date))).sort((a,b)=>pdn(b.date)-pdn(a.date)).slice(0,6);
   const codes=CODES.map(c=>`<option>${esc(c)}</option>`).join('');
-  openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop style="max-width:540px"><h2>Termination review: ${esc(name)}</h2>
+  openDim(`<div class="dim pop" data-act="closeDim"><div class="drawer" data-stop style="max-width:540px"><h2>Termination review: ${esc(name)}</h2>
     <p class="sub" style="margin:0 0 10px">${esc(s.term||'')}. HR 5.00. This stays on the to-do until you decide.</p>
     <ul style="margin:0 0 12px;padding-left:18px">${days.map(a=>`<li><b>${esc(a.date)}</b> ${esc(a.code)}${a.note?' · '+esc(a.note):''}</li>`).join('')}</ul>
     <label class="rclbl">Decision<select class="in" id="trWhat"><option value="">Pick one…</option><option value="term">Terminate (opens their People record)</option>${days.length?'<option value="keep">Keep them: one of these days was wrong or excused</option>':''}</select></label>

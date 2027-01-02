@@ -29,7 +29,7 @@ function scBanner(){const L=scList().filter(x=>(view.show==='All'||x.p.group===v
 /* ---- the form ---- */
 function scForm(name){const x=scList().find(y=>y.p.name===name);if(!x)return toast('Nothing to answer for '+name);const p=x.p;
   const opts=v=>['',...CODES].map(c=>`<option ${c===v?'selected':''} value="${esc(c)}">${esc(c||'Pick a code')}</option>`).join('');
-  openDim(`<div class="dim" data-scbg="1"><div class="drawer"><h2>Did ${esc(p.name)} start?</h2>
+  openDim(`<div class="dim pop" data-scbg="1"><div class="drawer"><h2>Did ${esc(p.name)} start?</h2>
   <p class="sub">Start date ${esc(x.start)}${x.n?` (asked ${x.n} day${x.n===1?'':'s'}, first date ${esc(x.orig)})`:''} · ${esc(p.group)} · ${esc(p.position)} · hired through ${esc(p.via||'—')}</p>
   <div class="bar"><button class="chip on" data-sc="tab" data-k="yes">Yes, started</button><button class="chip" data-sc="tab" data-k="no">No, not yet</button></div>
   <div data-scpane="yes"><p class="sub">Pick a code for each day since the start date.</p><div class="form">

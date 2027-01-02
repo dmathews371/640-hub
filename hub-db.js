@@ -13,7 +13,7 @@ window.HUB_DB=true;
 
 /* column layout of each tab, A, B, C…: field name, then :d date, :b yes/no, :i whole number, :n number,
    x:<name> kept in the record's extra fields, = a column the sheet calculates (read-only), '' an unused column */
-const ATT_COLS=['work_date:d','name','grp','start_time','code','min_late:i','excused:b','doctor_note:b','note','entered_by','points:n','worked_day','compliance_day'];
+const ATT_COLS=['work_date:d','name','grp','start_time','code','min_late:i','excused:b','doctor_note:b','note','entered_by','points:n','worked_day','compliance_day','x:cover'];  /* N cover: hub-cover.js */
 const DBT={
   People:{t:'people',start:2,cols:['code','name','status','grp','position','start_time','hired_through','employee_no','driver_login','hire_date:d','term_date:d','term_reason','rehire_ok','cdl_expires:d','dot_expires:d','days_off','phone','email','emergency_contact','emergency_phone','uniform_size','fuel_card_last4','samsara_setup','rp_login_setup','=setup','notes','needs_review','legacy_key','x:Work phone','x:Resource sync kept','x:Hired on contingency','x:Offboarding done','x:Start check','x:Change reason','x:Home market','x:Covering','x:Helping from','x:Helping to','x:Onboarding','x:Leave']},
   Attendance:{t:'attendance',start:3,cols:ATT_COLS,arch:false},
@@ -124,6 +124,7 @@ async function dbReadLog(R){const since=LOGC.want||0,P=1000,base=()=>{let q=DBC.
     const head=f=>{if(!T)return f;const i=T.cols.findIndex(s=>s.split(':')[0]===f);return i>=0?(DB.heads[tab]&&DB.heads[tab][i])||f:f};
     if(e.tbl==='app_users')return;   /* access-list changes are a different shape; they stay in the database */
     if(e.action==='added'){out.push([when,e.who,tab,rec,'Added','',rec]);return}
+    {const x=(e.changes||{}).extra,cw=x&&x.was&&x.was.cover||'',cn=x&&x.now&&x.now.cover||'';if(cw!==cn&&typeof covLine==='function'){const L=c=>c?covLine({cover:c,name:'',date:''})||c:'nothing';out.push([when,e.who,tab,rec,'Cover (who they ran for)',L(cw),L(cn)])}}   /* test 156: cover answers show in the history */
     Object.entries(e.changes||{}).forEach(([f,v])=>{if(f==='extra'||f==='person_id'||!v||typeof v!=='object')return;out.push([when,e.who,tab,rec,e.action==='changed'?head(f):e.action+': '+head(f),fmt(v.was),fmt(v.now)])})});
   return out.slice(R.r1-2>0?R.r1-2:0)}
 
