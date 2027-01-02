@@ -3,7 +3,7 @@
 const IB={meta:null,at:0,busy:null};
 const inboxId=()=>(S.cfg&&S.cfg['hub inbox'])||'';
 const inboxOn=()=>!!inboxId();
-const ibDb=()=>typeof DB_LIVE!=='undefined'&&DB_LIVE&&typeof DBC!=='undefined'; /* database mode: the script saves the emails into the database (Dave 12/22) */
+const ibDb=()=>typeof DB_LIVE!=='undefined'&&typeof DBC!=='undefined'&&(DB_LIVE||/[?&]ibdb=1/.test(location.search));   /* 1/2/2027 QA: test.html?ibdb=1 uses the TEST database's saved emails, like live does */ /* database mode: the script saves the emails into the database (Dave 12/22) */
 const mailOn=()=>ibDb()||gmailOn()||inboxOn();
 function inboxStatus(){try{return JSON.parse((S.cfg&&S.cfg['inbox status'])||'null')}catch(e){return null}}
 async function ibMeta(){if(IB.meta&&Date.now()-IB.at<60000)return IB.meta;if(IB.busy)return IB.busy;
@@ -24,11 +24,13 @@ function ibQ(q){const term=t=>{const m=t.match(/^subject:(?:"([^"]+)"|(\S+))$/i)
   return subj=>{const s=String(subj||'').toLowerCase();return all.every(f=>f(s))}}
 /* 1/2/2027 data use: a saved email never changes (a new copy gets a new id), so each one is downloaded once and kept
    in memory and on this device (cleared on sign-out). The same 0.8 MB check-in email was read 146 times in a day. */
-const IBD=new Map();
-async function ibData(id){if(IBD.has(id))return {data:IBD.get(id)};
-  const c=typeof hcGet==='function'?await hcGet('m:'+id):null;if(typeof c==='string'){IBD.set(id,c);return {data:c}}
-  const {data,error}=await DBC.from('inbox_mail').select('data').eq('id',id).maybeSingle();if(error)return {error:error.message};
-  const v=(data&&data.data)||'';IBD.set(id,v);if(typeof hcPut==='function'&&v)hcPut('m:'+id,v);return {data:v}}
+/* 1/2/2027 QA: kept in page memory only (not on the device), the 12 newest; two loaders asking for the same email share one download; a failed read is tried again next time */
+const IBD=new Map(),IBW=new Map();
+async function ibData(id){if(IBD.has(id)){const v=IBD.get(id);IBD.delete(id);IBD.set(id,v);return {data:v}}if(IBW.has(id))return IBW.get(id);
+  const g0=typeof DB!=='undefined'?DB.gen:0;
+  const p=(async()=>{const {data,error}=await DBC.from('inbox_mail').select('data').eq('id',id).maybeSingle();if(error)return {error:error.message};
+    const v=(data&&data.data)||'';if(v&&(typeof DB==='undefined'||DB.gen===g0)){IBD.set(id,v);while(IBD.size>12)IBD.delete(IBD.keys().next().value)}return {data:v}})();
+  IBW.set(id,p);try{return await p}finally{IBW.delete(id)}}
 async function mfetch(url){if(!ibDb()&&(gmailOn()||!inboxOn()))return gfetch(url);
   try{const u=new URL(url),path=u.pathname.replace(/^.*\/users\/me\//,''),meta=await ibMeta();
     if(path==='messages'){const q=u.searchParams.get('q')||'',nd=q.match(/newer_than:(\d+)d/),max=+u.searchParams.get('maxResults')||100;

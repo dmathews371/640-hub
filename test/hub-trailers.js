@@ -22,26 +22,52 @@ function trParse(rows,date,mid){const out=[],hi=rows.findIndex(r=>r.some(c=>Stri
 /* the workbook keeps a tab per day, and old years can have the same tab name: read every tab for that month/day and keep the newest (highest route IDs) */
 /* 1/2/2027: a date with no year (subject "CHECK IN 01/01", a tab named "1/1") gets the latest year that puts it no more
    than 3 days after the email came in (old tabs stay in the past, tomorrow's stays tomorrow). The 1/1/2027 check-in arrived 12/31 and was filed under 1/1/2026, over last year's rows. */
-function trYear(mo,d,ts){const at=new Date(ts),y=at.getFullYear(),lim=at.getTime()+3*864e5;for(const k of [y+1,y,y-1]){const dt=new Date(k,mo-1,d);if(dt.getTime()<=lim)return dt}return new Date(y-1,mo-1,d)}   /* the latest date no more than 3 days after the email */
+function trYear(mo,d,ts,yr){const at=new Date(ts);
+  /* 1/2/2027 QA: a year written in the subject is used as is; a date that doesn't exist (2/30) is refused, not rolled into March */
+  const ok=dt=>dt.getMonth()===mo-1&&dt.getDate()===d?dt:null;
+  if(yr){const y=+yr<100?2000+ +yr:+yr;return ok(new Date(y,mo-1,d))}
+  if(mo<1||mo>12||d<1||d>31)return null;
+  /* the day's own email (subject date): the year that puts the date closest to when the email came in (12/31 email for 1/1 → next year; 1/2 email for 12/28 → last year) */
+  if(ts!=='tab'){const y=at.getFullYear();let best=null;for(const k of [y-1,y,y+1]){const dt=ok(new Date(k,mo-1,d));if(dt&&(!best||Math.abs(dt-at)<Math.abs(best-at)))best=dt}return best}
+  return null}
+/* a tab inside THD's workbook (past days): the latest year that puts it no more than 3 days after the email */
+function trTabYear(mo,d,ts){const at=new Date(ts),y=at.getFullYear(),lim=at.getTime()+3*864e5;for(const k of [y+1,y,y-1]){const dt=new Date(k,mo-1,d);if(dt.getMonth()!==mo-1)return null;if(dt.getTime()<=lim)return dt}return new Date(y-1,mo-1,d)}
 async function trRead(bytes,date,mid){await loadExcelJS();const wb=new ExcelJS.Workbook();await wb.xlsx.load(bytes);const d=pd(date);let best=[],bestId=0;
   wb.worksheets.forEach(ws=>{const x=ws.name.match(/(\d{1,2})\s*\.\s*(\d{1,2})/);if(!/check\s*in/i.test(ws.name)||!x||+x[1]!==d.getMonth()+1||+x[2]!==d.getDate())return;
     const rows=[];ws.eachRow({includeEmpty:false},r=>{rows.push(r.values.slice(1).map(cv))});const out=trParse(rows,date,mid),mx=Math.max(0,...out.map(o=>+o[1]));if(mx>bestId){bestId=mx;best=out}});
   return best}
+/* 1/2/2027 QA (ChatGPT test 166 review): the NEWEST email for a day wins. An older email (a late copy, or one already replaced)
+   never goes back over a newer one; it used to swap back and forth on every check when THD sent a corrected email.
+   The new rows are saved first and the day's old rows cleared after, so a failure part-way can't leave the day empty;
+   if a day ever ends up with rows from two emails, the older email's rows are cleared on the next check. */
+const TRSEEN=new Set();TR.ts=TR.ts||{};
+async function trMeta(id){if(TR.ts[id])return TR.ts[id];
+  try{const m=await (await mfetch(`${GM}/messages/${id}?format=metadata&metadataHeaders=Subject`)).json(),subj=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name))?.value||'';
+    const x={ts:+m.internalDate||0,subj};if(x.ts)TR.ts[id]=x;return x}catch(e){return {ts:0,subj:''}}}
+function trDateOf(subj,ts){const dm=String(subj).match(/CHECK\s*IN\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i);if(!dm)return fd(new Date(ts));
+  const dt=trYear(+dm[1],+dm[2],ts,dm[3]);if(!dt||Math.abs(dt-new Date(ts))>7*864e5)return '';return fd(dt)}   /* not a real date, or more than a week from the email: left for a person to look at */
+async function trNewest(mids){let best=null;for(const mid of mids){const t=(await trMeta(mid)).ts||0;if(!best||t>best.ts)best={mid,ts:t}}return best}
+async function trClear(date,keep){const old=TR.rows.filter(x=>x.date===date&&x.mid!==keep);if(old.length)await write(old.map(x=>({range:`Trailers!A${x.row}:K${x.row}`,values:[Array(TR_COLS).fill('')]})),{log:false});return old.length}
 async function trPull(loud){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;TR.last=Date.now();
   try{await trLoad(true);const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${encodeURIComponent('subject:"DRIVER CHECK IN" newer_than:30d')}&maxResults=40`);if(!r.ok)throw new Error('mail '+r.status);
-    const ids=((await r.json()).messages||[]).map(m=>m.id),have=new Set(TR.rows.map(x=>x.mid));let added=0;
-    for(const id of ids.reverse()){if(have.has(id))continue;
-      /* 1/2/2027: only one open page imports a given email; another page that starts on it within 10 minutes skips it */
-      if(!PREVIEW&&typeof hubClaim==='function'&&!(await hubClaim('trailer import '+id,10)))continue;
-      const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),subj=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name))?.value||'';
-      const dm=subj.match(/CHECK\s*IN\s*(\d{1,2})\/(\d{1,2})/i);const ts=+m.internalDate||Date.now();
-      const date=dm?fd(trYear(+dm[1],+dm[2],ts)):fd(new Date(ts));
-      const e=await gmAttach(m);const f=e&&e.files.find(x=>/\.xlsx$/i.test(x.name));if(!f)continue;
-      const rows=await trRead(f.bytes,date,id);if(!rows.length)continue;
-      /* a later email for the same day replaces that day */
-      await trLoad(true);if(TR.rows.some(x=>x.mid===id))continue;const old=TR.rows.filter(x=>x.date===date);
-      if(old.length&&old.some(x=>x.mid&&x.mid!==id)){await write(old.map(x=>({range:`Trailers!A${x.row}:K${x.row}`,values:[Array(TR_COLS).fill('')]})),{log:false})}
-      await appendRows('Trailers!A:K',rows,{log:false});added++;have.add(id)}
+    const ids=((await r.json()).messages||[]).map(m=>m.id);let added=0,odd=[];
+    for(const id of ids.reverse()){if(TRSEEN.has(id)||TR.rows.some(x=>x.mid===id))continue;
+      const meta=await trMeta(id);if(!meta.ts)continue;const date=trDateOf(meta.subj,meta.ts);if(!date){odd.push(meta.subj);TRSEEN.add(id);continue}
+      const saved=[...new Set(TR.rows.filter(x=>x.date===date&&x.mid).map(x=>x.mid))],nw=saved.length?await trNewest(saved):null;
+      if(nw&&nw.ts&&nw.ts>=meta.ts){TRSEEN.add(id);continue}   /* that day already has a newer email */
+      /* only one open page imports a day at a time (two devices, two emails for the same day) */
+      const lock='trailer import '+date;if(typeof hubClaim==='function'&&!(await hubClaim(lock,30)))continue;
+      try{const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json();
+        const e=await gmAttach(m);const f=e&&e.files.find(x=>/\.xlsx$/i.test(x.name));if(!f){TRSEEN.add(id);continue}
+        const rows=await trRead(f.bytes,date,id);if(!rows.length){TRSEEN.add(id);continue}
+        await trLoad(true);if(TR.rows.some(x=>x.mid===id))continue;
+        const s2=[...new Set(TR.rows.filter(x=>x.date===date&&x.mid).map(x=>x.mid))],n2=s2.length?await trNewest(s2):null;if(n2&&n2.ts&&n2.ts>=meta.ts){TRSEEN.add(id);continue}
+        await appendRows('Trailers!A:K',rows,{log:false});await trLoad(true);await trClear(date,id);added++}
+      finally{if(typeof hubFree==='function')await hubFree(lock)}}
+    /* a day with rows from two emails (a clear that didn't finish): keep the newest email's rows */
+    const cut=Date.now()-31*864e5,byDay={};TR.rows.forEach(x=>{if(x.mid&&pdn(x.date)>=cut)(byDay[x.date]=byDay[x.date]||new Set()).add(x.mid)});
+    for(const [d,set] of Object.entries(byDay)){if(set.size<2)continue;const nw=await trNewest([...set]);if(nw&&nw.ts&&(await trClear(d,nw.mid)))added++}
+    if(odd.length)TR.err='Check-in email with a date that looks wrong, not read: '+odd.slice(0,2).join('; ');
     if(added){await trLoad(true);if(loud)toast('Trailer check-in read');render()}else if(loud)toast('No new check-in emails')}
   catch(e){TR.err=e.message;if(loud)toast('Check-in: '+e.message)}TR.busy=false}
 /* ---- views ---- */
@@ -97,7 +123,7 @@ async function trBackfill(){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;T
       const ids=out.map(o=>+o[1]).sort((a,b)=>a-b);tabs.push({mo:+x[1],d:+x[2],med:ids[ids.length>>1],out})});
     const today=new Date(+m.internalDate||Date.now());today.setHours(0,0,0,0);
     const ref=tabs.filter(t=>t.mo===today.getMonth()+1&&t.d===today.getDate()).sort((a,b)=>b.med-a.med)[0]||tabs.sort((a,b)=>b.med-a.med)[0];
-    const best={};tabs.forEach(t=>{let dt=trYear(t.mo,t.d,+m.internalDate||Date.now());dt.setHours(0,0,0,0);
+    const best={};tabs.forEach(t=>{let dt=trTabYear(t.mo,t.d,+m.internalDate||Date.now());if(!dt)return;dt.setHours(0,0,0,0);
       const back=(today-dt)/864e5,exp=ref.med-back*8300;if(Math.abs(t.med-exp)>Math.max(150000,back*8300*0.35))return;
       const k=fd(dt);if(!best[k]||t.med>best[k].med)best[k]={...t,date:k}});
     const have=new Set(TR.rows.map(x=>x.date)),days=Object.values(best).filter(t=>!have.has(t.date)).sort((a,b)=>pdn(a.date)-pdn(b.date));

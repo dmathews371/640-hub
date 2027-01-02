@@ -72,11 +72,12 @@ const tvApprover=by=>mgK(by)===TV_TOP?'':mgK(by)===TV_SR?'Dave':'Erik';
 async function tvsLoad(force){if(!tvDb()||TVS.busy)return;if(!force&&TVS.rows&&Date.now()-TVS.at<60000)return;TVS.busy=true;
   try{/* 1/2/2027 data use: after the first read, only rows saved since come down; a different row count reads it all again */
     if(TVS.rows&&TVS.since&&Date.now()-(TVS.full||0)<60*60000){const since=new Date(Date.parse(TVS.since)-5000).toISOString();
-      const {data,error}=await DBC.from('todo_state').select('*').gte('updated_at',since).neq('updated_at',TVS.since).limit(5000);if(error)throw error;
-      const m={...TVS.rows};(data||[]).forEach(r=>{if(r.removed_at){if(m[r.item_key]&&m[r.item_key].id===r.id)delete m[r.item_key]}else m[r.item_key]=r;if((r.updated_at||'')>TVS.since)TVS.since=r.updated_at});
+      /* 1/2/2027 QA: every page of changes (1,000 a call), oldest first */
+      const data=[];for(let from=0;;from+=1000){const {data:d,error}=await DBC.from('todo_state').select('*').gte('updated_at',since).neq('updated_at',TVS.since).order('updated_at').order('id').range(from,from+999);if(error)throw error;data.push(...d);if(d.length<1000)break}
+      const m={...TVS.rows};let mx=TVS.since;data.forEach(r=>{if(r.removed_at){if(m[r.item_key]&&m[r.item_key].id===r.id)delete m[r.item_key]}else m[r.item_key]=r;if((r.updated_at||'')>mx)mx=r.updated_at});
       const {count,error:e2}=await DBC.from('todo_state').select('id',{count:'exact',head:true}).is('removed_at',null);
-      if(!e2&&count===Object.keys(m).length){TVS.rows=m;TVS.at=Date.now();TVS.err='';return}}
-    const {data,error}=await DBC.from('todo_state').select('*').is('removed_at',null).limit(5000);if(error)throw error;const m={};let mx='';(data||[]).forEach(r=>{m[r.item_key]=r;if((r.updated_at||'')>mx)mx=r.updated_at});TVS.rows=m;TVS.since=mx;TVS.full=Date.now();TVS.at=Date.now();TVS.err=''}
+      if(!e2&&count===Object.keys(m).length){TVS.rows=m;TVS.since=mx;TVS.at=Date.now();TVS.err='';return}}
+    const data=[];for(let from=0;;from+=1000){const {data:d,error}=await DBC.from('todo_state').select('*').is('removed_at',null).order('id').range(from,from+999);if(error)throw error;data.push(...d);if(d.length<1000)break}const m={};let mx='';data.forEach(r=>{m[r.item_key]=r;if((r.updated_at||'')>mx)mx=r.updated_at});TVS.rows=m;TVS.since=mx;TVS.full=Date.now();TVS.at=Date.now();TVS.err=''}
   catch(e){TVS.err=e.message||String(e)}finally{TVS.busy=false}}
 async function tvsSave(k,patch,auto){const r=tvRow(k);if(!r)return;let q=DBC.from('todo_state').update(patch).eq('id',r.id);
   /* 12/26 audit: the hub's own bookkeeping (gone / cleared / back) only saves over the row it last read, so a Later or OK someone else just saved is never undone from an old copy */
@@ -94,7 +95,8 @@ function tvsTrack(es,full){if(!tvDb()||!TVS.rows)return;const now=new Date().toI
     else if(r.extra&&r.extra.gone){TVS.sent.add(e.key);tvsSave(e.key,{extra:{}},1).catch(()=>{})}});
   if(add.length)DBC.from('todo_state').insert(add).select().then(({data,error})=>{if(error){add.forEach(a=>DBC.from('todo_state').insert(a).select().single().then(({data:d})=>{if(d)TVS.rows[d.item_key]=d}))}else(data||[]).forEach(d=>TVS.rows[d.item_key]=d)});
   if(!full)return;
-  Object.values(TVS.rows).forEach(r=>{if(r.cleared_at||keys.has(r.item_key)||TVS.sent.has('gone|'+r.item_key))return;if(!tvReady(String(r.item_key).split('|')[0])||tvOthers(r.item_key))return;TVS.sent.add('gone|'+r.item_key);const g=r.extra&&r.extra.gone;
+  Object.values(TVS.rows).forEach(r=>{if(String(r.item_key).startsWith('lock|'))return;   /* import locks aren't to-do lines */
+    if(r.cleared_at||keys.has(r.item_key)||TVS.sent.has('gone|'+r.item_key))return;if(!tvReady(String(r.item_key).split('|')[0])||tvOthers(r.item_key))return;TVS.sent.add('gone|'+r.item_key);const g=r.extra&&r.extra.gone;
     if(!g)tvsSave(r.item_key,{extra:{...(r.extra||{}),gone:now}},1).catch(()=>{});else if(Date.now()-new Date(g)>15*60000)tvsSave(r.item_key,{cleared_at:now},1).catch(()=>{})})}
 /* is everything the hub needs loaded? (so a section still loading isn't mistaken for cleared) */
 const tvLoaded=L=>!L.some(x=>x.wait)&&!Object.values(TD.busy||{}).some(Boolean)&&!!(typeof CI==='undefined'||CI.rows)&&!(typeof DB!=='undefined'&&DB.failAt)&&!TVS.err;   /* 12/26: a read that failed (login ran out, network) means this list may be missing lines, so nothing is marked gone */
