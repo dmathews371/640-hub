@@ -36,8 +36,15 @@ function covCanSync(d){try{return typeof rcCheckOn==='function'&&!!rcCheckOn(d)}
 function covRunSync(a,rs){if(typeof rcAddCover!=='function')return Promise.resolve();const bad=e=>toast('Routing\'s route change not saved: '+e.message),P=[];
   if(rs.take)P.push(rcAddCover(a.date,rs.take.n,a.name,'From Attendance',rs.take.from).catch(bad));
   if(rs.give)P.push(rcAddCover(a.date,rs.give.n,rs.give.n,'Cover removed in Attendance',a.name).catch(bad));return Promise.all(P)}
+/* test 160: a waiting change is worked out again from who holds the route now, and stays waiting unless Routing really saved */
+async function covReconcile(a,rp){let ok=true;const ns=[...new Set([rp.take&&rp.take.n,rp.give&&rp.give.n].filter(Boolean))];
+  for(const n of ns){const w=covWin().get(a.date+'|'+n),want=w&&w.live?w.name:n;
+    const from=[...new Set(S.att.filter(b=>b.date===a.date).filter(b=>{const c=covRaw(b);return c&&(c.n===n||(c.h||[]).some(x=>x.n===n))}).map(b=>b.name))];
+    try{await rcAddCover(a.date,n,want,want===n?'Cover removed in Attendance':'From Attendance',from)}catch(e){ok=false;toast('Routing\'s route change not saved: '+e.message)}}
+  return ok}
 async function covFixRouting(id,quiet){const a=covFind(id),c=covRaw(a);if(!a||!c||!c.rp)return quiet?0:toast('Already done.');if(!covCanSync(a.date))return quiet?0:toast('Load the route file for '+a.date+' on Routing first.');
-  await covRunSync(a,c.rp);const {rp,...x}=c,val=JSON.stringify(x);try{if(!PREVIEW)await write([{range:`${attSheet(a)}!N${a.row}:N${a.row}`,values:[[val]]}]);a.cover=val;S._attRev=(S._attRev||0)+1;if(!quiet)toast('Routing updated')}catch(e){toast('Not saved: '+e.message)}render()}
+  if(!await covReconcile(a,c.rp)){render();return 0}   /* still waiting: stays on the to-do */
+  const c2=covRaw(a)||c,{rp,...x}=c2,val=JSON.stringify(x);try{if(!PREVIEW)await write([{range:`${attSheet(a)}!N${a.row}:N${a.row}`,values:[[val]]}]);a.cover=val;S._attRev=(S._attRev||0)+1;if(!quiet)toast('Routing updated')}catch(e){toast('Not saved: '+e.message)}render()}
 /* when that day's route file shows up, the answerer's waiting changes go to Routing by themselves (test 159) */
 let COV_AS=null;function covAutoSync(){if(COV_AS)return COV_AS;const id=covMeId(),L=(S.att||[]).filter(a=>{const c=covRaw(a);return c&&c.rp&&c.by===id&&covCanSync(a.date)});if(!L.length)return null;
   COV_AS=L.reduce((p,a)=>p.then(()=>covFixRouting(covId(a),true)),Promise.resolve()).catch(()=>{}).finally(()=>{COV_AS=null});return COV_AS}

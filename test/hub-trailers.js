@@ -181,7 +181,7 @@ async function rcAddCover(date,orig,driver,note,from){let ck;try{ck=rcCheckOn(da
   for(const r of d.routes){if(!r.id)continue;const rid=String(r.id),label=r.truck||shortRoute(r.truck)||rid;let L=[];try{L=trAt(date,rid)}catch(e){}
     const c1=rcFor(date,rid,1),c2=rcFor(date,rid,2),split=L.some(x=>+x.turn===2)||(rcIdx().get(date+'|'+rid)||[]).some(c=>c.turn!=='Both');   /* a per-turn record in Routing is enough (test 159) */
     for(const t of split?[1,2]:['Both']){const c=t==='Both'?c1:rcFor(date,rid,t),cur=c&&c.driver||orig;if(cur===driver)continue;
-      if(cur!==orig&&cur!==from){left.push(label+': '+cur);continue}   /* someone else put there in Routing: leave it (test 157) */
+      if(cur!==orig&&!(Array.isArray(from)?from.includes(cur):cur===from)){left.push(label+': '+cur);continue}   /* someone else put there in Routing: leave it (test 157) */
       const row=[date,rid,label,String(t),orig,driver,p?'':'Yes',c&&c.thd||'',c&&c.trailer||'',c&&c.why||'',note||'From Home',by,at];   /* keeps the trailer change (test 157) */
       if(!PREVIEW)await appendRows("'Route changes'!A:M",[row]);
       RC.rows.push({row:0,date,rid,route:label,turn:row[3],orig,driver,typed:!p,thd:row[7],trailer:row[8],why:row[9],note:row[10],by,at});n++}}
