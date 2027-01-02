@@ -300,15 +300,15 @@ function apprCard(){const L=(S.appr||[]).filter(x=>x.status==='Pending'&&(isAdmi
 const ARCH_DAYS=90;
 function archCut(){const d=pd(todayStr());d.setDate(d.getDate()-ARCH_DAYS);return d}
 async function loadArchive(){if(S.archLoaded||S.archBusy)return;S.archBusy=true;
-  try{if(!PREVIEW){const [v]=await batchGet(["'Attendance Archive'!A3:J"]);S.att=S.att.filter(a=>!a.arch);(v||[]).forEach((r,ix)=>{if(!r[1])return;const a={row:ix+3,arch:true,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''};a._o=snap(a);S.att.push(a)})}
+  try{if(!PREVIEW){const [v]=await batchGet(["'Attendance Archive'!A3:O"]);S.att=S.att.filter(a=>!a.arch);(v||[]).forEach((r,ix)=>{if(!r[1])return;const a={row:ix+3,arch:true,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||'',cover:r[13]||'',runby:r[14]||''};a._o=snap(a);S.att.push(a)})}
     S.archLoaded=true}catch(e){S.archErr=e.message}finally{S.archBusy=false}
   if(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;render()}
 async function archiveNow(){if(!isAdmin()||PREVIEW)return;const cut=archCut();
-  const [rows]=await batchGet(['Attendance!A3:J']);const old=[];(rows||[]).forEach((r,i)=>{const d=pd(String(r[0]||''));if(r[1]&&d&&d<cut)old.push({r:i+3,v:r})});
+  const [rows]=await batchGet(['Attendance!A3:O']);const old=[];(rows||[]).forEach((r,i)=>{const d=pd(String(r[0]||''));if(r[1]&&d&&d<cut)old.push({r:i+3,v:r})});
   if(!old.length){toast('Nothing older than '+ARCH_DAYS+' days to archive.');return}
   if(!confirm(`Move ${old.length} attendance rows older than ${fd(cut)} to the Attendance Archive tab? They stay in pay, points and Driver Lookup.`))return;
   const r0=await appendRows("'Attendance Archive'!A3:B",old.map(x=>[x.v[0],x.v[1]]),{log:false});
-  const ef=old.map((x,i)=>({range:`'Attendance Archive'!E${r0+i}:J${r0+i}`,values:[[x.v[4]??'',x.v[5]??'',b(x.v[6]),b(x.v[7]),x.v[8]??'',x.v[9]??'']]}));
+  const ef=old.map((x,i)=>({range:`'Attendance Archive'!E${r0+i}:J${r0+i}`,values:[[x.v[4]??'',x.v[5]??'',b(x.v[6]),b(x.v[7]),x.v[8]??'',x.v[9]??'']]})).concat(old.map((x,i)=>x.v[13]||x.v[14]?{range:`'Attendance Archive'!N${r0+i}:O${r0+i}`,values:[[x.v[13]??'',x.v[14]??'']]}:null).filter(Boolean));
   for(let i=0;i<ef.length;i+=500)await api('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'USER_ENTERED',data:ef.slice(i,i+500).map(d=>({...d,values:d.values.map(r=>r.map(safeV))}))})});
   const ss=await api('?fields=sheets(properties(sheetId,title))'),sid=ss.sheets.find(x=>x.properties.title==='Attendance').properties.sheetId;
   const rs=old.map(x=>x.r).sort((a,b)=>b-a),grp=[];rs.forEach(r=>{const g=grp[grp.length-1];if(g&&g.s===r+1)g.s=r;else grp.push({s:r,e:r})});
@@ -351,7 +351,7 @@ const ldGap=ms=>typeof DBC!=='undefined'?30:ms;
 async function loadAll(){
   banner('Loading…');
   try{
-    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AN','Attendance!A3:J',"'Driver Issues'!A2:M",'Lists!A1:V30','Settings!A2:B','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:P500','Approvals!A2:K3000']);
+    const [p,a,i,l,x,pr,ov,rt,inc,ap]=await batchGet(['People!A2:AN','Attendance!A3:O',"'Driver Issues'!A2:M",'Lists!A1:V30','Settings!A2:B','Settings!D2:F60','Settings!H2:K300','Routes!A1:A400','Incoming!A2:P500','Approvals!A2:K3000']);
     S.appr=(ap||[]).map((r,ix)=>({row:ix+2,id:r[0]||'',type:r[1]||'',key:r[2]||'',from:jp(r[3]),to:jp(r[4]),by:r[5]||'',at:String(r[6]||''),status:r[7]||'',dby:r[8]||'',dat:String(r[9]||''),note:r[10]||''})).filter(x=>x.id);S.archLoaded=false;S.archBusy=false;
     S.inc=(inc||[]).map((r,ix)=>({_raw:r,row:ix+2,key:r[0]||'',name:r[1]||'',epos:r[2]||'',group:r[3]||'',pos:r[4]||'',via:r[5]||'',loc:r[6]||'',status:r[7]||'',start:String(r[8]||''),last:String(r[9]||''),dec:r[10]||'',by:r[11]||'',when:String(r[12]||''),ds:String(r[13]||''),conf:String(r[14]||''),hs:String(r[15]||'')})).filter(x=>x.name);
     takeSharedRoutes(rt);
@@ -359,7 +359,7 @@ async function loadAll(){
     S.rates={};(pr||[]).forEach(r=>{if(r[0])S.rates[String(r[0]).trim().toLowerCase()]={label:String(r[0]).trim(),base:num(r[1]),comp:num(r[2])}});
     S.overrides={};(ov||[]).forEach(r=>{if(r[0])S.overrides[String(r[0]).trim().toLowerCase()]={name:String(r[0]).trim(),base:num(r[1]),comp:num(r[2]),note:r[3]||''}});
     S.people=p.map((r,ix)=>[r,ix+2]).filter(x=>x[0][1]).map(([r,row])=>Object.assign(rowToPerson(r,row),{_raw:r})); /* keep the real sheet row: blank rows in the middle must not shift anyone */
-    S._loadedAt=Date.now();S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},ldGap(1500));
+    S._loadedAt=Date.now();S.att=a.map((r,ix)=>({row:ix+3,date:String(r[0]||''),name:r[1]||'',code:r[4]||'',min:r[5]??'',exc:b(r[6]),doc:b(r[7]),note:r[8]||'',by:r[9]||'',cover:r[13]||'',runby:r[14]||''})).filter(x=>x.name);S.att.forEach(a=>a._o=snap(a));setTimeout(()=>{if(ROSTER_PG.some(canTab))loadArchive()},ldGap(1500));
     S.issues=i.map((r,ix)=>({_raw:r,row:ix+2,date:String(r[0]||''),name:r[1]||'',type:r[3]||'',what:r[4]||'',action:r[5]||'',mgr:r[6]||'',open:r[7]||'',closed:String(r[8]||''),note:String(r[10]||''),reason:String(r[11]||''),signed:String(r[12]||'')})).filter(x=>x.name);
     S.lists=parseLists(l);S.lists.raw=l;
     if(view.tab==='settings'&&!isAdmin())view.tab='att';

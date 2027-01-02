@@ -22,12 +22,13 @@ function coverOf(a,any){if(!a||!raWorked(a.code))return null;const n=String(a.no
   if(m){const q=raFind(m[1]);if(q&&q.name!==a.name&&(any||(q.group&&q.group!==me.group)))return {name:q.name,group:q.group,start:q.start,position:q.position}}
   if(/\bcover(?:ing|ed|s)?\s+(?:for\s+)?[A-Za-z'’ ]+\s+store\b/i.test(n)&&(groupsAll()||[]).includes('DFS')&&(any||me.group!=='DFS'))return {name:'(store)',group:'DFS',start:'6:00 AM',position:'Driver'};
   return null}
-function coveredNames(date){const out=new Set();S.att.forEach(a=>{if(a.date!==date)return;const c=coverOf(a,true);if(c&&c.name!=='(store)')out.add(c.name);
+function coveredNames(date){const out=new Set();S.att.forEach(a=>{if(a.date!==date)return;if(a.runby)out.add(a.name);const c=coverOf(a,true);if(c&&c.name!=='(store)')out.add(c.name);
   if(a.code&&!raWorked(a.code)&&/\b(?:run|ran|covered|driven)\s+by\s+[A-Z]/.test(String(a.note||'')))out.add(a.name)});return out}
 /* 1/1 (Dave): a cover is often written on the driver who was OUT ("FDC 44 run by Antoinette Moore"), not on the one who ran it.
    Who was named that way today, and for which group. Built once per day and attendance size, so pages stay fast. */
 const RUNBY={k:'',m:null,w:null};
 function runByFor(t){const k=t+'|'+S.att.length+'|'+(S._loadedAt||0)+'|'+(S._attRev||0);if(RUNBY.k!==k){const m=new Map(),w=new Map();S.att.forEach(b=>{if(b.date!==t)return;const q=person(b.name);  /* archived rows (older than 90 days) count too, so older emails match (ChatGPT review 1/1) */
+   if(q&&b.runby){const who=person(b.runby);if(who&&who.name!==q.name){m.set(who.name,q.group);w.set(who.name,q.name)}}  /* two-tap answer (hub-cover.js) */
    if(!q)return;
     String(b.note||'').replace(/\brun by ([A-Za-z][A-Za-z'.\- ]+?)(?=\s*(?:[·,;(]|-\s|$))/gi,(x,n)=>{const who=person(n.trim());if(who&&who.name!==q.name){m.set(who.name,q.group);w.set(who.name,q.name)}return x})});RUNBY.k=k;RUNBY.m=m;RUNBY.w=w}return RUNBY.m}
 /* whose route each "run by" person ran (name -> out driver's name) */
@@ -35,13 +36,18 @@ function runByWho(t){runByFor(t);return RUNBY.w||new Map()}
 /* coverFor(a): the ONE answer to "whose route did this person run, in another group" (ChatGPT review 1/1).
    Same order as ranGroup(): a "run by" note on the out driver first, then the person's own "Covering X" note.
    If the two notes point to different groups it still picks the run-by one (like Home) and says so in .conflict. */
-function coverFor(a){if(!a||!raWorked(a.code))return null;const me=a.p||person(a.name)||{},own=coverOf({...a,p:me});
+function coverFor(a){if(!a||!raWorked(a.code))return null;const me=a.p||person(a.name)||{};
+  /* a two-tap answer (hub-cover.js) wins over notes and the resource sheet (Dave 1/1: counts move right away) */
+  const cf=typeof covOf==='function'?covOf(a):null;if(cf&&cf.g&&!cf.u){if(cf.g===me.group)return null;const q=cf.n?person(cf.n):null;
+    return {name:cf.n||(cf.s?'(store)':'(open)'),group:cf.g,start:q?q.start:(cf.s?'6:00 AM':me.start),position:q?q.position:me.position,conf:true}}
+  const own=coverOf({...a,p:me});
   let o=null;try{o=person(runByWho(a.date).get(a.name)||'')}catch(e){}
   if(o&&o.group&&o.group!==me.group){const r={name:o.name,group:o.group,start:o.start,position:o.position,rb:o.name};if(own&&own.group!==o.group)r.conflict=`${o.name}'s row says run by ${a.name}, but ${a.name}'s own note says ${own.name==='(store)'?'a store':own.name} (${own.group})`;return r}
   return own}
 /* night shifts (shuttles): due the morning after. After the 9 PM switch, tonight's shuttles are not due yet (ChatGPT review 1/1: Home, Attendance and the email all use this) */
 function nightDueNow(t){try{const td=todayStr();return !(t===td&&nightDay(td)===td)}catch(e){return true}}
 function ranGroup(name,t){const p=person(name);if(!p)return '';if(/ADL/i.test(p.position||''))return 'ADL';
+  try{const a0=attAt(p.name,t),cf=a0&&typeof covOf==='function'?covOf(a0):null;if(cf&&cf.g&&!cf.u&&raWorked(a0.code))return cf.g}catch(e){}  /* two-tap answer first */
   try{const day=R&&R.res&&R.res.map&&R.res.map[t];if(day){const hit=day.filter(x=>nameMatch(x.name,p.name)&&normTime(x.val));const other=hit.find(x=>tabGroup(x.tab)!==p.group);if(other&&!hit.some(x=>tabGroup(x.tab)===p.group))return tabGroup(other.tab)}}catch(e){}
   try{const a=attAt(p.name,t);if(a){const c=coverFor({...a,p});if(c)return c.group;
     const nt=String(a.note||'');for(const g of groupsAll())if(g!==p.group&&new RegExp('\\b'+g+'\\b','i').test(nt)&&/cover|side|ran|running|for/i.test(nt))return g}}catch(e){}
