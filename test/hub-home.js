@@ -271,7 +271,7 @@ function rcFix(o){if(o&&o.k==='short')return rcShort(o);if(!o||!o.n)return;const
       ${off.length?`<optgroup label="Ran someone else's route">${off.filter(n=>n!==o.n).map(n=>`<option value="for:${esc(n)}">Ran ${esc(n)}'s route</option>`).join('')}</optgroup>`:''}
       <option value="for:">Ran another driver's route (pick below)</option><option value="DFS">Covered DFS</option><option value="ProHub">Covered ProHub</option><option value="xtra">Extra today: didn't run a route</option><option value="train">Training / ride-along (changes the code to Training)</option><option value="other">Something else</option></select></label>
     <label class="rclbl" id="rcForL" style="display:none">Whose route?<select class="in" id="rcFor"><option value="">Pick one…</option>${opt(others,'FDC')}</select></label>`;
-  openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop style="max-width:520px"><h2>Fix: ${esc(o.n)}</h2>${body}
+  openDim(`<div class="dim pop" data-act="closeDim"><div class="drawer" data-stop style="max-width:520px"><h2>Fix: ${esc(o.n)}</h2>${body}
     <label class="rclbl">Note (added to their attendance note)<input class="in" id="rcNote" placeholder="Optional" value=""></label>
     <p class="sub" id="rcErr" style="color:var(--red);margin:6px 0 0"></p>
     <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" id="rcSave">Save to Attendance</button></div></div></div>`);
@@ -302,7 +302,7 @@ function rcFix(o){if(o&&o.k==='short')return rcShort(o);if(!o||!o.n)return;const
 function rcShort(o){const t=todayStr(),L=(o.who||[]).map(n=>({n,a:rcToday(n)})).filter(x=>x.a);
   /* extras: anyone coded Available today, any group (Dave 12/22) */
   const ex=S.att.filter(a=>!a.arch&&a.date===t&&a.code==='Available').map(a=>({n:a.name,p:person(a.name)})).filter(x=>x.p&&!/helper/i.test(x.p.position||'')).sort((x,y)=>(x.p.group===o.g?0:1)-(y.p.group===o.g?0:1)||x.n.localeCompare(y.n));
-  openDim(`<div class="dim" data-act="closeDim"><div class="drawer" data-stop style="max-width:560px"><h2>${esc(o.g)} ${esc(o.lbl)}: a route didn't run</h2>
+  openDim(`<div class="dim pop" data-act="closeDim"><div class="drawer" data-stop style="max-width:560px"><h2>${esc(o.g)} ${esc(o.lbl)}: a route didn't run</h2>
     <p class="sub" style="margin:0 0 6px">Pick what happened. It saves on the attendance rows.</p>
     <label class="cb" style="display:block;margin:8px 0"><input type="radio" name="rcH" value="fill" ${ex.length?'checked':''} ${ex.length?'':'disabled'}> <b>An extra filled it</b>${ex.length?'':' <span class="sub">(nobody is coded Available today)</span>'}</label>
     <div id="rcFillBox" style="margin-left:24px"><select class="in" id="rcExtra" style="width:100%"><option value="">Pick who ran it…</option>${ex.map(x=>`<option value="${esc(x.n)}">${esc(x.n)} (${esc(x.p.group)}, ${esc(x.p.position||'')})</option>`).join('')}</select>

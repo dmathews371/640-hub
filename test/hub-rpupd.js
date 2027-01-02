@@ -17,7 +17,7 @@ function ruForm(id){const x=(CI.defs||[]).find(y=>y.id===id);if(!x)return toast(
   RU.f={id,stage:x.stage||(x.status==='Sent'?'Sent to vendor':''),prob:x.prob||'',eta:ruIso(x.eta),vendor:x.vendor||'',note:''};const mgr=typeof rpMgr==='function'&&rpMgr();
   const V=(typeof venAll==='function'?venAll():[]).map(v=>v.name).concat([LOVES]).filter((v,i,A)=>v&&A.indexOf(v)===i);
   const hist=String(x.hist||'').split('\n').filter(Boolean);
-  openDim(`<div class="dim" data-rubg="1"><div class="drawer"><h2>Update repair</h2>
+  openDim(`<div class="dim pop" data-rubg="1"><div class="drawer"><h2>Update repair</h2>
   <p class="sub"><b>${esc(x.type)} ${esc(x.unit)}</b> · reported ${esc(x.date)}${x.name?' · '+esc(x.name):''} · ${esc(x.prob||'')} <span class="tag ${x.sev==='Out of service'?'bad':''}">${esc(x.sev)}</span><br>${esc(x.what)}</p>
   <fieldset class="cm-f"><legend>Where it stands</legend><div class="ciseg" style="flex-wrap:wrap">${RU_STAGES.map(s=>`<button type="button" class="${RU.f.stage===s?'on':''}" data-ru="stage" data-v="${esc(s)}" ${s==='Fixed'&&!mgr?'disabled title="Managers mark repairs fixed"':''}>${esc(s)}</button>`).join('')}</div></fieldset>
   <div class="form" style="margin-top:10px"><label class="full">What it turned out to be<input class="in" data-ru="prob" value="${esc(RU.f.prob)}" placeholder="e.g. Rim, bent"></label>

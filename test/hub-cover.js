@@ -112,7 +112,7 @@ function covDraw(){const st=COV.st;if(!st)return;const a=covFind(st.key);if(!a)r
     <button class="covp" data-covn="__open"><span><b>Open route / nobody out</b><span class="sub" style="display:block">an extra route, or someone not on this list</span></span></button>
     ${g==='DFS'?`<button class="covp" data-covn="__store"><span><b>A store</b><span class="sub" style="display:block">a DFS store route</span></span></button>`:''}
     <div class="actions" style="justify-content:space-between"><button class="btn ghost" data-covback="1">‹ Back</button><span style="display:flex;gap:8px"><button class="btn ghost" data-covu="1">Not sure yet</button>${closeBtn}</span></div>`}
-  closeDim();openDim(`<div class="dim" data-covbg="1"><div class="drawer" data-stop style="max-width:540px">${body}</div></div>`)}
+  closeDim();openDim(`<div class="dim pop" data-covbg="1"><div class="drawer" data-stop style="max-width:540px">${body}</div></div>`)}
 /* closing: an auto-opened question that wasn't answered is kept as Not sure yet (Dave: no skipping) */
 function covClose(silent){const st=COV.st;COV.st=null;closeDim();if(silent||!st||!st.auto)return;const a=covFind(st.key);if(a&&!covOf(a))covSave(a,{u:1,by:covMeId(),at:new Date().toISOString()})}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-cov],[data-covg],[data-covn],[data-covu],[data-covback],[data-covclose],[data-covbg]');if(!t)return;

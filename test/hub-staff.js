@@ -224,7 +224,7 @@ document.addEventListener('change',async e=>{const t=e.target;if(view.tab!=='sta
   if(f==='code'&&t.value==='Late')patch.min=cur.min||'';
   try{await stSaveAtt(name,d,patch);if(f==='code')render()}catch(er){toast('Not saved: '+er.message);render()}});
 
-function stNotePrompt(name,d,code,cur){closeDim();openDim(`<div class="dim" id="stnBg"><div class="drawer"><h2>${esc(code)} needs a note</h2><p class="sub">${esc(name)} · ${esc(d)}${cur.code&&cur.note?` · this note was written for ${esc(cur.code)}, change it to fit ${esc(code)}`:''}</p>
+function stNotePrompt(name,d,code,cur){closeDim();openDim(`<div class="dim pop" id="stnBg"><div class="drawer"><h2>${esc(code)} needs a note</h2><p class="sub">${esc(name)} · ${esc(d)}${cur.code&&cur.note?` · this note was written for ${esc(cur.code)}, change it to fit ${esc(code)}`:''}</p>
   <div class="form">${code==='Late'?`<label>Minutes late<input class="in" id="stnMin" inputmode="numeric" value="${esc(cur.min||'')}"></label><label></label>`:''}
   <label class="full">Note<textarea class="in" rows="3" id="stnNote" placeholder="${esc(NC_HINT[code]||'')}">${esc(cur.note||'')}</textarea></label></div>
   <div class="err" id="stnErr"></div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" id="stnGo">Save ${esc(code)}</button></div></div></div>`);

@@ -70,7 +70,7 @@ function stepForm(name,kind,mode){const ctx=kind==='drv'?DRV_CTX:ST_CTX,s=stepSt
   const mgrs=kind==='drv'?((S.lists&&S.lists.managers)||[]):ST.staff.filter(p=>p.status!=='Gone').map(p=>p.name);
   const what=`Attendance: ${s.pts.toFixed(1)} points.${occText(s)?' '+occText(s)+'.':''}`;
   const note=mode==='past'?(adm?'Entered after the fact. Saves straight away.':'Entered after the fact. Goes to Dave or Erik to approve first.'):mode==='esc'?'Only you and Erik see that this was escalated. The steps continue from the one you pick.':'Only the step that is due can be logged here.';
-  openDim(`<div class="dim" data-stpbg="1"><div class="drawer"><h2>${title}</h2><p class="sub">${esc(name)} · ${s.pts.toFixed(1)} points${s.last?' · last step '+esc(s.last.action)+' '+esc(s.last.date):''}</p>
+  openDim(`<div class="dim pop" data-stpbg="1"><div class="drawer"><h2>${title}</h2><p class="sub">${esc(name)} · ${s.pts.toFixed(1)} points${s.last?' · last step '+esc(s.last.action)+' '+esc(s.last.date):''}</p>
   <div class="form"><label>Step<select class="in" data-sp="step">${opts.map(o=>`<option>${esc(o)}</option>`).join('')}</select></label>
   <label>Date given<input class="in" type="date" data-sp="date" value="${isoOf(todayStr())}" max="${isoOf(todayStr())}" ${mode==='due'?'disabled':''}></label>
   <label>Manager who gave it<input class="in" data-sp="mgr" list="spMgr"><datalist id="spMgr">${mgrs.map(m=>`<option>${esc(m)}</option>`).join('')}</datalist></label><label></label>

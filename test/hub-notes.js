@@ -89,7 +89,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-nc],
   finally{NC.busy=false;b.disabled=false;ncDraw();if(view.tab!=='settings')render();else{const c=document.getElementById('sNotes');if(c)c.outerHTML=ncCard()}}},true);
 
 /* ---- 3. a Late / Call Out / NC/NS needs a note ---- */
-function ncPrompt(a,code){closeDim();openDim(`<div class="dim" data-ncpbg="1"><div class="drawer"><h2>${esc(code)} needs a note</h2><p class="sub">${esc(a.name)} · ${esc(a.date)}${a.code&&a.code!==code&&a.note?` · this note was written for ${esc(a.code)}, change it to fit ${esc(code)}`:''}</p>
+function ncPrompt(a,code){closeDim();openDim(`<div class="dim pop" data-ncpbg="1"><div class="drawer"><h2>${esc(code)} needs a note</h2><p class="sub">${esc(a.name)} · ${esc(a.date)}${a.code&&a.code!==code&&a.note?` · this note was written for ${esc(a.code)}, change it to fit ${esc(code)}`:''}</p>
   <div class="form">${code==='Late'?`<label>Minutes late<input class="in" data-ncp="min" inputmode="numeric" value="${esc(a.min||'')}"></label><label></label>`:''}
   <label class="full">Note<textarea class="in" rows="3" data-ncp="note" placeholder="${esc(NC_HINT[code])}">${esc(a.note||'')}</textarea></label></div>
   <p class="sub">${esc(NC_HINT[code])}</p><div class="err" id="ncpErr"></div>
@@ -146,7 +146,7 @@ async function discRun(name){if(DS.run[name])return;DS.run[name]=1;
 function dsTodo(){if(!isAdmin())return null;const f=dsFlags();if(!f.length)return null;
   return {k:'dsrev',t:'Write-ups given, points now under the step',n:f.length,bad:true,go:['tab','points','Open Points'],items:f.map(i=>{const s=dsAsOf(i.name,i.date);return {b:i.name,m:`${i.action} ${i.date} · ${s.pts.toFixed(1)} pts now (needs ${stepFrom(i.action)}) · decide: remove or keep`,go:['dsrev',i.row]}})}}
 function dsOpen(row){const i=S.issues.find(x=>x.row===+row);if(!i)return;const s=dsAsOf(i.name,i.date);closeDim();
-  openDim(`<div class="dim" data-dsbg="1"><div class="drawer"><h2>${esc(i.action)} for ${esc(i.name)}</h2><p class="sub">Given ${esc(i.date)}${i.mgr?' by '+esc(i.mgr):''}${i.signed?' · '+esc(i.signed):''}</p>
+  openDim(`<div class="dim pop" data-dsbg="1"><div class="drawer"><h2>${esc(i.action)} for ${esc(i.name)}</h2><p class="sub">Given ${esc(i.date)}${i.mgr?' by '+esc(i.mgr):''}${i.signed?' · '+esc(i.signed):''}</p>
   <p>Points on ${esc(i.date)} are now <b>${s.pts.toFixed(1)}</b>. ${esc(i.action)} needs ${stepFrom(i.action)}.</p>${i.note?`<p class="sub">${esc(i.note)}</p>`:''}<p class="sub">${esc(i.what)}</p><div class="err" id="dsErr"></div>
   <div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn ghost" data-ds="keep" data-row="${i.row}">Keep it</button><button class="btn red" data-ds="del" data-row="${i.row}">Remove write-up</button></div></div></div>`)}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-ds],[data-dsbg]');if(!b)return;if(b.dataset.dsbg){if(e.target===b)closeDim();return}e.stopPropagation();if(!isAdmin())return;
@@ -182,13 +182,13 @@ const RN_EXC='Excused: ',RN_MIN=5;
 const rnBy=()=>String(me||'').split('@')[0];
 const rnAdd=(note,txt)=>note?note+' | '+txt:txt;
 function rnTermPrompt(a){const p=person(a.name)||{},R=(S.lists&&S.lists.reason)||[];closeDim();
-  openDim(`<div class="dim" data-rnbg="1"><div class="drawer"><h2>Terminate ${esc(a.name)}?</h2><p class="sub">${esc(a.date)} · this also sets them to Terminated on People and starts the offboarding steps. A termination needs what happened and the reason.</p>
+  openDim(`<div class="dim pop" data-rnbg="1"><div class="drawer"><h2>Terminate ${esc(a.name)}?</h2><p class="sub">${esc(a.date)} · this also sets them to Terminated on People and starts the offboarding steps. A termination needs what happened and the reason.</p>
   <div class="form"><label class="full">Term reason<select class="in" data-rn="rsn"><option value="">Pick the reason…</option>${R.map(r=>`<option ${p.reason===r?'selected':''}>${esc(r)}</option>`).join('')}</select></label>
   <label class="full">What happened<textarea class="in" rows="3" data-rn="note" placeholder="e.g. Quit by text at 4:10 AM, said he took another job. Erik approved.">${esc(a.note||'')}</textarea></label></div>
   <div class="err" id="rnErr"></div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-rn="term" data-k="${esc(attKey(a))}">Terminate</button></div></div></div>`);
   setTimeout(()=>{const t=document.querySelector('[data-rn="rsn"]');if(t)t.focus()},30)}
 function rnExcPrompt(a){closeDim();
-  openDim(`<div class="dim" data-rnbg="1"><div class="drawer"><h2>Why is this excused?</h2><p class="sub">${esc(a.name)} · ${esc(a.date)} · ${esc(a.code||'')}. Excused days don't count for points, so the note has to say why and who OK'd it.</p>
+  openDim(`<div class="dim pop" data-rnbg="1"><div class="drawer"><h2>Why is this excused?</h2><p class="sub">${esc(a.name)} · ${esc(a.date)} · ${esc(a.code||'')}. Excused days don't count for points, so the note has to say why and who OK'd it.</p>
   <div class="form"><label class="full">Reason<textarea class="in" rows="3" data-rn="why" placeholder="e.g. Doctor's note for 12/22 on file, approved by Erik."></textarea></label></div>
   <div class="err" id="rnErr"></div><div class="actions"><button class="btn ghost" data-act="closeDim">Cancel</button><button class="btn red" data-rn="exc" data-k="${esc(attKey(a))}">Mark excused</button></div></div></div>`);
   setTimeout(()=>{const t=document.querySelector('[data-rn="why"]');if(t)t.focus()},30)}

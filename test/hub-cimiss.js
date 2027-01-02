@@ -25,7 +25,7 @@ function cmHist(name){const ci=S.issues.filter(x=>x.name===name&&x.type==='Check
 function cmStaff(){const s=new Set(((S.lists&&S.lists.managers)||[]).filter(Boolean));if(typeof taPeople==='function')taPeople().forEach(p=>{if(!/@/.test(p.n))s.add(p.n)});return [...s].sort()}
 function cmForm(date,name){const h=cmHist(name),p=person(name),o=cmOpen().find(x=>x.date===date&&x.name===name),adm=isAdmin();
   CM.f={date,name,fault:'',step:'Note only',who:'',why:''};
-  openDim(`<div class="dim" data-cmbg="1"><div class="drawer"><h2>Missed check-in</h2>
+  openDim(`<div class="dim pop" data-cmbg="1"><div class="drawer"><h2>Missed check-in</h2>
   <p class="sub" style="margin-bottom:4px"><b>${esc(name)}</b>${p?' · '+esc(p.group):''} · ${esc(date)}${o&&o.routes&&o.routes.length?' · ran '+esc(o.routes.map(r=>r.label).join(' + ')):''}</p>
   <p class="sub">Check-in misses on file: <b>${h.d30}</b> in 30 days, <b>${h.d90}</b> in 90 days${h.last?' · last '+esc(h.last.date)+(h.last.action?' ('+esc(h.last.action)+')':''):''}</p>
   <fieldset class="cm-f"><legend>Whose fault was it?</legend>

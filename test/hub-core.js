@@ -159,7 +159,7 @@ function initAuth(){
 /* sign in again asking for every permission, with Google's consent screen shown so nothing is left unticked */
 let SCOPE_ASKED=0;
 function scopeFix(){if(Date.now()-SCOPE_ASKED<60000||document.getElementById('scopeFix'))return;SCOPE_ASKED=Date.now();
-  openDim(`<div class="dim" id="scopeFix"><div class="drawer" style="max-width:460px"><h2>Sign in again to save</h2>
+  openDim(`<div class="dim pop" id="scopeFix"><div class="drawer" style="max-width:460px"><h2>Sign in again to save</h2>
   <p>Google signed you in, but the box that lets the hub <b>save to the 640 – Operations sheet</b> wasn't ticked. You can look at everything, but nothing you change will save.</p>
   <p class="sub">On the Google screen, tick <b>every</b> box (or press "Select all"), then Continue.</p>
   <div class="actions"><button class="btn red" data-act="scopeGo">Sign in again</button><button class="btn ghost" data-act="closeDim">Not now</button></div></div></div>`)}
