@@ -112,7 +112,7 @@ async function hubWake(){if(IDLE.waking)return;IDLE.waking=true;hubHold(true);co
       ok=!DB.failAt&&typeof S!=='undefined'&&(S._loadedAt||0)>=t0}
     else ok=true;
     if(ok&&typeof render==='function')render()}catch(e){ok=false}
-  finally{IDLE.waking=false;if(ok)hubHold(false);else hubStuck()}}
+  finally{IDLE.waking=false;if(ok){IDLE.stuck=false;hubHold(false)}else hubStuck()}}   /* test 168 review: a good refresh clears the stuck mark and the cover together */
 function hubStuck(){IDLE.stuck=true;hubHold(true);const c=document.getElementById('hubWakeCover');if(!c)return;
   c.innerHTML='<div style="margin-top:18vh;background:#fff;border:1px solid #d6d6d2;border-radius:8px;padding:14px 18px;font:15px system-ui;color:#2B2B2B;text-align:center;max-width:360px"><b>Could not refresh.</b><br>Check the connection or sign in again. Nothing can be saved until the page is up to date; what you typed is kept.<br><button id="hubRetry" style="margin-top:10px;background:#C8102E;color:#fff;border:0;border-radius:6px;padding:8px 16px;font-size:15px;cursor:pointer">Try again</button></div>';
   c.querySelector('#hubRetry').onclick=e=>{e.stopPropagation();IDLE.stuck=false;hubWake()}}
@@ -126,7 +126,7 @@ const dbArchOk=(T,rec)=>T.t!=='attendance'||!!(rec.extra&&rec.extra.archived)===
 function dbWho(){try{const u=DB_SESSION&&DB_SESSION.user;return u?String(u.id||'')+'|'+String(u.email||'').toLowerCase():''}catch(e){return ''}}
 /* 1/2/2027 QA: what is never kept on the device (names with phones and emergency contacts, hiring, discipline, Dave/Erik's
    private staff sheet, raw emails). These stay in page memory only and are read again when the page opens. */
-const HC_PRIVATE=new Set(['People','Incoming','Applicants','Driver Issues','Check-in misses','S|Staff','S|Attendance','S|Issues']);
+const HC_PRIVATE=new Set(['People','Incoming','Applicants','Driver Issues','Check-in misses','S|Staff','S|Attendance','S|Issues']);   /* attendance and tasks stay on the device: Dave 1/2/2027, company computers */
 DB.gen=DB.gen||0;   /* goes up on sign-out or a different person: anything still loading for the old one is thrown away */
 /* the device copy (IndexedDB), one per database and signed-in person */
 const HC={db:null,off:false};
@@ -383,7 +383,7 @@ function dbGate(){if(document.getElementById('dbGate'))return;const d=document.c
     <button id="dbIn" style="background:#C8102E;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:15px;cursor:pointer">Sign in to the database</button></div>`;
   document.body.appendChild(d);d.querySelector('#dbIn').onclick=()=>DBC.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}})}
 function dbBar(){const t=document.createElement('div');t.id='dbBar';t.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#FFB81C;color:#2B2B2B;font:600 13px system-ui;padding:5px 12px;display:flex;gap:12px;align-items:center';
-  t.innerHTML=`<span>TEST SITE (test 168, 1/2 7:21 AM): saves go to the test database only (a copy of live). Nothing here changes the real hub, the Loves tracker, Gmail or Drive.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
+  t.innerHTML=`<span>TEST SITE (test 169, 1/2 7:43 AM): saves go to the test database only (a copy of live). Nothing here changes the real hub, the Loves tracker, Gmail or Drive.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
   document.body.appendChild(t);t.querySelector('#dbOut').onclick=async()=>{hcReset();await DBC.auth.signOut();location.reload()}}
 /* 1/2/2027 QA: signed out, or a different person: everything is cleared and the page starts over, so nothing the last person
    loaded (lists on screen, answers still on the way) can show for the new one */
