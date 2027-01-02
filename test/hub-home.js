@@ -283,15 +283,17 @@ function rcFix(o){if(o&&o.k==='short')return rcShort(o);if(!o||!o.n)return;const
       /* test 154: who ran it is saved as a two-tap answer on the runner's row (hub-cover.js), not typed into notes */
       if(who==='__cut')addNote(a,`Ran short - ${o.r} not run`+(extra?' - '+extra:''));else if(extra)addNote(a,extra);saveAtt(attKey(a));
       if(who!=='__cut'){const w=rcToday(who);if(w&&w.code==='Available'){w.code='Routed';w.min='';saveAtt(attKey(w))}
-        if(w&&typeof covSave==='function'&&raWorked(w.code))covSave(w,{g:(person(o.n)||{}).group||'FDC',n:o.n,by:covMeId(),at:new Date().toISOString()});else rcFill(who,`Ran ${o.r} for ${o.n}`);if(typeof rcAddCover==='function')rcAddCover(todayStr(),o.n,who,extra||'From Home').catch(e=>toast('Route change not saved: '+e.message))}}
+        const rb0=typeof covRunBy==='function'?covRunBy(o.n,todayStr()):'';if(rb0&&rb0!==who){toast(o.n+'\'s route is already run by '+rb0+'. Change it from '+who+'\'s row on Attendance.')}
+        else if(w&&typeof covSave==='function'&&raWorked(w.code))covSave(w,{g:(person(o.n)||{}).group||'FDC',n:o.n,by:covMeId(),at:new Date().toISOString()});else rcFill(who,`Ran ${o.r} for ${o.n}`);if(!(rb0&&rb0!==who)&&typeof rcAddCover==='function')rcAddCover(todayStr(),o.n,who,extra||'From Home').catch(e=>toast('Route change not saved: '+e.message))}}
     else{const v=document.getElementById('rcWhat').value;if(!v)return err('Pick what they did.');let txt='';
       if(v.startsWith('for:')){const n=v.slice(4)||document.getElementById('rcFor').value;if(!n)return err('Pick whose route they ran.');
         /* name the route, so a relay or another shift counts there in the email (Dave 12/28) */
         let rl='';try{const d=hmOnToday(()=>routeCheck().drivers.find(x=>x.p&&x.p.name===n));if(d)rl=d.routes.map(r=>(isRelay(r)&&!/relay/i.test(shortRoute(r.truck))?'Relay ':'')+shortRoute(r.truck)+(r.start&&!isRelay(r)?' '+r.start:'')).join(', ')}catch(e){}
-        if(typeof covSave==='function'){covSave(a,{g:(person(n)||{}).group||'FDC',n,by:covMeId(),at:new Date().toISOString()})}   /* test 154: saved as the two-tap answer */
+        if(typeof covSave==='function'){const rb=covRunBy(n,a.date);if(rb&&rb!==a.name){closeDim();const k=covId(a),g=(person(n)||{}).group||'FDC';toast(n+'\'s route is already run by '+rb+'. Pick again to move it.');setTimeout(()=>covAsk(k,false,g),60);return}
+          covSave(a,{g:(person(n)||{}).group||'FDC',n,by:covMeId(),at:new Date().toISOString()})}   /* test 154: saved as the two-tap answer */
         else{txt=`Ran ${n}'s route`+(rl?` (${rl})`:'');const b=rcToday(n);if(b&&!String(b.note||'').includes(o.n)){addNote(b,`Route run by ${o.n}`);saveAtt(attKey(b))}}
         if(typeof rcAddCover==='function')rcAddCover(todayStr(),n,o.n,extra||'From Home').catch(e=>toast('Route change not saved: '+e.message))}
-      else if(v==='xtra')txt='Extra today - no route';else if((v==='DFS'||v==='ProHub')&&typeof covAsk==='function'){if(extra){addNote(a,extra);saveAtt(attKey(a))}closeDim();const k=attKey(a);setTimeout(()=>covAsk(k,false,v),60);return}else if(v==='DFS'||v==='ProHub')txt=`Covered ${v}`;else if(v==='train'){a.code='Training';a.min='';txt='Training / ride-along'}else{if(!extra)return err('Type what they did in the note.');}
+      else if(v==='xtra')txt='Extra today - no route';else if((v==='DFS'||v==='ProHub')&&typeof covAsk==='function'){if(extra){addNote(a,extra);saveAtt(attKey(a))}closeDim();const k=covId(a);setTimeout(()=>covAsk(k,false,v),60);return}else if(v==='DFS'||v==='ProHub')txt=`Covered ${v}`;else if(v==='train'){a.code='Training';a.min='';txt='Training / ride-along'}else{if(!extra)return err('Type what they did in the note.');}
       addNote(a,[txt,extra].filter(Boolean).join(' - '));saveAtt(attKey(a))}
     closeDim();toast('Saved to Attendance.');setTimeout(()=>{if(typeof render==='function')render()},300)})}
 

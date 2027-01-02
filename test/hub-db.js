@@ -124,6 +124,7 @@ async function dbReadLog(R){const since=LOGC.want||0,P=1000,base=()=>{let q=DBC.
     const head=f=>{if(!T)return f;const i=T.cols.findIndex(s=>s.split(':')[0]===f);return i>=0?(DB.heads[tab]&&DB.heads[tab][i])||f:f};
     if(e.tbl==='app_users')return;   /* access-list changes are a different shape; they stay in the database */
     if(e.action==='added'){out.push([when,e.who,tab,rec,'Added','',rec]);return}
+    {const x=(e.changes||{}).extra,cw=x&&x.was&&x.was.cover||'',cn=x&&x.now&&x.now.cover||'';if(cw!==cn&&typeof covLine==='function'){const L=c=>c?covLine({cover:c,name:'',date:''})||c:'nothing';out.push([when,e.who,tab,rec,'Cover (who they ran for)',L(cw),L(cn)])}}   /* test 156: cover answers show in the history */
     Object.entries(e.changes||{}).forEach(([f,v])=>{if(f==='extra'||f==='person_id'||!v||typeof v!=='object')return;out.push([when,e.who,tab,rec,e.action==='changed'?head(f):e.action+': '+head(f),fmt(v.was),fmt(v.now)])})});
   return out.slice(R.r1-2>0?R.r1-2:0)}
 
@@ -274,7 +275,7 @@ function dbGate(){if(document.getElementById('dbGate'))return;const d=document.c
     <button id="dbIn" style="background:#C8102E;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:15px;cursor:pointer">Sign in to the database</button></div>`;
   document.body.appendChild(d);d.querySelector('#dbIn').onclick=()=>DBC.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}})}
 function dbBar(){const t=document.createElement('div');t.id='dbBar';t.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#FFB81C;color:#2B2B2B;font:600 13px system-ui;padding:5px 12px;display:flex;gap:12px;align-items:center';
-  t.innerHTML=`<span>TEST SITE (test 155, 1/1 7:57 PM): saves go to the test database only (a copy of live). Nothing here changes the real hub, the Loves tracker, Gmail or Drive.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
+  t.innerHTML=`<span>TEST SITE (test 156, 1/1 8:21 PM): saves go to the test database only (a copy of live). Nothing here changes the real hub, the Loves tracker, Gmail or Drive.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
   document.body.appendChild(t);t.querySelector('#dbOut').onclick=async()=>{await DBC.auth.signOut();location.reload()}}
 DBC.auth.onAuthStateChange((ev,s)=>{DB_SESSION=s;const w=document.getElementById('dbWho');if(w)w.textContent=s?'Database: '+s.user.email:''});
 document.addEventListener('DOMContentLoaded',()=>{if(!DB_LIVE)dbBar();DBC.auth.getSession().then(({data})=>{DB_SESSION=data.session;if(!DB_SESSION)dbGate();else{const w=document.getElementById('dbWho');if(w)w.textContent='Database: '+DB_SESSION.user.email}})});

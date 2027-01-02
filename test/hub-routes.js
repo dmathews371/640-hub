@@ -141,7 +141,7 @@ function routeCheck0(){
       const a=S.att.find(y=>y.date===R.date&&y.name===p.name),cd=a&&a.code&&S.lists.codes[a.code];
       /* out today, but someone's note says they covered this route or this driver (route not reassigned in RP) */
       const rb=a&&a.code&&cd&&!cd.worked&&typeof covRunBy==='function'?covRunBy(p.name,R.date):'';   /* two-tap answer first (test 155) */
-      const cov=rb?{name:rb}:a&&a.code&&cd&&!cd.worked?S.att.find(y=>y.date===R.date&&y!==a&&y.note&&(x.routes.some(r=>{const k=shortRoute(r.truck).replace(/^(Relay|FDC)\s*/,'').replace(/T[12]$/,'');return k.length>=3&&y.note.toUpperCase().includes(k.toUpperCase())})||y.note.toLowerCase().includes(p.name.toLowerCase()))):null;
+      const cov=rb?{name:rb}:a&&a.code&&cd&&!cd.worked?S.att.find(y=>y.date===R.date&&y!==a&&y.note&&!(typeof covHas==='function'&&covHas(y))&&(x.routes.some(r=>{const k=shortRoute(r.truck).replace(/^(Relay|FDC)\s*/,'').replace(/T[12]$/,'');return k.length>=3&&y.note.toUpperCase().includes(k.toUpperCase())})||y.note.toLowerCase().includes(p.name.toLowerCase()))):null;
       if(cov)flags.push(['warn',`Attendance: ${a.code} · covered by ${cov.name}`]);
       else if(a&&a.code&&cd&&!cd.worked&&a.code!=='Routed')flags.push(['bad',`Attendance: ${a.code}`]);
       else if(d&&(offByRule(p,d)||offByPerson(p,d))&&!(a&&a.code))flags.push(['warn','Normally off that day']);

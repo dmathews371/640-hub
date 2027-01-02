@@ -35,6 +35,7 @@ function dcHtml(name){const p=person(name);if(!p)return '';const today=todayStr(
   const ci=(typeof CI!=='undefined'&&CI.rows||[]).filter(x=>x.name===p.name).sort((a,b)=>pdn(b.date)-pdn(a.date)).slice(0,5);
   let rts='';try{const h=R&&R.hist&&R.hist[today];if(h&&h.routes){const L=h.routes.filter(r=>{const rp=byKey(r.key)||byName(r.name);return rp&&rp.name===p.name});rts=L.map(r=>shortRoute(r.truck)||r.id).join(', ')}}catch(e){}
   let cov='';try{if(typeof rcLoadMap==='function'&&R.date===today){const L=(rcLoadMap()[p.name]||[]).filter(x=>x.cover);cov=L.map(x=>x.label).join(', ')}}catch(e){}
+  try{if(!cov&&typeof covOf==='function'){const a=S.att.find(y=>y.date===today&&y.name===p.name),c=a&&covOf(a);if(c&&!c.u&&(c.n||c.s||c.o))cov=covLine(a).replace(/^Covering /,'')}}catch(e){}   /* two-tap answer (test 156) */
   let st='';try{const s=stepState(p.name);st=s&&s.last?`${s.last.action} ${s.last.date}`:''}catch(e){}
   return `<div class="dim ctr" data-act="closeDim"><div class="modal dcard" data-stop role="dialog" aria-label="${esc(p.name)}">
     <div class="dchead"><div><h2>${esc(p.name)}</h2><p class="sub" style="margin:0">${esc([p.group,p.position,p.status].filter(Boolean).join(' · '))}</p></div><button class="btn ghost sm" data-act="closeDim" aria-label="Close">✕</button></div>
