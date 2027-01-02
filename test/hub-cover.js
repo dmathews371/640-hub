@@ -31,7 +31,8 @@ function covPrep(a,o){const prev=covRaw(a);if(!o)return {o,sync:()=>{}};const h=
   const o2=h.length?{...o,h:h.slice(-10)}:o,W=covWin(),wNew=o.n?W.get(a.date+'|'+o.n):null,wOld=prev&&prev.n?W.get(a.date+'|'+prev.n):null;
   const rs={take:o.n&&!o.u?{n:o.n,from:wNew&&wNew.name||''}:null,give:prev&&prev.n&&prev.n!==(o.u?'':o.n)&&wOld&&wOld.name===a.name&&wOld.live?{n:prev.n}:null};
   let o3=o2;if((rs.take||rs.give)&&!covCanSync(a.date))o3={...o2,rp:rs};else{const {rp,...x}=o2;o3=x}   /* no route file for that day: Routing waits on the to-do (test 159) */
-  return {o:o3,sync:()=>{if(!o3.rp)covRunSync(a,rs)}}}
+  return {o:o3,sync:async()=>{if(o3.rp||!(rs.take||rs.give))return;if(await covReconcile(a,rs))return;   /* test 161: a failed immediate change waits too */
+    const c=covRaw(a);if(!c||c.rp)return;const val=JSON.stringify({...c,rp:rs});try{if(!PREVIEW)await write([{range:`${attSheet(a)}!N${a.row}:N${a.row}`,values:[[val]]}]);a.cover=val;S._attRev=(S._attRev||0)+1;render()}catch(e){toast('Not saved: '+e.message)}}}}
 function covCanSync(d){try{return typeof rcCheckOn==='function'&&!!rcCheckOn(d)}catch(e){return false}}
 function covRunSync(a,rs){if(typeof rcAddCover!=='function')return Promise.resolve();const bad=e=>toast('Routing\'s route change not saved: '+e.message),P=[];
   if(rs.take)P.push(rcAddCover(a.date,rs.take.n,a.name,'From Attendance',rs.take.from).catch(bad));
@@ -40,8 +41,8 @@ function covRunSync(a,rs){if(typeof rcAddCover!=='function')return Promise.resol
 async function covReconcile(a,rp){let ok=true;const ns=[...new Set([rp.take&&rp.take.n,rp.give&&rp.give.n].filter(Boolean))];
   for(const n of ns){const w=covWin().get(a.date+'|'+n),want=w&&w.live?w.name:n;
     const from=[...new Set(S.att.filter(b=>b.date===a.date).filter(b=>{const c=covRaw(b);return c&&(c.n===n||(c.h||[]).some(x=>x.n===n))}).map(b=>b.name))];
-    try{await rcAddCover(a.date,n,want,want===n?'Cover removed in Attendance':'From Attendance',from)}catch(e){ok=false;toast('Routing\'s route change not saved: '+e.message)}}
-  return ok}
+    try{const r=await rcAddCover(a.date,n,want,want===n?'Cover removed in Attendance':'From Attendance',from);if(r<0)ok=false}catch(e){ok=false;toast('Routing\'s route change not saved: '+e.message)}}
+  return ok}   /* not ok: not saved, route not in the file, or someone else in Routing; stays waiting */
 async function covFixRouting(id,quiet){const a=covFind(id),c=covRaw(a);if(!a||!c||!c.rp)return quiet?0:toast('Already done.');if(!covCanSync(a.date))return quiet?0:toast('Load the route file for '+a.date+' on Routing first.');
   if(!await covReconcile(a,c.rp)){render();return 0}   /* still waiting: stays on the to-do */
   const c2=covRaw(a)||c,{rp,...x}=c2,val=JSON.stringify(x);try{if(!PREVIEW)await write([{range:`${attSheet(a)}!N${a.row}:N${a.row}`,values:[[val]]}]);a.cover=val;S._attRev=(S._attRev||0)+1;if(!quiet)toast('Routing updated')}catch(e){toast('Not saved: '+e.message)}render()}
@@ -159,8 +160,8 @@ function covTodo(){const A=isAdmin(),id=covMeId(),un=[],ds=[],off=[];
     note:'Routing still shows them on that route. Fix the code, or change the cover and fix Routing. The hub doesn\'t move the route by itself.',
     items:off.map(x=>({b:x.a.name,m:`${x.a.date} · coded ${x.a.code} · still has ${x.r0.n}'s route${A&&(x.a.by||x.r0.by)!==id?' · keyed by '+whoName(x.a.by||x.r0.by):''}`,go:['tab','att','Open Attendance']}))});
   if(rp.length)L.push({k:'covrp',t:'Routing not updated for a cover change',n:rp.length,bad:rp.some(a=>covClosed(a.date)),go:['tab','att','Open Attendance'],
-    note:'The cover was changed for a day whose route file isn\'t loaded. Load that day\'s route file on Routing, then tap the item to update Routing.',
-    items:rp.map(a=>({b:a.name,m:`${a.date} · ${covLine(a)}${covCanSync(a.date)?' · ready, tap to update Routing':' · route file not loaded'}`,go:['covrp',covId(a)]}))});
+    note:'Attendance has the cover, but Routing doesn\'t match yet. It goes through by itself when it can; if it doesn\'t, fix Routing or tap to try again.',
+    items:rp.map(a=>({b:a.name,m:`${a.date} · ${covLine(a)}${covCanSync(a.date)?' · Routing didn\'t take it (save failed, route not in the file, or someone else on it). Check the load board, then tap to try again':' · route file not loaded'}`,go:['covrp',covId(a)]}))});
   return L}
 (function(){if(typeof TV_AREA!=='undefined'){TV_AREA.cov='att';TV_AREA.covsheet='att';TV_AREA.covoff='att';TV_AREA.covrp='att'}
   const _t=tdSections;tdSections=function(){const L=_t.apply(this,arguments);try{covTodo().forEach(x=>L.push(x))}catch(e){}return L};
