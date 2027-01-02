@@ -22,15 +22,19 @@ function coverOf(a,any){if(!a||!raWorked(a.code))return null;const n=String(a.no
   if(m){const q=raFind(m[1]);if(q&&q.name!==a.name&&(any||(q.group&&q.group!==me.group)))return {name:q.name,group:q.group,start:q.start,position:q.position}}
   if(/\bcover(?:ing|ed|s)?\s+(?:for\s+)?[A-Za-z'’ ]+\s+store\b/i.test(n)&&(groupsAll()||[]).includes('DFS')&&(any||me.group!=='DFS'))return {name:'(store)',group:'DFS',start:'6:00 AM',position:'Driver'};
   return null}
-function coveredNames(date){const out=new Set();S.att.forEach(a=>{if(a.date!==date)return;{const cf=typeof covOf==='function'?covOf(a):null;if(cf&&cf.n&&!cf.u&&raWorked(a.code))out.add(cf.n)}const c=coverOf(a,true);if(c&&c.name!=='(store)')out.add(c.name);
-  if(a.code&&!raWorked(a.code)&&/\b(?:run|ran|covered|driven)\s+by\s+[A-Z]/.test(String(a.note||'')))out.add(a.name)});return out}
+function coveredNames(date){const out=new Set();S.att.forEach(a=>{if(a.date!==date)return;{const cf=typeof covOf==='function'?covOf(a):null;if(cf&&!cf.u&&cf.g&&raWorked(a.code)){if(cf.n)out.add(cf.n);return}}  /* a two-tap answer replaces this row's old notes */const c=coverOf(a,true);if(c&&c.name!=='(store)')out.add(c.name);
+  if(a.code&&!raWorked(a.code)&&/\b(?:run|ran|covered|driven)\s+by\s+[A-Z]/.test(String(a.note||''))&&!covNoteOverruled(a))out.add(a.name)});return out}
+/* the runner named in an out driver's old note has a two-tap answer that names someone else: the note no longer counts */
+function covNoteOverruled(a){if(typeof covOf!=='function')return false;const m=String(a.note||'').match(/\b(?:run|ran|covered|driven)\s+by\s+([A-Z][A-Za-z'’.-]+(?:\s+[A-Z][A-Za-z'’.-]+){0,2})/);const who=m&&person(m[1].trim());if(!who)return false;
+  const r=S.att.find(b=>b.date===a.date&&b.name===who.name);const cf=r&&covOf(r);return !!(cf&&!cf.u&&cf.g&&cf.n!==a.name)}
 /* 1/1 (Dave): a cover is often written on the driver who was OUT ("FDC 44 run by Antoinette Moore"), not on the one who ran it.
    Who was named that way today, and for which group. Built once per day and attendance size, so pages stay fast. */
 const RUNBY={k:'',m:null,w:null};
 function runByFor(t){const k=t+'|'+S.att.length+'|'+(S._loadedAt||0)+'|'+(S._attRev||0);if(RUNBY.k!==k){const m=new Map(),w=new Map();S.att.forEach(b=>{if(b.date!==t)return;const q=person(b.name);  /* archived rows (older than 90 days) count too, so older emails match (ChatGPT review 1/1) */
    {const cf=typeof covOf==='function'?covOf(b):null;if(q&&cf&&cf.n&&!cf.u&&raWorked(b.code)){const out=person(cf.n);if(out){m.set(q.name,out.group);w.set(q.name,out.name)}}}  /* two-tap answer (hub-cover.js) */
    if(!q)return;
-    String(b.note||'').replace(/\brun by ([A-Za-z][A-Za-z'.\- ]+?)(?=\s*(?:[·,;(]|-\s|$))/gi,(x,n)=>{const who=person(n.trim());if(who&&who.name!==q.name){m.set(who.name,q.group);w.set(who.name,q.name)}return x})});RUNBY.k=k;RUNBY.m=m;RUNBY.w=w}return RUNBY.m}
+    String(b.note||'').replace(/\brun by ([A-Za-z][A-Za-z'.\- ]+?)(?=\s*(?:[·,;(]|-\s|$))/gi,(x,n)=>{const who=person(n.trim());const wr=who&&S.att.find(y=>y.date===t&&y.name===who.name),wc=wr&&typeof covOf==='function'?covOf(wr):null;if(wc&&!wc.u&&wc.g)return x;  /* their two-tap answer wins over this old note */
+      if(who&&who.name!==q.name){m.set(who.name,q.group);w.set(who.name,q.name)}return x})});RUNBY.k=k;RUNBY.m=m;RUNBY.w=w}return RUNBY.m}
 /* whose route each "run by" person ran (name -> out driver's name) */
 function runByWho(t){runByFor(t);return RUNBY.w||new Map()}
 /* coverFor(a): the ONE answer to "whose route did this person run, in another group" (ChatGPT review 1/1).
