@@ -22,13 +22,13 @@ function coverOf(a,any){if(!a||!raWorked(a.code))return null;const n=String(a.no
   if(m){const q=raFind(m[1]);if(q&&q.name!==a.name&&(any||(q.group&&q.group!==me.group)))return {name:q.name,group:q.group,start:q.start,position:q.position}}
   if(/\bcover(?:ing|ed|s)?\s+(?:for\s+)?[A-Za-z'’ ]+\s+store\b/i.test(n)&&(groupsAll()||[]).includes('DFS')&&(any||me.group!=='DFS'))return {name:'(store)',group:'DFS',start:'6:00 AM',position:'Driver'};
   return null}
-function coveredNames(date){const out=new Set();S.att.forEach(a=>{if(a.date!==date)return;if(a.runby)out.add(a.name);const c=coverOf(a,true);if(c&&c.name!=='(store)')out.add(c.name);
+function coveredNames(date){const out=new Set();S.att.forEach(a=>{if(a.date!==date)return;{const cf=typeof covOf==='function'?covOf(a):null;if(cf&&cf.n&&!cf.u&&raWorked(a.code))out.add(cf.n)}const c=coverOf(a,true);if(c&&c.name!=='(store)')out.add(c.name);
   if(a.code&&!raWorked(a.code)&&/\b(?:run|ran|covered|driven)\s+by\s+[A-Z]/.test(String(a.note||'')))out.add(a.name)});return out}
 /* 1/1 (Dave): a cover is often written on the driver who was OUT ("FDC 44 run by Antoinette Moore"), not on the one who ran it.
    Who was named that way today, and for which group. Built once per day and attendance size, so pages stay fast. */
 const RUNBY={k:'',m:null,w:null};
 function runByFor(t){const k=t+'|'+S.att.length+'|'+(S._loadedAt||0)+'|'+(S._attRev||0);if(RUNBY.k!==k){const m=new Map(),w=new Map();S.att.forEach(b=>{if(b.date!==t)return;const q=person(b.name);  /* archived rows (older than 90 days) count too, so older emails match (ChatGPT review 1/1) */
-   if(q&&b.runby){const who=person(b.runby);if(who&&who.name!==q.name){m.set(who.name,q.group);w.set(who.name,q.name)}}  /* two-tap answer (hub-cover.js) */
+   {const cf=typeof covOf==='function'?covOf(b):null;if(q&&cf&&cf.n&&!cf.u&&raWorked(b.code)){const out=person(cf.n);if(out){m.set(q.name,out.group);w.set(q.name,out.name)}}}  /* two-tap answer (hub-cover.js) */
    if(!q)return;
     String(b.note||'').replace(/\brun by ([A-Za-z][A-Za-z'.\- ]+?)(?=\s*(?:[·,;(]|-\s|$))/gi,(x,n)=>{const who=person(n.trim());if(who&&who.name!==q.name){m.set(who.name,q.group);w.set(who.name,q.name)}return x})});RUNBY.k=k;RUNBY.m=m;RUNBY.w=w}return RUNBY.m}
 /* whose route each "run by" person ran (name -> out driver's name) */
@@ -38,8 +38,10 @@ function runByWho(t){runByFor(t);return RUNBY.w||new Map()}
    If the two notes point to different groups it still picks the run-by one (like Home) and says so in .conflict. */
 function coverFor(a){if(!a||!raWorked(a.code))return null;const me=a.p||person(a.name)||{};
   /* a two-tap answer (hub-cover.js) wins over notes and the resource sheet (Dave 1/1: counts move right away) */
-  const cf=typeof covOf==='function'?covOf(a):null;if(cf&&cf.g&&!cf.u){if(cf.g===me.group)return null;const q=cf.n?person(cf.n):null;
-    return {name:cf.n||(cf.s?'(store)':'(open)'),group:cf.g,start:q?q.start:(cf.s?'6:00 AM':me.start),position:q?q.position:me.position,conf:true}}
+  const cf=typeof covOf==='function'?covOf(a):null;if(cf&&cf.g&&!cf.u){const q=cf.n?person(cf.n):null;
+    /* same group: only a named route moves anything (their shift); own route or an open route in their own group changes nothing */
+    if(cf.g===me.group&&!q)return null;
+    return {name:cf.n||(cf.s?'(store)':'(open)'),group:cf.g,start:q?q.start:(cf.s?'6:00 AM':me.start),position:q?q.position:me.position,conf:true,same:cf.g===me.group}}
   const own=coverOf({...a,p:me});
   let o=null;try{o=person(runByWho(a.date).get(a.name)||'')}catch(e){}
   if(o&&o.group&&o.group!==me.group){const r={name:o.name,group:o.group,start:o.start,position:o.position,rb:o.name};if(own&&own.group!==o.group)r.conflict=`${o.name}'s row says run by ${a.name}, but ${a.name}'s own note says ${own.name==='(store)'?'a store':own.name} (${own.group})`;return r}
