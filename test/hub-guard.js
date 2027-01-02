@@ -21,7 +21,7 @@ async function gdConflict(data){const it=gdItems(data);if(!it.length)return;
     if(now!==was&&me!==now)hits.push({x,col,was,now})})});
   if(!hits.length)return;
   const x=hits[0].x,h=await gdHeads(x.sheet),fields=[...new Set(hits.map(k=>h[k.col]||('column '+(k.col+1))))];
-  setTimeout(()=>loadAll(),600);
+  if(typeof dbFull==='function')dbFull();setTimeout(()=>loadAll(),600);
   throw new Error(`${x.rec.name||'This row'} was changed by someone else since you opened it (${fields.join(', ')}). The page is reloading to show what's saved now. Make your change again.`)}
 /* after a save, remember what the row holds now */
 async function gdAfter(data){const it=gdItems(data);if(!it.length)return;
@@ -34,13 +34,13 @@ function dvNow(){try{return JSON.parse((S.cfg&&S.cfg['data version'])||'{}')}cat
 let DV_SEEN=null,DV_WAIT=false;
 async function dvBump(why){if(PREVIEW)return;try{const v={n:(+dvNow().n||0)+1,at:new Date().toLocaleString('en-US'),by:String(me||'').split('@')[0],why:why||''};
   const s=JSON.stringify(v);await setCfg('Data version',s);S.cfg['data version']=s;DV_SEEN=v.n}catch(e){}}
-async function dvCheck(){if(PREVIEW||!token||document.hidden||!S.cfg)return;if(DV_SEEN===null){DV_SEEN=+dvNow().n||0;return}
+async function dvCheck(){if(PREVIEW||!token||document.hidden||(typeof hubIdle==='function'&&hubIdle())||!S.cfg)return;if(DV_SEEN===null){DV_SEEN=+dvNow().n||0;return}
   try{const [rows]=await batchGet(['Settings!A2:B']);const r=(rows||[]).find(x=>String(x[0]||'').trim().toLowerCase()==='data version');if(!r)return;
     hmCheck(rows);
     let v={};try{v=JSON.parse(r[1]||'{}')}catch(e){}if(!(+v.n>DV_SEEN))return;
     const busy=document.querySelector('.dim')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
     if(busy){if(!DV_WAIT){DV_WAIT=true;toast(`Rows were moved on the sheet${v.by?' by '+v.by:''}${v.why?' ('+v.why+')':''}. Finish what you're doing, then the page refreshes.`,9000)}return}
-    DV_SEEN=+v.n;DV_WAIT=false;await loadAll();toast(`Refreshed: rows were moved on the sheet${v.why?' ('+v.why+')':''}.`,6000)}catch(e){}}
+    DV_SEEN=+v.n;DV_WAIT=false;if(typeof dbFull==='function')dbFull();await loadAll();toast(`Refreshed: rows were moved on the sheet${v.why?' ('+v.why+')':''}.`,6000)}catch(e){}}
 setInterval(dvCheck,60*1000);
 /* move to the database (Dave 12/22): Settings "Hub moved" = "updating" pauses saving on sheet pages for a few minutes;
    "done" tells any page still saving to the sheet to reload onto the new hub. Pages already on the database ignore it. */

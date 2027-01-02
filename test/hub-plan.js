@@ -108,7 +108,7 @@ async function planResLoad(mon){if(PL.res[mon]!==undefined||PL.resBusy[mon])retu
 
 function planResRefresh(){PL.res={};PL.resBusy={};PL.files=null;PL.filesErr='';render()}
 function planResStale(){return view.tab==='plan'&&PL.wk&&PL.resAt&&PL.resAt[PL.wk]&&Date.now()-PL.resAt[PL.wk]>120e3&&!Object.values(PL.resBusy).some(Boolean)}
-setInterval(()=>{if(planResStale()&&!document.hidden)planResRefresh()},30e3);
+setInterval(()=>{if(planResStale()&&!document.hidden&&!(typeof hubIdle==='function'&&hubIdle()))planResRefresh()},30e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&planResStale())planResRefresh()});
 /* --- what the plan says, per group (Estes only) --- */
 function planWeeks(plan){const rs=planRows(plan).filter(r=>/ESTES/i.test(r.carrier));const fws=[...new Set(rs.map(r=>+r.fw))].sort((a,b)=>a-b);

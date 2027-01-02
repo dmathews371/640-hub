@@ -235,7 +235,7 @@ async function thdTracker(){T.trkBusy=true;try{const r=await gfetch(`https://she
   catch(e){T.trkErr=e.message}T.trkBusy=false;render()}
 /* the tracker gets edited during the call: reload it when you come back to this tab (at most every 20 seconds) and every 2 minutes while the page is open */
 function thdTrkAuto(){if(view.tab!=='thd'||T.trkBusy||PREVIEW||!token)return;if(T.trkAt&&Date.now()-T.trkAt<20000)return;thdTracker()}
-window.addEventListener('focus',thdTrkAuto);document.addEventListener('visibilitychange',()=>{if(!document.hidden)thdTrkAuto()});setInterval(()=>{if(T.trkAt&&Date.now()-T.trkAt>=120000)thdTrkAuto()},30000);
+window.addEventListener('focus',thdTrkAuto);document.addEventListener('visibilitychange',()=>{if(!document.hidden)thdTrkAuto()});setInterval(()=>{if(T.trkAt&&Date.now()-T.trkAt>=120000&&!(typeof hubIdle==='function'&&hubIdle()))thdTrkAuto()},30000);
 /* --- build the week --- */
 function thdData(){const list=Object.entries(T.msgs).map(([id,v])=>({id,...v})).filter(x=>x.data);
   const calls=list.filter(x=>x.kind==='call').sort((a,b)=>b.at-a.at);
@@ -557,4 +557,4 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-teq],[data
 document.addEventListener('input',e=>{if(e.target.id==='taU')trkAddList()});
 
 /* while the THD page is open, check for new emails every 3 minutes (the inbox saves them every 15) */
-setInterval(()=>{if(!PREVIEW&&typeof view!=='undefined'&&view.tab==='thd'&&!T.busy&&T.pulledAt&&Date.now()-T.pulledAt>170000&&!document.hidden){if(typeof IB!=='undefined')IB.meta=null;thdPull(false)}},60000);
+setInterval(()=>{if(!PREVIEW&&typeof view!=='undefined'&&view.tab==='thd'&&!T.busy&&T.pulledAt&&Date.now()-T.pulledAt>170000&&!document.hidden&&!(typeof hubIdle==='function'&&hubIdle())){if(typeof IB!=='undefined')IB.meta=null;thdPull(false)}},60000);

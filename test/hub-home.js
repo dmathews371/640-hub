@@ -204,7 +204,7 @@ const HM={plTry:0,at:Date.now()};
 /* every page, not just Home (Dave 12/22): lists and the to-do judge from data at most 5 minutes old */
 const hmIdle=()=>!document.querySelector('.dim')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
 let HM_RL=null;
-function hmFresh(age){if(document.hidden||typeof token==='undefined'||!token||PREVIEW||HM_RL||!hmIdle()||Date.now()-HM.at<age)return null;
+function hmFresh(age){if(document.hidden||(typeof hubIdle==='function'&&hubIdle())||typeof token==='undefined'||!token||PREVIEW||HM_RL||!hmIdle()||Date.now()-HM.at<age)return null;
   HM_RL=loadAll().then(()=>{try{if(typeof R!=='undefined'&&typeof loadRes==='function'&&(R.date===todayStr()||(R.hist&&R.hist[todayStr()])))loadRes().then(()=>{if(hmIdle())render()}).catch(()=>{})}catch(e){}}).catch(()=>{}).finally(()=>{HM_RL=null});return HM_RL}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)hmFresh(2*60000)});
 setInterval(()=>{if(view.tab==='home')return;hmFresh(5*60000)},60000);

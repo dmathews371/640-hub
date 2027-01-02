@@ -3,7 +3,7 @@
    so a cover can't count on one page and not another.
 
    coverOf(a, any)  -> who/what this attendance row covered, from its note:
-                       "Covering Austin White" / "Covered for Austin White" / "Ran Austin White's route" -> that person
+                       "Covering Jane Doe" / "Covered for Jane Doe" / "Ran Jane Doe's route" -> that person
                        "Covering Roanoke Store" -> the DFS side (stores are DFS routes)
                        Only for someone who worked (on-route code or Late). By default only a cover in ANOTHER group
                        is returned (it moves where the route counts); any=true returns same-group covers too.

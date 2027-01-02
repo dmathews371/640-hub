@@ -132,14 +132,14 @@ function verReload(){try{sessionStorage.setItem('hubResume',JSON.stringify({tab:
 function verIdle(){const f=document.activeElement;return !document.querySelector('.dim')&&!(f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)&&f.value)&&!(typeof BUSY!=='undefined'&&BUSY.w>0)&&!(typeof SP_BUSY!=='undefined'&&SP_BUSY)}
 let VER_T=null;function verAuto(){if(VER_T||!document.getElementById('upd'))return;VER_T=setInterval(()=>{if(verIdle())verReload()},15000)}
 setInterval(()=>{if(!document.hidden)checkVersion()},5*60*1000);
-setInterval(()=>{if(token&&!document.hidden)try{peScan();dmIngest()}catch(e){}},31*60*1000);
+setInterval(()=>{if(token&&!document.hidden&&!(typeof hubIdle==='function'&&hubIdle()))try{peScan();dmIngest()}catch(e){}},31*60*1000);
 /* Pages left open: roll to the new day after midnight, and switch shuttles to tonight at 9 PM */
 let _dayKey=todayStr()+'|'+(new Date().getHours()>=21);
 setInterval(()=>{const k=todayStr()+'|'+(new Date().getHours()>=21);if(k===_dayKey)return;const was=_dayKey.split('|')[0];_dayKey=k;
   if(view.date===was)view.date=todayStr();const f=document.activeElement;if(f&&/INPUT|SELECT|TEXTAREA/.test(f.tagName))return;if(typeof render==='function'&&S.lists)render()},60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkVersion();if(token&&S.lists&&Date.now()-(S._loadedAt||0)>10*60*1000){const f=document.activeElement;if(!(f&&/INPUT|SELECT|TEXTAREA/.test(f.tagName)))loadAll()}if(token&&tokenClient&&Date.now()-tokenAt>45*60*1000)freshToken()}});
 setInterval(()=>{if(token&&tokenClient&&!document.hidden&&Date.now()-tokenAt>45*60*1000)freshToken()},5*60*1000);
 /* routes: pull new dispatch emails every 15 min for whoever has the hub open (not only on the Routing page) */
-setInterval(()=>{const f=document.activeElement;if(PREVIEW||!token||document.hidden||!S.lists||!canTab('routes')||typeof mailOn!=='function'||!mailOn()||R.pin||gmPulling||Date.now()-gmLast<15*60000||(f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)))return;gmLast=Date.now();pullGmail(false);if(typeof trPull==='function'&&Date.now()-TR.last>15*60000)trPull(false)},60*1000);
+setInterval(()=>{const f=document.activeElement;if(PREVIEW||!token||document.hidden||(typeof hubIdle==='function'&&hubIdle())||!S.lists||!canTab('routes')||typeof mailOn!=='function'||!mailOn()||R.pin||gmPulling||Date.now()-gmLast<15*60000||(f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)))return;gmLast=Date.now();pullGmail(false);if(typeof trPull==='function'&&Date.now()-TR.last>15*60000)trPull(false)},60*1000);
 function initAuth(){
   if(PREVIEW){me='preview';loadPreview();return}
   const wait=()=>{ if(!window.google||!google.accounts){return setTimeout(wait,100)}
@@ -215,9 +215,9 @@ async function appendRows(range,rows,opt={}){rows=rows.map(r=>r.map(safeV));if(P
 async function write(data,opt={}){
   if(PREVIEW)return;
   data=data.map(d=>({...d,values:d.values.map(r=>r.map(safeV))}));
-  try{data=await guardRows(data)}catch(e){setTimeout(()=>loadAll(),300);throw e}
+  try{data=await guardRows(data)}catch(e){if(typeof dbFull==='function')dbFull();setTimeout(()=>loadAll(),300);throw e}
   if(typeof gdConflict==='function'&&!opt.force)await gdConflict(data);
-  if(S._stale){S._stale=false;setTimeout(()=>{toast('The sheet was re-sorted. Refreshing so every row lines up.');loadAll()},1500)}
+  if(S._stale){S._stale=false;if(typeof dbFull==='function')dbFull();setTimeout(()=>{toast('The sheet was re-sorted. Refreshing so every row lines up.');loadAll()},1500)}
   const rs=opt.log===false?[]:data.filter(d=>!LOGSKIP.test(d.range));
   let before=null;
   if(rs.length){try{const sh=[...new Set(rs.map(d=>parseRange(d.range).sheet))];
@@ -316,7 +316,7 @@ async function archiveNow(){if(!isAdmin()||PREVIEW)return;const cut=archCut();
   await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:grp.map(g=>({deleteDimension:{range:{sheetId:sid,dimension:'ROWS',startIndex:g.s-1,endIndex:g.e}}}))})});
   if(typeof dvBump==='function')dvBump(`Archived ${old.length} attendance rows`);
   try{await api("/values/"+encodeURIComponent("'Change Log'!A:G")+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{method:'POST',body:JSON.stringify({values:[[new Date().toLocaleString('en-US'),me,'Attendance','Archive','Moved rows older than '+fd(cut),String(old.length)+' rows','Attendance Archive']]})})}catch(e){}
-  toast(old.length+' rows archived');loadAll()}
+  toast(old.length+' rows archived');if(typeof dbFull==='function')dbFull();loadAll()}
 /* ===== Change history ===== */
 const HEADROW={Attendance:2,'Attendance Archive':2};
 function colNum(c){return c.split('').reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0)}

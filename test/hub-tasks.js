@@ -22,7 +22,7 @@ async function taLoad(){if(PREVIEW||!token||TA.busy)return;TA.busy=true;
   if(TA.first){TA.first=false;try{renderWho()}catch(e){}}
   if(document.getElementById('tdBox')&&!taTyping())tdRedraw();
   taAuto()}
-setInterval(()=>{if(token&&!document.hidden&&S.lists)taLoad()},2*60*1000);
+setInterval(()=>{if(token&&!document.hidden&&!(typeof hubIdle==='function'&&hubIdle())&&S.lists)taLoad()},2*60*1000);
 function taTyping(){const a=document.activeElement;return (TD.tab==='asg')||!!(a&&a.closest&&a.closest('#tdBox')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))}
 
 /* who is who */

@@ -82,7 +82,7 @@ async function copyEmail(opt){
   const NF=new Set(RCL.filter(x=>x.go&&x.go[0]==='rcfix'&&x.go[1]&&x.go[1].k==='nf').map(x=>x.b)),OFF=RCL.filter(x=>x.go&&x.go[0]==='rcfix'&&x.go[1]&&x.go[1].k==='off');
   const SUMR=[],OVR=[],LN={notrun:[],noroute:[],cov:[],out:[],mm:[],ex:[]},GLINE=[];
   const sm=(t,c,b)=>`<span style="color:${c};${b?'font-weight:bold':''}">${esc(String(t))}</span>`;
-  /* a cover counts where the route is (Dave 12/28): "Covering Austin White" (a DFS driver) or "Covering Roanoke Store" (a DFS store) */
+  /* a cover counts where the route is (Dave 12/28): "Covering Jane Doe" (a DFS driver) or "Covering Roanoke Store" (a DFS store) */
   /* one group's paste also gets other groups' people who covered a route in it (an FDC driver covering a DFS route shows on DFS) */
   {const have=new Set(base.map(a=>a.name));S.att.filter(a=>a.date===view.date&&!have.has(a.name)&&(HERE.includes(a.code)||a.code==='Late')&&/\bcover/i.test(a.note||'')).forEach(a=>{const p=person(a.name);if(p&&!isNight(p)&&!preStart(a,p)&&!have.has(a.name)){have.add(a.name);base.push({...a,p,_other:1})}})}
   /* 1/1 (ChatGPT review): a cover written on the OUT driver ("FDC 44 run by Antoinette Moore") counts here the same as on Home and Routing */

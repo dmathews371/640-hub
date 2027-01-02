@@ -114,7 +114,7 @@ function igConfirm(lines, go){
   const ok = document.getElementById('igOk'), btn = document.getElementById('igGo');
   ok.focus(); ok.addEventListener('input', () => { btn.disabled = ok.value.trim() !== 'CONTINUE'; });
   btn.addEventListener('click', async () => { if (ok.value.trim() !== 'CONTINUE' || IG.busy) return; IG.busy = true; btn.disabled = true; btn.textContent = 'Working…';
-    try { const msg = await go(); closeDim(); await loadAll(); if (typeof msg === 'function') msg(); else toast(msg || 'Done'); }
+    try { const msg = await go(); closeDim(); if (typeof dbFull === 'function') dbFull(); await loadAll(); if (typeof msg === 'function') msg(); else toast(msg || 'Done'); }
     catch (e) { const er = document.getElementById('igErr'); if (er) er.textContent = 'Nothing changed: ' + e.message; btn.textContent = 'Make the change'; btn.disabled = false; }
     finally { IG.busy = false; } });
 }

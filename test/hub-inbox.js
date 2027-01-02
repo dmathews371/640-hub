@@ -22,6 +22,13 @@ function ibQ(q){const term=t=>{const m=t.match(/^subject:(?:"([^"]+)"|(\S+))$/i)
     const re=new RegExp('(^|[^a-z0-9])'+m[2].replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9])','i');return s=>re.test(s)};
   const all=[];String(q).replace(/\{([^}]*)\}|subject:"[^"]*"|\S+/g,(tok,grp)=>{if(grp!=null){const L=(grp.match(/subject:"[^"]*"|\S+/g)||[]).map(term).filter(Boolean);if(L.length)all.push(s=>L.some(f=>f(s)))}else{const f=term(tok);if(f)all.push(f)}return ''});
   return subj=>{const s=String(subj||'').toLowerCase();return all.every(f=>f(s))}}
+/* 1/2/2027 data use: a saved email never changes (a new copy gets a new id), so each one is downloaded once and kept
+   in memory and on this device (cleared on sign-out). The same 0.8 MB check-in email was read 146 times in a day. */
+const IBD=new Map();
+async function ibData(id){if(IBD.has(id))return {data:IBD.get(id)};
+  const c=typeof hcGet==='function'?await hcGet('m:'+id):null;if(typeof c==='string'){IBD.set(id,c);return {data:c}}
+  const {data,error}=await DBC.from('inbox_mail').select('data').eq('id',id).maybeSingle();if(error)return {error:error.message};
+  const v=(data&&data.data)||'';IBD.set(id,v);if(typeof hcPut==='function'&&v)hcPut('m:'+id,v);return {data:v}}
 async function mfetch(url){if(!ibDb()&&(gmailOn()||!inboxOn()))return gfetch(url);
   try{const u=new URL(url),path=u.pathname.replace(/^.*\/users\/me\//,''),meta=await ibMeta();
     if(path==='messages'){const q=u.searchParams.get('q')||'',nd=q.match(/newer_than:(\d+)d/),max=+u.searchParams.get('maxResults')||100;
@@ -29,7 +36,7 @@ async function mfetch(url){if(!ibDb()&&(gmailOn()||!inboxOn()))return gfetch(url
       return ibRes({messages:hit.map(m=>({id:m.id,threadId:m.id}))})}
     let m=path.match(/^messages\/([^/]+)\/attachments\/([^/?]+)$/);
     if(m){const x=meta.find(y=>y.id===m[1]);if(!x||!x.n)return ibRes({error:'not found'},404);
-      if(ibDb()){const {data,error}=await DBC.from('inbox_mail').select('data').eq('id',x.id).maybeSingle();if(error)return ibRes({error:error.message},503);return ibRes({data:(data&&data.data)||''})}
+      if(ibDb()){const got=await ibData(x.id);if(got.error)return ibRes({error:got.error},503);return ibRes({data:got.data})}
       const r=await gfetch(`https://sheets.googleapis.com/v4/spreadsheets/${inboxId()}/values/${encodeURIComponent(`Inbox!F${x.row}:${colA1(4+x.n)}${x.row}`)}`);
       const row=((await r.json()).values||[[]])[0]||[];return ibRes({data:row.join('')})}
     m=path.match(/^messages\/([^/?]+)$/);
@@ -62,7 +69,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ib]');if(!
 /* ===== New-email watcher (Dave 12/23): pages read the database once and kept it, so a report saved later didn't show
    until "Check Gmail now". Every 2 minutes, look for the newest saved email; when one is new, each page re-reads what it needs. ===== */
 const MW={ts:0,busy:false};
-async function mwCheck(){if(PREVIEW||MW.busy||!ibDb()||document.hidden||!me)return;MW.busy=true;
+async function mwCheck(){if(PREVIEW||MW.busy||!ibDb()||document.hidden||(typeof hubIdle==='function'&&hubIdle())||!me)return;MW.busy=true;
   try{const {data,error}=await DBC.from('inbox_mail').select('id,subj,ts').order('ts',{ascending:false}).limit(10);if(error||!data||!data.length)return;
     const top=Math.max(...data.map(x=>+x.ts));if(!MW.ts){MW.ts=top;return}if(top<=MW.ts)return;
     const fresh=data.filter(x=>+x.ts>MW.ts).map(x=>String(x.subj||''));MW.ts=top;IB.meta=null;mwApply(fresh)}

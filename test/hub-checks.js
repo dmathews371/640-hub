@@ -295,7 +295,7 @@ function gdTodo(){if(!isAdmin())return [];const L=[];
   return L}
 function gdGo(id){view.tab='settings';view.sg='chk';try{localStorage.setItem('hubSg','chk')}catch(e){}render();setTimeout(()=>{const e=document.getElementById(id);if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},120)}
 /* admins: check the feeds when the hub loads and every 10 minutes; load the change log once for the sheet-edit list */
-setInterval(()=>{if(isAdmin()&&token&&!document.hidden)fdRefresh()},10*60000);
+setInterval(()=>{if(isAdmin()&&token&&!document.hidden&&!(typeof hubIdle==='function'&&hubIdle()))fdRefresh()},10*60000);
 setTimeout(function gdBoot(){if(typeof isAdmin!=='function'||!S.people){setTimeout(gdBoot,5000);return}if(!isAdmin())return;
   fdRefresh();if(!S.log&&typeof loadLog==='function'&&!SE_LD.on){SE_LD.on=1;loadLog().catch(()=>{})}},8000);
 document.addEventListener('click',e=>{if(!e.target.closest('[data-fd]'))return;FD.list=null;RSC.at=0;FD.tried=1;render();fdRefresh().then(render)});
