@@ -125,7 +125,8 @@ function covWatch(id){const t0=Date.now();const iv=setInterval(()=>{const a=covF
 (function(){const _s=saveAtt;saveAtt=function(key){const r=_s.apply(this,arguments);try{const a=typeof key==='object'?key:attBy(String(key));const id=a&&covId(a);
   if(a&&view.tab==='att'&&raWorked(a.code)&&!covOf(a)&&!COV.asked.has(id)&&!attLocked(a.date)&&covSheetOther(a.name,a.date))covWatch(id)}catch(e){}return r}})();
 /* to-do: open questions go to whoever keyed the code; resource sheet mismatches to whoever answered. No time limit. */
-function covTodo(){const A=isAdmin(),id=covMeId(),un=[],ds=[];
+function covTodo(){const A=isAdmin(),id=covMeId(),un=[],ds=[],off=[];
+  S.att.forEach(a=>{const r0=covRaw(a);if(a.code&&!raWorked(a.code)&&r0&&r0.n&&!r0.u&&(A||(a.by||r0.by)===id))off.push({a,r0});});   /* test 158: coded out but still on a route */
   S.att.forEach(a=>{const c=covOf(a);if(!c||!raWorked(a.code))return;
     if(c.u){if(A||(a.by||c.by)===id)un.push(a)}
     else if(c.g&&(A||c.by===id)){const sg=covSheetGroup(a.name,a.date);if(sg&&sg!==c.g)ds.push({a,sg,c})}});
@@ -136,7 +137,10 @@ function covTodo(){const A=isAdmin(),id=covMeId(),un=[],ds=[];
   if(ds.length)L.push({k:'covsheet',t:'Resource sheet doesn\'t match a cover',n:ds.length,bad:false,go:['tab','att','Open Attendance'],
     note:'The counts already follow what they ran. Update the resource sheet so the two match; this clears by itself when they do.',
     items:ds.map(x=>({b:x.a.name,m:`${x.a.date} · sheet has them on ${x.sg}, they ran ${x.c.g}${x.c.n?' ('+x.c.n+'\'s route)':''}`,go:['cov',covId(x.a)]}))});
+  if(off.length)L.push({k:'covoff',t:'Coded out but still covering a route',n:off.length,bad:off.some(x=>covClosed(x.a.date)),go:['tab','att','Open Attendance'],
+    note:'Routing still shows them on that route. Fix the code, or change the cover and fix Routing. The hub doesn\'t move the route by itself.',
+    items:off.map(x=>({b:x.a.name,m:`${x.a.date} · coded ${x.a.code} · still has ${x.r0.n}'s route${A&&(x.a.by||x.r0.by)!==id?' · keyed by '+whoName(x.a.by||x.r0.by):''}`,go:['tab','att','Open Attendance']}))});
   return L}
-(function(){if(typeof TV_AREA!=='undefined'){TV_AREA.cov='att';TV_AREA.covsheet='att'}
+(function(){if(typeof TV_AREA!=='undefined'){TV_AREA.cov='att';TV_AREA.covsheet='att';TV_AREA.covoff='att'}
   const _t=tdSections;tdSections=function(){const L=_t.apply(this,arguments);try{covTodo().forEach(x=>L.push(x))}catch(e){}return L};
   const _g=tdGo;tdGo=function(g){if(g&&g[0]==='cov'){const a=covFind(g[1]);if(!a){toast('That attendance row is gone.');return}closeDim();view.tab='att';view.date=a.date;render();setTimeout(()=>covAsk(g[1]),150);return}return _g.apply(this,arguments)}})();
