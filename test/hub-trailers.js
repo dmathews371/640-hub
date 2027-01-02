@@ -20,6 +20,9 @@ function trParse(rows,date,mid){const out=[],hi=rows.findIndex(r=>r.some(c=>Stri
       out.push([date,rid,trWho(rid,label),label,t+1,canc?'':trNum(tr),String(r[c+1]??'').trim(),r[c+2]?'Yes':'',r[c+3]?'Yes':'',canc?'Cancelled':'',mid])}})});
   return out}
 /* the workbook keeps a tab per day, and old years can have the same tab name: read every tab for that month/day and keep the newest (highest route IDs) */
+/* 1/2/2027: a date with no year (subject "CHECK IN 01/01", a tab named "1/1") gets the latest year that puts it no more
+   than 3 days after the email came in (old tabs stay in the past, tomorrow's stays tomorrow). The 1/1/2027 check-in arrived 12/31 and was filed under 1/1/2026, over last year's rows. */
+function trYear(mo,d,ts){const at=new Date(ts),y=at.getFullYear(),lim=at.getTime()+3*864e5;for(const k of [y+1,y,y-1]){const dt=new Date(k,mo-1,d);if(dt.getTime()<=lim)return dt}return new Date(y-1,mo-1,d)}   /* the latest date no more than 3 days after the email */
 async function trRead(bytes,date,mid){await loadExcelJS();const wb=new ExcelJS.Workbook();await wb.xlsx.load(bytes);const d=pd(date);let best=[],bestId=0;
   wb.worksheets.forEach(ws=>{const x=ws.name.match(/(\d{1,2})\s*\.\s*(\d{1,2})/);if(!/check\s*in/i.test(ws.name)||!x||+x[1]!==d.getMonth()+1||+x[2]!==d.getDate())return;
     const rows=[];ws.eachRow({includeEmpty:false},r=>{rows.push(r.values.slice(1).map(cv))});const out=trParse(rows,date,mid),mx=Math.max(0,...out.map(o=>+o[1]));if(mx>bestId){bestId=mx;best=out}});
@@ -28,9 +31,11 @@ async function trPull(loud){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;T
   try{await trLoad(true);const r=await mfetch(`${GM}/messages?includeSpamTrash=true&q=${encodeURIComponent('subject:"DRIVER CHECK IN" newer_than:30d')}&maxResults=40`);if(!r.ok)throw new Error('mail '+r.status);
     const ids=((await r.json()).messages||[]).map(m=>m.id),have=new Set(TR.rows.map(x=>x.mid));let added=0;
     for(const id of ids.reverse()){if(have.has(id))continue;
+      /* 1/2/2027: only one open page imports a given email; another page that starts on it within 10 minutes skips it */
+      if(!PREVIEW&&typeof hubClaim==='function'&&!(await hubClaim('trailer import '+id,10)))continue;
       const m=await (await mfetch(`${GM}/messages/${id}?format=full`)).json(),subj=((m.payload&&m.payload.headers)||[]).find(h=>/^subject$/i.test(h.name))?.value||'';
-      const dm=subj.match(/CHECK\s*IN\s*(\d{1,2})\/(\d{1,2})/i);const ts=+m.internalDate||Date.now(),y=new Date(ts).getFullYear();
-      const date=dm?`${+dm[1]}/${+dm[2]}/${y}`:fd(new Date(ts));
+      const dm=subj.match(/CHECK\s*IN\s*(\d{1,2})\/(\d{1,2})/i);const ts=+m.internalDate||Date.now();
+      const date=dm?fd(trYear(+dm[1],+dm[2],ts)):fd(new Date(ts));
       const e=await gmAttach(m);const f=e&&e.files.find(x=>/\.xlsx$/i.test(x.name));if(!f)continue;
       const rows=await trRead(f.bytes,date,id);if(!rows.length)continue;
       /* a later email for the same day replaces that day */
@@ -92,7 +97,7 @@ async function trBackfill(){if(PREVIEW||TR.busy||!mailOn())return;TR.busy=true;T
       const ids=out.map(o=>+o[1]).sort((a,b)=>a-b);tabs.push({mo:+x[1],d:+x[2],med:ids[ids.length>>1],out})});
     const today=new Date(+m.internalDate||Date.now());today.setHours(0,0,0,0);
     const ref=tabs.filter(t=>t.mo===today.getMonth()+1&&t.d===today.getDate()).sort((a,b)=>b.med-a.med)[0]||tabs.sort((a,b)=>b.med-a.med)[0];
-    const best={};tabs.forEach(t=>{let dt=new Date(today.getFullYear(),t.mo-1,t.d);if(dt>today)dt.setFullYear(dt.getFullYear()-1);
+    const best={};tabs.forEach(t=>{let dt=trYear(t.mo,t.d,+m.internalDate||Date.now());dt.setHours(0,0,0,0);
       const back=(today-dt)/864e5,exp=ref.med-back*8300;if(Math.abs(t.med-exp)>Math.max(150000,back*8300*0.35))return;
       const k=fd(dt);if(!best[k]||t.med>best[k].med)best[k]={...t,date:k}});
     const have=new Set(TR.rows.map(x=>x.date)),days=Object.values(best).filter(t=>!have.has(t.date)).sort((a,b)=>pdn(a.date)-pdn(b.date));

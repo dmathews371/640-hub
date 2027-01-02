@@ -81,6 +81,13 @@ async function dbAll(q){const out=[];for(let from=0;;from+=1000){let {data,error
    A copy is kept on this device for the signed-in person only and cleared on sign-out. */
 DB.since=DB.since||{};DB.vAt=DB.vAt||{};DB.fullNext=false;
 function dbFull(){DB.fullNext=true}
+/* a short lock only one open page can hold (1/2/2027: two pages importing the same check-in email). The to-do tracking key
+   is unique in the database, so the second insert fails; a lock older than min minutes is taken over. */
+async function hubClaim(key,min){if(typeof DBC==='undefined'||!DB_SESSION)return true;const k='lock|'+key,at=new Date().toISOString();
+  try{const {error}=await DBC.from('todo_state').insert({id:crypto.randomUUID(),item_key:k,item_label:'Import lock',first_seen:at,extra:{}});if(!error)return true;
+    const {data}=await DBC.from('todo_state').select('id,first_seen').eq('item_key',k).is('removed_at',null).maybeSingle();if(!data)return false;
+    if(Date.now()-Date.parse(data.first_seen)<min*60000)return false;
+    const {data:u}=await DBC.from('todo_state').update({first_seen:at}).eq('id',data.id).eq('first_seen',data.first_seen).select();return !!(u&&u.length)}catch(e){return false}}
 /* idle pause (1/2/2027): after 30 minutes with no mouse, key or touch, background refreshes stop (a tab left open all
    night re-read the database every few minutes). The first touch after that refreshes before anything is trusted. */
 const IDLE={last:Date.now(),paused:false,waking:false};
@@ -340,7 +347,7 @@ function dbGate(){if(document.getElementById('dbGate'))return;const d=document.c
     <button id="dbIn" style="background:#C8102E;color:#fff;border:0;border-radius:6px;padding:10px 18px;font-size:15px;cursor:pointer">Sign in to the database</button></div>`;
   document.body.appendChild(d);d.querySelector('#dbIn').onclick=()=>DBC.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}})}
 function dbBar(){const t=document.createElement('div');t.id='dbBar';t.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:9000;background:#FFB81C;color:#2B2B2B;font:600 13px system-ui;padding:5px 12px;display:flex;gap:12px;align-items:center';
-  t.innerHTML=`<span>TEST SITE (test 165, 1/2 5:31 AM): saves go to the test database only (a copy of live). Nothing here changes the real hub, the Loves tracker, Gmail or Drive.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
+  t.innerHTML=`<span>TEST SITE (test 166, 1/2 5:42 AM): saves go to the test database only (a copy of live). Nothing here changes the real hub, the Loves tracker, Gmail or Drive.</span><span id="dbWho" style="font-weight:400"></span><span style="flex:1"></span><button id="dbOut" style="border:1px solid #2B2B2B;background:transparent;border-radius:4px;padding:2px 8px;cursor:pointer">Sign out of database</button>`;
   document.body.appendChild(t);t.querySelector('#dbOut').onclick=async()=>{await hcClear();await DBC.auth.signOut();location.reload()}}
 DBC.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'||(s&&DB_SESSION&&DB_SESSION.user&&s.user&&DB_SESSION.user.email!==s.user.email)){hcClear();DB.rows={};DB.grid={}}DB_SESSION=s;const w=document.getElementById('dbWho');if(w)w.textContent=s?'Database: '+s.user.email:''});
 document.addEventListener('DOMContentLoaded',()=>{if(!DB_LIVE)dbBar();DBC.auth.getSession().then(({data})=>{DB_SESSION=data.session;if(!DB_SESSION)dbGate();else{const w=document.getElementById('dbWho');if(w)w.textContent='Database: '+DB_SESSION.user.email}})});
